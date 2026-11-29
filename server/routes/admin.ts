@@ -2,7 +2,12 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { pledgePaymentState } from '../services/pledge.js';
 import crypto from 'crypto';
-import { MIN_SPEND_CENTS } from '@dono/shared';
+import {
+  MIN_SPEND_CENTS,
+  DONATION_STATUSES,
+  BROADCAST_LEVELS,
+  type DonationStatus,
+} from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
 import {
@@ -137,12 +142,10 @@ router.post(
 );
 
 // Donations
-const DONATION_STATUSES = ['PENDING', 'COMPLETED', 'REFUNDED', 'CHARGEBACK'];
-
 router.get('/donations', async (req, res) => {
   const { status } = req.query;
   const statuses = typeof status === 'string' ? status.split(',').filter(Boolean) : [];
-  if (statuses.some((s) => !DONATION_STATUSES.includes(s))) {
+  if (statuses.some((s) => !DONATION_STATUSES.includes(s as DonationStatus))) {
     return res.status(400).json({ error: 'Invalid status filter' });
   }
   const donations = await prisma.donation.findMany({
@@ -207,9 +210,12 @@ router.get('/donations/:id/reversal-preview', async (req, res) => {
   }
 });
 
+// Terminal statuses a staff reversal can set (#63).
+const REVERSAL_STATUSES: readonly DonationStatus[] = ['REFUNDED', 'CHARGEBACK'];
+
 router.patch('/donations/:id/status', async (req, res) => {
   const { status, reason } = req.body;
-  if (!['REFUNDED', 'CHARGEBACK'].includes(status)) {
+  if (!REVERSAL_STATUSES.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
 
@@ -1673,8 +1679,6 @@ router.get('/broadcast', async (req, res) => {
   const broadcast = await prisma.broadcast.findFirst();
   res.json(broadcast || { id: null, message: '', level: null, is_active: false });
 });
-
-const BROADCAST_LEVELS = ['INFO', 'WARNING', 'CRITICAL'];
 
 router.put('/broadcast', async (req, res) => {
   const { message, level } = req.body;

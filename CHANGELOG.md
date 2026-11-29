@@ -23,6 +23,10 @@ breaking changes.
   Prisma select that picks a donor's display name from their newest donation
   lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
   claims read use it instead of two inline copies (#107).
+- **Donation status and broadcast level values have one home** (no behavior
+  change): `@dono/shared` defines `DONATION_STATUSES`/`DonationStatus` and
+  `BROADCAST_LEVELS`/`BroadcastLevel`, and the server routes plus the admin and
+  broadcast pages import them instead of keeping local copies (#106).
 
 ### Security
 
