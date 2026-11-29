@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import type { DonationStatus } from '@dono/shared';
 
 /**
  * Donation statuses that count toward money totals (campaign total, admin stats,
@@ -14,14 +15,14 @@ import type { Prisma } from '@prisma/client';
  *
  * Hidden donations count; hiding is a display decision.
  */
-export const COUNTED_DONATION_STATUSES = ['COMPLETED', 'REFUNDED'];
+export const COUNTED_DONATION_STATUSES: readonly DonationStatus[] = ['COMPLETED', 'REFUNDED'];
 
 /** Prisma `where` fragment selecting donations that count toward totals. */
-export const countedDonation = { status: { in: COUNTED_DONATION_STATUSES } };
+export const countedDonation = { status: { in: [...COUNTED_DONATION_STATUSES] } };
 
 /** Whether a donation with this status counts toward money totals. */
 export function countsTowardTotals(status: string): boolean {
-  return COUNTED_DONATION_STATUSES.includes(status);
+  return COUNTED_DONATION_STATUSES.includes(status as DonationStatus);
 }
 
 /** Money raised on a Channel (the rule above). */

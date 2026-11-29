@@ -1,4 +1,4 @@
-import type { PledgePlan } from '@dono/shared';
+import type { DonationStatus, PledgePlan } from '@dono/shared';
 
 // Shared client-side domain types. These describe the JSON shapes returned by
 // the server API as consumed by the React pages. Fields are intentionally
@@ -487,8 +487,6 @@ export interface BlockedWord {
   id: string;
   word: string;
 }
-
-export type DonationStatus = 'PENDING' | 'COMPLETED' | 'REFUNDED' | 'CHARGEBACK';
 
 export type PoolCategory = 'reward' | 'poll' | 'goal';
 export interface StaffAllocation {

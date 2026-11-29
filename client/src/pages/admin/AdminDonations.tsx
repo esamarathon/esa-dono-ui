@@ -1,21 +1,14 @@
 import { useEffect, useState } from 'react';
+import { DONATION_STATUSES, type DonationStatus } from '@dono/shared';
 import adminClient, { assignDonationChannel } from '../../api/admin';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import PaymentRefunds from './PaymentRefunds';
 import { NotMoneyNote } from '../../components/StaffAmounts';
-import {
-  apiErrorMessage,
-  type AdminDonation,
-  type AdminClaim,
-  type Channel,
-  type DonationStatus,
-} from '../../types';
+import { apiErrorMessage, type AdminDonation, type AdminClaim, type Channel } from '../../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
-
-const DONATION_STATUSES: DonationStatus[] = ['PENDING', 'COMPLETED', 'REFUNDED', 'CHARGEBACK'];
 
 const STATUS_COLORS: Record<DonationStatus, string> = {
   PENDING: 'var(--d-yellow)',

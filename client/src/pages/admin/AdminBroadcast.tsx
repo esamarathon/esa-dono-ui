@@ -1,19 +1,18 @@
 import { useEffect, useState } from 'react';
+import type { BroadcastLevel } from '@dono/shared';
 import adminClient from '../../api/admin';
 import Card from '../../components/Card';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { apiErrorMessage } from '../../types';
 
-type BroadcastLevel = 'INFO' | 'WARNING' | 'CRITICAL' | null;
-
 interface Broadcast {
   id: string | null;
   message: string;
-  level: BroadcastLevel;
+  level: BroadcastLevel | null;
   is_active: boolean;
 }
 
-const LEVEL_OPTIONS: { value: BroadcastLevel; label: string }[] = [
+const LEVEL_OPTIONS: { value: BroadcastLevel | null; label: string }[] = [
   { value: null, label: 'default' },
   { value: 'INFO', label: 'info' },
   { value: 'WARNING', label: 'warning' },
@@ -21,7 +20,7 @@ const LEVEL_OPTIONS: { value: BroadcastLevel; label: string }[] = [
 ];
 
 const LEVEL_PREVIEW_STYLE: Record<
-  string,
+  BroadcastLevel | 'default',
   { background: string; borderLeft: string; color: string }
 > = {
   default: {
@@ -50,7 +49,7 @@ export default function AdminBroadcast() {
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
-  const [level, setLevel] = useState<BroadcastLevel>(null);
+  const [level, setLevel] = useState<BroadcastLevel | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -140,7 +139,7 @@ export default function AdminBroadcast() {
               id="broadcast-severity"
               className="w-full px-3 py-2 text-sm font-body"
               value={level ?? ''}
-              onChange={(e) => setLevel((e.target.value || null) as BroadcastLevel)}
+              onChange={(e) => setLevel((e.target.value || null) as BroadcastLevel | null)}
             >
               {LEVEL_OPTIONS.map((opt) => (
                 <option key={opt.label} value={opt.value ?? ''}>

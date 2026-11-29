@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
+import type { BroadcastLevel } from '@dono/shared';
 import client from '../api/client';
-
-type BroadcastLevel = 'INFO' | 'WARNING' | 'CRITICAL' | null;
 
 interface BroadcastData {
   message: string | null;
-  level?: BroadcastLevel;
+  level?: BroadcastLevel | null;
 }
 
 // level → style map (#68). `null`/undefined renders the original fixed style
 // unchanged, so the banner remains non-breaking for existing broadcasts.
 const LEVEL_STYLES: Record<
-  string,
+  BroadcastLevel | 'default',
   { background: string; borderBottom: string; color: string; fontWeight?: number }
 > = {
   default: {

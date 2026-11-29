@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { DonationStatus } from '@dono/shared';
 import adminClient from '../../api/admin';
 import Modal from '../../components/Modal';
 import { Amount } from '../../components/StaffAmounts';
@@ -9,8 +10,11 @@ import {
   type PaymentRefundRecord,
   type PaymentRefundShrink,
   type PaymentRefundPreview,
-  type DonationStatus,
 } from '../../types';
+
+// A payment refund item can resolve as Wallet credit only while the donation
+// still has the money (COMPLETED / REFUNDED only).
+const WALLET_CREDIT_STATUSES: readonly DonationStatus[] = ['COMPLETED', 'REFUNDED'];
 
 export function PoolShrink({ plan }: { plan: PaymentRefundShrink }) {
   return (
@@ -326,9 +330,7 @@ export default function PaymentRefunds({ donationId }: { donationId?: string }) 
                   <>
                     <option
                       value="WALLET_CREDIT"
-                      disabled={
-                        !donationStatus || !['COMPLETED', 'REFUNDED'].includes(donationStatus)
-                      }
+                      disabled={!donationStatus || !WALLET_CREDIT_STATUSES.includes(donationStatus)}
                     >
                       Give as Wallet credit (COMPLETED / REFUNDED only)
                     </option>
