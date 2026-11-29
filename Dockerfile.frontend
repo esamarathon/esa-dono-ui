@@ -60,6 +60,7 @@ RUN apk upgrade --no-cache \
 USER nginx
 
 COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=builder /app/client/dist /usr/share/nginx/html
 
 # Enable the built-in 15-local-resolvers script to populate NGINX_LOCAL_RESOLVERS
