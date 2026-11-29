@@ -17,6 +17,13 @@ breaking changes.
   time: JSON lines in production, a concise line in development (`NODE_ENV`).
   `/api/health` is suppressed unless `REQUEST_LOG_HEALTH` is set (#3).
 
+### Changed
+
+- **One shared "latest donation donor name" select** (no behavior change): the
+  Prisma select that picks a donor's display name from their newest donation
+  lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
+  claims read use it instead of two inline copies (#107).
+
 ### Security
 
 - **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,

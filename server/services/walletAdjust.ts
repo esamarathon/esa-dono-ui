@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { LATEST_DONOR_NAME_SELECT, latestDonorName } from '../lib/donorDisplayName.js';
 import { httpError } from '../lib/httpError.js';
 
 type Tx = Prisma.TransactionClient;
@@ -45,7 +46,7 @@ export async function sweepWalletCreditsTx(
     select: {
       id: true,
       balance_remaining: true,
-      donations: { orderBy: { created_at: 'desc' }, take: 1, select: { donor_name: true } },
+      ...LATEST_DONOR_NAME_SELECT,
     },
   });
   const totalCents = donors.reduce((sum, donor) => sum + donor.balance_remaining, 0);
@@ -57,12 +58,12 @@ export async function sweepWalletCreditsTx(
       sample: donors.slice(0, 10).map((donor) => ({
         id: donor.id,
         balance_remaining: donor.balance_remaining,
-        donor_name: donor.donations[0]?.donor_name ?? null,
+        donor_name: latestDonorName(donor),
       })),
     };
   }
   for (const donor of donors) {
-    const displayName = donor.donations[0]?.donor_name || 'Anonymous';
+    const displayName = latestDonorName(donor) || 'Anonymous';
     await adjustWalletTx(
       tx,
       donor.id,
