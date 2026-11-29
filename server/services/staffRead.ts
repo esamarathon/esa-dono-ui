@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { LATEST_DONOR_NAME_SELECT, latestDonorName } from '../lib/donorDisplayName.js';
 import {
   liveClaimWhere,
   liveRowWhere,
@@ -186,15 +187,7 @@ export async function readStaffClaimsTx(tx: Tx, liveOnly = false) {
     include: {
       reward: true,
       donation: { select: { donor_name: true } },
-      donor: {
-        select: {
-          donations: {
-            orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
-            take: 1,
-            select: { donor_name: true },
-          },
-        },
-      },
+      donor: { select: LATEST_DONOR_NAME_SELECT },
     },
     orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
   });
@@ -209,7 +202,7 @@ export async function readStaffClaimsTx(tx: Tx, liveOnly = false) {
       return {
         ...claim,
         claim_data: data,
-        donor_name: donation ? donation.donor_name : (donor.donations[0]?.donor_name ?? null),
+        donor_name: donation ? donation.donor_name : latestDonorName(donor),
         funding_donation_ids: (await readRewardFundingTx(tx, claim)).donation_ids,
         toggle_disabled_reason: await claimStatusReasonTx(tx, claim.id),
       };
