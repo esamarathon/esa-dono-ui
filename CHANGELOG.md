@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **SEO and share-preview meta tags** in the page head — a real document title,
+  meta description, Open Graph tags and `twitter:card`, so links shared in
+  Discord/Twitter/Slack render a preview card (#130).
+
 ## [0.14.0] — 2026-11-27
 
 ### Changed
