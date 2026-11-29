@@ -76,6 +76,8 @@ services:
       - FEEDBACK_DIR=/data/feedback
       - FEEDBACK_RECIPIENTS=${FEEDBACK_RECIPIENTS:-}
       - INSTANCE_LABEL=${INSTANCE_LABEL:-}
+      # Polling noise: /api/health is NOT logged unless this is true (#3).
+      - REQUEST_LOG_HEALTH=${REQUEST_LOG_HEALTH:-false}
     volumes:
       - dono-data:/data
     restart: unless-stopped

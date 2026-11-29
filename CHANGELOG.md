@@ -12,6 +12,10 @@ breaking changes.
 - **SEO and share-preview meta tags** in the page head — a real document title,
   meta description, Open Graph tags and `twitter:card`, so links shared in
   Discord/Twitter/Slack render a preview card (#130).
+- **Structured request logging on the backend** — every request logs method,
+  URL (sensitive query values like `?token=` redacted), status code and response
+  time: JSON lines in production, a concise line in development (`NODE_ENV`).
+  `/api/health` is suppressed unless `REQUEST_LOG_HEALTH` is set (#3).
 
 ### Security
 
