@@ -1,5 +1,11 @@
 # Dev Seed Implementation Summary
 
+> **Update (#92):** the API-key banner is now opt-in. `server/prisma/seed.ts`
+> writes it only when `SEED_KEY_BANNER=true` **and** the seed runs outside
+> production (`NODE_ENV`); in every other case the keys are printed to the
+> console only and the banner is neither created nor updated. See
+> `docs/local-development.md` § Dev Seed.
+
 ## What was implemented
 
 Added a Prisma seed script that creates persistent dev accounts and a banner displaying the moderator/admin API keys.

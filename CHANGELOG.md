@@ -30,6 +30,10 @@ breaking changes.
 
 ### Security
 
+- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
+  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
+  and the seed runs outside production (the staging/demo reset scripts pass
+  both); otherwise the keys are printed to the console only.
 - **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,
   `X-Frame-Options` (with `frame-ancestors`), `Referrer-Policy`,
   `Permissions-Policy` and a scoped `Content-Security-Policy`, applied to the

@@ -2,8 +2,10 @@
  * Prisma seed script for development.
  *
  * Creates persistent moderator and admin accounts that survive restarts,
- * along with a banner displaying the moderator key for easy access, and
- * installs the default feature flags (disabled; existing toggles preserved).
+ * installs the default feature flags (disabled; existing toggles preserved),
+ * and — only on explicit opt-in outside production (see
+ * `lib/seedKeyBanner.ts`) — a banner displaying the moderator key for easy
+ * access.
  *
  * Run via: `npx prisma db seed` (from server/ directory)
  */
@@ -23,6 +25,7 @@ import prisma from '../lib/prisma.js';
 import { availableSlugFrom } from '../lib/slugs.js';
 import { assertCanActivateEvent } from '../services/events.js';
 import { ensureDefaultFeatureFlags } from '../services/featureFlags.js';
+import { shouldWriteKeyBanner } from '../lib/seedKeyBanner.js';
 
 const DEV_MODERATOR_EMAIL = 'moderator@localhost';
 const DEV_ADMIN_EMAIL = 'admin@localhost';
@@ -69,8 +72,8 @@ async function main() {
   console.log(`✓ Admin account: ${admin.email} (ID: ${admin.id})`);
 
   // Create or update banner showing moderator and admin keys.
-  // We check for an active banner first; if none exists, create one.
-  // This approach allows the seed to be idempotent without hardcoding an ID.
+  // Written only when shouldWriteKeyBanner() passes (#92): the banner is a
+  // public Broadcast row, so the raw keys must never land in it by accident.
   //
   // IMPORTANT: the /moderate and /admin login forms take the RAW key and
   // prepend "key_mod_"/"key_admin_" themselves (see client/src/api/moderator.ts
@@ -82,32 +85,38 @@ async function main() {
   // The banner now renders line breaks (whitespace-pre-line, commit d06f486)
   // instead of squashing everything onto one line, so use real newlines here
   // for readability rather than cramming both keys onto a single '|'-joined line.
-  const existingBanner = await prisma.broadcast.findFirst();
-  const bannerMessage = [
-    `🔑 Moderator login: go to /moderate and paste this key: ${MODERATOR_API_KEY}`,
-    `🔑 Admin login: go to /admin and paste this key: ${ADMIN_API_KEY}`,
-  ].join('\n');
+  const writeKeyBanner = shouldWriteKeyBanner(process.env);
+  if (writeKeyBanner) {
+    const existingBanner = await prisma.broadcast.findFirst();
+    const bannerMessage = [
+      `🔑 Moderator login: go to /moderate and paste this key: ${MODERATOR_API_KEY}`,
+      `🔑 Admin login: go to /admin and paste this key: ${ADMIN_API_KEY}`,
+    ].join('\n');
 
-  let banner;
-  if (existingBanner) {
-    banner = await prisma.broadcast.update({
-      where: { id: existingBanner.id },
-      data: {
-        message: bannerMessage,
-        level: 'INFO',
-        is_active: true,
-      },
-    });
+    if (existingBanner) {
+      await prisma.broadcast.update({
+        where: { id: existingBanner.id },
+        data: {
+          message: bannerMessage,
+          level: 'INFO',
+          is_active: true,
+        },
+      });
+    } else {
+      await prisma.broadcast.create({
+        data: {
+          message: bannerMessage,
+          level: 'INFO',
+          is_active: true,
+        },
+      });
+    }
+    console.log(`✓ Banner created/updated with moderator and admin keys`);
   } else {
-    banner = await prisma.broadcast.create({
-      data: {
-        message: bannerMessage,
-        level: 'INFO',
-        is_active: true,
-      },
-    });
+    console.log(
+      '⏭ API-key banner skipped: needs SEED_KEY_BANNER=true and a non-production NODE_ENV (keys are only printed below).',
+    );
   }
-  console.log(`✓ Banner created/updated with moderator and admin keys`);
 
   // Install the default feature flags so they are visible and toggleable in
   // the admin UI. Idempotent: existing toggles are preserved on re-seed.
@@ -139,7 +148,9 @@ async function main() {
     '   (For a direct API call instead, prefix them: Authorization: Bearer key_mod_<key> / key_admin_<key>)',
   );
   console.log('');
-  console.log('✨ Banner displayed at the top of the app showing these raw keys.');
+  if (writeKeyBanner) {
+    console.log('✨ Banner displayed at the top of the app showing these raw keys.');
+  }
 }
 
 /**

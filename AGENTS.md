@@ -19,7 +19,8 @@ npm run db:generate --workspace server
 npm run db:migrate --workspace server
 # Model changes need migrations in BOTH provider histories; see docs/database.md.
 
-# DB seed (creates dev moderator/admin accounts + banner with API keys)
+# DB seed (creates dev moderator/admin accounts; the API-key banner only with
+# SEED_KEY_BANNER=true outside production — see docs/local-development.md)
 cd server && npx prisma db seed
 
 # DB studio

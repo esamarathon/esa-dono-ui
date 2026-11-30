@@ -30,6 +30,10 @@
 # Secrets are not printed: output often lands in logs (the nightly reset runs
 # under systemd, so it goes to the journal). The admin key is masked, and the
 # demo wallet magic links are shown only on an interactive terminal.
+#
+# The API-key banner is NOT seeded here: server/prisma/seed.ts writes it, and
+# only behind the SEED_KEY_BANNER=true opt-in outside production (#92) — see
+# scripts/reset-demo.sh step 4b.
 set -eo pipefail
 
 BASE=${1:-http://localhost:3001}

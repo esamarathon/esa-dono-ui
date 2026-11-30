@@ -175,8 +175,14 @@ fi
 # API-key banner every night and they never come back until someone runs
 # the seed by hand (server/prisma/seed.ts, run in-container since the
 # runtime image ships no npm/npx).
+#
+# The API-key banner is opt-in (#92): the seed writes it only when
+# SEED_KEY_BANNER=true and the seed process is not production. The container
+# runs NODE_ENV=production, so the demo seed run carries both values
+# explicitly — the demo site exists to hand these keys to testers. A plain
+# seed run on a real deployment writes no keys into the public banner.
 echo "==> Seeding persistent dev accounts (moderator/admin) + key banner"
-$COMPOSE exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+$COMPOSE exec -T -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 
 # --- 4c. Restore the demo baseline's feedback flag -------------------------
 # The `feedback` flag migration inserts the row DISABLED (its fresh-install
