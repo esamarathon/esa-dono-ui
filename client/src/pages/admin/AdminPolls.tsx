@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
-import adminClient, { refundPollOption, getReversalPreview } from '../../api/admin';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import adminClient, {
+  refundPollOption,
+  getReversalPreview,
+  uploadRewardImage,
+} from '../../api/admin';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -53,6 +57,8 @@ export default function AdminPolls() {
   const [newOptions, setNewOptions] = useState<Record<string, string>>({});
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
   const [optionDraft, setOptionDraft] = useState('');
+  const [optionImage, setOptionImage] = useState<string | null>(null);
+  const [optionUploading, setOptionUploading] = useState(false);
   const [error, setError] = useState('');
 
   const reload = () => adminClient.get('/polls').then((r) => setPolls(r.data));
@@ -144,14 +150,31 @@ export default function AdminPolls() {
     }
   };
 
-  const startEditOption = (opt: { id: string; label: string }) => {
+  const startEditOption = (opt: { id: string; label: string; image_url?: string | null }) => {
     setEditingOptionId(opt.id);
     setOptionDraft(opt.label);
+    setOptionImage(opt.image_url ?? null);
+  };
+
+  const handleOptionImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setOptionUploading(true);
+    try {
+      setOptionImage(await uploadRewardImage(file));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Image upload failed'));
+    } finally {
+      setOptionUploading(false);
+    }
   };
 
   const saveOption = async (id: string) => {
     if (!optionDraft.trim()) return;
-    await adminClient.patch(`/polls/options/${id}`, { label: optionDraft.trim() });
+    await adminClient.patch(`/polls/options/${id}`, {
+      label: optionDraft.trim(),
+      image_url: optionImage,
+    });
     setEditingOptionId(null);
     await reload();
   };
@@ -212,36 +235,78 @@ export default function AdminPolls() {
                   style={{ background: 'rgba(239,238,236,.03)' }}
                 >
                   {editingOptionId === opt.id ? (
-                    <>
-                      <input
-                        autoFocus
-                        className="flex-1 px-2 py-1 text-sm"
-                        value={optionDraft}
-                        onChange={(e) => setOptionDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveOption(opt.id);
-                          if (e.key === 'Escape') setEditingOptionId(null);
-                        }}
-                      />
-                      <button
-                        onClick={() => saveOption(opt.id)}
-                        className="ml-2 font-mono text-sm hover:underline"
-                        style={{ color: 'var(--green)' }}
-                      >
-                        save
-                      </button>
-                      <button
-                        onClick={() => setEditingOptionId(null)}
-                        className="ml-2 font-mono text-sm hover:underline text-off-white/55"
-                      >
-                        cancel
-                      </button>
-                    </>
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-center">
+                        <input
+                          autoFocus
+                          aria-label="Option label"
+                          className="flex-1 px-2 py-1 text-sm"
+                          value={optionDraft}
+                          onChange={(e) => setOptionDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') saveOption(opt.id);
+                            if (e.key === 'Escape') setEditingOptionId(null);
+                          }}
+                        />
+                        <button
+                          onClick={() => saveOption(opt.id)}
+                          disabled={optionUploading}
+                          className="ml-2 font-mono text-sm hover:underline"
+                          style={{ color: 'var(--green)' }}
+                        >
+                          save
+                        </button>
+                        <button
+                          onClick={() => setEditingOptionId(null)}
+                          className="ml-2 font-mono text-sm hover:underline text-off-white/55"
+                        >
+                          cancel
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {optionImage && (
+                          <img
+                            src={optionImage}
+                            alt="Option preview"
+                            className="h-10 w-10 shrink-0 object-cover rounded-sm"
+                          />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label="Option image"
+                          onChange={handleOptionImageUpload}
+                          disabled={optionUploading}
+                        />
+                        {optionImage && (
+                          <button
+                            onClick={() => setOptionImage(null)}
+                            className="font-mono text-sm hover:underline"
+                            style={{ color: 'var(--red)' }}
+                          >
+                            remove image
+                          </button>
+                        )}
+                        {optionUploading && (
+                          <span className="font-data text-xs text-off-white/55">Uploading…</span>
+                        )}
+                      </div>
+                    </div>
                   ) : (
                     <>
-                      <span className="font-data text-off-white">
-                        {opt.label} ({fmt(opt.votes_cents)})
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        {opt.image_url && (
+                          <img
+                            src={opt.image_url}
+                            alt={opt.label}
+                            loading="lazy"
+                            className="h-8 w-8 shrink-0 object-cover rounded-sm"
+                          />
+                        )}
+                        <span className="font-data text-off-white">
+                          {opt.label} ({fmt(opt.votes_cents)})
+                        </span>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => startEditOption(opt)}

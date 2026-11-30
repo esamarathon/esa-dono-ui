@@ -24,6 +24,11 @@ breaking changes.
   URL (sensitive query values like `?token=` redacted), status code and response
   time: JSON lines in production, a concise line in development (`NODE_ENV`).
   `/api/health` is suppressed unless `REQUEST_LOG_HEALTH` is set (#3).
+- **Poll option images (#220)** — each poll option can carry an image
+  (`PollOption.image_url`, served at `/api/uploads/<uuid>.webp` like reward
+  images). Admins set, replace or remove it in the poll admin flow; replacing or
+  removing deletes the previous upload. The donor-facing poll list shows the
+  image beside its option; options without one render as before.
 
 ### Changed
 

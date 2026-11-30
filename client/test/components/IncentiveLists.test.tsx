@@ -158,6 +158,44 @@ describe('PollList', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
+  it('renders the option image with the option label as alt text (#220)', async () => {
+    mocks.getPolls.mockResolvedValue([
+      {
+        ...poll,
+        options: [
+          { id: 'o1', label: 'Runner A', votes_cents: 500, status: 'ACTIVE' },
+          {
+            id: 'o2',
+            label: 'Runner B',
+            votes_cents: 0,
+            status: 'ACTIVE',
+            image_url: '/api/uploads/runner-b.webp',
+          },
+        ],
+      },
+    ]);
+    render(
+      <Wrapper>
+        <PollList />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    const img = screen.getByAltText('Runner B');
+    expect(img).toHaveAttribute('src', '/api/uploads/runner-b.webp');
+  });
+
+  it('renders no image for options without one (#220)', async () => {
+    render(
+      <Wrapper>
+        <PollList />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByText('Runner A')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('0.00')).toBeInTheDocument();
+  });
+
   it('clears the vote flash timeout on unmount', async () => {
     const setSpy = vi.spyOn(globalThis, 'setTimeout');
     const { unmount } = render(

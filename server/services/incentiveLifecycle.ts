@@ -111,14 +111,14 @@ function protectHistory(count: number) {
 
 /** Remove setup mistakes only: reversed rows are still allocation history. */
 export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: string) {
-  const image = await withWebhooks(async (tx) => {
+  const images = await withWebhooks(async (tx) => {
     switch (kind) {
       case 'REWARD': {
         const prior = await tx.reward.findUnique({ where: { id } });
         if (!prior) throw httpError(404, 'Reward not found');
         protectHistory(await tx.rewardClaim.count({ where: { reward_id: id } }));
         await tx.reward.delete({ where: { id } });
-        return prior.image_url;
+        return [prior.image_url];
       }
       case 'POLL': {
         if (!(await tx.poll.findUnique({ where: { id } }))) throw httpError(404, 'Poll not found');
@@ -129,15 +129,19 @@ export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: s
             },
           }),
         );
+        // Options cascade with the poll; their images must not be orphaned.
+        const optionImages = (
+          await tx.pollOption.findMany({ where: { poll_id: id }, select: { image_url: true } })
+        ).map((option) => option.image_url);
         await tx.poll.delete({ where: { id } });
-        return null;
+        return optionImages;
       }
       case 'POLL_OPTION': {
-        if (!(await tx.pollOption.findUnique({ where: { id } })))
-          throw httpError(404, 'Poll option not found');
+        const prior = await tx.pollOption.findUnique({ where: { id } });
+        if (!prior) throw httpError(404, 'Poll option not found');
         protectHistory(await tx.pollVote.count({ where: { poll_option_id: id } }));
         await tx.pollOption.delete({ where: { id } });
-        return null;
+        return [prior.image_url];
       }
       case 'GOAL': {
         if (!(await tx.fundGoal.findUnique({ where: { id } })))
@@ -146,11 +150,12 @@ export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: s
         if (await tx.channelDefaultGoal.count({ where: { goal_id: id } }))
           throw httpError(409, 'Remove this goal from its Default goal lists before deleting it.');
         await tx.fundGoal.delete({ where: { id } });
-        return null;
+        return [];
       }
     }
   });
-  await deleteUploadByUrl(image);
+  // Filesystem changes cannot roll back with SQLite. Clean up only after commit.
+  await Promise.all(images.map((image) => deleteUploadByUrl(image)));
 }
 /** Admin-only at the router: preserve the existing soft-delete and refund response. */
 export async function reverseAndDeactivate(
@@ -285,10 +290,28 @@ export async function createPollOption(pollId: string, label: string) {
   );
 }
 
-export async function updatePollOption(id: string, label: string) {
-  return withWebhooks((tx) =>
-    tx.pollOption.update({ where: { id }, data: { label: text(label, 'label') } }),
-  );
+export async function updatePollOption(id: string, label: string, image_url?: string | null) {
+  const { option, replacedImage } = await withWebhooks(async (tx) => {
+    const prior = await tx.pollOption.findUnique({ where: { id } });
+    if (!prior) throw httpError(404, 'Poll option not found');
+    // `image_url` omitted keeps the current image; a value (or null) replaces
+    // or clears it, and the replaced upload is deleted after commit.
+    const updated = await tx.pollOption.update({
+      where: { id },
+      data: {
+        label: text(label, 'label'),
+        ...(image_url !== undefined ? { image_url } : {}),
+      },
+    });
+    return {
+      option: updated,
+      replacedImage:
+        image_url !== undefined && prior.image_url !== image_url ? prior.image_url : null,
+    };
+  });
+  // Filesystem changes cannot roll back with SQLite. Clean up only after commit.
+  await deleteUploadByUrl(replacedImage);
+  return option;
 }
 
 type GoalData = Pick<
