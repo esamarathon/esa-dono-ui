@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import adminClient, { uploadRewardImage } from '../../api/admin';
-import { getFeatureFlags } from '../../api/featureFlags';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -95,30 +96,16 @@ export default function AdminAuctions() {
   const [offers, setOffers] = useState<AuctionOffer[]>([]);
   const [bidsFor, setBidsFor] = useState<Auction | null>(null);
   const [bids, setBids] = useState<AuctionBid[]>([]);
-  const [isEnabled, setIsEnabled] = useState(true);
+  // Never gated for staff (#69/#96): management stays available while the
+  // auctions flag is off; the notice below explains why donor bidding is quiet.
+  const { flags, loading: flagsLoading } = useFeatureFlags();
 
   const reload = () => adminClient.get('/auctions').then((r) => setAuctions(r.data));
   useEffect(() => {
-    const checkFlag = async () => {
-      try {
-        const flags = await getFeatureFlags();
-        setIsEnabled(flags.auctions ?? false);
-      } catch (e) {
-        console.error('Failed to fetch feature flags:', e);
-      }
-    };
-    checkFlag();
-  }, []);
-
-  useEffect(() => {
-    if (!isEnabled) {
-      setLoading(false);
-      return;
-    }
     Promise.all([reload(), adminClient.get('/events').then((r) => setChannels(r.data))]).finally(
       () => setLoading(false),
     );
-  }, [isEnabled]);
+  }, []);
 
   const openCreate = () => {
     setForm({ ...EMPTY, ...defaultOwner(events) });
@@ -223,15 +210,6 @@ export default function AdminAuctions() {
 
   if (loading) return <LoadingSpinner />;
 
-  if (!isEnabled) {
-    return (
-      <div>
-        <h1 className="font-display text-4xl uppercase mb-2">auctions</h1>
-        <p className="font-body text-sm text-off-white/55">Auctions are not currently enabled.</p>
-      </div>
-    );
-  }
-
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -240,6 +218,20 @@ export default function AdminAuctions() {
           + new auction
         </button>
       </div>
+
+      {!flagsLoading && flags.auctions === false && (
+        <div
+          role="status"
+          className="p-3 rounded-sm text-sm mb-4"
+          style={{ background: 'rgba(253, 187, 28, 0.15)', borderLeft: '3px solid var(--yellow)' }}
+        >
+          Auctions are hidden from donors while the auctions feature flag is off. Enable it on the{' '}
+          <Link to="/admin/feature-flags" className="underline">
+            feature flags page
+          </Link>
+          .
+        </div>
+      )}
 
       <div className="space-y-4">
         {auctions.map((a) => (
