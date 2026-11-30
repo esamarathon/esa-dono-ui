@@ -9,6 +9,15 @@ breaking changes.
 
 ### Added
 
+- **Theme variants: default, seasonal or colourblind (#330)**: the user-facing theme
+  choice is now a single control with exactly three options, replacing the
+  Winter/Summer season picker. `seasonal` keeps the calendar-driven seasonal overlay
+  (still governed by the site-wide `seasonal-themes` flag), `colorblind` swaps the
+  status palette onto the colourblind-safe set (vermillion danger, blue ok text,
+  amber warn) in both light and dark mode, and `default` is the base theme. The
+  light/dark/system mode selector is unchanged, the previous season preference is
+  migrated, and a client test covers the new options.
+
 - **Seasonal themes (#324)**: Winter and Summer overlays on top of the light/dark
   mode, tinting accents, gradients and backgrounds while text, borders and status
   colors keep their contrast in both modes. Visitors choose `auto` (calendar),
