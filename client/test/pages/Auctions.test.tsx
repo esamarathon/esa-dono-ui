@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../../src/api/auctions', () => ({
   getAuctions: vi.fn(),
@@ -29,9 +30,14 @@ const openAuction: Auction = {
 
 function renderAuctions() {
   return render(
-    <FeatureFlagsProvider>
-      <Auctions />
-    </FeatureFlagsProvider>,
+    <MemoryRouter initialEntries={['/auctions']}>
+      <FeatureFlagsProvider>
+        <Routes>
+          <Route path="/" element={<div>Home page</div>} />
+          <Route path="/auctions" element={<Auctions />} />
+        </Routes>
+      </FeatureFlagsProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -122,10 +128,17 @@ describe('Auctions page', () => {
     expect(screen.getByRole('button', { name: 'Bid' })).toBeInTheDocument();
   });
 
-  it('shows the not-enabled state and fetches no auctions when the flag is off', async () => {
+  it('redirects to / and fetches nothing when the flag is off', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
     renderAuctions();
-    expect(await screen.findByText('Auctions are not currently enabled.')).toBeInTheDocument();
+    expect(await screen.findByText('Home page')).toBeInTheDocument();
+    expect(getAuctions).not.toHaveBeenCalled();
+  });
+
+  it('renders neither the list nor a redirect while the flag fetch is still running', () => {
+    vi.mocked(getFeatureFlags).mockReturnValue(new Promise(() => {}));
+    renderAuctions();
+    expect(screen.queryByText('Home page')).not.toBeInTheDocument();
     expect(getAuctions).not.toHaveBeenCalled();
   });
 });

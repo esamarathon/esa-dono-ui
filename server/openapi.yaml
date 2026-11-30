@@ -836,6 +836,8 @@ paths:
       responses:
         '200':
           description: Active auctions ordered by ends_at ascending
+        '404':
+          description: Not found — the `auctions` feature flag is disabled (gated features are indistinguishable from missing routes)
 
   /auctions/{id}:
     get:
@@ -850,7 +852,7 @@ paths:
         '200':
           description: Auction detail
         '404':
-          description: Auction not found
+          description: Auction not found, or the `auctions` feature flag is disabled
 
   /auctions/{id}/bid:
     post:
@@ -877,6 +879,8 @@ paths:
       responses:
         '200':
           description: Bid placed
+        '404':
+          description: Auction not found, or the `auctions` feature flag is disabled
 
   # ─── Channels ───
   /channels:

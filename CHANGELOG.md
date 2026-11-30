@@ -27,6 +27,12 @@ breaking changes.
 
 ### Changed
 
+- **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
+  `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
+  the `auctions` flag is off (previously 403), so callers cannot tell the
+  feature exists; the client `/auctions` route silently redirects to `/`.
+  A migration seeds the disabled `auctions` flag row so it shows up in the
+  admin list on a fresh database.
 - **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
   (admin delete or an empty PUT message) now keeps the row inactive with its
   message, so the last message can be re-posted without re-typing, instead of
