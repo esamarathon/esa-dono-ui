@@ -7,7 +7,7 @@ import { emblemSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
 import ThemeSelect from './ThemeSelect';
-import SeasonSelect from './SeasonSelect';
+import ThemeVariantSelect from './ThemeVariantSelect';
 import UserMenu from './UserMenu';
 import type { SessionDonor } from '../types';
 
@@ -103,7 +103,7 @@ export default function Navbar() {
       </NavLink>
       <div className="ml-auto flex items-center gap-4">
         <ThemeSelect />
-        <SeasonSelect />
+        <ThemeVariantSelect />
         {donor ? (
           <UserMenu donor={donor} onLogout={logout} />
         ) : (

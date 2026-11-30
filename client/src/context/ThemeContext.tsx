@@ -16,14 +16,14 @@ import {
   type ResolvedTheme,
   type ThemeMode,
 } from '../lib/theme';
+import { applySeason, type Season } from '../lib/season';
 import {
-  applySeason,
-  readSeasonPref,
-  resolveSeason,
-  writeSeasonPref,
-  type Season,
-  type SeasonPref,
-} from '../lib/season';
+  applyVariant,
+  readThemeVariant,
+  variantSeason,
+  writeThemeVariant,
+  type ThemeVariant,
+} from '../lib/themeVariant';
 import { useFeatureFlags } from './FeatureFlagsContext';
 
 interface ThemeContextValue {
@@ -32,10 +32,10 @@ interface ThemeContextValue {
   setMode: (mode: ThemeMode) => void;
   /** Concrete theme currently applied to the document root. */
   resolved: ResolvedTheme;
-  /** Stored seasonal preference: `auto` follows the calendar (#324). */
-  seasonPref: SeasonPref;
-  setSeasonPref: (pref: SeasonPref) => void;
-  /** Seasonal overlay currently applied; `null` when none (flag off, `off`, or off-season). */
+  /** Stored variant: the only user-facing theme choice (#330). */
+  variant: ThemeVariant;
+  setVariant: (variant: ThemeVariant) => void;
+  /** Seasonal overlay currently applied; `null` when none (not `seasonal`, flag off, off-season). */
   season: Season | null;
 }
 
@@ -45,8 +45,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   mode: 'system',
   setMode: () => {},
   resolved: 'dark',
-  seasonPref: 'auto',
-  setSeasonPref: () => {},
+  variant: 'default',
+  setVariant: () => {},
   season: null,
 });
 
@@ -54,7 +54,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const { flags } = useFeatureFlags();
   const [mode, setModeState] = useState<ThemeMode>(readThemeMode);
   const [systemLight, setSystemLight] = useState<boolean>(systemPrefersLight);
-  const [seasonPref, setSeasonPrefState] = useState<SeasonPref>(readSeasonPref);
+  const [variant, setVariantState] = useState<ThemeVariant>(readThemeVariant);
 
   // Follow the OS while the mode is `system`.
   useEffect(() => {
@@ -68,30 +68,38 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolved = resolveTheme(mode, systemLight);
 
   // The `seasonal-themes` feature flag is the admin-level switch (#324): its
-  // off state wins over every per-browser preference.
-  const season = flags['seasonal-themes'] ? resolveSeason(seasonPref, new Date().getMonth()) : null;
+  // off state wins over the `seasonal` variant. `colorblind` needs no flag.
+  const season = flags['seasonal-themes'] ? variantSeason(variant, new Date().getMonth()) : null;
 
   useEffect(() => {
     applyTheme(resolved);
   }, [resolved]);
 
+  // An admin-disabled seasonal flag falls back to the default variant (#330).
+  const effectiveVariant: ThemeVariant =
+    variant === 'seasonal' && !flags['seasonal-themes'] ? 'default' : variant;
+
   useEffect(() => {
     applySeason(season);
   }, [season]);
+
+  useEffect(() => {
+    applyVariant(effectiveVariant);
+  }, [effectiveVariant]);
 
   const setMode = useCallback((next: ThemeMode) => {
     writeThemeMode(next);
     setModeState(next);
   }, []);
 
-  const setSeasonPref = useCallback((next: SeasonPref) => {
-    writeSeasonPref(next);
-    setSeasonPrefState(next);
+  const setVariant = useCallback((next: ThemeVariant) => {
+    writeThemeVariant(next);
+    setVariantState(next);
   }, []);
 
   const value = useMemo(
-    () => ({ mode, setMode, resolved, seasonPref, setSeasonPref, season }),
-    [mode, setMode, resolved, seasonPref, setSeasonPref, season],
+    () => ({ mode, setMode, resolved, variant, setVariant, season }),
+    [mode, setMode, resolved, variant, setVariant, season],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
