@@ -826,8 +826,14 @@ router.post('/polls/:id/options', async (req, res) => {
 });
 
 router.patch('/polls/options/:id', async (req, res) => {
-  const { label } = req.body;
-  const option = await updatePollOption(req.params.id, label);
+  const { label, image_url } = req.body;
+  // `image_url` present sets/clears the option image (replace or remove deletes
+  // the previous upload); omitting it keeps the current image.
+  const option = await updatePollOption(
+    req.params.id,
+    label,
+    'image_url' in req.body ? image_url || null : undefined,
+  );
   res.json(option);
 });
 

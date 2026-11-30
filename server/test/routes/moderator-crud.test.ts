@@ -5,6 +5,9 @@ import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
 import moderatorRouter from '../../routes/moderator.js';
 import { DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
+import { access, writeFile, unlink } from 'fs/promises';
+import { join } from 'path';
+import { UPLOADS_DIR, ensureUploadsDir } from '../../lib/uploads.js';
 
 beforeAll(async () => {
   await ensureDefaultEvent(prisma);
@@ -37,8 +40,10 @@ describe('Moderator CRUD routes', () => {
   const rewardIds: string[] = [];
   const goalIds: string[] = [];
   const donorIds: string[] = [];
+  const imagePaths: string[] = [];
 
   afterAll(async () => {
+    for (const path of imagePaths) await unlink(path).catch(() => {});
     await prisma.rewardClaim.deleteMany({ where: { donor_id: { in: donorIds } } });
     await prisma.pollVote.deleteMany({ where: { donor_id: { in: donorIds } } });
     await prisma.donation.deleteMany({ where: { donor_id: { in: donorIds } } });
@@ -112,6 +117,31 @@ describe('Moderator CRUD routes', () => {
         .delete(`/api/moderator/polls/options/${addRes.body.id}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
+    });
+
+    it('deletes the option upload when the option is removed', async () => {
+      const { token, donor } = await makeModerator();
+      donorIds.push(donor.id);
+      await ensureUploadsDir();
+      const name = `${crypto.randomUUID()}.webp`;
+      const path = join(UPLOADS_DIR, name);
+      await writeFile(path, 'fake image');
+      imagePaths.push(path);
+      const poll = await prisma.poll.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Image Option Poll',
+          options: { create: [{ label: 'Imaged', image_url: `/api/uploads/${name}` }] },
+        },
+      });
+      pollIds.push(poll.id);
+      const option = await prisma.pollOption.findFirstOrThrow({ where: { poll_id: poll.id } });
+
+      const delRes = await request(createApp())
+        .delete(`/api/moderator/polls/options/${option.id}`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(delRes.status).toBe(200);
+      await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' });
     });
 
     it('lists custom entries for a poll', async () => {

@@ -157,6 +157,7 @@ export interface Reward extends IncentiveAllocation {
 export interface PollOption {
   id: string;
   label: string;
+  image_url?: string | null;
   votes_cents: number;
   status?: string;
   custom_entry_id?: string | null;

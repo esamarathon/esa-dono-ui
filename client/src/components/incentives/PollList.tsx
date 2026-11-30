@@ -416,6 +416,14 @@ export default function PollList({
                 const error = raw !== undefined ? amountErrorFor(raw) : null;
                 return (
                   <div key={opt.id} className="flex items-center gap-3">
+                    {opt.image_url && (
+                      <img
+                        src={opt.image_url}
+                        alt={opt.label}
+                        loading="lazy"
+                        className="h-16 w-16 shrink-0 object-cover rounded-sm"
+                      />
+                    )}
                     <div className="flex-1">
                       <div className="flex justify-between items-center mb-1">
                         <span className="font-data font-bold text-sm text-off-white">

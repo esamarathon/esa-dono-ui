@@ -63,6 +63,25 @@ describe('Polls routes', () => {
     await prisma.poll.deleteMany({ where: { id: { in: [active.id, inactive.id] } } });
   });
 
+  it('GET / returns each option with its image_url', async () => {
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Image Options Poll',
+        options: { create: [{ label: 'Imaged', image_url: '/api/uploads/x.webp' }] },
+      },
+    });
+
+    const res = await request(createApp()).get('/api/polls');
+
+    expect(res.status).toBe(200);
+    const row = res.body.find((p: any) => p.id === poll.id);
+    expect(row.options[0].image_url).toBe('/api/uploads/x.webp');
+
+    await prisma.pollOption.deleteMany({ where: { poll_id: poll.id } });
+    await prisma.poll.delete({ where: { id: poll.id } });
+  });
+
   it('POST /:id/vote votes on an option', async () => {
     const { donor, token } = await makeDonor(5000);
     const poll = await prisma.poll.create({

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   refundPollOption: vi.fn(),
   refundGoal: vi.fn(),
   getReversalPreview: vi.fn(),
+  uploadRewardImage: vi.fn(),
 }));
 
 vi.mock('../../src/api/admin', () => ({
@@ -13,6 +14,7 @@ vi.mock('../../src/api/admin', () => ({
   refundPollOption: mocks.refundPollOption,
   refundGoal: mocks.refundGoal,
   getReversalPreview: mocks.getReversalPreview,
+  uploadRewardImage: mocks.uploadRewardImage,
 }));
 
 import AdminPolls from '../../src/pages/admin/AdminPolls';
@@ -124,6 +126,81 @@ describe('AdminPolls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
       expect(mocks.adminClient.patch).toHaveBeenCalledWith('/polls/options/o1', expect.any(Object)),
+    );
+  });
+
+  it('uploads an option image while editing and saves it (#220)', async () => {
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
+    );
+    mocks.adminClient.patch.mockResolvedValue({ data: {} });
+    mocks.uploadRewardImage.mockResolvedValue('/api/uploads/x.webp');
+    render(<AdminPolls />);
+    const editBtns = await screen.findAllByRole('button', { name: 'edit' });
+    fireEvent.click(editBtns[1]!);
+    fireEvent.change(screen.getByLabelText('Option image'), {
+      target: { files: [new File(['x'], 'x.png')] },
+    });
+    await waitFor(() => expect(mocks.uploadRewardImage).toHaveBeenCalled());
+    expect(await screen.findByAltText('Option preview')).toHaveAttribute(
+      'src',
+      '/api/uploads/x.webp',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.adminClient.patch).toHaveBeenCalledWith('/polls/options/o1', {
+        label: 'Runner A',
+        image_url: '/api/uploads/x.webp',
+      }),
+    );
+  });
+
+  it('clears an option image on save (#220)', async () => {
+    const imaged = {
+      ...poll,
+      options: [
+        { id: 'o1', label: 'Runner A', votes_cents: 0, image_url: '/api/uploads/old.webp' },
+      ],
+    };
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [imaged] : [] }),
+    );
+    mocks.adminClient.patch.mockResolvedValue({ data: {} });
+    render(<AdminPolls />);
+    expect(await screen.findByAltText('Runner A')).toHaveAttribute('src', '/api/uploads/old.webp');
+    const editBtns = await screen.findAllByRole('button', { name: 'edit' });
+    fireEvent.click(editBtns[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'remove image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.adminClient.patch).toHaveBeenCalledWith('/polls/options/o1', {
+        label: 'Runner A',
+        image_url: null,
+      }),
+    );
+  });
+
+  it('keeps the current option image on a label-only save (#220)', async () => {
+    const imaged = {
+      ...poll,
+      options: [
+        { id: 'o1', label: 'Runner A', votes_cents: 0, image_url: '/api/uploads/old.webp' },
+      ],
+    };
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [imaged] : [] }),
+    );
+    mocks.adminClient.patch.mockResolvedValue({ data: {} });
+    render(<AdminPolls />);
+    const editBtns = await screen.findAllByRole('button', { name: 'edit' });
+    fireEvent.click(editBtns[1]!);
+    fireEvent.change(screen.getByLabelText('Option label'), { target: { value: 'Renamed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.adminClient.patch).toHaveBeenCalledWith('/polls/options/o1', {
+        label: 'Renamed',
+        image_url: '/api/uploads/old.webp',
+      }),
     );
   });
 
