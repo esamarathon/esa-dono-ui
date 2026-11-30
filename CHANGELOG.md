@@ -39,6 +39,13 @@ breaking changes.
   removing deletes the previous upload. The donor-facing poll list shows the
   image beside its option; options without one render as before.
 
+- **`auto-goal-fallback` feature flag (#161)** — one global switch for the step
+  past the Default goal lists. On (default): goal-Pool money continues to the
+  eligible goal closest to completion, own Channel goals first, then shared
+  goals. Off: that remainder stays Unused pool money for a moderator to assign
+  and `dono_pool_unused_cents_by_channel{category="goal"}` counts it. Default
+  goal list entries take money in both modes.
+
 ### Changed
 
 - **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
