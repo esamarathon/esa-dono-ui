@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import prisma from '../lib/prisma.js';
+import { getActiveBanner } from '../services/banner.js';
 import { channelTotalCents, countedDonation, eventTotalCents } from '../lib/donationTotals.js';
 
 const router = Router();
@@ -72,9 +73,9 @@ router.get('/', async (req: Request, res: Response) => {
 
 router.get('/broadcast', async (_req: Request, res: Response) => {
   try {
-    const broadcast = await prisma.broadcast.findFirst();
+    const broadcast = await getActiveBanner();
     res.json(
-      broadcast && broadcast.is_active
+      broadcast
         ? { message: broadcast.message, level: broadcast.level }
         : { message: null, level: null },
     );

@@ -27,6 +27,12 @@ breaking changes.
 
 ### Changed
 
+- **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
+  (admin delete or an empty PUT message) now keeps the row inactive with its
+  message, so the last message can be re-posted without re-typing, instead of
+  deleting it. New `server/services/banner.ts` owns the singleton banner
+  read/write/validation (used by the seed, the admin routes and the public
+  campaign read).
 - **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
   GET/POST/DELETE admin routes are gone (flags come from migrations) and
   `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on

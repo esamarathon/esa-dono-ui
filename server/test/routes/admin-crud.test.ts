@@ -968,7 +968,7 @@ describe('Admin CRUD routes', () => {
       expect(res.status).toBe(400);
     });
 
-    it('clears the level along with the message on delete', async () => {
+    it('soft-clears on delete: the row and its message are kept for re-posting', async () => {
       await request(createApp())
         .put('/api/admin/broadcast')
         .send({ message: 'to clear', level: 'CRITICAL' })
@@ -976,7 +976,24 @@ describe('Admin CRUD routes', () => {
       const delRes = await request(createApp()).delete('/api/admin/broadcast').set(AUTH);
       expect(delRes.status).toBe(200);
       const getRes = await request(createApp()).get('/api/admin/broadcast').set(AUTH);
-      expect(getRes.body).toMatchObject({ id: null, message: '', level: null, is_active: false });
+      // #98: clearing is a soft clear — the row keeps its message and level,
+      // only is_active flips, so the message can be re-posted without re-typing.
+      expect(getRes.body).toMatchObject({
+        message: 'to clear',
+        level: 'CRITICAL',
+        is_active: false,
+      });
+    });
+
+    it('soft-clears on an empty PUT message too, keeping the row', async () => {
+      await request(createApp()).put('/api/admin/broadcast').send({ message: 'keep me' }).set(AUTH);
+      const clearRes = await request(createApp())
+        .put('/api/admin/broadcast')
+        .send({ message: '   ' })
+        .set(AUTH);
+      expect(clearRes.status).toBe(200);
+      const getRes = await request(createApp()).get('/api/admin/broadcast').set(AUTH);
+      expect(getRes.body).toMatchObject({ message: 'keep me', is_active: false });
     });
   });
 });

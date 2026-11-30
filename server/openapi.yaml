@@ -3122,7 +3122,7 @@ paths:
               properties:
                 message:
                   type: string
-                  description: Banner text; an empty/blank string clears the banner
+                  description: Banner text (at most 500 characters); an empty/blank string clears the banner (soft clear — the message is kept for re-posting)
                 level:
                   type: string
                   nullable: true
@@ -3132,14 +3132,14 @@ paths:
         '200':
           description: Broadcast updated (or cleared)
         '400':
-          description: message must be a string, or level is not a recognized value
+          description: message must be a string of at most 500 characters, or level is not a recognized value
     delete:
       tags: [Admin]
       summary: Clear the site-wide broadcast banner
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: Cleared
+          description: Cleared (soft clear — the row is kept inactive with its message)
 
   /admin/feedback:
     get:
