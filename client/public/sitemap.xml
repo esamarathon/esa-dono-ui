@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Static public pages only. Event and Channel URLs (/donate/<event>/<channel>)
+     depend on the live schedule and are not listed here. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://donate.esamarathon.com/</loc>
+  </url>
+  <url>
+    <loc>https://donate.esamarathon.com/donate</loc>
+  </url>
+  <url>
+    <loc>https://donate.esamarathon.com/auctions</loc>
+  </url>
+  <url>
+    <loc>https://donate.esamarathon.com/help</loc>
+  </url>
+</urlset>
