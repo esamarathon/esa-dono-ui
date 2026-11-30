@@ -36,6 +36,14 @@ export const SCHEDULE_POLL_MS = 15000;
 export const ACK_SLOT_MS = 5000;
 
 /**
+ * How often the site-wide banner (`GET /api/banner`) is re-read (#61).
+ * "Dismissal & propagation": propagation is by polling on one shared campaign
+ * cadence — the banner changes rarely, so no faster or separate interval is
+ * warranted and no SSE/websocket layer exists.
+ */
+export const CAMPAIGN_POLL_MS = 15000;
+
+/**
  * How often the incentive data (rewards/polls/goals/channels) is refreshed.
  * Refreshes preserve the current on-screen order and never drop items that
  * are in the cart, so a donor's in-progress selection is never disturbed.

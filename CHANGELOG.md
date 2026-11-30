@@ -27,6 +27,12 @@ breaking changes.
 
 ### Changed
 
+- **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
+  re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
+  dismiss button hides it for the current banner version only
+  (`localStorage['dono_banner_dismissed']` = the dismissed `updated_at`); editing
+  the banner shows it again to everyone. The dismissal is per browser, not per
+  account.
 - **The public banner read is `GET /api/banner` (#100)** — it returns only
   `{ id, message, level, updated_at }` (or the all-null shape when no banner
   is active); `updated_by` and `is_active` are never public. It replaces
