@@ -190,7 +190,7 @@ export default function AdminDonors() {
       <h1 className="font-display text-4xl uppercase mb-6">donors</h1>
 
       {error && (
-        <p className="mb-4" style={{ color: 'var(--red)' }}>
+        <p className="mb-4" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -249,7 +249,7 @@ export default function AdminDonors() {
                   className={`w-full text-left btrl-panel p-3 transition ${selected?.id === d.id ? 'ring-2' : ''}`}
                   style={
                     selected?.id === d.id
-                      ? ({ ringColor: 'var(--d-yellow)' } as React.CSSProperties)
+                      ? ({ ringColor: 'var(--accent)' } as React.CSSProperties)
                       : {}
                   }
                 >
@@ -259,7 +259,10 @@ export default function AdminDonors() {
                     credit available
                   </p>
                   {d.is_frozen && (
-                    <span className="font-data text-xs font-bold" style={{ color: 'var(--red)' }}>
+                    <span
+                      className="font-data text-xs font-bold"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
                       frozen
                     </span>
                   )}
@@ -324,7 +327,7 @@ export default function AdminDonors() {
                     <button
                       onClick={handleFreeze}
                       className="btrl-button"
-                      style={{ background: wallet.is_frozen ? 'var(--green)' : 'var(--red)' }}
+                      style={{ background: wallet.is_frozen ? 'var(--ok)' : 'var(--danger)' }}
                     >
                       {wallet.is_frozen ? 'unfreeze' : 'freeze'}
                     </button>
@@ -413,10 +416,10 @@ export default function AdminDonors() {
                                   style={{
                                     background:
                                       c.status === 'FULFILLED'
-                                        ? 'rgba(92,189,125,.16)'
+                                        ? 'var(--ok-tint)'
                                         : c.status === 'REVERSED'
-                                          ? 'rgba(252,28,103,.18)'
-                                          : 'rgba(208,152,70,.16)',
+                                          ? 'var(--danger-tint)'
+                                          : 'var(--accent-tint)',
                                   }}
                                 >
                                   {c.status}
@@ -437,7 +440,7 @@ export default function AdminDonors() {
                                     }
                                     onClick={() => handleReverse('claim', c.id)}
                                     className="font-mono text-sm hover:underline"
-                                    style={{ color: 'var(--red)' }}
+                                    style={{ color: 'var(--danger-text)' }}
                                   >
                                     reverse
                                   </button>
@@ -468,7 +471,7 @@ export default function AdminDonors() {
                                 {v.reversed_at && (
                                   <span
                                     className="ml-2 font-mono text-sm"
-                                    style={{ color: 'var(--red)' }}
+                                    style={{ color: 'var(--danger-text)' }}
                                   >
                                     (reversed)
                                   </span>
@@ -478,7 +481,7 @@ export default function AdminDonors() {
                                 <button
                                   onClick={() => handleReverse('vote', v.id)}
                                   className="font-mono text-sm hover:underline"
-                                  style={{ color: 'var(--red)' }}
+                                  style={{ color: 'var(--danger-text)' }}
                                 >
                                   reverse
                                 </button>
@@ -509,7 +512,7 @@ export default function AdminDonors() {
                                 {c.reversed_at && (
                                   <span
                                     className="ml-2 font-mono text-sm"
-                                    style={{ color: 'var(--red)' }}
+                                    style={{ color: 'var(--danger-text)' }}
                                   >
                                     (reversed)
                                   </span>
@@ -519,7 +522,7 @@ export default function AdminDonors() {
                                 <button
                                   onClick={() => handleReverse('contribution', c.id)}
                                   className="font-mono text-sm hover:underline"
-                                  style={{ color: 'var(--red)' }}
+                                  style={{ color: 'var(--danger-text)' }}
                                 >
                                   reverse
                                 </button>
@@ -659,7 +662,7 @@ export default function AdminDonors() {
             </div>
 
             {sweepResult ? (
-              <div className="btrl-panel p-3" style={{ background: 'rgba(92,189,125,.16)' }}>
+              <div className="btrl-panel p-3" style={{ background: 'var(--ok-tint)' }}>
                 <p className="font-data font-bold text-off-white">
                   Swept {sweepResult.donor_count} donor{sweepResult.donor_count !== 1 ? 's' : ''} —{' '}
                   {fmt(sweepResult.total_cents)} zeroed.
@@ -693,7 +696,7 @@ export default function AdminDonors() {
                     )}
                   </div>
                 )}
-                <p className="font-body text-sm" style={{ color: 'var(--d-yellow)' }}>
+                <p className="font-body text-sm" style={{ color: 'var(--accent-text)' }}>
                   This cannot be undone. Confirm to proceed.
                 </p>
               </div>
@@ -713,7 +716,7 @@ export default function AdminDonors() {
                   onClick={confirmSweep}
                   disabled={sweepBusy}
                   className="btrl-button"
-                  style={{ background: 'var(--red)' }}
+                  style={{ background: 'var(--danger)' }}
                 >
                   confirm sweep
                 </button>
@@ -798,7 +801,7 @@ function CreateDonorForm({
           <option value="ADMIN">admin</option>
         </select>
       </div>
-      {err && <p style={{ color: 'var(--red)' }}>{err}</p>}
+      {err && <p style={{ color: 'var(--danger-text)' }}>{err}</p>}
       <div className="flex gap-2 justify-end">
         <button onClick={onCancel} className="btrl-button btrl-button-outline">
           cancel
@@ -872,7 +875,7 @@ function AdjustBalanceForm({
           onChange={(e) => setReason(e.target.value)}
         />
       </div>
-      {err && <p style={{ color: 'var(--red)' }}>{err}</p>}
+      {err && <p style={{ color: 'var(--danger-text)' }}>{err}</p>}
       <div className="flex gap-2 justify-end">
         <button onClick={onCancel} className="btrl-button btrl-button-outline">
           cancel

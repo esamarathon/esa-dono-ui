@@ -193,7 +193,7 @@ export default function DonateFlow() {
   const errors = (
     <>
       {flow.error && (
-        <p role="alert" className="font-data text-sm mb-4" style={{ color: 'var(--red)' }}>
+        <p role="alert" className="font-data text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
           {flow.error}
         </p>
       )}
@@ -319,8 +319,7 @@ export default function DonateFlow() {
                   onClick={() => flow.selectChannel(c.id)}
                   className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
                   style={{
-                    background:
-                      selectedChannelId === c.id ? 'var(--d-yellow)' : 'rgba(239,238,236,.08)',
+                    background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
                     color: selectedChannelId === c.id ? 'black' : undefined,
                   }}
                 >
@@ -434,7 +433,7 @@ export default function DonateFlow() {
         <>
           <div
             className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
-            style={{ background: 'var(--dark-gray)' }}
+            style={{ background: 'var(--bg)' }}
           >
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -454,19 +453,21 @@ export default function DonateFlow() {
                     aria-valuemax={draft!.amountCents}
                     aria-valuenow={plan?.usage_cents[category] ?? 0}
                     className="flex-1 font-data text-sm"
-                    style={{ color: plan?.overage_cents[category] ? 'var(--red)' : undefined }}
+                    style={{
+                      color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
+                    }}
                   >
                     {POOL_LABELS[category]}
                     <br />
                     {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
-                    <div className="h-1 mt-1" style={{ background: 'rgba(239,238,236,.16)' }}>
+                    <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
                       <div
                         className="h-full"
                         style={{
                           width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
                           background: plan?.overage_cents[category]
-                            ? 'var(--red)'
-                            : 'var(--d-yellow)',
+                            ? 'var(--danger)'
+                            : 'var(--accent)',
                         }}
                       />
                     </div>
@@ -490,7 +491,11 @@ export default function DonateFlow() {
               </button>
             </div>
             {over && (
-              <div role="alert" className="font-data text-sm mt-3" style={{ color: 'var(--red)' }}>
+              <div
+                role="alert"
+                className="font-data text-sm mt-3"
+                style={{ color: 'var(--danger-text)' }}
+              >
                 {(['reward', 'poll', 'goal'] as const)
                   .filter((category) => plan!.overage_cents[category] > 0)
                   .map((category) => (
@@ -522,7 +527,7 @@ export default function DonateFlow() {
                 key={t}
                 className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
                 style={{
-                  background: tab === t ? 'var(--d-yellow)' : 'rgba(239,238,236,.08)',
+                  background: tab === t ? 'var(--accent)' : 'var(--border)',
                   color: tab === t ? 'black' : undefined,
                 }}
                 onClick={() => flow.setTab(t)}

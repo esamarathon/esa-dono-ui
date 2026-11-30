@@ -404,7 +404,7 @@ export default function PollList({
             {pollUnavailable && (
               <span
                 className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mb-3"
-                style={{ background: 'rgba(224,90,90,.2)', color: 'var(--red)' }}
+                style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
               >
                 No longer available
               </span>
@@ -453,7 +453,7 @@ export default function PollList({
                       {error && (
                         <p
                           className="font-mono text-sm mt-1 text-right"
-                          style={{ color: 'var(--red)' }}
+                          style={{ color: 'var(--danger-text)' }}
                         >
                           {error}
                         </p>
@@ -465,7 +465,7 @@ export default function PollList({
             </div>
 
             {poll.allow_custom_entries && !pollUnavailable && (
-              <div className="mt-3 pt-3" style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
                 {shownWriteIn ? (
                   <div className="flex justify-between items-center text-sm">
                     <div>
@@ -504,12 +504,12 @@ export default function PollList({
 
             <div
               className="mt-3 pt-3 flex items-center justify-end gap-3"
-              style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}
+              style={{ borderTop: '1px solid var(--border)' }}
             >
               {changes.dirty && (
                 <span
                   className="font-mono text-sm uppercase tracking-wider"
-                  style={{ color: 'var(--d-yellow)' }}
+                  style={{ color: 'var(--accent-text)' }}
                 >
                   Unsaved changes
                 </span>
@@ -573,7 +573,7 @@ export default function PollList({
             />
           </div>
           {writeInError && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {writeInError}
             </p>
           )}

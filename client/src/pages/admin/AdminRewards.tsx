@@ -143,7 +143,7 @@ export default function AdminRewards() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ background: 'rgba(239,238,236,.03)' }}>
+            <tr style={{ background: 'var(--row-alt)' }}>
               {[
                 '',
                 'title',
@@ -165,7 +165,7 @@ export default function AdminRewards() {
           </thead>
           <tbody>
             {rewards.map((r) => (
-              <tr key={r.id} style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+              <tr key={r.id} style={{ borderTop: '1px solid var(--border)' }}>
                 <td className="px-4 py-2">
                   {r.image_url && (
                     <img
@@ -179,7 +179,7 @@ export default function AdminRewards() {
                 <td className="px-4 py-2">
                   <span
                     className="font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm"
-                    style={{ background: 'rgba(115,78,158,.3)', color: 'var(--off-white)' }}
+                    style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
                   >
                     {r.type}
                   </span>
@@ -205,7 +205,7 @@ export default function AdminRewards() {
                   <button
                     onClick={() => handleDelete(r.id)}
                     className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                    style={{ color: 'var(--red)' }}
+                    style={{ color: 'var(--danger-text)' }}
                   >
                     delete
                   </button>
@@ -274,7 +274,7 @@ export default function AdminRewards() {
                   type="button"
                   onClick={() => setForm((d) => ({ ...d, image_url: null }))}
                   className="font-mono text-xs hover:underline"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   remove
                 </button>
@@ -290,7 +290,7 @@ export default function AdminRewards() {
             />
             {uploading && <p className="font-data text-xs text-off-white/55 mt-1">Uploading…</p>}
             {uploadError && (
-              <p className="font-data text-xs mt-1" style={{ color: 'var(--red)' }}>
+              <p className="font-data text-xs mt-1" style={{ color: 'var(--danger-text)' }}>
                 {uploadError}
               </p>
             )}
@@ -314,7 +314,7 @@ export default function AdminRewards() {
             </label>
           </div>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

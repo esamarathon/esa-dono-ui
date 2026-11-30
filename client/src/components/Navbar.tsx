@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getSession } from '../api/donor';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
+import { useTheme } from '../context/ThemeContext';
+import { emblemSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
+import ThemeSelect from './ThemeSelect';
 import UserMenu from './UserMenu';
 import type { SessionDonor } from '../types';
 
@@ -14,6 +17,7 @@ function fmt(cents: number) {
 export default function Navbar() {
   const [donor, setDonor] = useState<SessionDonor | null>(null);
   const { flags } = useFeatureFlags();
+  const { resolved } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const { draft } = useDraftPledge();
@@ -51,12 +55,14 @@ export default function Navbar() {
     <nav
       className="flex items-center gap-6 px-6 py-4 border-b"
       style={{
-        background: 'var(--dark-gray)',
-        borderColor: 'rgba(239,238,236,.08)',
+        background: 'var(--bg)',
+        borderColor: 'var(--border)',
       }}
     >
       <Link to="/" className="shrink-0" aria-label="ESA home">
-        <img src="/brand/emblem-dark.svg" alt="ESA" width={40} height={40} />
+        {/* The emblem is designed for its background (#198): swap it with the
+            resolved theme, keeping the accessible homepage link. */}
+        <img src={emblemSrcFor(resolved)} alt="ESA" width={40} height={40} />
       </Link>
       <NavLink
         to="/"
@@ -88,13 +94,14 @@ export default function Navbar() {
       <NavLink
         to={donatePath}
         className={({ isActive }) =>
-          `font-data font-bold text-sm tracking-wider uppercase text-black no-underline px-3 py-1 rounded-sm hover:opacity-90 ${isActive ? 'opacity-80' : ''}`
+          `font-data font-bold text-sm tracking-wider uppercase text-ink no-underline px-3 py-1 rounded-sm hover:opacity-90 ${isActive ? 'opacity-80' : ''}`
         }
-        style={{ background: 'var(--d-yellow)' }}
+        style={{ background: 'var(--accent)' }}
       >
         {resume ? `resume ${fmt(draft.amountCents)} donation` : 'donate'}
       </NavLink>
       <div className="ml-auto flex items-center gap-4">
+        <ThemeSelect />
         {donor ? (
           <UserMenu donor={donor} onLogout={logout} />
         ) : (

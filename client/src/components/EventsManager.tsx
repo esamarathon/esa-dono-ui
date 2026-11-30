@@ -155,7 +155,7 @@ export default function EventsManager({
       </p>
 
       {error && !modal && !endPreview && (
-        <p className="font-body text-sm mb-3" style={{ color: 'var(--red)' }}>
+        <p className="font-body text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -186,7 +186,7 @@ export default function EventsManager({
                   <button
                     onClick={() => toggleActive(s)}
                     className="font-mono text-sm tracking-wider uppercase"
-                    style={{ color: s.is_active ? 'var(--red)' : 'var(--green)' }}
+                    style={{ color: s.is_active ? 'var(--danger-text)' : 'var(--ok-text)' }}
                   >
                     {s.is_active ? 'deactivate' : 'activate'}
                   </button>
@@ -317,7 +317,7 @@ export default function EventsManager({
             </div>
           )}
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

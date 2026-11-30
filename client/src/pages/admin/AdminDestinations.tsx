@@ -276,7 +276,7 @@ export default function AdminWebhooks() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ background: 'rgba(239,238,236,.03)' }}>
+            <tr style={{ background: 'var(--row-alt)' }}>
               {['type', 'message types', 'ssl', 'active', 'actions'].map((h) => (
                 <th
                   key={h}
@@ -290,7 +290,7 @@ export default function AdminWebhooks() {
           <tbody>
             {endpoints.map((ep) => (
               <>
-                <tr key={ep.id} style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+                <tr key={ep.id} style={{ borderTop: '1px solid var(--border)' }}>
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-sm uppercase text-off-white/70">
@@ -302,8 +302,8 @@ export default function AdminWebhooks() {
                         <span
                           className="font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm"
                           style={{
-                            background: 'rgba(208,152,70,.16)',
-                            color: 'var(--d-yellow)',
+                            background: 'var(--accent-tint)',
+                            color: 'var(--accent-text)',
                           }}
                         >
                           Tiltify
@@ -325,7 +325,7 @@ export default function AdminWebhooks() {
                         <span
                           key={t}
                           className="font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm"
-                          style={{ background: 'rgba(115,78,158,.3)', color: 'var(--off-white)' }}
+                          style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
                         >
                           {t}
                         </span>
@@ -372,7 +372,7 @@ export default function AdminWebhooks() {
                     <button
                       onClick={() => handleDelete(ep.id)}
                       className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                      style={{ color: 'var(--red)' }}
+                      style={{ color: 'var(--danger-text)' }}
                     >
                       delete
                     </button>
@@ -380,7 +380,11 @@ export default function AdminWebhooks() {
                 </tr>
                 {expandedId === ep.id && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-3" style={{ background: 'rgba(0,0,0,.2)' }}>
+                    <td
+                      colSpan={5}
+                      className="px-4 py-3"
+                      style={{ background: 'rgb(var(--ink-rgb) / 0.2)' }}
+                    >
                       {deliveriesLoading ? (
                         <p className="text-off-white/55 text-sm font-data">Loading...</p>
                       ) : deliveries.length === 0 ? (
@@ -424,10 +428,7 @@ export default function AdminWebhooks() {
                             </thead>
                             <tbody>
                               {deliveries.map((d) => (
-                                <tr
-                                  key={d.id}
-                                  style={{ borderTop: '1px solid rgba(239,238,236,.05)' }}
-                                >
+                                <tr key={d.id} style={{ borderTop: '1px solid var(--border)' }}>
                                   <td className="px-2 py-1 font-data text-off-white">{d.seq}</td>
                                   <td className="px-2 py-1 font-mono text-off-white/55">
                                     {d.event_type}
@@ -438,10 +439,10 @@ export default function AdminWebhooks() {
                                       style={{
                                         color:
                                           d.status === 'SUCCESS'
-                                            ? 'var(--green)'
+                                            ? 'var(--ok-text)'
                                             : d.status === 'FAILED'
-                                              ? 'var(--red)'
-                                              : 'var(--off-white)',
+                                              ? 'var(--danger-text)'
+                                              : 'var(--text)',
                                       }}
                                     >
                                       {d.status}
@@ -696,7 +697,7 @@ export default function AdminWebhooks() {
           </div>
 
           {error && (
-            <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

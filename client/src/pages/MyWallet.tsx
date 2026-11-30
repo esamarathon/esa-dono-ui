@@ -80,7 +80,7 @@ function WalletLogin({
       <h1 className="font-display text-4xl uppercase mb-4">Access your wallet</h1>
       <Card>
         {message && (
-          <p className="text-sm mb-4" style={{ color: 'var(--red)' }}>
+          <p className="text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
             {message}
           </p>
         )}
@@ -107,7 +107,7 @@ function WalletLogin({
           onKeyDown={(e) => e.key === 'Enter' && submit()}
         />
         {formError && (
-          <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>
+          <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
             {formError}
           </p>
         )}
@@ -117,11 +117,11 @@ function WalletLogin({
 
         <div
           className="mt-6 pt-5 flex items-center gap-3 font-data text-sm text-off-white/45"
-          style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}
+          style={{ borderTop: '1px solid var(--border)' }}
         >
-          <span className="flex-1 h-px" style={{ background: 'rgba(239,238,236,.08)' }} />
+          <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
           <span>Lost your link?</span>
-          <span className="flex-1 h-px" style={{ background: 'rgba(239,238,236,.08)' }} />
+          <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
         </div>
 
         <label className="block font-data font-bold text-sm mb-1 mt-5 text-off-white">
@@ -137,7 +137,7 @@ function WalletLogin({
         {emailStatus && (
           <p
             className="text-sm mb-3"
-            style={{ color: emailStatus.kind === 'ok' ? 'var(--green)' : 'var(--red)' }}
+            style={{ color: emailStatus.kind === 'ok' ? 'var(--ok-text)' : 'var(--danger-text)' }}
           >
             {emailStatus.text}
           </p>
@@ -150,11 +150,11 @@ function WalletLogin({
           <>
             <div
               className="mt-6 pt-5 flex items-center gap-3 font-data text-sm text-off-white/45"
-              style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}
+              style={{ borderTop: '1px solid var(--border)' }}
             >
-              <span className="flex-1 h-px" style={{ background: 'rgba(239,238,236,.08)' }} />
+              <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
               <span>Or sign in with</span>
-              <span className="flex-1 h-px" style={{ background: 'rgba(239,238,236,.08)' }} />
+              <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
             </div>
             <div className="grid gap-2 mt-5">
               {providers.map((p) => (
@@ -285,7 +285,7 @@ export default function MyWallet() {
             )}
           </div>
         </div>
-        <div className="mt-4 pt-4" style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+        <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
           <div className="flex gap-8">
             <div>
               <p className="font-data text-sm text-off-white/55">Total donated</p>
@@ -335,8 +335,7 @@ export default function MyWallet() {
               <span
                 className={`font-data text-sm font-bold px-2 py-1 rounded-sm ${c.status === 'FULFILLED' ? 'text-green' : 'text-d-yellow'}`}
                 style={{
-                  background:
-                    c.status === 'FULFILLED' ? 'rgba(92,189,125,.16)' : 'rgba(208,152,70,.16)',
+                  background: c.status === 'FULFILLED' ? 'var(--ok-tint)' : 'var(--accent-tint)',
                 }}
               >
                 {c.status}
@@ -467,17 +466,17 @@ export default function MyWallet() {
 
 function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, { color: string; background: string }> = {
-    FULFILLED: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-    ACTIVE: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-    APPROVED: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-    PENDING: { color: 'var(--d-yellow)', background: 'rgba(208,152,70,.16)' },
-    PENDING_APPROVAL: { color: 'var(--d-yellow)', background: 'rgba(208,152,70,.16)' },
-    REJECTED: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
-    REVERSED: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
+    FULFILLED: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+    ACTIVE: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+    APPROVED: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+    PENDING: { color: 'var(--accent-text)', background: 'var(--accent-tint)' },
+    PENDING_APPROVAL: { color: 'var(--accent-text)', background: 'var(--accent-tint)' },
+    REJECTED: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
+    REVERSED: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
   };
   const style = styles[status] || {
-    color: 'var(--off-white)',
-    background: 'rgba(239,238,236,.08)',
+    color: 'var(--text)',
+    background: 'var(--border)',
   };
   return (
     <span

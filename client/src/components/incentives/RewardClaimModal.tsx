@@ -63,7 +63,7 @@ export default function RewardClaimModal({
             {(formData[f.key] || '').length} / {CLAIM_ANSWER_MAX_CHARS}
           </div>
           {error && f.required && (
-            <p role="alert" className="text-sm mt-1" style={{ color: 'var(--red)' }}>
+            <p role="alert" className="text-sm mt-1" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

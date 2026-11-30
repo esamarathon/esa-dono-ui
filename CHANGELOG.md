@@ -9,6 +9,15 @@ breaking changes.
 
 ### Added
 
+- **Light and dark mode (#198)**: a `system` / `light` / `dark` selector in the donor
+  navbar and the staff sidebar, persisted per browser and applied through
+  `data-theme`-scoped semantic color tokens (the `system` default follows the OS
+  preference). `color-scheme` follows the mode so native controls and scrollbars
+  match, the navbar shows the ESA emblem designed for the active background, and
+  status colors keep their contrast in both modes. A client test guards the token
+  layer: new hard-coded colors outside `index.css` / `tailwind.config.ts` fail the
+  suite.
+
 - **Crawler and agent files at the web root**: `robots.txt` opens the public
   pages to search engines, keeps `/admin`, `/moderate`, `/wallet`, `/pledge/`,
   `/api/` and `/traces` out of crawlers, and blocks every known AI crawler

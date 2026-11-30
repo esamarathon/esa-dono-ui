@@ -141,7 +141,7 @@ export default function ModeratorDonations() {
                 {d.hidden_from_overlay && (
                   <span
                     className="font-mono text-sm px-2 py-0.5 rounded-sm font-bold"
-                    style={{ background: 'rgba(208,152,70,.16)', color: 'var(--d-yellow)' }}
+                    style={{ background: 'var(--accent-tint)', color: 'var(--accent-text)' }}
                   >
                     HIDDEN FROM OVERLAY
                   </span>
@@ -149,8 +149,8 @@ export default function ModeratorDonations() {
                 <span
                   className="font-mono text-sm px-2 py-0.5 rounded-sm font-bold"
                   style={{
-                    background: d.moderated ? 'rgba(92,189,125,.16)' : 'rgba(208,152,70,.16)',
-                    color: d.moderated ? 'var(--green)' : 'var(--d-yellow)',
+                    background: d.moderated ? 'var(--ok-tint)' : 'var(--accent-tint)',
+                    color: d.moderated ? 'var(--ok-text)' : 'var(--accent-text)',
                   }}
                 >
                   {d.moderated ? 'MODERATED' : 'UNMODERATED'}
@@ -158,14 +158,14 @@ export default function ModeratorDonations() {
                 <button
                   onClick={() => toggleModerated(d)}
                   className="btrl-button text-xs"
-                  style={{ background: d.moderated ? 'var(--d-yellow)' : 'var(--green)' }}
+                  style={{ background: d.moderated ? 'var(--accent)' : 'var(--ok)' }}
                 >
                   {d.moderated ? 'unmark moderated' : 'mark moderated'}
                 </button>
                 <button
                   onClick={() => toggleHidden(d)}
                   className="btrl-button text-xs"
-                  style={{ background: d.hidden_from_overlay ? 'var(--green)' : 'var(--d-yellow)' }}
+                  style={{ background: d.hidden_from_overlay ? 'var(--ok)' : 'var(--accent)' }}
                 >
                   {d.hidden_from_overlay ? 'un-hide' : 'hide'}
                 </button>

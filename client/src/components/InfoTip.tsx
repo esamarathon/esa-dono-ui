@@ -27,9 +27,9 @@ export default function InfoTip({ text, link }: InfoTipProps) {
         role="tooltip"
         className={`${link ? '' : 'pointer-events-none '}absolute bottom-full left-1/2 z-20 mb-1.5 w-56 -translate-x-1/2 rounded-sm border p-2.5 text-left font-body text-sm leading-snug opacity-0 shadow-lg transition-opacity duration-100 group-hover:opacity-100 group-focus:opacity-100`}
         style={{
-          background: 'var(--dark-gray)',
-          borderColor: 'rgba(239,238,236,.12)',
-          color: 'var(--off-white)',
+          background: 'var(--surface-raised)',
+          borderColor: 'var(--border)',
+          color: 'var(--text)',
         }}
       >
         {text}

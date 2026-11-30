@@ -11,10 +11,10 @@ function fmt(cents: number) {
 }
 
 const STATUS_COLORS: Record<DonationStatus, string> = {
-  PENDING: 'var(--d-yellow)',
-  COMPLETED: 'var(--green)',
-  REFUNDED: 'var(--d-yellow)',
-  CHARGEBACK: 'var(--red, #e05252)',
+  PENDING: 'var(--accent-text)',
+  COMPLETED: 'var(--ok-text)',
+  REFUNDED: 'var(--accent-text)',
+  CHARGEBACK: 'var(--danger-text)',
 };
 
 export default function AdminDonations() {
@@ -101,7 +101,7 @@ export default function AdminDonations() {
               tab !== t
                 ? {
                     background: 'transparent',
-                    border: '2px solid rgba(239,238,236,.15)',
+                    border: '2px solid var(--border-strong)',
                     textShadow: 'none',
                   }
                 : {}
@@ -117,7 +117,7 @@ export default function AdminDonations() {
       {tab === 'donations' && (
         <div>
           {error && (
-            <p className="font-body text-sm mb-3" style={{ color: 'var(--red, #e05252)' }}>
+            <p className="font-body text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}
@@ -131,8 +131,8 @@ export default function AdminDonations() {
                   className="font-mono text-sm px-2 py-1 rounded-sm font-bold tracking-wider uppercase"
                   style={{
                     background: active ? `${STATUS_COLORS[s]}29` : 'transparent',
-                    border: `1px solid ${active ? STATUS_COLORS[s] : 'rgba(239,238,236,.15)'}`,
-                    color: active ? STATUS_COLORS[s] : 'var(--off-white, #efeeec)',
+                    border: `1px solid ${active ? STATUS_COLORS[s] : 'var(--border-strong)'}`,
+                    color: active ? STATUS_COLORS[s] : 'var(--text)',
                     opacity: active ? 1 : 0.55,
                   }}
                 >
@@ -144,9 +144,9 @@ export default function AdminDonations() {
               onClick={() => setUnassignedOnly((v) => !v)}
               className="font-mono text-sm px-2 py-1 rounded-sm font-bold tracking-wider uppercase"
               style={{
-                background: unassignedOnly ? 'rgba(208,152,70,.16)' : 'transparent',
-                border: `1px solid ${unassignedOnly ? 'var(--d-yellow)' : 'rgba(239,238,236,.15)'}`,
-                color: unassignedOnly ? 'var(--d-yellow)' : 'var(--off-white, #efeeec)',
+                background: unassignedOnly ? 'var(--accent-tint)' : 'transparent',
+                border: `1px solid ${unassignedOnly ? 'var(--accent-text)' : 'var(--border-strong)'}`,
+                color: unassignedOnly ? 'var(--accent-text)' : 'var(--text)',
                 opacity: unassignedOnly ? 1 : 0.55,
               }}
             >
@@ -156,7 +156,7 @@ export default function AdminDonations() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr style={{ background: 'rgba(239,238,236,.03)' }}>
+                <tr style={{ background: 'var(--row-alt)' }}>
                   {[
                     'donor',
                     'email',
@@ -180,7 +180,7 @@ export default function AdminDonations() {
               </thead>
               <tbody>
                 {visibleDonations.map((d) => (
-                  <tr key={d.id} style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+                  <tr key={d.id} style={{ borderTop: '1px solid var(--border)' }}>
                     <td className="px-4 py-2 font-data text-off-white">
                       <a href={`/admin/donations/${d.id}`} className="underline">
                         {d.donor_name ?? 'Anonymous'}
@@ -255,7 +255,7 @@ export default function AdminDonations() {
           {error && <p role="alert">{error}</p>}
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ background: 'rgba(239,238,236,.03)' }}>
+              <tr style={{ background: 'var(--row-alt)' }}>
                 {['donor', 'reward / recorded allocation', 'status', 'data', 'date', 'action'].map(
                   (h) => (
                     <th
@@ -270,7 +270,7 @@ export default function AdminDonations() {
             </thead>
             <tbody>
               {claims.map((c) => (
-                <tr key={c.id} style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+                <tr key={c.id} style={{ borderTop: '1px solid var(--border)' }}>
                   <td className="px-4 py-2 font-data text-off-white">{c.donor?.email ?? '-'}</td>
                   <td className="px-4 py-2 font-data text-off-white">
                     {c.reward?.title ?? '-'}
@@ -290,10 +290,8 @@ export default function AdminDonations() {
                       className="font-mono text-sm px-2 py-0.5 rounded-sm font-bold"
                       style={{
                         background:
-                          c.status === 'FULFILLED'
-                            ? 'rgba(92,189,125,.16)'
-                            : 'rgba(208,152,70,.16)',
-                        color: c.status === 'FULFILLED' ? 'var(--green)' : 'var(--d-yellow)',
+                          c.status === 'FULFILLED' ? 'var(--ok-tint)' : 'var(--accent-tint)',
+                        color: c.status === 'FULFILLED' ? 'var(--ok-text)' : 'var(--accent-text)',
                       }}
                     >
                       {c.status}
@@ -314,7 +312,7 @@ export default function AdminDonations() {
                       title={c.toggle_disabled_reason ?? undefined}
                       className="font-mono text-sm tracking-wider uppercase"
                       style={{
-                        color: c.status === 'FULFILLED' ? 'var(--d-yellow)' : 'var(--green)',
+                        color: c.status === 'FULFILLED' ? 'var(--accent-text)' : 'var(--ok-text)',
                       }}
                     >
                       {c.status === 'FULFILLED' ? 'mark pending' : 'mark fulfilled'}
