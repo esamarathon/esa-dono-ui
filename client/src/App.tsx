@@ -27,12 +27,12 @@ import AdminDonors from './pages/admin/AdminDonors';
 import AdminBlockedWords from './pages/admin/AdminBlockedWords';
 import AdminFeedback from './pages/admin/AdminFeedback';
 import AdminFeatureFlags from './pages/admin/AdminFeatureFlags';
-import AdminBroadcast from './pages/admin/AdminBroadcast';
 import AdminPledges from './pages/admin/AdminPledges';
 import AdminAuctions from './pages/admin/AdminAuctions';
 import AdminDestinations from './pages/admin/AdminDestinations';
 import AdminHelp from './pages/admin/AdminHelp';
 import ModeratorLayout from './pages/moderator/ModeratorLayout';
+import ModeratorBanner from './pages/moderator/ModeratorBanner';
 import ModeratorHelp from './pages/moderator/ModeratorHelp';
 import ModeratorDashboard from './pages/moderator/ModeratorDashboard';
 import ModeratorEvents from './pages/moderator/ModeratorEvents';
@@ -73,13 +73,13 @@ export default function App() {
             <Route path="blocked-words" element={<AdminBlockedWords />} />
             <Route path="feedback" element={<AdminFeedback />} />
             <Route path="feature-flags" element={<AdminFeatureFlags />} />
-            <Route path="broadcast" element={<AdminBroadcast />} />
             <Route path="auctions" element={<AdminAuctions />} />
             <Route path="destinations" element={<AdminDestinations />} />
             <Route path="help" element={<AdminHelp />} />
           </Route>
           <Route path="/moderate" element={<ModeratorLayout />}>
             <Route index element={<ModeratorDashboard />} />
+            <Route path="banner" element={<ModeratorBanner />} />
             <Route path="events" element={<ModeratorEvents />} />
             <Route path="channels" element={<ModeratorChannels />} />
             <Route path="polls" element={<ModeratorPolls />} />

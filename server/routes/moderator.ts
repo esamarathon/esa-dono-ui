@@ -8,6 +8,8 @@ import {
   incentiveAllocationTx,
 } from '../services/staffRead.js';
 import { handle, httpError, sendError } from '../lib/httpError.js';
+import { parseCredential } from '../lib/authHeader.js';
+import { BannerInputError, clearBanner, getBanner, setBanner } from '../services/banner.js';
 import {
   assignUnusedTx,
   listUnusedTx,
@@ -57,8 +59,61 @@ import {
 // its own behavioral test. Do not weaken or delete that test to make a
 // change pass — if a moderator surface genuinely needs donor identity, use
 // donor_name (already a plain column, no join needed) instead of email.
+//
+// Deliberate, limited exception (#99): the banner routes below return
+// `Broadcast.updated_by`. It is the operator's OWN identity (the acting
+// moderator's email, or the literal "admin"/"moderator" for the key paths),
+// shown to fellow operators so they can tell who set the banner — not a
+// third-party donor leak. It is a plain column on Broadcast, set from the
+// acting credential, not a `donor: { select: { email } }` join.
 const router = Router();
 router.use(moderatorAuth);
+
+// The acting operator for banner attribution (#99): the key paths carry no
+// identity, so they record the literal "admin"/"moderator".
+function bannerActor(req: Request): string {
+  const cred = parseCredential(req);
+  if (cred?.kind === 'admin-key') return 'admin';
+  if (cred?.kind === 'moderator-key') return 'moderator';
+  return req.donor?.email ?? 'moderator';
+}
+
+// Site-wide banner (#61/#99): the singleton lives in services/banner.ts. The
+// moderator read is the only surface that returns updated_by/updated_at.
+router.get('/banner', async (req, res) => {
+  const broadcast = await getBanner();
+  res.json(
+    broadcast || {
+      id: null,
+      message: '',
+      level: null,
+      is_active: false,
+      updated_by: null,
+      updated_at: null,
+    },
+  );
+});
+
+router.put('/banner', async (req, res) => {
+  const { message, level } = req.body;
+  if (typeof message !== 'string') {
+    return res.status(400).json({ error: 'message must be a string' });
+  }
+  try {
+    res.json(await setBanner({ message, level }, bannerActor(req)));
+  } catch (e) {
+    if (e instanceof BannerInputError) {
+      return res.status(400).json({ error: e.message });
+    }
+    throw e;
+  }
+});
+
+// Clear = soft clear: the row keeps its message for easy re-posting (#98).
+router.delete('/banner', async (req, res) => {
+  await clearBanner(bannerActor(req));
+  res.json({ success: true });
+});
 
 // Dashboard stats
 router.get('/stats', async (_req, res) => {

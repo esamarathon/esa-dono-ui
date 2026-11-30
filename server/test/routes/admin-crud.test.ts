@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
@@ -929,71 +929,14 @@ describe('Admin CRUD routes', () => {
     });
   });
 
-  describe('broadcast banner (#68 level)', () => {
-    afterEach(async () => {
-      await prisma.broadcast.deleteMany();
-    });
-
-    it('returns an inactive default with a null level when none set', async () => {
-      const res = await request(createApp()).get('/api/admin/broadcast').set(AUTH);
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ id: null, message: '', level: null, is_active: false });
-    });
-
-    it('creates a broadcast with a null level (backward-compatible default)', async () => {
-      const res = await request(createApp())
-        .put('/api/admin/broadcast')
-        .send({ message: 'hello world' })
-        .set(AUTH);
-      expect(res.status).toBe(200);
-      expect(res.body.message).toBe('hello world');
-      expect(res.body.level).toBeNull();
-      expect(res.body.is_active).toBe(true);
-    });
-
-    it('creates a broadcast with a WARNING level', async () => {
-      const res = await request(createApp())
-        .put('/api/admin/broadcast')
-        .send({ message: 'careful now', level: 'WARNING' })
-        .set(AUTH);
-      expect(res.status).toBe(200);
-      expect(res.body.level).toBe('WARNING');
-    });
-
-    it('rejects an unrecognized level', async () => {
-      const res = await request(createApp())
-        .put('/api/admin/broadcast')
-        .send({ message: 'bad level', level: 'URGENT' })
-        .set(AUTH);
-      expect(res.status).toBe(400);
-    });
-
-    it('soft-clears on delete: the row and its message are kept for re-posting', async () => {
-      await request(createApp())
-        .put('/api/admin/broadcast')
-        .send({ message: 'to clear', level: 'CRITICAL' })
-        .set(AUTH);
-      const delRes = await request(createApp()).delete('/api/admin/broadcast').set(AUTH);
-      expect(delRes.status).toBe(200);
-      const getRes = await request(createApp()).get('/api/admin/broadcast').set(AUTH);
-      // #98: clearing is a soft clear — the row keeps its message and level,
-      // only is_active flips, so the message can be re-posted without re-typing.
-      expect(getRes.body).toMatchObject({
-        message: 'to clear',
-        level: 'CRITICAL',
-        is_active: false,
-      });
-    });
-
-    it('soft-clears on an empty PUT message too, keeping the row', async () => {
-      await request(createApp()).put('/api/admin/broadcast').send({ message: 'keep me' }).set(AUTH);
-      const clearRes = await request(createApp())
-        .put('/api/admin/broadcast')
-        .send({ message: '   ' })
-        .set(AUTH);
-      expect(clearRes.status).toBe(200);
-      const getRes = await request(createApp()).get('/api/admin/broadcast').set(AUTH);
-      expect(getRes.body).toMatchObject({ message: 'keep me', is_active: false });
+  describe('broadcast banner (moved to the moderator tier, #99)', () => {
+    it('the removed admin broadcast routes return 404', async () => {
+      const app = createApp();
+      expect((await request(app).get('/api/admin/broadcast').set(AUTH)).status).toBe(404);
+      expect(
+        (await request(app).put('/api/admin/broadcast').set(AUTH).send({ message: 'x' })).status,
+      ).toBe(404);
+      expect((await request(app).delete('/api/admin/broadcast').set(AUTH)).status).toBe(404);
     });
   });
 });
