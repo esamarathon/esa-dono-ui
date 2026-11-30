@@ -5,6 +5,7 @@ import ScheduleStrip from './components/ScheduleStrip';
 import FeedbackButton from './components/FeedbackButton';
 import BroadcastBanner from './components/BroadcastBanner';
 import { DraftPledgeProvider } from './context/DraftPledgeContext';
+import { FeatureFlagsProvider } from './context/FeatureFlagsContext';
 import { track } from './lib/tracing';
 import Home from './pages/Home';
 import DonateFlow, { LegacyIncentiveRedirect } from './pages/DonateFlow';
@@ -55,70 +56,72 @@ function PageViewTracker() {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="donors" element={<AdminDonors />} />
-          <Route path="events" element={<AdminEvents />} />
-          <Route path="channels" element={<AdminChannels />} />
-          <Route path="rewards" element={<AdminRewards />} />
-          <Route path="polls" element={<AdminPolls />} />
-          <Route path="goals" element={<AdminGoals />} />
-          <Route path="donations" element={<AdminDonations />} />
-          <Route path="donations/:id" element={<AdminDonationDetail />} />
-          <Route path="add-donation" element={<AdminSimulate />} />
-          <Route path="pledges" element={<AdminPledges />} />
-          <Route path="blocked-words" element={<AdminBlockedWords />} />
-          <Route path="feedback" element={<AdminFeedback />} />
-          <Route path="feature-flags" element={<AdminFeatureFlags />} />
-          <Route path="broadcast" element={<AdminBroadcast />} />
-          <Route path="auctions" element={<AdminAuctions />} />
-          <Route path="destinations" element={<AdminDestinations />} />
-          <Route path="help" element={<AdminHelp />} />
-        </Route>
-        <Route path="/moderate" element={<ModeratorLayout />}>
-          <Route index element={<ModeratorDashboard />} />
-          <Route path="events" element={<ModeratorEvents />} />
-          <Route path="channels" element={<ModeratorChannels />} />
-          <Route path="polls" element={<ModeratorPolls />} />
-          <Route path="rewards" element={<ModeratorRewards />} />
-          <Route path="goals" element={<ModeratorGoals />} />
-          <Route path="claims" element={<ModeratorClaims />} />
-          <Route path="unused-pool-money" element={<ModeratorUnusedPoolMoney />} />
-          <Route path="donations" element={<ModeratorDonations />} />
-          <Route path="auctions" element={<ModeratorAuctions />} />
-          <Route path="help" element={<ModeratorHelp />} />
-        </Route>
-        <Route
-          path="*"
-          element={
-            <div className="min-h-screen flex flex-col">
-              <BroadcastBanner />
-              <DraftPledgeProvider>
-                <PageViewTracker />
-                <Navbar />
-                <ScheduleStrip />
-                <FeedbackButton />
-                <div className="flex-1">
-                  <Routes>
-                    <Route path="/" element={<Home />} />
-                    <Route path="/donate" element={<DonateFlow />} />
-                    <Route path="/donate/:eventSlug" element={<DonateFlow />} />
-                    <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
-                    <Route path="/pledge/:token" element={<PledgeReturn />} />
-                    <Route path="/wallet" element={<MyWallet />} />
-                    <Route path="/help" element={<Help />} />
-                    <Route path="/rewards" element={<LegacyIncentiveRedirect tab="rewards" />} />
-                    <Route path="/polls" element={<LegacyIncentiveRedirect tab="polls" />} />
-                    <Route path="/goals" element={<LegacyIncentiveRedirect tab="goals" />} />
-                    <Route path="/auctions" element={<Auctions />} />
-                  </Routes>
-                </div>
-              </DraftPledgeProvider>
-            </div>
-          }
-        />
-      </Routes>
+      <FeatureFlagsProvider>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="donors" element={<AdminDonors />} />
+            <Route path="events" element={<AdminEvents />} />
+            <Route path="channels" element={<AdminChannels />} />
+            <Route path="rewards" element={<AdminRewards />} />
+            <Route path="polls" element={<AdminPolls />} />
+            <Route path="goals" element={<AdminGoals />} />
+            <Route path="donations" element={<AdminDonations />} />
+            <Route path="donations/:id" element={<AdminDonationDetail />} />
+            <Route path="add-donation" element={<AdminSimulate />} />
+            <Route path="pledges" element={<AdminPledges />} />
+            <Route path="blocked-words" element={<AdminBlockedWords />} />
+            <Route path="feedback" element={<AdminFeedback />} />
+            <Route path="feature-flags" element={<AdminFeatureFlags />} />
+            <Route path="broadcast" element={<AdminBroadcast />} />
+            <Route path="auctions" element={<AdminAuctions />} />
+            <Route path="destinations" element={<AdminDestinations />} />
+            <Route path="help" element={<AdminHelp />} />
+          </Route>
+          <Route path="/moderate" element={<ModeratorLayout />}>
+            <Route index element={<ModeratorDashboard />} />
+            <Route path="events" element={<ModeratorEvents />} />
+            <Route path="channels" element={<ModeratorChannels />} />
+            <Route path="polls" element={<ModeratorPolls />} />
+            <Route path="rewards" element={<ModeratorRewards />} />
+            <Route path="goals" element={<ModeratorGoals />} />
+            <Route path="claims" element={<ModeratorClaims />} />
+            <Route path="unused-pool-money" element={<ModeratorUnusedPoolMoney />} />
+            <Route path="donations" element={<ModeratorDonations />} />
+            <Route path="auctions" element={<ModeratorAuctions />} />
+            <Route path="help" element={<ModeratorHelp />} />
+          </Route>
+          <Route
+            path="*"
+            element={
+              <div className="min-h-screen flex flex-col">
+                <BroadcastBanner />
+                <DraftPledgeProvider>
+                  <PageViewTracker />
+                  <Navbar />
+                  <ScheduleStrip />
+                  <FeedbackButton />
+                  <div className="flex-1">
+                    <Routes>
+                      <Route path="/" element={<Home />} />
+                      <Route path="/donate" element={<DonateFlow />} />
+                      <Route path="/donate/:eventSlug" element={<DonateFlow />} />
+                      <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
+                      <Route path="/pledge/:token" element={<PledgeReturn />} />
+                      <Route path="/wallet" element={<MyWallet />} />
+                      <Route path="/help" element={<Help />} />
+                      <Route path="/rewards" element={<LegacyIncentiveRedirect tab="rewards" />} />
+                      <Route path="/polls" element={<LegacyIncentiveRedirect tab="polls" />} />
+                      <Route path="/goals" element={<LegacyIncentiveRedirect tab="goals" />} />
+                      <Route path="/auctions" element={<Auctions />} />
+                    </Routes>
+                  </div>
+                </DraftPledgeProvider>
+              </div>
+            }
+          />
+        </Routes>
+      </FeatureFlagsProvider>
     </BrowserRouter>
   );
 }

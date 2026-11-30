@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../../src/components/Navbar';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import type { DonorWallet } from '../../src/types';
 
 vi.mock('../../src/api/donor', () => ({ getDonor: vi.fn(), getSession: vi.fn() }));
@@ -32,9 +33,11 @@ import { getFeatureFlags } from '../../src/api/featureFlags';
 function renderNavbar() {
   return render(
     <MemoryRouter>
-      <CartProvider>
-        <Navbar />
-      </CartProvider>
+      <FeatureFlagsProvider>
+        <CartProvider>
+          <Navbar />
+        </CartProvider>
+      </FeatureFlagsProvider>
     </MemoryRouter>,
   );
 }
@@ -64,7 +67,7 @@ describe('Navbar', () => {
     vi.mocked(getPolls).mockResolvedValue([]);
     vi.mocked(getGoals).mockResolvedValue([]);
     vi.mocked(getChannels).mockResolvedValue([]);
-    vi.mocked(getFeatureFlags).mockResolvedValue({});
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
   });
 
   it('shows the dark-background ESA emblem linked to the homepage', async () => {
@@ -187,14 +190,14 @@ describe('Navbar', () => {
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
   });
 
-  it('hides the auctions nav link when the auctions feature flag is disabled/absent', async () => {
+  it('hides the auctions nav link when the auctions feature flag is disabled', async () => {
     renderNavbar();
     await screen.findByText('login');
     expect(screen.queryByText('auctions')).toBeNull();
   });
 
   it('shows the auctions nav link when the auctions feature flag is enabled', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true, feedback: false });
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();
   });

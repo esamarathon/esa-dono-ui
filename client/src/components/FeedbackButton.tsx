@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from './Modal';
 import { useDraftPledge } from '../context/DraftPledgeContext';
-import { getFeatureFlags } from '../api/featureFlags';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { sendFeedback, type FeedbackMetadata } from '../api/feedback';
 import { getSession } from '../api/donor';
 import { isSessionActive } from '../utils/authToken';
@@ -146,7 +146,7 @@ async function capturePage(excludeSelector: string): Promise<Capture> {
 export default function FeedbackButton() {
   const { selections: cart, draft, selectedChannelId, channels } = useDraftPledge();
 
-  const [enabled, setEnabled] = useState(false);
+  const { flags } = useFeatureFlags();
   const [modalOpen, setModalOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [text, setText] = useState(() => sessionStorage.getItem(DRAFT_STORAGE_KEY) || '');
@@ -156,12 +156,6 @@ export default function FeedbackButton() {
   const [donorId, setDonorId] = useState<string | null>(null);
 
   const captureRef = useRef<Promise<Capture> | null>(null);
-
-  useEffect(() => {
-    getFeatureFlags()
-      .then((flags) => setEnabled(flags.feedback ?? false))
-      .catch(() => setEnabled(false));
-  }, []);
 
   useEffect(() => {
     if (!isSessionActive()) {
@@ -250,7 +244,7 @@ export default function FeedbackButton() {
     captureRef.current = null;
   }, []);
 
-  if (!enabled) return null;
+  if (!flags.feedback) return null;
 
   return (
     <>
