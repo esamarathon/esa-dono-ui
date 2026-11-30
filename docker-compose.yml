@@ -27,6 +27,12 @@ services:
       - MODERATOR_API_KEY=${MODERATOR_API_KEY:-}
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
       - MODERATOR_EMAILS=${MODERATOR_EMAILS:-}
+      # Seed script only (#92): the public API-key banner is written by
+      # prisma/seed.ts only when this is exactly "true" AND the seed process
+      # runs outside production (the staging/demo reset scripts pass both on
+      # their seed `docker exec`). A plain seed run prints the keys to the
+      # console only.
+      - SEED_KEY_BANNER=${SEED_KEY_BANNER:-false}
       # Prometheus metrics (GET /api/metrics). Leave empty to disable the
       # endpoint entirely (it 404s rather than serving unauthenticated).
       - METRICS_API_KEY=${METRICS_API_KEY:-}

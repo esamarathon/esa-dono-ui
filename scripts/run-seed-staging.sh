@@ -15,6 +15,11 @@
 #   - Run from a machine with SSH/docker access to the target host, or
 #     directly on the host itself
 #   - Docker must be running and the named container must be up
+#
+# The API-key banner is opt-in (#92): the seed writes it only when
+# SEED_KEY_BANNER=true and the seed process is not production. The container
+# runs NODE_ENV=production, so this demo/staging seed run carries both values
+# explicitly; a plain seed run writes no keys into the public banner.
 
 set -e
 
@@ -24,7 +29,7 @@ echo "🌱 Running Prisma seed on staging server"
 echo "Container: $CONTAINER_NAME"
 echo ""
 
-docker exec -w /app/server "$CONTAINER_NAME" sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server "$CONTAINER_NAME" sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 
 echo ""
 echo "✅ Seed completed successfully!"

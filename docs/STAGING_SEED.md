@@ -8,7 +8,10 @@ The seed script (`server/prisma/seed.ts`) creates:
 
 - ✅ Moderator account at `moderator@localhost`
 - ✅ Admin account at `admin@localhost`
-- ✅ Broadcast banner displaying current API keys from env vars
+- ✅ Broadcast banner displaying current API keys from env vars (opt-in, #92:
+  only when the seed runs with `SEED_KEY_BANNER=true` outside production — the
+  `docker exec` below passes both; without them the keys are only printed to
+  the console)
 - ✅ Default feature flags (`feedback`, `auctions`, `donation-acknowledgements`),
   installed with their `SEED_FLAG_*` env initial states (disabled when unset);
   operator toggles survive re-seeding (but not the nightly volume drop — set
@@ -46,7 +49,7 @@ cd /home/ubuntu/projects/esa-dono-ui
    via `$PATH`, which isn't set up in an exec session):
 
 ```bash
-docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 ```
 
 4. Verify the seed completed successfully - you should see:
@@ -82,10 +85,10 @@ command directly, as in Option 1, works the same.)
 docker exec -it -w /app/server esa-dono-ui-dono-backend-1 sh
 ```
 
-3. Inside the container, run:
+3. Inside the container, run (the env prefix keeps the API-key banner, #92):
 
 ```bash
-/app/node_modules/.bin/tsx prisma/seed.ts
+SEED_KEY_BANNER=true NODE_ENV=development /app/node_modules/.bin/tsx prisma/seed.ts
 ```
 
 4. Exit the container:
@@ -117,7 +120,7 @@ The runtime image strips npm to stay slim — there is no `npx`/`npm` inside it.
 Use the binary directly:
 
 ```bash
-docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 ```
 
 ### Error: "spawn tsx ENOENT" (via `prisma db seed`)
@@ -195,7 +198,8 @@ If you want to make the seed run automatically on staging startup, modify
 the runtime image):
 
 ```bash
-# After migrations
+# After migrations (add SEED_KEY_BANNER=true + a non-production NODE_ENV for
+# the API-key banner — #92; without them the keys are console-only)
 (cd server && /app/node_modules/.bin/tsx prisma/seed.ts) || true
 ```
 
