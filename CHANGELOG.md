@@ -9,6 +9,14 @@ breaking changes.
 
 ### Added
 
+- **Crawler and agent files at the web root**: `robots.txt` opens the public
+  pages to search engines, keeps `/admin`, `/moderate`, `/wallet`, `/pledge/`,
+  `/api/` and `/traces` out of crawlers, and blocks every known AI crawler
+  (training, answer-engine and agent-user agents). `llms.txt` states the rules
+  for agents and lists the public pages and anonymous API endpoints. A static
+  `sitemap.xml` lists the four static public pages; event and channel URLs are
+  not included because they follow the live schedule.
+
 - **SEO and share-preview meta tags** in the page head — a real document title,
   meta description, Open Graph tags and `twitter:card`, so links shared in
   Discord/Twitter/Slack render a preview card (#130).
