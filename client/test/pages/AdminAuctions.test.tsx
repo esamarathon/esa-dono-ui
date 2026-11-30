@@ -61,7 +61,11 @@ describe('AdminAuctions', () => {
       'confirm',
       vi.fn(() => true),
     );
-    mocks.getFeatureFlags.mockResolvedValue({ auctions: true, feedback: false });
+    mocks.getFeatureFlags.mockResolvedValue({
+      auctions: true,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   afterEach(() => {
@@ -170,7 +174,11 @@ describe('AdminAuctions', () => {
   });
 
   it('shows the hidden-from-donors notice with the flag off but keeps management usable', async () => {
-    mocks.getFeatureFlags.mockResolvedValue({ auctions: false, feedback: false });
+    mocks.getFeatureFlags.mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
     mockGet();
     renderPage();
 

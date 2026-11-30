@@ -9,6 +9,13 @@ breaking changes.
 
 ### Added
 
+- **Seasonal themes (#324)**: Winter and Summer overlays on top of the light/dark
+  mode, tinting accents, gradients and backgrounds while text, borders and status
+  colors keep their contrast in both modes. Visitors choose `auto` (calendar),
+  `off` or a specific season in the theme controls; the per-browser preference is
+  stored defensively. A new `seasonal-themes` feature flag is the site-wide switch
+  (seeded disabled), and its off state outranks every visitor preference.
+
 - **Light and dark mode (#198)**: a `system` / `light` / `dark` selector in the donor
   navbar and the staff sidebar, persisted per browser and applied through
   `data-theme`-scoped semantic color tokens (the `system` default follows the OS

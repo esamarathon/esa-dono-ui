@@ -291,7 +291,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback]
+                required: [auctions, feedback, seasonal-themes]
                 properties:
                   auctions:
                     type: boolean
@@ -299,6 +299,9 @@ paths:
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
+                  seasonal-themes:
+                    type: boolean
+                    description: Site-wide Winter/Summer seasonal theme overlay is enabled (#324)
 
   # ─── Donor ───
   /donor:

@@ -10,8 +10,8 @@ import { DEFAULT_FEATURE_FLAGS } from '../../services/featureFlags.js';
 
 // #94: after a fresh migrate the `auctions` flag row exists (disabled), so it
 // shows up in GET /api/admin/feature-flags without anyone creating it by hand.
-// Runs against its own migrated temp database so shared-suite row cleanup
-// cannot affect it.
+// #324 installs the `seasonal-themes` row the same way. Runs against its own
+// migrated temp database so shared-suite row cleanup cannot affect it.
 const serverDir = fileURLToPath(new URL('../../', import.meta.url));
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 
@@ -39,4 +39,12 @@ it('a fresh migrate seeds the disabled auctions flag row with its description', 
   const row = await db.featureFlag.findUnique({ where: { name: 'auctions' } });
   const description = DEFAULT_FEATURE_FLAGS.find((flag) => flag.name === 'auctions')!.description;
   expect(row).toMatchObject({ name: 'auctions', is_enabled: false, description });
+});
+
+it('a fresh migrate seeds the disabled seasonal-themes flag row with its description (#324)', async () => {
+  const row = await db.featureFlag.findUnique({ where: { name: 'seasonal-themes' } });
+  const description = DEFAULT_FEATURE_FLAGS.find(
+    (flag) => flag.name === 'seasonal-themes',
+  )!.description;
+  expect(row).toMatchObject({ name: 'seasonal-themes', is_enabled: false, description });
 });

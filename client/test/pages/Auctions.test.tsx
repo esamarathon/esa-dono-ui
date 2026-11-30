@@ -44,7 +44,11 @@ function renderAuctions() {
 describe('Auctions page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true, feedback: false });
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: true,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   it('shows an empty state when there are no auctions', async () => {
@@ -129,7 +133,11 @@ describe('Auctions page', () => {
   });
 
   it('redirects to / and fetches nothing when the flag is off', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
     renderAuctions();
     expect(await screen.findByText('Home page')).toBeInTheDocument();
     expect(getAuctions).not.toHaveBeenCalled();

@@ -57,8 +57,8 @@ function PageViewTracker() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <FeatureFlagsProvider>
+      <FeatureFlagsProvider>
+        <ThemeProvider>
           <Routes>
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
@@ -126,8 +126,8 @@ export default function App() {
               }
             />
           </Routes>
-        </FeatureFlagsProvider>
-      </ThemeProvider>
+        </ThemeProvider>
+      </FeatureFlagsProvider>
     </BrowserRouter>
   );
 }
