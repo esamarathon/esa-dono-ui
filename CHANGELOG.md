@@ -27,6 +27,10 @@ breaking changes.
 
 ### Changed
 
+- **Staff auction pages show a hidden-from-donors notice (#96)** — while the
+  `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
+  small notice (the admin page links to the feature flags page) and keep full
+  management available instead of replacing the page.
 - **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
   `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
   the `auctions` flag is off (previously 403), so callers cannot tell the

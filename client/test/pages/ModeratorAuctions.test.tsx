@@ -7,10 +7,13 @@ const moderatorClient = vi.hoisted(() => ({
   put: vi.fn(),
   delete: vi.fn(),
 }));
+const getFeatureFlags = vi.hoisted(() => vi.fn());
 
 vi.mock('../../src/api/moderator', () => ({ default: moderatorClient }));
+vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags }));
 
 import { ModeratorChannelFilterProvider } from '../../src/context/ModeratorChannelFilterContext';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import ModeratorAuctions from '../../src/pages/moderator/ModeratorAuctions';
 
 const auction = {
@@ -32,9 +35,11 @@ const auction = {
 
 function renderPage() {
   return render(
-    <ModeratorChannelFilterProvider>
-      <ModeratorAuctions />
-    </ModeratorChannelFilterProvider>,
+    <FeatureFlagsProvider>
+      <ModeratorChannelFilterProvider>
+        <ModeratorAuctions />
+      </ModeratorChannelFilterProvider>
+    </FeatureFlagsProvider>,
   );
 }
 
@@ -48,6 +53,7 @@ function mockGet() {
 describe('ModeratorAuctions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getFeatureFlags.mockResolvedValue({ auctions: true, feedback: false });
   });
 
   it('lists auctions', async () => {
@@ -181,5 +187,27 @@ describe('ModeratorAuctions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'reopen' }));
     await waitFor(() => expect(moderatorClient.post).toHaveBeenCalledWith('/auctions/a1/reopen'));
+  });
+
+  it('shows the hidden-from-donors notice with the flag off but keeps management usable', async () => {
+    getFeatureFlags.mockResolvedValue({ auctions: false, feedback: false });
+    mockGet();
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        /Auctions are hidden from donors while the auctions feature flag is off/,
+      ),
+    ).toBeInTheDocument();
+    // Staff management is never gated (#69): the list still renders.
+    expect(screen.getByText('Signed Guitar')).toBeInTheDocument();
+  });
+
+  it('shows no notice with the flag on', async () => {
+    mockGet();
+    renderPage();
+
+    expect(await screen.findByText('Signed Guitar')).toBeInTheDocument();
+    expect(screen.queryByText(/hidden from donors/)).not.toBeInTheDocument();
   });
 });
