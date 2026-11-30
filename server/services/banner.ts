@@ -28,9 +28,12 @@ export async function getActiveBanner() {
 /**
  * Upsert the singleton banner and activate it. Validates: a non-empty trimmed
  * message, at most BANNER_MESSAGE_MAX characters, and a level in
- * INFO/WARNING/CRITICAL or null.
+ * INFO/WARNING/CRITICAL or null. `updatedBy` is the acting operator (#99).
  */
-export async function setBanner(input: { message: string; level?: string | null }) {
+export async function setBanner(
+  input: { message: string; level?: string | null },
+  updatedBy: string,
+) {
   const trimmed = input.message.trim();
   if (!trimmed) {
     throw new BannerInputError('message must not be empty');
@@ -45,15 +48,22 @@ export async function setBanner(input: { message: string; level?: string | null 
   const existing = await prisma.broadcast.findFirst();
   return prisma.broadcast.upsert({
     where: { id: existing?.id || 'default' },
-    create: { id: 'default', message: trimmed, level, is_active: true },
-    update: { message: trimmed, level, is_active: true, updated_at: new Date() },
+    create: { id: 'default', message: trimmed, level, is_active: true, updated_by: updatedBy },
+    update: {
+      message: trimmed,
+      level,
+      is_active: true,
+      updated_by: updatedBy,
+      updated_at: new Date(),
+    },
   });
 }
 
 /**
  * Soft clear: deactivate the row and keep it (message retained for easy
- * re-posting). A no-op when no row exists.
+ * re-posting). A no-op when no row exists. `updatedBy` is the acting
+ * operator (#99).
  */
-export async function clearBanner(): Promise<void> {
-  await prisma.broadcast.updateMany({ data: { is_active: false } });
+export async function clearBanner(updatedBy: string): Promise<void> {
+  await prisma.broadcast.updateMany({ data: { is_active: false, updated_by: updatedBy } });
 }

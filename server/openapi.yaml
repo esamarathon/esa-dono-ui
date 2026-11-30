@@ -3104,46 +3104,8 @@ paths:
         '404':
           description: Feature flag not found
 
-  /admin/broadcast:
-    get:
-      tags: [Admin]
-      summary: Get the current site-wide broadcast banner
-      security: [{ AdminKey: [] }]
-      responses:
-        '200':
-          description: Current broadcast (empty message/inactive if none set)
-    put:
-      tags: [Admin]
-      summary: Set or clear the site-wide broadcast banner
-      security: [{ AdminKey: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [message]
-              properties:
-                message:
-                  type: string
-                  description: Banner text (at most 500 characters); an empty/blank string clears the banner (soft clear — the message is kept for re-posting)
-                level:
-                  type: string
-                  nullable: true
-                  enum: [INFO, WARNING, CRITICAL]
-                  description: Optional severity level; omit/null for the original fixed style (#68)
-      responses:
-        '200':
-          description: Broadcast updated (or cleared)
-        '400':
-          description: message must be a string of at most 500 characters, or level is not a recognized value
-    delete:
-      tags: [Admin]
-      summary: Clear the site-wide broadcast banner
-      security: [{ AdminKey: [] }]
-      responses:
-        '200':
-          description: Cleared (soft clear — the row is kept inactive with its message)
+  # Broadcast banner management moved to the moderator tier (#99):
+  # /moderator/banner.
 
   /admin/feedback:
     get:
@@ -3818,6 +3780,47 @@ paths:
           description: Wins ordered by created_at descending
 
   # ─── Moderator ───
+  /moderator/banner:
+    get:
+      tags: [Moderator]
+      summary: Get the site-wide banner (includes updated_by for operators)
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      responses:
+        '200':
+          description: The kept banner row (empty shape when none ever existed); updated_by is the acting operator of the last write
+    put:
+      tags: [Moderator]
+      summary: Set or update the site-wide banner
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  description: Banner text (1-500 characters)
+                level:
+                  type: string
+                  nullable: true
+                  enum: [INFO, WARNING, CRITICAL]
+                  description: Optional severity level; omit/null for the original fixed style (#68)
+      responses:
+        '200':
+          description: Banner set (updated_by records the acting operator)
+        '400':
+          description: message must be a non-empty string of at most 500 characters, or level is not a recognized value
+    delete:
+      tags: [Moderator]
+      summary: Clear the site-wide banner
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      responses:
+        '200':
+          description: Cleared (soft clear — the row is kept inactive with its message)
+
   /moderator/stats:
     get:
       tags: [Moderator]

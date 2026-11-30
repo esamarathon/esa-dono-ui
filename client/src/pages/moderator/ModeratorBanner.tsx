@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { BroadcastLevel } from '@dono/shared';
-import adminClient from '../../api/admin';
+import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { apiErrorMessage } from '../../types';
 
-interface Broadcast {
+interface Banner {
   id: string | null;
   message: string;
   level: BroadcastLevel | null;
   is_active: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
 }
 
 const LEVEL_OPTIONS: { value: BroadcastLevel | null; label: string }[] = [
@@ -45,8 +47,10 @@ const LEVEL_PREVIEW_STYLE: Record<
   },
 };
 
-export default function AdminBroadcast() {
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
+// Moderator-tier banner management (#61/#99). Clearing is a soft clear: the
+// row keeps its message so it can be re-posted without re-typing.
+export default function ModeratorBanner() {
+  const [banner, setBanner] = useState<Banner | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [level, setLevel] = useState<BroadcastLevel | null>(null);
@@ -55,12 +59,12 @@ export default function AdminBroadcast() {
 
   const reload = async () => {
     try {
-      const r = await adminClient.get('/broadcast');
-      setBroadcast(r.data);
+      const r = await moderatorClient.get('/banner');
+      setBanner(r.data);
       setMessage(r.data.message || '');
       setLevel(r.data.level ?? null);
     } catch (e) {
-      console.error('Failed to load broadcast:', e);
+      console.error('Failed to load banner:', e);
     }
   };
 
@@ -68,35 +72,31 @@ export default function AdminBroadcast() {
     reload().finally(() => setLoading(false));
   }, []);
 
-  const saveBroadcast = async () => {
+  const saveBanner = async () => {
     setError('');
     setSaving(true);
     try {
-      const r = await adminClient.put('/broadcast', { message: message.trim(), level });
-      setBroadcast(r.data);
+      const r = await moderatorClient.put('/banner', { message: message.trim(), level });
+      setBanner(r.data);
       setMessage(r.data.message || '');
       setLevel(r.data.level ?? null);
-      // Show success feedback
-      setTimeout(() => {
-        setError('');
-      }, 2000);
     } catch (e) {
-      setError(apiErrorMessage(e, 'Failed to save broadcast'));
+      setError(apiErrorMessage(e, 'Failed to save banner'));
     } finally {
       setSaving(false);
     }
   };
 
-  const clearBroadcast = async () => {
+  const clearBanner = async () => {
     setError('');
     setSaving(true);
     try {
-      await adminClient.delete('/broadcast');
-      setMessage('');
-      setLevel(null);
-      setBroadcast({ id: null, message: '', level: null, is_active: false });
+      await moderatorClient.delete('/banner');
+      // Soft clear: reload so the kept message stays in the form for
+      // re-posting, with is_active false.
+      await reload();
     } catch (e) {
-      setError(apiErrorMessage(e, 'Failed to clear broadcast'));
+      setError(apiErrorMessage(e, 'Failed to clear banner'));
     } finally {
       setSaving(false);
     }
@@ -106,10 +106,16 @@ export default function AdminBroadcast() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="font-display text-4xl uppercase mb-2">broadcast banner</h1>
+      <h1 className="font-display text-4xl uppercase mb-2">banner</h1>
       <p className="font-body text-sm text-off-white/55 mb-6">
-        Display a site-wide announcement banner to all users. Leave empty to disable.
+        Site-wide banner, affects all channels. Clearing keeps the message so it can be re-posted.
       </p>
+
+      {banner?.updated_by && banner.updated_at && (
+        <p className="font-data text-xs text-off-white/40 mb-4">
+          last edited by {banner.updated_by} at {new Date(banner.updated_at).toLocaleString()}
+        </p>
+      )}
 
       <Card>
         <div className="space-y-4">
@@ -120,7 +126,7 @@ export default function AdminBroadcast() {
             <textarea
               className="w-full px-3 py-2 text-sm font-body"
               rows={4}
-              placeholder="Enter announcement message (empty to disable)..."
+              placeholder="Enter announcement message..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               maxLength={500}
@@ -130,13 +136,13 @@ export default function AdminBroadcast() {
 
           <div>
             <label
-              htmlFor="broadcast-severity"
+              htmlFor="banner-severity"
               className="block font-body text-sm uppercase tracking-wider text-off-white/55 mb-2"
             >
               Severity
             </label>
             <select
-              id="broadcast-severity"
+              id="banner-severity"
               className="w-full px-3 py-2 text-sm font-body"
               value={level ?? ''}
               onChange={(e) => setLevel((e.target.value || null) as BroadcastLevel | null)}
@@ -155,7 +161,7 @@ export default function AdminBroadcast() {
             </p>
           )}
 
-          {broadcast?.is_active && (
+          {banner?.is_active && (
             <div
               className="text-xs p-2 rounded-sm"
               style={{ background: 'rgba(216, 226, 71, 0.1)', color: 'var(--d-yellow)' }}
@@ -165,12 +171,12 @@ export default function AdminBroadcast() {
           )}
 
           <div className="flex gap-2">
-            <button onClick={saveBroadcast} disabled={saving} className="btrl-button flex-1">
+            <button onClick={saveBanner} disabled={saving} className="btrl-button flex-1">
               {saving ? 'saving...' : 'save banner'}
             </button>
-            {broadcast?.is_active && (
+            {banner?.is_active && (
               <button
-                onClick={clearBroadcast}
+                onClick={clearBanner}
                 disabled={saving}
                 className="btrl-button"
                 style={{ background: 'rgba(239, 238, 236, 0.05)' }}
@@ -182,14 +188,14 @@ export default function AdminBroadcast() {
         </div>
       </Card>
 
-      {broadcast?.is_active && (
+      {banner?.is_active && (
         <div className="mt-6">
           <h2 className="font-display text-lg uppercase mb-3">Preview</h2>
           <div
             className="px-4 py-3 text-sm rounded-sm whitespace-pre-line"
-            style={LEVEL_PREVIEW_STYLE[broadcast.level ?? 'default']}
+            style={LEVEL_PREVIEW_STYLE[banner.level ?? 'default']}
           >
-            {broadcast.message}
+            {banner.message}
           </div>
         </div>
       )}

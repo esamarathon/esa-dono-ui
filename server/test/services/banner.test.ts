@@ -18,28 +18,34 @@ afterAll(async () => {
 });
 
 it('a second setBanner updates the same singleton row (row count stays 1)', async () => {
-  await setBanner({ message: 'first', level: 'INFO' });
-  await setBanner({ message: 'second', level: null });
+  await setBanner({ message: 'first', level: 'INFO' }, 'moderator');
+  await setBanner({ message: 'second', level: null }, 'admin');
 
   const rows = await prisma.broadcast.findMany();
   expect(rows).toHaveLength(1);
-  expect(rows[0]!).toMatchObject({ message: 'second', level: null, is_active: true });
+  expect(rows[0]!).toMatchObject({
+    message: 'second',
+    level: null,
+    is_active: true,
+    updated_by: 'admin',
+  });
 });
 
 it('clearBanner soft-clears: the message is kept on an inactive row for re-posting', async () => {
-  await setBanner({ message: 'keep me', level: 'WARNING' });
-  await clearBanner();
+  await setBanner({ message: 'keep me', level: 'WARNING' }, 'moderator');
+  await clearBanner('admin');
 
   expect(await getActiveBanner()).toBeNull();
   expect(await getBanner()).toMatchObject({
     message: 'keep me',
     level: 'WARNING',
     is_active: false,
+    updated_by: 'admin',
   });
 });
 
 it('getActiveBanner returns the row only when it is active and has a message', async () => {
-  await setBanner({ message: 'live', level: null });
+  await setBanner({ message: 'live', level: null }, 'moderator');
   expect(await getActiveBanner()).toMatchObject({ message: 'live' });
 
   await prisma.broadcast.updateMany({ data: { message: '' } });
@@ -47,7 +53,7 @@ it('getActiveBanner returns the row only when it is active and has a message', a
 });
 
 it('clearBanner is a no-op when no row exists', async () => {
-  await clearBanner();
+  await clearBanner('moderator');
   expect(await getBanner()).toBeNull();
 });
 
@@ -56,10 +62,10 @@ it.each([
   { message: 'x'.repeat(501), level: null },
   { message: 'fine', level: 'URGENT' },
 ])('setBanner rejects invalid input %#', async (input) => {
-  await expect(setBanner(input)).rejects.toBeInstanceOf(BannerInputError);
+  await expect(setBanner(input, 'moderator')).rejects.toBeInstanceOf(BannerInputError);
 });
 
 it('setBanner accepts a message of exactly the max length', async () => {
-  await setBanner({ message: 'x'.repeat(500), level: null });
+  await setBanner({ message: 'x'.repeat(500), level: null }, 'moderator');
   expect((await getBanner())?.message).toHaveLength(500);
 });

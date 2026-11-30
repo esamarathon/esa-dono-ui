@@ -93,7 +93,8 @@ async function main() {
       `🔑 Admin login: go to /admin and paste this key: ${ADMIN_API_KEY}`,
     ].join('\n');
 
-    await setBanner({ message: bannerMessage, level: 'INFO' });
+    // The seed acts as the operator (the admin key path): 'admin' attribution.
+    await setBanner({ message: bannerMessage, level: 'INFO' }, 'admin');
     console.log(`✓ Banner created/updated with moderator and admin keys`);
   } else {
     console.log(

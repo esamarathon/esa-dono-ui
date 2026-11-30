@@ -27,6 +27,12 @@ breaking changes.
 
 ### Changed
 
+- **The banner is managed at the moderator tier with attribution (#99)** — the
+  `/moderate/banner` page (set/update and clear, site-wide note, "last edited
+  by" line) replaces the admin broadcast page and routes, which now 404. The
+  banner records `updated_by` (the acting moderator's own email, or the
+  literal `admin`/`moderator` for the key paths) — visible to operators only,
+  never by the public read.
 - **Staff auction pages show a hidden-from-donors notice (#96)** — while the
   `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
   small notice (the admin page links to the feature flags page) and keep full
