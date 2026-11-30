@@ -20,22 +20,22 @@ function fmt(cents: number) {
 }
 
 const STATUS_STYLES: Record<string, { color: string; background: string }> = {
-  OPEN: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-  SENT: { color: 'var(--d-yellow)', background: 'rgba(208,152,70,.16)' },
-  AWAITING_PAYMENT: { color: 'var(--d-yellow)', background: 'rgba(208,152,70,.16)' },
-  PAID: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-  SETTLED: { color: 'var(--green)', background: 'rgba(92,189,125,.16)' },
-  EXPIRED: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
-  SKIPPED: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
-  UNSOLD: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
-  CANCELLED: { color: 'var(--red)', background: 'rgba(252,28,103,.18)' },
-  CLOSED: { color: 'var(--off-white)', background: 'rgba(239,238,236,.08)' },
+  OPEN: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+  SENT: { color: 'var(--accent-text)', background: 'var(--accent-tint)' },
+  AWAITING_PAYMENT: { color: 'var(--accent-text)', background: 'var(--accent-tint)' },
+  PAID: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+  SETTLED: { color: 'var(--ok-text)', background: 'var(--ok-tint)' },
+  EXPIRED: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
+  SKIPPED: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
+  UNSOLD: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
+  CANCELLED: { color: 'var(--danger-text)', background: 'var(--danger-tint)' },
+  CLOSED: { color: 'var(--text)', background: 'var(--border)' },
 };
 
 function StatusBadge({ status }: { status: string }) {
   const style = STATUS_STYLES[status] || {
-    color: 'var(--off-white)',
-    background: 'rgba(239,238,236,.08)',
+    color: 'var(--text)',
+    background: 'var(--border)',
   };
   return (
     <span className="font-data text-xs font-bold px-2 py-0.5 rounded-sm" style={style}>
@@ -223,7 +223,7 @@ export default function AdminAuctions() {
         <div
           role="status"
           className="p-3 rounded-sm text-sm mb-4"
-          style={{ background: 'rgba(253, 187, 28, 0.15)', borderLeft: '3px solid var(--yellow)' }}
+          style={{ background: 'var(--warn-tint)', borderLeft: '3px solid var(--warn)' }}
         >
           Auctions are hidden from donors while the auctions feature flag is off. Enable it on the{' '}
           <Link to="/admin/feature-flags" className="underline">
@@ -278,7 +278,7 @@ export default function AdminAuctions() {
                   <button
                     onClick={() => handleDelete(a.id)}
                     className="font-mono text-sm uppercase hover:text-off-white"
-                    style={{ color: 'var(--red)' }}
+                    style={{ color: 'var(--danger-text)' }}
                   >
                     delete
                   </button>
@@ -320,7 +320,7 @@ export default function AdminAuctions() {
                     <button
                       onClick={() => runAction(a.id, 'cancel')}
                       className="font-mono text-xs uppercase"
-                      style={{ color: 'var(--red)' }}
+                      style={{ color: 'var(--danger-text)' }}
                     >
                       cancel
                     </button>
@@ -427,7 +427,7 @@ export default function AdminAuctions() {
             />
             {uploading && <p className="font-data text-xs text-off-white/55 mt-1">uploading…</p>}
             {uploadError && (
-              <p className="text-sm mt-1" style={{ color: 'var(--red)' }}>
+              <p className="text-sm mt-1" style={{ color: 'var(--danger-text)' }}>
                 {uploadError}
               </p>
             )}
@@ -454,7 +454,7 @@ export default function AdminAuctions() {
             </label>
           </div>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

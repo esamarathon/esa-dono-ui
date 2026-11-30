@@ -43,7 +43,7 @@ export default function StaffLoginCard({
           onKeyDown={onKeyDown}
         />
         {error && (
-          <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+          <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
             {error}
           </p>
         )}

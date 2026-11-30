@@ -53,7 +53,9 @@ describe('BroadcastBanner', () => {
     render(<BroadcastBanner />);
 
     const banner = await screen.findByText('hello donors');
-    expect(banner).toHaveStyle({ borderBottom: '1px solid rgba(216, 226, 71, 0.2)' });
+    // jsdom's computed style drops border shorthands containing var() (see
+    // LEVEL_STYLES), so assert on the inline style attribute.
+    expect(banner.getAttribute('style')).toContain('border-bottom: var(--banner-notice-border)');
   });
 
   it('renders INFO styling', async () => {
@@ -62,7 +64,7 @@ describe('BroadcastBanner', () => {
     render(<BroadcastBanner />);
 
     const banner = await screen.findByText('fyi');
-    expect(banner).toHaveStyle({ borderBottom: '1px solid rgba(115, 78, 158, 0.3)' });
+    expect(banner.getAttribute('style')).toContain('border-bottom: var(--banner-info-border)');
   });
 
   it('renders WARNING styling', async () => {
@@ -71,7 +73,7 @@ describe('BroadcastBanner', () => {
     render(<BroadcastBanner />);
 
     const banner = await screen.findByText('heads up');
-    expect(banner).toHaveStyle({ borderBottom: '1px solid rgba(253, 187, 28, 0.4)' });
+    expect(banner.getAttribute('style')).toContain('border-bottom: var(--banner-warning-border)');
   });
 
   it('renders CRITICAL styling with more emphasis', async () => {
@@ -80,7 +82,7 @@ describe('BroadcastBanner', () => {
     render(<BroadcastBanner />);
 
     const banner = await screen.findByText('urgent!');
-    expect(banner).toHaveStyle({ borderBottom: '2px solid #fc1c67' });
+    expect(banner.getAttribute('style')).toContain('border-bottom: var(--banner-critical-border)');
   });
 
   it('renders nothing when the fetch fails', async () => {

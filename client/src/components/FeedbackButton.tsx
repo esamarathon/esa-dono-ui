@@ -256,7 +256,7 @@ export default function FeedbackButton() {
         disabled={capturing}
         aria-label="Send feedback"
         className="fixed bottom-4 right-4 z-40 btrl-button text-sm py-2 px-3"
-        style={{ background: 'var(--d-yellow)', color: 'black' }}
+        style={{ background: 'var(--accent)', color: 'var(--ink)' }}
       >
         {capturing ? '...' : 'Feedback'}
       </button>
@@ -277,13 +277,13 @@ export default function FeedbackButton() {
           </p>
 
           {error && (
-            <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}
 
           {success ? (
-            <p className="text-sm" style={{ color: 'var(--green)' }}>
+            <p className="text-sm" style={{ color: 'var(--ok-text)' }}>
               Thanks — feedback sent!
             </p>
           ) : (

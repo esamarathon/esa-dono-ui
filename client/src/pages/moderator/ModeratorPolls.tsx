@@ -198,7 +198,7 @@ export default function ModeratorPolls() {
       </div>
 
       {!modal && error && (
-        <p className="font-body text-sm mb-4" style={{ color: 'var(--red)' }}>
+        <p className="font-body text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -235,7 +235,7 @@ export default function ModeratorPolls() {
                 <button
                   onClick={() => handleDelete(poll.id)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   delete
                 </button>
@@ -247,7 +247,7 @@ export default function ModeratorPolls() {
                 <div
                   key={opt.id}
                   className="flex justify-between items-center text-sm px-2 py-1 rounded-sm"
-                  style={{ background: 'rgba(239,238,236,.03)' }}
+                  style={{ background: 'var(--row-alt)' }}
                 >
                   {editingOptionId === opt.id ? (
                     <>
@@ -264,7 +264,7 @@ export default function ModeratorPolls() {
                       <button
                         onClick={() => saveOption(opt.id)}
                         className="ml-2 font-mono text-sm hover:underline"
-                        style={{ color: 'var(--green)' }}
+                        style={{ color: 'var(--ok-text)' }}
                       >
                         save
                       </button>
@@ -284,14 +284,14 @@ export default function ModeratorPolls() {
                         <button
                           onClick={() => startEditOption(opt)}
                           className="font-mono text-sm hover:underline"
-                          style={{ color: 'var(--d-yellow)' }}
+                          style={{ color: 'var(--accent-text)' }}
                         >
                           edit
                         </button>
                         <button
                           onClick={() => deleteOption(opt.id)}
                           className="font-mono text-sm hover:underline"
-                          style={{ color: 'var(--red)' }}
+                          style={{ color: 'var(--danger-text)' }}
                         >
                           remove
                         </button>
@@ -331,13 +331,13 @@ export default function ModeratorPolls() {
             )}
 
             {entriesPanel === poll.id && (
-              <div className="mt-3 pt-3" style={{ borderTop: '1px solid rgba(239,238,236,.08)' }}>
+              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
                 <div className="flex items-center gap-2 mb-2">
                   <h4 className="font-data font-bold text-sm text-off-white">custom entries</h4>
                   <ChannelPill label={ownerLabel(poll, channels, events)} />
                 </div>
                 {entriesError && (
-                  <p className="font-body text-sm mb-2" style={{ color: 'var(--red)' }}>
+                  <p className="font-body text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
                     {entriesError}
                   </p>
                 )}
@@ -352,10 +352,10 @@ export default function ModeratorPolls() {
                         style={{
                           background:
                             e.status === 'PENDING'
-                              ? 'rgba(208,152,70,.16)'
+                              ? 'var(--accent-tint)'
                               : e.status === 'APPROVED'
-                                ? 'rgba(92,189,125,.16)'
-                                : 'rgba(252,28,103,.18)',
+                                ? 'var(--ok-tint)'
+                                : 'var(--danger-tint)',
                         }}
                       >
                         <div>
@@ -376,10 +376,10 @@ export default function ModeratorPolls() {
                             style={{
                               color:
                                 e.status === 'PENDING'
-                                  ? 'var(--d-yellow)'
+                                  ? 'var(--accent-text)'
                                   : e.status === 'APPROVED'
-                                    ? 'var(--green)'
-                                    : 'var(--red)',
+                                    ? 'var(--ok-text)'
+                                    : 'var(--danger-text)',
                             }}
                           >
                             {e.status}
@@ -389,14 +389,14 @@ export default function ModeratorPolls() {
                               <button
                                 onClick={() => handleApproveReject(e.id, 'APPROVED')}
                                 className="font-mono text-sm hover:underline"
-                                style={{ color: 'var(--green)' }}
+                                style={{ color: 'var(--ok-text)' }}
                               >
                                 approve
                               </button>
                               <button
                                 onClick={() => handleApproveReject(e.id, 'REJECTED')}
                                 className="font-mono text-sm hover:underline"
-                                style={{ color: 'var(--red)' }}
+                                style={{ color: 'var(--danger-text)' }}
                               >
                                 reject
                               </button>
@@ -416,7 +416,7 @@ export default function ModeratorPolls() {
       {modal && (
         <Modal title={modal === 'create' ? 'new poll' : 'edit poll'} onClose={() => setModal(null)}>
           {modal === 'create' && (
-            <p className="mb-3 text-sm" style={{ color: 'var(--d-yellow)' }}>
+            <p className="mb-3 text-sm" style={{ color: 'var(--accent-text)' }}>
               Poll options are added on the main polls page after the poll is created.
             </p>
           )}
@@ -505,7 +505,7 @@ export default function ModeratorPolls() {
             </div>
           )}
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

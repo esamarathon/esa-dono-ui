@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Navbar from '../../src/components/Navbar';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
+import { ThemeProvider } from '../../src/context/ThemeContext';
 import type { DonorWallet } from '../../src/types';
 
 vi.mock('../../src/api/donor', () => ({ getDonor: vi.fn(), getSession: vi.fn() }));
@@ -81,6 +82,28 @@ describe('Navbar', () => {
       '/brand/emblem-dark.svg',
     );
     expect(screen.queryByText('esa dono')).not.toBeInTheDocument();
+  });
+
+  it('shows the light-background ESA emblem in light mode, still linked home (#198)', async () => {
+    localStorage.setItem('dono_theme_mode', 'light');
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <FeatureFlagsProvider>
+            <CartProvider>
+              <Navbar />
+            </CartProvider>
+          </FeatureFlagsProvider>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    const homeLink = await screen.findByRole('link', { name: 'ESA home' });
+    expect(homeLink).toHaveAttribute('href', '/');
+    expect(screen.getByRole('img', { name: 'ESA' })).toHaveAttribute(
+      'src',
+      '/brand/emblem-light.svg',
+    );
   });
 
   it('shows a plain login link when no donor token is present', async () => {

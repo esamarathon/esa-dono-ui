@@ -17,6 +17,24 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
+    <script>
+      // Set the theme before first paint (#198): mirrors src/lib/theme.ts.
+      // `data-season` is deliberately not set here — seasonal themes (#324)
+      // apply only after the site-wide flag is known.
+      (function () {
+        try {
+          var mode = localStorage.getItem('dono_theme_mode');
+          var light =
+            mode === 'light' ||
+            (mode !== 'dark' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: light)').matches);
+          document.documentElement.dataset.theme = light ? 'light' : 'dark';
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

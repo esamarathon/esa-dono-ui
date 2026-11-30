@@ -331,7 +331,7 @@ describe('amount-first donate through the routed flow', () => {
       '2500',
     );
     expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveStyle({
-      color: 'var(--red)',
+      color: 'var(--danger-text)',
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
     expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();

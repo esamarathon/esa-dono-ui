@@ -7,8 +7,8 @@ export default function ChannelPill({ label }: ChannelPillProps) {
     <span
       className="font-mono text-sm px-2 py-0.5 rounded-sm font-bold"
       style={{
-        background: 'rgba(239,238,236,.08)',
-        color: 'var(--off-white)',
+        background: 'var(--border)',
+        color: 'var(--text)',
         opacity: 0.7,
       }}
     >

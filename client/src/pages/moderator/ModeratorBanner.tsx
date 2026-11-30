@@ -26,24 +26,24 @@ const LEVEL_PREVIEW_STYLE: Record<
   { background: string; borderLeft: string; color: string }
 > = {
   default: {
-    background: 'rgba(216, 226, 71, 0.1)',
-    borderLeft: '3px solid var(--d-yellow)',
-    color: 'var(--off-white)',
+    background: 'var(--banner-notice-tint)',
+    borderLeft: '3px solid var(--accent)',
+    color: 'var(--text)',
   },
   INFO: {
-    background: 'rgba(115, 78, 158, 0.15)',
-    borderLeft: '3px solid var(--purple)',
-    color: 'var(--off-white)',
+    background: 'var(--info-tint)',
+    borderLeft: '3px solid var(--info)',
+    color: 'var(--text)',
   },
   WARNING: {
-    background: 'rgba(253, 187, 28, 0.15)',
-    borderLeft: '3px solid var(--yellow)',
-    color: 'var(--off-white)',
+    background: 'var(--warn-tint)',
+    borderLeft: '3px solid var(--warn)',
+    color: 'var(--text)',
   },
   CRITICAL: {
-    background: 'rgba(252, 28, 103, 0.15)',
-    borderLeft: '3px solid var(--red)',
-    color: 'var(--off-white)',
+    background: 'var(--danger-tint)',
+    borderLeft: '3px solid var(--danger)',
+    color: 'var(--text)',
   },
 };
 
@@ -156,7 +156,7 @@ export default function ModeratorBanner() {
           </div>
 
           {error && (
-            <p className="text-sm" style={{ color: 'var(--red)' }}>
+            <p className="text-sm" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}
@@ -164,7 +164,7 @@ export default function ModeratorBanner() {
           {banner?.is_active && (
             <div
               className="text-xs p-2 rounded-sm"
-              style={{ background: 'rgba(216, 226, 71, 0.1)', color: 'var(--d-yellow)' }}
+              style={{ background: 'var(--banner-notice-tint)', color: 'var(--accent-text)' }}
             >
               ✓ Banner is currently active
             </div>
@@ -179,7 +179,7 @@ export default function ModeratorBanner() {
                 onClick={clearBanner}
                 disabled={saving}
                 className="btrl-button"
-                style={{ background: 'rgba(239, 238, 236, 0.05)' }}
+                style={{ background: 'var(--fill-faint)' }}
               >
                 {saving ? 'clearing...' : 'clear'}
               </button>

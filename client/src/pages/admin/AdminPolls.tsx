@@ -221,7 +221,7 @@ export default function AdminPolls() {
                 <button
                   onClick={() => handleDelete(poll.id)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   delete
                 </button>
@@ -232,7 +232,7 @@ export default function AdminPolls() {
                 <div
                   key={opt.id}
                   className="flex justify-between items-center text-sm px-2 py-1 rounded-sm"
-                  style={{ background: 'rgba(239,238,236,.03)' }}
+                  style={{ background: 'var(--row-alt)' }}
                 >
                   {editingOptionId === opt.id ? (
                     <div className="flex-1 space-y-2">
@@ -252,7 +252,7 @@ export default function AdminPolls() {
                           onClick={() => saveOption(opt.id)}
                           disabled={optionUploading}
                           className="ml-2 font-mono text-sm hover:underline"
-                          style={{ color: 'var(--green)' }}
+                          style={{ color: 'var(--ok-text)' }}
                         >
                           save
                         </button>
@@ -282,7 +282,7 @@ export default function AdminPolls() {
                           <button
                             onClick={() => setOptionImage(null)}
                             className="font-mono text-sm hover:underline"
-                            style={{ color: 'var(--red)' }}
+                            style={{ color: 'var(--danger-text)' }}
                           >
                             remove image
                           </button>
@@ -311,21 +311,21 @@ export default function AdminPolls() {
                         <button
                           onClick={() => startEditOption(opt)}
                           className="font-mono text-sm hover:underline"
-                          style={{ color: 'var(--d-yellow)' }}
+                          style={{ color: 'var(--accent-text)' }}
                         >
                           edit
                         </button>
                         <button
                           onClick={() => handleRefundOption(opt.id, opt.label)}
                           className="font-mono text-sm hover:underline"
-                          style={{ color: 'var(--d-yellow)' }}
+                          style={{ color: 'var(--accent-text)' }}
                         >
                           reverse votes
                         </button>
                         <button
                           onClick={() => deleteOption(opt.id, opt.label, opt.votes_cents)}
                           className="font-mono text-sm hover:underline"
-                          style={{ color: 'var(--red)' }}
+                          style={{ color: 'var(--danger-text)' }}
                         >
                           remove
                         </button>
@@ -359,7 +359,7 @@ export default function AdminPolls() {
       {modal && (
         <Modal title={modal === 'create' ? 'new poll' : 'edit poll'} onClose={() => setModal(null)}>
           {modal === 'create' && (
-            <p className="mb-3 text-sm" style={{ color: 'var(--d-yellow)' }}>
+            <p className="mb-3 text-sm" style={{ color: 'var(--accent-text)' }}>
               Poll options are added on the main polls page after the poll is created.
             </p>
           )}
@@ -448,7 +448,7 @@ export default function AdminPolls() {
             </div>
           )}
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

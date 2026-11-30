@@ -23,11 +23,11 @@ export default function Modal({
     >
       <div
         className="btrl-panel max-w-lg w-full max-h-[90vh] overflow-y-auto"
-        style={{ background: 'var(--dark-gray)' }}
+        style={{ background: 'var(--surface-raised)' }}
       >
         <div
           className="flex items-center justify-between p-4"
-          style={{ borderBottom: '1px solid rgba(239,238,236,.08)' }}
+          style={{ borderBottom: '1px solid var(--border)' }}
         >
           <h2 className="font-display text-2xl uppercase text-off-white">{title}</h2>
           <button

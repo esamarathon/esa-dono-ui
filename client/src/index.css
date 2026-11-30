@@ -45,8 +45,20 @@
   font-display: swap;
 }
 
+/* ─── Theme token layers ───
+ * 1. Brand tokens (--off-white … --purple) are literal brand colours and
+ *    never change with the theme.
+ * 2. Semantic tokens (--bg, --text, --border, --accent*, --ok*, …) carry
+ *    theme roles. Dark values live in :root (the default and the design
+ *    reference); [data-theme='light'] on <html> overrides them. `data-theme`
+ *    is set from src/lib/theme.ts (light/dark mode, #198).
+ * 3. Seasonal themes (#324) overlay accent/gradient/background tokens via
+ *    `data-season` on <html>; see the [data-season] blocks further below.
+ * Components and utilities must use semantic tokens (or the mapped Tailwind
+ * utilities from tailwind.config.ts) so every mode and season stays readable. */
 :root {
   color-scheme: dark;
+  /* brand palette (literal brand colours — never flip) */
   --off-white: #efeeec;
   --dark-gray: #191919;
   --green: #5cbd7d;
@@ -58,10 +70,26 @@
   --d-purple: #5f4082;
   --purple: #734e9e;
 
-  --grad: linear-gradient(90deg, #734e9e 0%, #d09846 100%);
-  --grad-50: linear-gradient(90deg, rgba(115, 78, 158, 0.5) 0%, rgba(208, 152, 70, 0.5) 100%);
-  --grad-15: linear-gradient(90deg, rgba(115, 78, 158, 0.15) 0%, rgba(208, 152, 70, 0.15) 100%);
-  --grad-08: linear-gradient(90deg, rgba(115, 78, 158, 0.08) 0%, rgba(208, 152, 70, 0.08) 100%);
+  /* brand gradient (endpoints as rgb triplets so seasons can retint the
+   * transparent stops without restating every gradient) */
+  --grad-a-rgb: 115 78 158;
+  --grad-b-rgb: 208 152 70;
+  --grad: linear-gradient(90deg, rgb(var(--grad-a-rgb)) 0%, rgb(var(--grad-b-rgb)) 100%);
+  --grad-50: linear-gradient(
+    90deg,
+    rgb(var(--grad-a-rgb) / 0.5) 0%,
+    rgb(var(--grad-b-rgb) / 0.5) 100%
+  );
+  --grad-15: linear-gradient(
+    90deg,
+    rgb(var(--grad-a-rgb) / 0.15) 0%,
+    rgb(var(--grad-b-rgb) / 0.15) 100%
+  );
+  --grad-08: linear-gradient(
+    90deg,
+    rgb(var(--grad-a-rgb) / 0.08) 0%,
+    rgb(var(--grad-b-rgb) / 0.08) 100%
+  );
 
   --r-sm: 4px;
   --r-md: 8px;
@@ -70,21 +98,145 @@
   --body: 'Cabin BTRL', system-ui, sans-serif;
   --data: 'Barlow Condensed BTRL', 'Oswald BTRL', sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, monospace;
+
+  /* semantic tokens — dark mode */
+  --text-rgb: 239 238 236;
+  --text: rgb(var(--text-rgb));
+  --muted: rgb(239 238 236 / 0.55);
+  --bg: var(--dark-gray);
+  --surface-raised: var(--dark-gray);
+  --border: rgb(239 238 236 / 0.08);
+  --border-strong: rgb(239 238 236 / 0.18);
+  --field-bg: rgb(0 0 0 / 0.4);
+  --placeholder: rgb(239 238 236 / 0.55);
+  --accent-ring: rgb(208 152 70 / 0.18);
+  --row-hover: rgb(208 152 70 / 0.06);
+  --row-alt: rgb(239 238 236 / 0.03);
+  --fill-faint: rgb(239 238 236 / 0.05);
+  --fill-muted: rgb(239 238 236 / 0.15);
+  --track: rgb(239 238 236 / 0.16);
+  --well: rgb(0 0 0 / 0.4);
+  --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
+  --glow-1: rgb(208 152 70 / 0.25);
+  --glow-2: rgb(115 78 158 / 0.22);
+  --inverse-bg: var(--off-white);
+  --inverse-text: var(--dark-gray);
+
+  /* accent and status: fills are brand constants, text variants flip with
+   * the mode so money amounts and badges stay readable (#198) */
+  --ink: #191919;
+  --ink-rgb: 25 25 25;
+  --on-brand: var(--off-white);
+  --text-shadow-brand: 0 1px 2px rgb(0 0 0 / 0.45);
+  --accent-rgb: 208 152 70;
+  --accent: #d09846;
+  --accent-text-rgb: 208 152 70;
+  --accent-text: rgb(var(--accent-text-rgb));
+  --accent-tint: rgb(208 152 70 / 0.16);
+  --ok: #5cbd7d;
+  --ok-text-rgb: 92 189 125;
+  --ok-text: rgb(var(--ok-text-rgb));
+  --ok-tint: rgb(92 189 125 / 0.16);
+  --danger: #fc1c67;
+  --danger-text-rgb: 252 28 103;
+  --danger-text: rgb(var(--danger-text-rgb));
+  --danger-tint: rgb(252 28 103 / 0.18);
+  --warn: #fdbb1c;
+  --warn-text-rgb: 253 187 28;
+  --warn-text: rgb(var(--warn-text-rgb));
+  --warn-tint: rgb(253 187 28 / 0.15);
+  --info: var(--purple);
+  --info-tint: rgb(115 78 158 / 0.15);
+  --info-tint-strong: rgb(115 78 158 / 0.3);
+
+  /* broadcast banner levels (full-value tokens: gradients and border
+   * shorthands containing var() confuse jsdom's style parser) */
+  --banner-notice-bg: linear-gradient(
+    90deg,
+    rgb(216 226 71 / 0.15) 0%,
+    rgb(216 226 71 / 0.05) 100%
+  );
+  --banner-notice-border: 1px solid rgb(216 226 71 / 0.2);
+  --banner-notice-tint: rgb(216 226 71 / 0.1);
+  --banner-info-bg: linear-gradient(90deg, rgb(115 78 158 / 0.2) 0%, rgb(115 78 158 / 0.08) 100%);
+  --banner-info-border: 1px solid rgb(115 78 158 / 0.3);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(253 187 28 / 0.25) 0%,
+    rgb(253 187 28 / 0.1) 100%
+  );
+  --banner-warning-border: 1px solid rgb(253 187 28 / 0.4);
+  --banner-critical-bg: linear-gradient(
+    90deg,
+    rgb(252 28 103 / 0.35) 0%,
+    rgb(252 28 103 / 0.15) 100%
+  );
+  --banner-critical-border: 2px solid #fc1c67;
+}
+
+/* light mode (#198): status/accent text darkens for contrast on the light
+ * ground (checked ≥ 4.5:1 against --bg and --surface-raised); fills and
+ * tints keep the brand hues with adjusted alphas. */
+[data-theme='light'] {
+  color-scheme: light;
+  --text-rgb: 25 25 25;
+  --muted: rgb(25 25 25 / 0.62);
+  --bg: var(--off-white);
+  --surface-raised: #ffffff;
+  --border: rgb(25 25 25 / 0.12);
+  --border-strong: rgb(25 25 25 / 0.25);
+  --field-bg: #ffffff;
+  --placeholder: rgb(25 25 25 / 0.45);
+  --accent-ring: rgb(208 152 70 / 0.35);
+  --row-hover: rgb(208 152 70 / 0.1);
+  --row-alt: rgb(25 25 25 / 0.035);
+  --fill-faint: rgb(25 25 25 / 0.05);
+  --fill-muted: rgb(25 25 25 / 0.08);
+  --track: rgb(25 25 25 / 0.12);
+  --well: rgb(25 25 25 / 0.12);
+  --shadow: 0 18px 48px rgb(25 25 25 / 0.18);
+  --glow-1: rgb(208 152 70 / 0.18);
+  --glow-2: rgb(115 78 158 / 0.15);
+  --inverse-bg: var(--dark-gray);
+  --inverse-text: var(--off-white);
+  --accent-text-rgb: 122 85 21;
+  --ok-text-rgb: 43 115 69;
+  --danger-text-rgb: 194 20 80;
+  --warn-text-rgb: 111 78 16;
+  --accent-tint: rgb(208 152 70 / 0.18);
+  --ok-tint: rgb(92 189 125 / 0.24);
+  --danger-tint: rgb(252 28 103 / 0.14);
+  --warn-tint: rgb(253 187 28 / 0.22);
+  --info-tint: rgb(115 78 158 / 0.12);
+  --info-tint-strong: rgb(115 78 158 / 0.2);
+  --banner-notice-bg: linear-gradient(90deg, rgb(216 226 71 / 0.3) 0%, rgb(216 226 71 / 0.12) 100%);
+  --banner-notice-tint: rgb(216 226 71 / 0.22);
+  --banner-info-bg: linear-gradient(90deg, rgb(115 78 158 / 0.16) 0%, rgb(115 78 158 / 0.07) 100%);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(253 187 28 / 0.28) 0%,
+    rgb(253 187 28 / 0.12) 100%
+  );
+  --banner-critical-bg: linear-gradient(
+    90deg,
+    rgb(252 28 103 / 0.22) 0%,
+    rgb(252 28 103 / 0.1) 100%
+  );
+  --banner-critical-border: 2px solid var(--danger-text);
 }
 
 @layer base {
   html {
     min-height: 100%;
-    background: var(--dark-gray);
+    background: var(--bg);
   }
 
   body {
     min-height: 100%;
-    color: var(--off-white);
+    color: var(--text);
     background:
-      radial-gradient(700px 360px at 90% 20%, rgba(208, 152, 70, 0.25), transparent 60%),
-      radial-gradient(700px 360px at 10% 90%, rgba(115, 78, 158, 0.22), transparent 60%),
-      var(--dark-gray);
+      radial-gradient(700px 360px at 90% 20%, var(--glow-1), transparent 60%),
+      radial-gradient(700px 360px at 10% 90%, var(--glow-2), transparent 60%), var(--bg);
     font-family: var(--body);
   }
 
@@ -92,7 +244,7 @@
   h2,
   h3,
   h4 {
-    color: var(--off-white);
+    color: var(--text);
     letter-spacing: 0.015em;
   }
 
@@ -105,23 +257,23 @@
   input,
   select,
   textarea {
-    background: rgba(0, 0, 0, 0.4) !important;
-    color: var(--off-white) !important;
-    border-color: rgba(239, 238, 236, 0.18) !important;
+    background: var(--field-bg) !important;
+    color: var(--text) !important;
+    border-color: var(--border-strong) !important;
     outline: none;
     border-radius: var(--r-sm);
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: rgba(239, 238, 236, 0.55) !important;
+    color: var(--placeholder) !important;
   }
 
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: var(--d-yellow) !important;
-    box-shadow: 0 0 0 3px rgba(208, 152, 70, 0.18);
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--accent-ring);
   }
 
   table {
@@ -129,20 +281,20 @@
   }
 
   pre {
-    border: 1px solid rgba(239, 238, 236, 0.08);
+    border: 1px solid var(--border);
   }
 }
 
 @layer components {
   .btrl-panel {
     background: var(--grad-15);
-    border: 1px solid rgba(239, 238, 236, 0.08);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
   }
 
   .btrl-panel-dark {
-    background: var(--dark-gray);
-    border: 1px solid rgba(239, 238, 236, 0.08);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
     border-radius: var(--r-md);
   }
 
@@ -156,9 +308,9 @@
     border-radius: var(--r-sm);
     border: 0;
     cursor: pointer;
-    color: var(--off-white);
+    color: var(--on-brand);
     background: var(--grad);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    text-shadow: var(--text-shadow-brand);
     transition:
       filter 0.12s,
       transform 0.12s;
@@ -178,6 +330,7 @@
 
   .btrl-button-outline {
     background: transparent;
+    color: var(--text);
     border: 2px solid;
     border-image: var(--grad) 1;
     padding: 8px 20px;
@@ -185,21 +338,21 @@
   }
 
   .btrl-button-light {
-    background: var(--off-white);
-    color: var(--dark-gray);
+    background: var(--inverse-bg);
+    color: var(--inverse-text);
     text-shadow: none;
   }
 
   .btrl-button-accent {
-    background: var(--d-yellow);
-    color: var(--dark-gray);
+    background: var(--accent);
+    color: var(--ink);
     text-shadow: none;
   }
 
   .btrl-button-ghost {
     background: transparent;
-    color: var(--off-white);
-    border: 2px solid var(--d-yellow);
+    color: var(--text);
+    border: 2px solid var(--accent);
     padding: 8px 20px;
     text-shadow: none;
   }
@@ -228,8 +381,8 @@
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    color: var(--off-white);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    color: var(--on-brand);
+    text-shadow: var(--text-shadow-brand);
     font-family: var(--data);
     font-weight: 700;
     font-size: 18px;
@@ -240,7 +393,8 @@
     text-transform: uppercase;
   }
   .btrl-nameplate .arrow {
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--on-brand);
+    opacity: 0.85;
     font-family: var(--display);
     font-size: 22px;
   }
@@ -258,8 +412,8 @@
 
 .bg-white {
   background: var(--grad-15) !important;
-  color: var(--off-white) !important;
-  border: 1px solid rgba(239, 238, 236, 0.08) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
 }
 
 .bg-gray-50,
@@ -269,14 +423,14 @@
 }
 
 .bg-gray-800 {
-  background: var(--dark-gray) !important;
-  border-right: 1px solid rgba(239, 238, 236, 0.08);
+  background: var(--bg) !important;
+  border-right: 1px solid var(--border);
 }
 
 .bg-purple-600,
 .bg-purple-700 {
   background: var(--grad) !important;
-  color: var(--off-white) !important;
+  color: var(--on-brand) !important;
 }
 
 .hover\:bg-purple-700:hover,
@@ -284,36 +438,36 @@
 .hover\:bg-gray-300:hover {
   filter: brightness(1.1) !important;
   background: var(--grad) !important;
-  color: var(--off-white) !important;
+  color: var(--on-brand) !important;
 }
 
 .text-purple-600,
 .text-purple-700 {
-  color: var(--d-yellow) !important;
+  color: var(--accent-text) !important;
 }
 
 .text-purple-200 {
-  color: var(--d-yellow) !important;
+  color: var(--accent-text) !important;
 }
 
 .text-gray-700,
 .text-gray-600,
 .text-gray-500,
 .text-gray-400 {
-  color: rgba(239, 238, 236, 0.55) !important;
+  color: var(--muted) !important;
 }
 
 .border,
 .border-t,
 .border-b,
 .border-green-300 {
-  border-color: rgba(239, 238, 236, 0.08) !important;
+  border-color: var(--border) !important;
 }
 
 .shadow,
 .shadow-lg,
 .shadow-xl {
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36) !important;
+  box-shadow: var(--shadow) !important;
 }
 
 .rounded-lg {
@@ -341,52 +495,52 @@ button:disabled {
 table,
 .w-full.bg-white.rounded.shadow {
   background: var(--grad-15) !important;
-  border: 1px solid rgba(239, 238, 236, 0.08) !important;
+  border: 1px solid var(--border) !important;
 }
 
 tr.border-t:hover {
-  background: rgba(208, 152, 70, 0.06);
+  background: var(--row-hover);
 }
 
 .bg-green-50,
 .bg-green-100,
 .bg-green-200 {
-  background-color: rgba(92, 189, 125, 0.16) !important;
+  background-color: var(--ok-tint) !important;
 }
 
 .text-green-600,
 .text-green-700,
 .text-green-800 {
-  color: var(--green) !important;
+  color: var(--ok-text) !important;
 }
 
 .bg-yellow-50,
 .bg-yellow-100,
 .bg-yellow-200 {
-  background-color: rgba(208, 152, 70, 0.16) !important;
+  background-color: var(--accent-tint) !important;
 }
 
 .text-yellow-600,
 .text-yellow-700,
 .text-yellow-800 {
-  color: var(--d-yellow) !important;
+  color: var(--accent-text) !important;
 }
 
 .bg-red-50,
 .bg-red-100,
 .bg-red-200 {
-  background-color: rgba(252, 28, 103, 0.18) !important;
+  background-color: var(--danger-tint) !important;
 }
 
 .text-red-500,
 .text-red-600,
 .text-red-700,
 .text-red-800 {
-  color: var(--red) !important;
+  color: var(--danger-text) !important;
 }
 
 .text-orange-300 {
-  color: var(--d-yellow) !important;
+  color: var(--accent-text) !important;
 }
 
 .bg-blue-600 {
@@ -399,56 +553,56 @@ tr.border-t:hover {
 }
 
 .bg-yellow-600 {
-  background: var(--d-yellow) !important;
-  color: var(--dark-gray) !important;
+  background: var(--accent) !important;
+  color: var(--ink) !important;
 }
 
 .hover\:bg-yellow-700:hover {
   filter: brightness(1.1) !important;
-  background: var(--d-yellow) !important;
-  color: var(--dark-gray) !important;
+  background: var(--accent) !important;
+  color: var(--ink) !important;
 }
 
 .bg-green-600 {
-  background: var(--green) !important;
-  color: var(--dark-gray) !important;
+  background: var(--ok) !important;
+  color: var(--ink) !important;
 }
 
 .hover\:bg-green-700:hover {
   filter: brightness(1.1) !important;
-  background: var(--green) !important;
-  color: var(--dark-gray) !important;
+  background: var(--ok) !important;
+  color: var(--ink) !important;
 }
 
 .bg-red-600 {
-  background: var(--red) !important;
+  background: var(--danger) !important;
 }
 
 .hover\:bg-red-700:hover {
   filter: brightness(1.1) !important;
-  background: var(--red) !important;
+  background: var(--danger) !important;
 }
 
 .bg-gray-600 {
-  background: rgba(239, 238, 236, 0.15) !important;
+  background: var(--fill-muted) !important;
 }
 
 .hover\:bg-gray-700:hover {
   filter: brightness(1.1) !important;
-  background: rgba(239, 238, 236, 0.15) !important;
+  background: var(--fill-muted) !important;
 }
 
 .text-blue-600 {
-  color: var(--d-yellow) !important;
+  color: var(--accent-text) !important;
 }
 
 .hover\:underline:hover {
-  color: var(--off-white) !important;
+  color: var(--text) !important;
 }
 
 .text-red-500,
 .text-red-600 {
-  color: var(--red) !important;
+  color: var(--danger-text) !important;
 }
 
 /* ─── Game-styled motion ───
@@ -491,19 +645,19 @@ tr.border-t:hover {
   @keyframes cart-pop {
     0% {
       transform: scale(1);
-      box-shadow: 0 0 0 0 rgba(208, 152, 70, 0);
+      box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0);
     }
     30% {
       transform: scale(1.3);
-      box-shadow: 0 0 0 4px rgba(208, 152, 70, 0.55);
+      box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.55);
     }
     60% {
       transform: scale(0.94);
-      box-shadow: 0 0 0 2px rgba(208, 152, 70, 0.3);
+      box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.3);
     }
     100% {
       transform: scale(1);
-      box-shadow: 0 0 0 0 rgba(208, 152, 70, 0);
+      box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0);
     }
   }
 
@@ -517,7 +671,7 @@ tr.border-t:hover {
     }
     40% {
       filter: brightness(1.6);
-      box-shadow: 0 0 0 2px var(--d-yellow);
+      box-shadow: 0 0 0 2px var(--accent);
     }
     100% {
       filter: brightness(1);
@@ -532,15 +686,15 @@ tr.border-t:hover {
   @keyframes total-pulse {
     0% {
       transform: scale(1);
-      color: var(--d-yellow);
+      color: var(--accent-text);
     }
     50% {
       transform: scale(1.12);
-      color: var(--yellow);
+      color: var(--warn-text);
     }
     100% {
       transform: scale(1);
-      color: var(--d-yellow);
+      color: var(--accent-text);
     }
   }
 

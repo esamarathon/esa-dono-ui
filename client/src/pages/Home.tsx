@@ -26,7 +26,7 @@ export default function Home() {
         <Link
           to="/donate"
           className="inline-block w-full text-center font-display text-2xl tracking-wide uppercase text-black no-underline py-4 px-6 rounded-sm transition-opacity hover:opacity-90"
-          style={{ background: 'var(--d-yellow)' }}
+          style={{ background: 'var(--accent)' }}
         >
           Donate now
         </Link>

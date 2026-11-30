@@ -33,38 +33,35 @@ function writeDismissedVersion(updatedAt: string): void {
   }
 }
 
-// level → style map (#68). `null`/undefined renders the original fixed style
-// unchanged, so the banner remains non-breaking for existing broadcasts.
+// level → style map (#68), driven by the --banner-* tokens from index.css so
+// both light/dark modes stay readable. `null`/undefined renders the original
+// fixed style unchanged, so the banner remains non-breaking for existing
+// broadcasts. Border values are whole `var()` values (not shorthands with
+// var() inside): jsdom/cssstyle drops those silently, see BroadcastBanner.test.
 const LEVEL_STYLES: Record<
   BroadcastLevel | 'default',
   { background: string; borderBottom: string; color: string; fontWeight?: number }
 > = {
   default: {
-    background:
-      'linear-gradient(90deg, rgba(216, 226, 71, 0.15) 0%, rgba(216, 226, 71, 0.05) 100%)',
-    borderBottom: '1px solid rgba(216, 226, 71, 0.2)',
-    color: 'var(--off-white)',
+    background: 'var(--banner-notice-bg)',
+    borderBottom: 'var(--banner-notice-border)',
+    color: 'var(--text)',
   },
   INFO: {
-    background: 'linear-gradient(90deg, rgba(115, 78, 158, 0.2) 0%, rgba(115, 78, 158, 0.08) 100%)',
-    borderBottom: '1px solid rgba(115, 78, 158, 0.3)',
-    color: 'var(--off-white)',
+    background: 'var(--banner-info-bg)',
+    borderBottom: 'var(--banner-info-border)',
+    color: 'var(--text)',
   },
   WARNING: {
-    background: 'linear-gradient(90deg, rgba(253, 187, 28, 0.25) 0%, rgba(253, 187, 28, 0.1) 100%)',
-    borderBottom: '1px solid rgba(253, 187, 28, 0.4)',
-    color: 'var(--off-white)',
+    background: 'var(--banner-warning-bg)',
+    borderBottom: 'var(--banner-warning-border)',
+    color: 'var(--text)',
     fontWeight: 600,
   },
   CRITICAL: {
-    background:
-      'linear-gradient(90deg, rgba(252, 28, 103, 0.35) 0%, rgba(252, 28, 103, 0.15) 100%)',
-    // #fc1c67 (--red) instead of the var() form — jsdom/cssstyle fails to
-    // parse a border shorthand containing var() when it follows a
-    // multi-stop gradient background, silently dropping the computed style
-    // (see BroadcastBanner.test.tsx). The rendered color is identical.
-    borderBottom: '2px solid #fc1c67',
-    color: 'var(--off-white)',
+    background: 'var(--banner-critical-bg)',
+    borderBottom: 'var(--banner-critical-border)',
+    color: 'var(--text)',
     fontWeight: 700,
   },
 };
@@ -124,7 +121,7 @@ export default function BroadcastBanner() {
         onClick={dismiss}
         aria-label="Dismiss banner"
         className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-data uppercase tracking-wider"
-        style={{ color: 'var(--off-white)', opacity: 0.7 }}
+        style={{ color: 'var(--text)', opacity: 0.7 }}
       >
         dismiss
       </button>

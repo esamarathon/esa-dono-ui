@@ -97,14 +97,14 @@ export default function RewardList() {
                   {unavailable && (
                     <span
                       className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                      style={{ background: 'rgba(224,90,90,.2)', color: 'var(--red)' }}
+                      style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
                     >
                       No longer available
                     </span>
                   )}
                   <span
                     className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                    style={{ background: 'rgba(115,78,158,.3)', color: 'var(--off-white)' }}
+                    style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
                   >
                     {r.type}
                   </span>

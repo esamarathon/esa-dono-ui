@@ -56,7 +56,7 @@ export default function AdminBlockedWords() {
         </button>
       </div>
       {error && (
-        <p className="text-sm mb-3" style={{ color: 'var(--red)' }}>
+        <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -70,15 +70,15 @@ export default function AdminBlockedWords() {
               <div
                 key={w.id}
                 className="flex justify-between items-center text-sm py-1 px-2 rounded-sm"
-                style={{ background: 'rgba(239,238,236,.03)' }}
+                style={{ background: 'var(--row-alt)' }}
               >
-                <span className="font-mono text-sm" style={{ color: 'var(--red)' }}>
+                <span className="font-mono text-sm" style={{ color: 'var(--danger-text)' }}>
                   {w.word}
                 </span>
                 <button
                   onClick={() => deleteWord(w.id)}
                   className="font-mono text-sm hover:underline"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   remove
                 </button>

@@ -114,7 +114,7 @@ export default function PledgeReturn() {
       <div className="max-w-xl mx-auto p-8">
         <Card>
           <h2 className="font-display text-3xl uppercase text-off-white mb-4">Donation status</h2>
-          <p className="font-body text-sm" style={{ color: 'var(--red)' }}>
+          <p className="font-body text-sm" style={{ color: 'var(--danger-text)' }}>
             {error}
           </p>
           <Link to="/" className="btrl-button inline-block mt-4">
@@ -138,15 +138,15 @@ export default function PledgeReturn() {
         <h2 className="font-display text-3xl uppercase text-off-white mb-4">Donation status</h2>
 
         {isFulfilled ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'rgba(92,189,125,.16)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--green)' }}>
+          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--ok-tint)' }}>
+            <p className="font-data text-sm" style={{ color: 'var(--ok-text)' }}>
               Your donation has been fulfilled! Check your email — the link in it unlocks your
               wallet.
             </p>
           </div>
         ) : creditOnly ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'rgba(208,152,70,.16)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--d-yellow)' }}>
+          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
               Payment received as wallet credit. The original incentives were not fulfilled.
               {pledge.payment_state === 'PAYMENT_REVIEW'
                 ? ' This payment needs admin review.'
@@ -154,20 +154,20 @@ export default function PledgeReturn() {
             </p>
           </div>
         ) : isExpired ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'rgba(208,152,70,.16)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--d-yellow)' }}>
+          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
               {pledge.status === 'EXPIRED' ? 'This donation has expired. ' : ''}
               Non-payment confirmed. Any held wallet credit has been released.
             </p>
           </div>
         ) : timedOut ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'rgba(208,152,70,.16)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--d-yellow)' }}>
+          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
               Payment status is not confirmed. This review stays read-only. Check again later.
             </p>
           </div>
         ) : (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'rgba(115,78,158,.3)' }}>
+          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--info-tint-strong)' }}>
             <p className="font-data text-sm text-off-white">
               Processing your donation... this review stays read-only until payment is confirmed.
             </p>

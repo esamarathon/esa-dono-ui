@@ -24,10 +24,10 @@ const FILTERS: { value: FeedbackQueueFilter; label: string }[] = [
 const STATUS_OPTIONS = ['NEW', 'SEEN', 'DONE', 'DECLINED'] as const;
 
 const STATUS_STYLE: Record<string, { background: string; color: string }> = {
-  NEW: { background: 'rgba(252,28,103,.18)', color: 'var(--red)' },
-  SEEN: { background: 'rgba(211,156,60,.2)', color: 'var(--d-yellow)' },
-  DONE: { background: 'rgba(92,189,125,.16)', color: 'var(--green)' },
-  DECLINED: { background: 'rgba(239,238,236,.1)', color: 'var(--off-white)' },
+  NEW: { background: 'var(--danger-tint)', color: 'var(--danger-text)' },
+  SEEN: { background: 'var(--accent-tint)', color: 'var(--accent-text)' },
+  DONE: { background: 'var(--ok-tint)', color: 'var(--ok-text)' },
+  DECLINED: { background: 'var(--fill-muted)', color: 'var(--text)' },
 };
 
 function statusBadge(status: string) {
@@ -134,7 +134,7 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
             {item.diagnostics_error_count > 0 && (
               <span
                 className="font-data text-xs px-2 py-0.5 rounded-sm"
-                style={{ background: 'rgba(252,28,103,.18)', color: 'var(--red)' }}
+                style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
                 title="Client errors captured in the report's diagnostics"
               >
                 {item.diagnostics_error_count} client error
@@ -148,7 +148,7 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
             {item.route || 'unknown page'} · {item.viewport || 'unknown viewport'}
           </p>
           {answered && (
-            <div className="mt-3 p-3 rounded-sm" style={{ background: 'rgba(92,189,125,.08)' }}>
+            <div className="mt-3 p-3 rounded-sm" style={{ background: 'var(--ok-tint)' }}>
               <p className="font-data text-xs uppercase tracking-wider text-off-white/55 mb-1">
                 answer {item.resolved_by ? `· ${item.resolved_by}` : ''}
               </p>
@@ -195,7 +195,7 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
                   </summary>
                   <div
                     className="mt-2 pl-3 border-l-2"
-                    style={{ borderColor: 'rgba(239,238,236,.15)' }}
+                    style={{ borderColor: 'var(--border-strong)' }}
                   >
                     <p>
                       build {diagnostics.context.build_id} (browser{' '}
@@ -212,14 +212,14 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
                 </details>
               )}
 
-              <div className="p-3 rounded-sm" style={{ background: 'rgba(239,238,236,.05)' }}>
+              <div className="p-3 rounded-sm" style={{ background: 'var(--fill-faint)' }}>
                 <h4 className="font-data font-bold text-sm mb-2 uppercase">handle</h4>
                 <div className="flex gap-2 mb-2 items-center flex-wrap">
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
                     className="px-2 py-1 text-sm"
-                    style={{ background: 'var(--dark-gray)', color: 'var(--off-white)' }}
+                    style={{ background: 'var(--surface-raised)', color: 'var(--text)' }}
                     aria-label="Status"
                   >
                     {STATUS_OPTIONS.map((s) => (
@@ -250,7 +250,7 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
                     {busy ? 'saving...' : saved ? 'saved' : 'save'}
                   </button>
                   {error && (
-                    <span className="text-xs" style={{ color: 'var(--red)' }}>
+                    <span className="text-xs" style={{ color: 'var(--danger-text)' }}>
                       {error}
                     </span>
                   )}
@@ -302,7 +302,7 @@ export default function AdminFeedback() {
         {openCount > 0 && (
           <span
             className="font-data text-xs font-bold px-2 py-1 rounded-sm"
-            style={{ background: 'rgba(252,28,103,.18)', color: 'var(--red)' }}
+            style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
           >
             {openCount} open
           </span>
@@ -322,7 +322,7 @@ export default function AdminFeedback() {
             onClick={() => setFilter(f.value)}
             className="btrl-button text-xs py-1 px-3"
             style={
-              filter === f.value ? { background: 'var(--d-yellow)', color: 'black' } : undefined
+              filter === f.value ? { background: 'var(--accent)', color: 'var(--ink)' } : undefined
             }
           >
             {f.label}
@@ -331,7 +331,7 @@ export default function AdminFeedback() {
       </div>
 
       {error && (
-        <p className="mb-4 text-sm" style={{ color: 'var(--red)' }}>
+        <p className="mb-4 text-sm" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}

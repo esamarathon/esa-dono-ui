@@ -61,11 +61,11 @@ export default function UserMenu({
       {open && (
         <div
           className="absolute right-0 top-full mt-2 w-56 btrl-panel p-2 z-50"
-          style={{ background: 'var(--dark-gray)' }}
+          style={{ background: 'var(--surface-raised)' }}
         >
           <div
             className="lg:hidden px-3 py-2 mb-1"
-            style={{ borderBottom: '1px solid rgba(239,238,236,.08)' }}
+            style={{ borderBottom: '1px solid var(--border)' }}
           >
             <p className="font-mono text-sm tracking-widest uppercase text-d-yellow">
               Logged in as

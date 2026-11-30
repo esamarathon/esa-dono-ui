@@ -21,7 +21,7 @@ export default function ModeratorDashboard() {
   if (loading) return <LoadingSpinner />;
   if (error || !stats) {
     return (
-      <p className="font-body text-sm" style={{ color: 'var(--red)' }}>
+      <p className="font-body text-sm" style={{ color: 'var(--danger-text)' }}>
         {error || 'No data available.'}
       </p>
     );
