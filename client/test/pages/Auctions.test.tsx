@@ -5,8 +5,11 @@ vi.mock('../../src/api/auctions', () => ({
   getAuctions: vi.fn(),
   placeBid: vi.fn(),
 }));
+vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
 
 import Auctions from '../../src/pages/Auctions';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
+import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getAuctions, placeBid } from '../../src/api/auctions';
 import type { Auction } from '../../src/types';
 
@@ -24,20 +27,29 @@ const openAuction: Auction = {
   status: 'OPEN',
 };
 
+function renderAuctions() {
+  return render(
+    <FeatureFlagsProvider>
+      <Auctions />
+    </FeatureFlagsProvider>,
+  );
+}
+
 describe('Auctions page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true, feedback: false });
   });
 
   it('shows an empty state when there are no auctions', async () => {
     vi.mocked(getAuctions).mockResolvedValue([]);
-    render(<Auctions />);
+    renderAuctions();
     expect(await screen.findByText('No auctions right now.')).toBeInTheDocument();
   });
 
   it('renders an open auction with current bid and a bid form', async () => {
     vi.mocked(getAuctions).mockResolvedValue([openAuction]);
-    render(<Auctions />);
+    renderAuctions();
     expect(await screen.findByText('Signed Guitar')).toBeInTheDocument();
     expect(screen.getByText('$10.00')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bid' })).toBeInTheDocument();
@@ -47,7 +59,7 @@ describe('Auctions page', () => {
     vi.mocked(getAuctions).mockResolvedValue([openAuction]);
     vi.mocked(placeBid).mockResolvedValue({ success: true });
 
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
 
     fireEvent.click(screen.getByRole('button', { name: 'Bid' }));
@@ -58,7 +70,7 @@ describe('Auctions page', () => {
 
   it('shows a validation error for an invalid bid amount', async () => {
     vi.mocked(getAuctions).mockResolvedValue([openAuction]);
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
 
     const input = screen.getByRole('spinbutton');
@@ -75,7 +87,7 @@ describe('Auctions page', () => {
       response: { data: { error: 'You are already the highest bidder' } },
     });
 
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
     fireEvent.click(screen.getByRole('button', { name: 'Bid' }));
 
@@ -84,7 +96,7 @@ describe('Auctions page', () => {
 
   it('does not show a bid form for a closed auction', async () => {
     vi.mocked(getAuctions).mockResolvedValue([{ ...openAuction, status: 'SETTLED' }]);
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
     expect(screen.queryByRole('button', { name: 'Bid' })).not.toBeInTheDocument();
     expect(screen.getByText('settled')).toBeInTheDocument();
@@ -94,7 +106,7 @@ describe('Auctions page', () => {
     vi.mocked(getAuctions).mockResolvedValue([
       { ...openAuction, current_bid_cents: 1000, is_current_highest_bidder: true },
     ]);
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
     expect(screen.getByText(/highest bidder/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bid' })).not.toBeInTheDocument();
@@ -104,9 +116,16 @@ describe('Auctions page', () => {
     vi.mocked(getAuctions).mockResolvedValue([
       { ...openAuction, current_bid_cents: 1000, is_current_highest_bidder: false },
     ]);
-    render(<Auctions />);
+    renderAuctions();
     await screen.findByText('Signed Guitar');
     expect(screen.queryByText(/highest bidder/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bid' })).toBeInTheDocument();
+  });
+
+  it('shows the not-enabled state and fetches no auctions when the flag is off', async () => {
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
+    renderAuctions();
+    expect(await screen.findByText('Auctions are not currently enabled.')).toBeInTheDocument();
+    expect(getAuctions).not.toHaveBeenCalled();
   });
 });

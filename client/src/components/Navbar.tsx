@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getSession } from '../api/donor';
-import { getFeatureFlags } from '../api/featureFlags';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
 import UserMenu from './UserMenu';
@@ -13,7 +13,7 @@ function fmt(cents: number) {
 
 export default function Navbar() {
   const [donor, setDonor] = useState<SessionDonor | null>(null);
-  const [auctionsEnabled, setAuctionsEnabled] = useState(false);
+  const { flags } = useFeatureFlags();
   const location = useLocation();
   const navigate = useNavigate();
   const { draft } = useDraftPledge();
@@ -25,12 +25,6 @@ export default function Navbar() {
         ...(draft.channelId ? { channel: draft.channelId } : {}),
       })}`
     : '/donate';
-
-  useEffect(() => {
-    getFeatureFlags()
-      .then((flags) => setAuctionsEnabled(flags.auctions ?? false))
-      .catch(() => setAuctionsEnabled(false));
-  }, []);
 
   useEffect(() => {
     const refresh = () => {
@@ -81,7 +75,7 @@ export default function Navbar() {
       >
         help
       </NavLink>
-      {auctionsEnabled && (
+      {flags.auctions && (
         <NavLink
           to="/auctions"
           className={({ isActive }) =>

@@ -19,6 +19,12 @@ breaking changes.
 
 ### Changed
 
+- **Feature flags load once from a fixed public shape (#93)** — the client
+  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
+  every flag counts as disabled while loading or after a fetch error, so a
+  gated feature never flashes on. The endpoint returns only
+  `{ auctions, feedback }` instead of every flag row — new flags are private
+  until deliberately added there.
 - **One shared "latest donation donor name" select** (no behavior change): the
   Prisma select that picks a donor's display name from their newest donation
   lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff

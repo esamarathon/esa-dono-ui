@@ -88,6 +88,7 @@ tags:
   - name: Health
   - name: Schedule
   - name: Campaign
+  - name: FeatureFlags
   - name: Donor
   - name: Auth
   - name: Rewards
@@ -270,6 +271,28 @@ paths:
                     nullable: true
                     enum: [INFO, WARNING, CRITICAL]
                     description: Banner severity; null uses the original fixed style
+
+  # ─── Feature Flags ───
+  /feature-flags:
+    get:
+      tags: [FeatureFlags]
+      summary: Public feature flags (fixed shape)
+      description: Hand-picked public flags only; a new flag is private until deliberately added here.
+      responses:
+        '200':
+          description: Fixed public flag shape
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auctions, feedback]
+                properties:
+                  auctions:
+                    type: boolean
+                    description: Donor-facing auction system is enabled
+                  feedback:
+                    type: boolean
+                    description: Public feedback widget is enabled
 
   # ─── Donor ───
   /donor:
