@@ -194,4 +194,34 @@ describe('Auctions routes', () => {
     await cleanupDonor(donor.id);
     await cleanupDonor(other.donor.id);
   });
+
+  describe('with the auctions flag off (#94)', () => {
+    beforeAll(async () => {
+      await prisma.featureFlag.update({ where: { name: 'auctions' }, data: { is_enabled: false } });
+      invalidateFlagCache();
+    });
+
+    afterAll(async () => {
+      await prisma.featureFlag.update({ where: { name: 'auctions' }, data: { is_enabled: true } });
+      invalidateFlagCache();
+    });
+
+    it('GET / returns 404, indistinguishable from a missing route', async () => {
+      const res = await request(createApp()).get('/api/auctions');
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: 'Not found' });
+    });
+
+    it('GET /:id returns 404', async () => {
+      const res = await request(createApp()).get('/api/auctions/whatever');
+      expect(res.status).toBe(404);
+    });
+
+    it('POST /:id/bid returns 404 before auth even runs', async () => {
+      const res = await request(createApp())
+        .post('/api/auctions/whatever/bid')
+        .send({ amount_cents: 1000 });
+      expect(res.status).toBe(404);
+    });
+  });
 });
