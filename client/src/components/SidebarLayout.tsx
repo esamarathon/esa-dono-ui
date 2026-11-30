@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronsLeftIcon, ChevronsRightIcon } from './icons';
 import ThemeSelect from './ThemeSelect';
+import SeasonSelect from './SeasonSelect';
 
 export interface SidebarNavItem {
   to: string;
@@ -118,6 +119,7 @@ export default function SidebarLayout({
         {!collapsed && (
           <div className="mt-2 px-3">
             <ThemeSelect />
+            <SeasonSelect />
           </div>
         )}
         {footer?.(collapsed)}

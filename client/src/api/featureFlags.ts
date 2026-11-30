@@ -4,6 +4,8 @@ import client from './client';
 export interface PublicFeatureFlags {
   auctions: boolean;
   feedback: boolean;
+  /** Site-wide Winter/Summer seasonal theme overlay (#324). */
+  'seasonal-themes': boolean;
 }
 
 export async function getFeatureFlags(): Promise<PublicFeatureFlags> {

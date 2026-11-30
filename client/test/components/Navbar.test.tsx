@@ -68,7 +68,11 @@ describe('Navbar', () => {
     vi.mocked(getPolls).mockResolvedValue([]);
     vi.mocked(getGoals).mockResolvedValue([]);
     vi.mocked(getChannels).mockResolvedValue([]);
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   it('shows the dark-background ESA emblem linked to the homepage', async () => {
@@ -220,7 +224,11 @@ describe('Navbar', () => {
   });
 
   it('shows the auctions nav link when the auctions feature flag is enabled', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true, feedback: false });
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: true,
+      feedback: false,
+      'seasonal-themes': false,
+    });
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();
   });
