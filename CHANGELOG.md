@@ -27,6 +27,10 @@ breaking changes.
 
 ### Changed
 
+- **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
+  now runs `requireFeatureFlag('feedback')` (the same 404 gate as auctions)
+  instead of its own inline check; still before the size gate and multer, so a
+  disabled feature never buffers the upload.
 - **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
   re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
   dismiss button hides it for the current banner version only

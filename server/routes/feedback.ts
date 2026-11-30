@@ -12,11 +12,11 @@ import {
   serializeFeedbackDiagnostics,
 } from '@dono/shared';
 import prisma from '../lib/prisma.js';
-import { isFeatureFlagEnabled } from '../services/featureFlags.js';
 import { sendFeedbackToDiscord } from '../services/feedback.js';
 import { sendFeedbackMail } from '../services/feedbackMailer.js';
 import { saveFeedbackFile } from '../services/feedbackStorage.js';
 import { resolveDonorToken } from '../middleware/donorAuth.js';
+import { requireFeatureFlag } from '../middleware/requireFeatureFlag.js';
 import { resolveEffectiveRole } from '../lib/roles.js';
 import { feedbackLimit } from '../middleware/rateLimit.js';
 
@@ -69,21 +69,6 @@ function asOptionalString(value: unknown): string | undefined {
 }
 
 /**
- * Checks the flag before multer runs, so a disabled feature returns 404
- * without buffering the upload (and bad uploads can't mask the 404).
- */
-async function requireFeedbackEnabled(_req: Request, res: Response, next: NextFunction) {
-  try {
-    if (!(await isFeatureFlagEnabled('feedback'))) {
-      return res.status(404).json({ error: 'Feedback is not enabled' });
-    }
-    next();
-  } catch (err) {
-    next(err);
-  }
-}
-
-/**
  * The sender's donor, when the request carries a valid session. Feedback is a
  * PUBLIC widget: no session, an expired token or a frozen account means an
  * anonymous report, never a 401 — text alone must always be enough. The
@@ -133,7 +118,9 @@ function looksLikeImage(bytes: Buffer): string | null {
 router.post(
   '/',
   feedbackLimit,
-  requireFeedbackEnabled,
+  // Flag check BEFORE the size gate and multer (f61f528): a disabled feature
+  // returns 404 without buffering the upload, and a bad upload cannot mask it.
+  requireFeatureFlag('feedback'),
   // Size gate BEFORE the body is parsed: multer would otherwise buffer the
   // whole thing to enforce the per-file cap.
   (req: Request, res: Response, next: NextFunction) => {
