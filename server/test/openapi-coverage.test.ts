@@ -327,6 +327,7 @@ describe('OpenAPI route coverage', () => {
     const { default: tiltifyRouter } = await import('../routes/tiltify.js');
     const { default: feedbackRouter } = await import('../routes/feedback.js');
     const { default: featureFlagsRouter } = await import('../routes/featureFlags.js');
+    const { default: bannerRouter } = await import('../routes/banner.js');
 
     app.use('/api/webhooks/stripe', express.raw({ type: 'application/json' }), webhookRouter);
     app.use(express.json());
@@ -346,6 +347,7 @@ describe('OpenAPI route coverage', () => {
     app.use('/api/auctions', auctionsRouter);
     app.use('/api/feedback', feedbackRouter);
     app.use('/api/feature-flags', featureFlagsRouter);
+    app.use('/api/banner', bannerRouter);
     app.use('/api/tiltify', tiltifyRouter);
 
     const expressRoutes = extractRoutes(app);

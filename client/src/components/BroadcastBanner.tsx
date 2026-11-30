@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import type { BroadcastLevel } from '@dono/shared';
 import client from '../api/client';
 
-interface BroadcastData {
+// Minimal public banner shape from `GET /api/banner` (#100) — the route never
+// returns updated_by or is_active.
+interface BannerResponse {
+  id: string | null;
   message: string | null;
-  level?: BroadcastLevel | null;
+  level: BroadcastLevel | null;
+  updated_at: string | null;
 }
 
 // level → style map (#68). `null`/undefined renders the original fixed style
@@ -44,13 +48,13 @@ const LEVEL_STYLES: Record<
 };
 
 export default function BroadcastBanner() {
-  const [broadcast, setBroadcast] = useState<BroadcastData | null>(null);
+  const [broadcast, setBroadcast] = useState<BannerResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       try {
-        const response = await client.get('/campaign/broadcast');
+        const response = await client.get('/banner');
         setBroadcast(response.data);
       } catch (e) {
         console.error('Failed to load broadcast:', e);

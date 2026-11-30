@@ -89,6 +89,7 @@ tags:
   - name: Schedule
   - name: Campaign
   - name: FeatureFlags
+  - name: Banner
   - name: Donor
   - name: Auth
   - name: Rewards
@@ -253,24 +254,29 @@ paths:
                 properties:
                   error: { type: string }
 
-  /campaign/broadcast:
+  # ─── Banner ───
+  /banner:
     get:
-      tags: [Campaign]
-      summary: Get the active site-wide broadcast banner message, if any
+      tags: [Banner]
+      summary: Get the active site-wide banner, if any
+      description: Minimal public shape; operator attribution (updated_by) and is_active are never included.
       responses:
         '200':
-          description: Active broadcast message, or null if none/inactive
+          description: Active banner fields, or the all-null shape when no banner is active
           content:
             application/json:
               schema:
                 type: object
+                required: [id, message, level, updated_at]
                 properties:
+                  id: { type: string, nullable: true }
                   message: { type: string, nullable: true }
                   level:
                     type: string
                     nullable: true
                     enum: [INFO, WARNING, CRITICAL]
                     description: Banner severity; null uses the original fixed style
+                  updated_at: { type: string, format: date-time, nullable: true }
 
   # ─── Feature Flags ───
   /feature-flags:
