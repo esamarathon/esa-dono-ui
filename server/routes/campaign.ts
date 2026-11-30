@@ -1,6 +1,5 @@
 import { Router, type Request, type Response } from 'express';
 import prisma from '../lib/prisma.js';
-import { getActiveBanner } from '../services/banner.js';
 import { channelTotalCents, countedDonation, eventTotalCents } from '../lib/donationTotals.js';
 
 const router = Router();
@@ -68,20 +67,6 @@ router.get('/', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Campaign error:', err);
     res.status(500).json({ error: 'Failed to fetch campaign' });
-  }
-});
-
-router.get('/broadcast', async (_req: Request, res: Response) => {
-  try {
-    const broadcast = await getActiveBanner();
-    res.json(
-      broadcast
-        ? { message: broadcast.message, level: broadcast.level }
-        : { message: null, level: null },
-    );
-  } catch (err) {
-    console.error('Broadcast error:', err);
-    res.status(500).json({ error: 'Failed to fetch broadcast' });
   }
 });
 

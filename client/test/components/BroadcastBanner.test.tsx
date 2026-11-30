@@ -17,7 +17,7 @@ describe('BroadcastBanner', () => {
 
     const { container } = render(<BroadcastBanner />);
 
-    await waitFor(() => expect(client.get).toHaveBeenCalledWith('/campaign/broadcast'));
+    await waitFor(() => expect(client.get).toHaveBeenCalledWith('/banner'));
     expect(container).toBeEmptyDOMElement();
   });
 

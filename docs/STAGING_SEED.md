@@ -105,7 +105,7 @@ After running the seed, verify the accounts were created by:
 2. Checking the banner API directly:
 
    ```bash
-   curl -s https://donate.codescales.xyz/api/campaign/broadcast
+   curl -s https://donate.codescales.xyz/api/banner
    ```
 
    Should return the current `key_mod_...` / `key_admin_...` values from staging's `.env`

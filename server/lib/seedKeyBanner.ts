@@ -1,7 +1,7 @@
 /**
  * Guard for the seed's API-key banner (#92).
  *
- * The banner is a public Broadcast row (`GET /api/campaign/broadcast` needs no
+ * The banner is a public Broadcast row (`GET /api/banner` needs no
  * auth), so the raw moderator/admin keys must never land in it by accident.
  * The seed writes it only on an explicit opt-in (`SEED_KEY_BANNER=true`) and
  * never when the seed runs as production — the demo/reset scripts that want the

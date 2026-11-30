@@ -20,6 +20,7 @@ import auctionsRouter from './routes/auctions.js';
 import feedbackRouter from './routes/feedback.js';
 import tiltifyRouter from './routes/tiltify.js';
 import featureFlagsRouter from './routes/featureFlags.js';
+import bannerRouter from './routes/banner.js';
 import { startWebhookDispatcher } from './services/webhooks/dispatcher.js';
 import prisma from './lib/prisma.js';
 import { httpMetrics } from './middleware/httpMetrics.js';
@@ -99,6 +100,7 @@ app.get('/api/docs', (_req: Request, res: Response) => {
 });
 
 app.use('/api/campaign', campaignRouter);
+app.use('/api/banner', bannerRouter);
 app.use('/api/schedule', scheduleRouter);
 app.use('/api/donor', donorRouter);
 app.use('/api/rewards', rewardsRouter);

@@ -27,6 +27,10 @@ breaking changes.
 
 ### Changed
 
+- **The public banner read is `GET /api/banner` (#100)** — it returns only
+  `{ id, message, level, updated_at }` (or the all-null shape when no banner
+  is active); `updated_by` and `is_active` are never public. It replaces
+  `GET /api/campaign/broadcast`, which is removed.
 - **The banner is managed at the moderator tier with attribution (#99)** — the
   `/moderate/banner` page (set/update and clear, site-wide note, "last edited
   by" line) replaces the admin broadcast page and routes, which now 404. The
