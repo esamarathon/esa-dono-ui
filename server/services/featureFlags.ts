@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 
 /**
@@ -25,6 +26,11 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
     name: 'donation-acknowledgements',
     description:
       'Brief donation acknowledgements in the donor-site schedule strip (name and amount, or a burst count). The schedule itself is not gated.',
+  },
+  {
+    name: 'auto-goal-fallback',
+    description:
+      'Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign.',
   },
 ];
 
@@ -96,6 +102,20 @@ async function getCachedFlags(): Promise<Record<string, boolean>> {
 export async function isFeatureFlagEnabled(name: string): Promise<boolean> {
   const flags = await getCachedFlags();
   return flags[name] ?? false;
+}
+
+/**
+ * `isFeatureFlagEnabled` for callers inside a Prisma transaction. The cached
+ * global read cannot run there: a global query inside a SQLite transaction
+ * waits for itself (`connection_limit=1`, ADR-0007). Reads the row through
+ * the caller's `tx` instead — same semantics, a missing row reads as disabled.
+ */
+export async function isFeatureFlagEnabledTx(
+  tx: Prisma.TransactionClient,
+  name: string,
+): Promise<boolean> {
+  const flag = await tx.featureFlag.findUnique({ where: { name } });
+  return flag?.is_enabled ?? false;
 }
 
 /**

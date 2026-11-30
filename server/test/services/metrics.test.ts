@@ -7,6 +7,7 @@ import {
   stopMetricsRefresh,
   startMetricsRefresh,
 } from '../../services/metrics.js';
+import { fulfillGoalMoneyTx } from '../../services/goalAllocation.js';
 
 const donors: string[] = [],
   events: string[] = [],
@@ -25,7 +26,11 @@ async function fixture({ cash }: Readonly<{ cash: number }>) {
   const event = await prisma.event.create({ data: { name: 'Metrics', slug: crypto.randomUUID() } });
   events.push(event.id);
   const channel = await prisma.channel.create({
-    data: { name: 'Metrics channel', slug: crypto.randomUUID(), event_id: event.id },
+    data: {
+      name: `Metrics channel ${crypto.randomUUID()}`,
+      slug: crypto.randomUUID(),
+      event_id: event.id,
+    },
   });
   const donation = await prisma.donation.create({
     data: {
@@ -38,6 +43,14 @@ async function fixture({ cash }: Readonly<{ cash: number }>) {
   });
   return { donor, event, channel, donation };
 }
+const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
+async function setAutoGoalFallback(enabled: boolean) {
+  await prisma.featureFlag.upsert({
+    where: { name: AUTO_GOAL_FALLBACK },
+    update: { is_enabled: enabled },
+    create: { name: AUTO_GOAL_FALLBACK, is_enabled: enabled },
+  });
+}
 beforeEach(() => {
   register.resetMetrics();
   stopMetricsRefresh();
@@ -45,9 +58,13 @@ beforeEach(() => {
 afterEach(async () => {
   stopMetricsRefresh();
   vi.restoreAllMocks();
+  await setAutoGoalFallback(true);
   await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: donors } } });
+  await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
+  await prisma.channelDefaultGoal.deleteMany({ where: { channel: { event_id: { in: events } } } });
+  await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinations } } });
@@ -123,6 +140,74 @@ describe('refreshBusinessMetrics', () => {
     ])
       expect(await value(name, { channel: f.channel.slug })).toBeUndefined();
     expect(await value('dono_donated_cents_by_channel', { event: '', channel: '' })).toBe(12345);
+  });
+
+  it('counts the auto-goal-fallback remainder as goal Unused pool cents instead of placing it', async () => {
+    const setup = async (f: Awaited<ReturnType<typeof fixture>>) => {
+      await prisma.donation.update({
+        where: { id: f.donation.id },
+        data: { pledge_amount_cents: 1000 },
+      });
+      const listed = await prisma.fundGoal.create({
+        data: {
+          event_id: f.event.id,
+          channel_id: f.channel.id,
+          title: 'Listed',
+          target_cents: 200,
+        },
+      });
+      await prisma.fundGoal.create({
+        data: {
+          event_id: f.event.id,
+          channel_id: f.channel.id,
+          title: 'Closest',
+          target_cents: 1000,
+        },
+      });
+      await prisma.channelDefaultGoal.create({
+        data: { channel_id: f.channel.id, goal_id: listed.id, position: 0 },
+      });
+    };
+    const off = await fixture({ cash: 1000 });
+    const on = await fixture({ cash: 1000 });
+    await setup(off);
+    await setup(on);
+    const fulfill = (f: typeof off) =>
+      prisma.$transaction((tx) =>
+        fulfillGoalMoneyTx(tx, {
+          donorId: f.donor.id,
+          donationId: f.donation.id,
+          channelId: f.channel.id,
+          asks: [],
+          fallbackCents: 1000,
+        }),
+      );
+    const outcomeOff = await (async () => {
+      await setAutoGoalFallback(false);
+      try {
+        return await fulfill(off);
+      } finally {
+        await setAutoGoalFallback(true);
+      }
+    })();
+    const outcomeOn = await fulfill(on);
+    // Both runs spend the listed entry's $200; only the flag-on run lets the
+    // fallback place the other $800, so only the flag-off run leaves it Unused.
+    expect(outcomeOff.unplacedCents).toBe(800);
+    expect(outcomeOn.unplacedCents).toBe(0);
+    await refreshBusinessMetrics();
+    expect(
+      await value('dono_pool_unused_cents_by_channel', {
+        channel: off.channel.slug,
+        category: 'goal',
+      }),
+    ).toBe(800);
+    expect(
+      await value('dono_pool_unused_cents_by_channel', {
+        channel: on.channel.slug,
+        category: 'goal',
+      }),
+    ).toBe(0);
   });
 
   it('a scrape serves the cached value until refresh, without a database transaction', async () => {
