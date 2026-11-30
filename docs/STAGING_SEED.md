@@ -1,70 +1,79 @@
-# Running the Dev Seed on Staging (oci-public)
+# Staging and Demo Seed
 
-This guide explains how to run the Prisma seed script on the staging server to create persistent dev accounts and the banner with API keys.
+How to run the Prisma seed (`server/prisma/seed.ts`) on the staging/demo server
+(oci-public) and what the daily demo reset re-seeds. For local seeding see
+`docs/local-development.md` § Dev Seed; for the one-shot seed command on the
+production image see `docs/deployment.md` § Seeding data.
 
-## Overview
+## What the seed creates
 
-The seed script (`server/prisma/seed.ts`) creates:
-
-- ✅ Moderator account at `moderator@localhost`
-- ✅ Admin account at `admin@localhost`
-- ✅ Broadcast banner displaying current API keys from env vars (opt-in, #92:
-  only when the seed runs with `SEED_KEY_BANNER=true` outside production — the
-  `docker exec` below passes both; without them the keys are only printed to
-  the console)
-- ✅ Default feature flags (`feedback`, `auctions`, `donation-acknowledgements`),
+- `moderator@localhost` (role `MODERATOR`, `email_verified: true`)
+- `admin@localhost` (role `ADMIN`, `email_verified: true`)
+- The API-key broadcast banner, on opt-in only (#92): the seed writes it only
+  when `SEED_KEY_BANNER=true` **and** it runs outside production (`NODE_ENV`).
+  In every other case the keys are printed to the console only (masked when
+  stdout is not a terminal). The opt-in is a security guard: the banner is a
+  public broadcast (`GET /api/banner` needs no auth), so the raw keys must never
+  land in it by accident. The staging/demo seed runs below pass both values
+  explicitly — the demo site exists to hand these keys to testers — but the flag
+  is off by default everywhere else.
+- Default feature flags (`feedback`, `auctions`, `donation-acknowledgements`),
   installed with their `SEED_FLAG_*` env initial states (disabled when unset);
-  operator toggles survive re-seeding (but not the nightly volume drop — set
-  the `SEED_FLAG_*` variables in the host env to keep flags on across resets)
+  operator toggles survive re-seeding (but not the nightly volume drop — set the
+  `SEED_FLAG_*` variables in the host env to keep flags on across resets)
+- One active Event with a primary Channel. It reuses the existing Event and its
+  earliest active Channel (after `seed-dev.sh` that is Stream 1,
+  `main-marathon`); on a bare database it creates "Main Channel".
 
-These accounts and the banner persist across database restarts, including staging's daily resets.
+The banner shows the **raw** keys, one per line — the `/moderate` and `/admin`
+login forms add the `key_mod_`/`key_admin_` prefix themselves. The keys come
+from `MODERATOR_API_KEY` and `ADMIN_API_KEY` in the container's `.env` (seed
+defaults: raw `dev-moderator-key` and `dev-admin-key`).
+
+The seed is idempotent. The accounts and the banner survive container restarts,
+container recreation and the staging daily reset cycle — as long as the
+`dono-data` volume itself isn't wiped; re-run the seed if it is.
 
 ## Prerequisites
 
-- SSH access to the oci-public staging server
-- Docker running on the staging server
-- The staging container must be running (from the latest `dev` branch images)
+- SSH access to the oci-public staging server (host alias `oci-public`)
+- Docker Compose deployed and running on staging
+- Images pulled from `ghcr.io/esamarathon/esa-dono-ui` (the canonical org — do
+  **not** use `ghcr.io/codescales/esa-dono-ui`)
 
-## Option 1: Remote SSH + Docker Exec (Recommended)
+## Run the seed
 
-This is the safest approach - run the seed without needing to modify deployment configs.
+### Direct `docker exec` (recommended)
 
-### Steps:
-
-1. SSH into the staging server:
+This is the safest approach — no deployment config changes needed:
 
 ```bash
+# SSH into staging
 ssh oci-public
-```
 
-2. Navigate to the deployment directory:
-
-```bash
+# Deployment directory
 cd /home/ubuntu/projects/esa-dono-ui
-```
 
-3. Run the seed in the running backend container. The runtime image has
-   **no npm/npx** (stripped from the image), so invoke `tsx` directly rather
-   than going through `prisma db seed` (whose seed runner shells out to `tsx`
-   via `$PATH`, which isn't set up in an exec session):
+# Pull latest images and recreate containers (when updating)
+docker compose pull
+docker compose up -d
 
-```bash
+# Run the seed — the runtime image has no npm/npx (stripped to save space),
+# so invoke tsx directly against the seed script from server/'s working dir,
+# where server/package.json's "prisma.seed" config and relative imports resolve.
 docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 ```
 
-4. Verify the seed completed successfully - you should see:
+The two `-e` values carry the banner opt-in (#92): the container runs
+`NODE_ENV=production`, and the seed writes the API-key banner only when
+`SEED_KEY_BANNER=true` and the seed process is not production. A plain seed run
+writes no keys into the public banner.
 
-```
-🌱 Starting seed...
-✓ Moderator account: moderator@localhost (ID: ...)
-✓ Admin account: admin@localhost (ID: ...)
-✓ Banner created/updated with moderator and admin keys
-✅ Seed completed successfully!
-```
+### Helper script
 
-## Option 2: Using the Helper Script
-
-The helper script wraps the same `docker exec` call:
+`scripts/run-seed-staging.sh` is a thin wrapper around the same `docker exec`
+(it lives in the repo checkout, so running the command above directly works the
+same):
 
 ```bash
 ssh oci-public
@@ -72,118 +81,71 @@ cd /home/ubuntu/projects/esa-dono-ui
 ./scripts/run-seed-staging.sh esa-dono-ui-dono-backend-1
 ```
 
-(The script only lives in the repo checkout, not on the deployed server unless
-it's been copied there — it's a thin wrapper, so running the `docker exec`
-command directly, as in Option 1, works the same.)
-
-## Option 3: Manual Container Access
-
-1. SSH into staging
-2. Get a shell in the running container:
+### Interactive container shell
 
 ```bash
 docker exec -it -w /app/server esa-dono-ui-dono-backend-1 sh
 ```
 
-3. Inside the container, run (the env prefix keeps the API-key banner, #92):
+Inside the container (the env prefix keeps the API-key banner, #92):
 
 ```bash
 SEED_KEY_BANNER=true NODE_ENV=development /app/node_modules/.bin/tsx prisma/seed.ts
-```
-
-4. Exit the container:
-
-```bash
 exit
 ```
 
+### Expected output
+
+```
+🌱 Starting seed...
+✓ Moderator account: moderator@localhost (ID: ...)
+✓ Admin account: admin@localhost (ID: ...)
+✓ Banner created/updated with moderator and admin keys
+✓ Default feature flags installed (SEED_FLAG_* initial states; toggles preserved on re-seed)
+✓ Event "Default Event" (default-event) is active; primary channel "Stream 1" (main-marathon)
+✅ Seed completed successfully!
+```
+
+Without the opt-in, the banner line is
+`⏭ API-key banner skipped: needs SEED_KEY_BANNER=true and a non-production NODE_ENV (keys are only printed below).`
+
 ## Verification
 
-After running the seed, verify the accounts were created by:
+1. Visit the staging app: **https://donate.codescales.xyz**
+2. Check the banner directly: `curl -s https://donate.codescales.xyz/api/banner`
+3. Test moderator login at `/moderate` with the moderator key from the banner
+   (raw value — the login form adds `key_mod_` itself)
+4. Test admin login at `/admin` with the admin key from the banner (raw value —
+   the login form adds `key_admin_` itself)
 
-1. Visiting the staging app at `https://donate.codescales.xyz`
-2. Checking the banner API directly:
-
-   ```bash
-   curl -s https://donate.codescales.xyz/api/banner
-   ```
-
-   Should return the current `key_mod_...` / `key_admin_...` values from staging's `.env`
-
-3. Optionally, test login via moderator key in `/moderate` page
-
-## If the Seed Fails
-
-### Error: "npx: executable file not found in $PATH"
-
-The runtime image strips npm to stay slim — there is no `npx`/`npm` inside it.
-Use the binary directly:
-
-```bash
-docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
-```
-
-### Error: "spawn tsx ENOENT" (via `prisma db seed`)
-
-`node_modules/.bin` isn't on `$PATH` in an exec session, so Prisma's seed
-runner (which shells out to plain `tsx`) can't find it. Skip the Prisma CLI
-wrapper and invoke tsx directly, as above.
-
-### Error: "No such file or directory: server/prisma/seed.ts"
-
-Make sure the backend image was built from the latest commit (4d54458 or later with the seed feature). Pull the latest dev image:
-
-```bash
-docker compose pull
-docker compose up -d
-```
-
-Then run the seed again.
-
-### Error: Database locked
-
-Wait a moment and retry - the database might be in use by background tasks.
-
-## Seed Details
-
-**Accounts created:**
-
-- Email: `moderator@localhost` | Role: MODERATOR | email_verified: true
-- Email: `admin@localhost` | Role: ADMIN | email_verified: true
-
-**Environment variables read:**
-
-- `MODERATOR_API_KEY` from docker-compose/.env (default: `dev-moderator-key`)
-- `ADMIN_API_KEY` from docker-compose/.env (default: `change-me`)
-
-**API Keys shown in banner:**
-
-- Moderator: `key_mod_{MODERATOR_API_KEY}`
-- Admin: `key_admin_{ADMIN_API_KEY}`
-
-## Daily Staging Resets
+## Daily demo reset
 
 `demo-reset.timer` (04:01 UTC) runs `scripts/reset-demo.sh` through
 `demo-reset.service`. It loads the host's `.env` and runs these steps:
 
 1. Drop the database volume (`docker compose down -v`) and start the stack
    again. The backend entrypoint applies every migration.
-2. Run `seed-dev.sh` from a helper container on the app network. It creates
-   the demo Channels, incentives and donations and, when `SEED_RABBITMQ_URL`
-   is set, the RabbitMQ Destination ("MQ Server", exchange `tiltify`, routing
-   key `dono-platform.donation`). When `DEMO_SCHEDULE_SLUG` is set, it also
-   stores that Crew Corner event slug (and `DEMO_SCHEDULE_STREAM_ID`, when set,
-   the stream id) on both demo Channels, so the "Live / Up next" strip
-   survives the reset; the event must be published on the configured
-   `SCHEDULE_SOURCE_BASE_URL` and have current or future rows or the strip
-   still hides.
-3. Run `prisma/seed.ts` in the backend container. It creates the dev accounts,
-   the key banner, and one active Event with a primary Channel (Stream 1).
+2. Run `seed-dev.sh` (directly on the host, or from a helper container on the
+   app network when the backend publishes no host port). It creates the demo
+   Channels, incentives, donations, sample blocked words and, when
+   `SEED_RABBITMQ_URL` is set, the RabbitMQ Destination ("MQ Server", exchange
+   `tiltify`, routing key `dono-platform.donation`). When `DEMO_SCHEDULE_SLUG`
+   is set, it also stores that Crew Corner event slug (and
+   `DEMO_SCHEDULE_STREAM_ID`, when set, the stream id) on both demo Channels, so
+   the "Live / Up next" strip survives the reset; the event must be published on
+   the configured `SCHEDULE_SOURCE_BASE_URL` and have current or future rows or
+   the strip still hides.
+3. Run `prisma/seed.ts` in the backend container (same opt-in as above). It
+   creates the dev accounts, the key banner, the default feature flags and one
+   active Event with a primary Channel (Stream 1).
+
+The script then re-enables the `feedback` feature flag and re-upserts the
+`feedback-agent@localhost` ADMIN donor from `DONO_FEEDBACK_AGENT_TOKEN` (without
+that variable it warns and skips), so the nightly reset turns neither off.
 
 To keep the staging RabbitMQ Destination across resets, add this line to the
 host's `.env`. The broker is the `staging-rabbitmq` container, reachable as
-`rabbitmq` on the app network, with credentials in
-`~/projects/staging-mq/.env`:
+`rabbitmq` on the app network, with credentials in `~/projects/staging-mq/.env`:
 
 ```bash
 SEED_RABBITMQ_URL=amqp://<user>:<password>@rabbitmq:5672
@@ -191,11 +153,11 @@ SEED_RABBITMQ_URL=amqp://<user>:<password>@rabbitmq:5672
 
 Destinations you create by hand in the admin UI are deleted by the nightly reset.
 
-## Integration into Staging Deployment
+## Seed on every container start (optional)
 
-If you want to make the seed run automatically on staging startup, modify
-`docker-entrypoint.backend.sh` to invoke tsx directly (no npx available in
-the runtime image):
+To run the seed automatically on staging startup, modify
+`docker-entrypoint.backend.sh` to invoke tsx directly (no npx available in the
+runtime image):
 
 ```bash
 # After migrations (add SEED_KEY_BANNER=true + a non-production NODE_ENV for
@@ -206,9 +168,43 @@ the runtime image):
 Then rebuild the backend image. This way the seed runs every time the
 container starts.
 
----
+## Container and image notes
 
-**Last updated:** 2026-09-10 (verified against a live run on oci-public;
-deployment migrated from `ghcr.io/codescales/esa-dono-ui/*` to
-`ghcr.io/esamarathon/esa-dono-ui/*` as the canonical registry namespace)
-**Feature commit:** 4d54458 (dev seed implementation)
+- Container names: `esa-dono-ui-dono-backend-1`, `esa-dono-ui-dono-frontend-1`
+- Compose file lives at `/home/ubuntu/projects/esa-dono-ui/docker-compose.yml`
+- Images: `ghcr.io/esamarathon/esa-dono-ui/backend:dev`,
+  `ghcr.io/esamarathon/esa-dono-ui/frontend:dev` (`esamarathon` is the canonical
+  registry namespace; the previously-deployed `ghcr.io/codescales/esa-dono-ui/*`
+  images are obsolete)
+- The runtime image has **no npm/npx** — use `/app/node_modules/.bin/tsx` or
+  `/app/node_modules/.bin/prisma` directly
+
+## Troubleshooting
+
+### "npx: executable file not found in $PATH"
+
+The runtime image strips npm to keep it slim. Use the binary directly instead:
+
+```bash
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+```
+
+### "spawn tsx ENOENT" (when using `prisma db seed`)
+
+`node_modules/.bin` isn't on `$PATH` in the exec session, so Prisma's seed
+runner (which just shells out to `tsx prisma/seed.ts`) can't find `tsx`. Skip
+the Prisma CLI wrapper and invoke tsx directly as shown above.
+
+### "No such file or directory: server/prisma/seed.ts"
+
+The running container predates the seed feature. Pull the latest `:dev` image
+and recreate:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+### Database locked
+
+Wait a moment and retry — the database might be in use by background tasks.

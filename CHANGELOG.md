@@ -82,6 +82,12 @@ breaking changes.
   change): `@dono/shared` defines `DONATION_STATUSES`/`DonationStatus` and
   `BROADCAST_LEVELS`/`BroadcastLevel`, and the server routes plus the admin and
   broadcast pages import them instead of keeping local copies (#106).
+- **Seed docs consolidated (#104)** — `docs/STAGING_SEED.md` is the single source
+  for staging and demo seeding and `docs/local-development.md` § Dev Seed for
+  local seeding; the two root-level seed notes (the dev-seed summary and the
+  staging run instructions) are gone. The merged docs correct the seed's
+  `ADMIN_API_KEY` default (`dev-admin-key`) and the banner message format (one
+  raw key per line).
 
 ### Security
 
