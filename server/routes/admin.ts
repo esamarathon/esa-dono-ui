@@ -1601,7 +1601,9 @@ router.post('/destinations/:id/requeue-failed', async (req, res) => {
   res.json({ requeued: count, skipped_unbuilt: unbuilt });
 });
 
-// Feature Flags CRUD
+// Feature flags: list and toggle only (#97 — trimmed to what the admin UI
+// needs). Flags are created by migrations; the patch body is
+// `{ enabled: boolean }`.
 router.get('/feature-flags', async (req, res) => {
   const flags = await prisma.featureFlag.findMany({
     orderBy: { name: 'asc' },
@@ -1609,69 +1611,21 @@ router.get('/feature-flags', async (req, res) => {
   res.json(flags);
 });
 
-router.get('/feature-flags/:name', async (req, res) => {
-  const flag = await prisma.featureFlag.findUnique({
+router.patch('/feature-flags/:name', async (req, res) => {
+  const { enabled } = req.body;
+  if (typeof enabled !== 'boolean') {
+    return res.status(400).json({ error: 'enabled must be a boolean' });
+  }
+  const existing = await prisma.featureFlag.findUnique({
     where: { name: req.params.name },
   });
-  if (!flag) return res.status(404).json({ error: 'Feature flag not found' });
-  res.json(flag);
-});
-
-router.post('/feature-flags', async (req, res) => {
-  const { name, description } = req.body;
-  if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'name is required' });
-  }
-  try {
-    const flag = await prisma.featureFlag.create({
-      data: {
-        name: String(name).trim(),
-        description: description ? String(description).trim() : null,
-        is_enabled: false,
-      },
-    });
-    invalidateFlagCache();
-    res.json(flag);
-  } catch (e) {
-    if ((e as { code?: string }).code === 'P2002') {
-      return res.status(409).json({ error: 'Feature flag name already exists' });
-    }
-    throw e;
-  }
-});
-
-router.patch('/feature-flags/:name', async (req, res) => {
-  const { is_enabled, description } = req.body;
-  const updates: Record<string, unknown> = {};
-  if (is_enabled !== undefined) updates.is_enabled = Boolean(is_enabled);
-  if (description !== undefined)
-    updates.description = description ? String(description).trim() : null;
-
-  if (Object.keys(updates).length === 0) {
-    return res.status(400).json({ error: 'No fields to update' });
-  }
-
+  if (!existing) return res.status(404).json({ error: 'Feature flag not found' });
   const flag = await prisma.featureFlag.update({
     where: { name: req.params.name },
-    data: updates,
+    data: { is_enabled: enabled },
   });
   invalidateFlagCache();
   res.json(flag);
-});
-
-router.delete('/feature-flags/:name', async (req, res) => {
-  try {
-    await prisma.featureFlag.delete({
-      where: { name: req.params.name },
-    });
-    invalidateFlagCache();
-    res.json({ success: true });
-  } catch (e) {
-    if ((e as { code?: string }).code === 'P2025') {
-      return res.status(404).json({ error: 'Feature flag not found' });
-    }
-    throw e;
-  }
 });
 
 // Broadcast Banner CRUD

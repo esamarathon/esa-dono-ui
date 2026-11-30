@@ -19,6 +19,11 @@ breaking changes.
 
 ### Changed
 
+- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
+  GET/POST/DELETE admin routes are gone (flags come from migrations) and
+  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
+  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
+  with read-only descriptions.
 - **Feature flags load once from a fixed public shape (#93)** — the client
   fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
   every flag counts as disabled while loading or after a fetch error, so a

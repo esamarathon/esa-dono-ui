@@ -194,7 +194,7 @@ echo "==> Enabling the feedback feature flag"
 if ! curl -sf -X PATCH "$SEED_BASE/api/admin/feature-flags/feedback" \
   -H "Authorization: Bearer key_admin_$KEY" \
   -H "Content-Type: application/json" \
-  -d '{"is_enabled": true}' >/dev/null; then
+  -d '{"enabled": true}' >/dev/null; then
   echo "WARN: could not enable the feedback feature flag" >&2
 fi
 
