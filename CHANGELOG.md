@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-01
+
 ### Changed
 
 - **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
