@@ -126,6 +126,12 @@ breaking changes.
   `ADMIN_API_KEY` default (`dev-admin-key`) and the banner message format (one
   raw key per line).
 
+### Fixed
+
+- **/help no longer promises Google/Twitch wallet sign-in (#134)**: the "Wallet &
+  payments" section said "You can also sign in with Google, Discord, or Twitch"
+  while `/wallet` only offers Discord; the copy now names Discord only.
+
 ### Security
 
 - **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
