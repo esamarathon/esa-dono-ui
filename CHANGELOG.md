@@ -7,6 +7,53 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
+  now runs `requireFeatureFlag('feedback')` (the same 404 gate as auctions)
+  instead of its own inline check; still before the size gate and multer, so a
+  disabled feature never buffers the upload.
+
+- **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
+  re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
+  dismiss button hides it for the current banner version only
+  (`localStorage['dono_banner_dismissed']` = the dismissed `updated_at`); editing
+  the banner shows it again to everyone. The dismissal is per browser, not per
+  account.
+
+- **The public banner read is `GET /api/banner` (#100)** — it returns only
+  `{ id, message, level, updated_at }` (or the all-null shape when no banner
+  is active); `updated_by` and `is_active` are never public. It replaces
+  `GET /api/campaign/broadcast`, which is removed.
+
+- **The banner is managed at the moderator tier with attribution (#99)** — the
+  `/moderate/banner` page (set/update and clear, site-wide note, "last edited
+  by" line) replaces the admin broadcast page and routes, which now 404. The
+  banner records `updated_by` (the acting moderator's own email, or the
+  literal `admin`/`moderator` for the key paths) — visible to operators only,
+  never by the public read.
+
+- **Staff auction pages show a hidden-from-donors notice (#96)** — while the
+  `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
+  small notice (the admin page links to the feature flags page) and keep full
+  management available instead of replacing the page.
+
+- **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
+  `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
+  the `auctions` flag is off (previously 403), so callers cannot tell the
+  feature exists; the client `/auctions` route silently redirects to `/`.
+  A migration seeds the disabled `auctions` flag row so it shows up in the
+  admin list on a fresh database.
+
+- **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
+  (admin delete or an empty PUT message) now keeps the row inactive with its
+  message, so the last message can be re-posted without re-typing, instead of
+  deleting it. New `server/services/banner.ts` owns the singleton banner
+  read/write/validation (used by the seed, the admin routes and the public
+  campaign read).
+
+## [0.16.0] — 2026-12-01
+
 ### Added
 
 - **Crawler and agent files at the web root**: `robots.txt` opens the public
@@ -16,6 +63,32 @@ breaking changes.
   for agents and lists the public pages and anonymous API endpoints. A static
   `sitemap.xml` lists the four static public pages; event and channel URLs are
   not included because they follow the live schedule.
+
+### Changed
+
+- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
+  GET/POST/DELETE admin routes are gone (flags come from migrations) and
+  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
+  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
+  with read-only descriptions.
+
+- **Feature flags load once from a fixed public shape (#93)** — the client
+  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
+  every flag counts as disabled while loading or after a fetch error, so a
+  gated feature never flashes on. The endpoint returns only
+  `{ auctions, feedback }` instead of every flag row — new flags are private
+  until deliberately added there.
+
+### Security
+
+- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
+  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
+  and the seed runs outside production (the staging/demo reset scripts pass
+  both); otherwise the keys are printed to the console only.
+
+## [0.15.0] — 2026-12-01
+
+### Added
 
 - **SEO and share-preview meta tags** in the page head — a real document title,
   meta description, Open Graph tags and `twitter:card`, so links shared in
@@ -27,53 +100,6 @@ breaking changes.
 
 ### Changed
 
-- **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
-  now runs `requireFeatureFlag('feedback')` (the same 404 gate as auctions)
-  instead of its own inline check; still before the size gate and multer, so a
-  disabled feature never buffers the upload.
-- **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
-  re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
-  dismiss button hides it for the current banner version only
-  (`localStorage['dono_banner_dismissed']` = the dismissed `updated_at`); editing
-  the banner shows it again to everyone. The dismissal is per browser, not per
-  account.
-- **The public banner read is `GET /api/banner` (#100)** — it returns only
-  `{ id, message, level, updated_at }` (or the all-null shape when no banner
-  is active); `updated_by` and `is_active` are never public. It replaces
-  `GET /api/campaign/broadcast`, which is removed.
-- **The banner is managed at the moderator tier with attribution (#99)** — the
-  `/moderate/banner` page (set/update and clear, site-wide note, "last edited
-  by" line) replaces the admin broadcast page and routes, which now 404. The
-  banner records `updated_by` (the acting moderator's own email, or the
-  literal `admin`/`moderator` for the key paths) — visible to operators only,
-  never by the public read.
-- **Staff auction pages show a hidden-from-donors notice (#96)** — while the
-  `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
-  small notice (the admin page links to the feature flags page) and keep full
-  management available instead of replacing the page.
-- **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
-  `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
-  the `auctions` flag is off (previously 403), so callers cannot tell the
-  feature exists; the client `/auctions` route silently redirects to `/`.
-  A migration seeds the disabled `auctions` flag row so it shows up in the
-  admin list on a fresh database.
-- **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
-  (admin delete or an empty PUT message) now keeps the row inactive with its
-  message, so the last message can be re-posted without re-typing, instead of
-  deleting it. New `server/services/banner.ts` owns the singleton banner
-  read/write/validation (used by the seed, the admin routes and the public
-  campaign read).
-- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
-  GET/POST/DELETE admin routes are gone (flags come from migrations) and
-  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
-  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
-  with read-only descriptions.
-- **Feature flags load once from a fixed public shape (#93)** — the client
-  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
-  every flag counts as disabled while loading or after a fetch error, so a
-  gated feature never flashes on. The endpoint returns only
-  `{ auctions, feedback }` instead of every flag row — new flags are private
-  until deliberately added there.
 - **One shared "latest donation donor name" select** (no behavior change): the
   Prisma select that picks a donor's display name from their newest donation
   lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
@@ -85,10 +111,6 @@ breaking changes.
 
 ### Security
 
-- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
-  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
-  and the seed runs outside production (the staging/demo reset scripts pass
-  both); otherwise the keys are printed to the console only.
 - **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,
   `X-Frame-Options` (with `frame-ancestors`), `Referrer-Policy`,
   `Permissions-Policy` and a scoped `Content-Security-Policy`, applied to the
