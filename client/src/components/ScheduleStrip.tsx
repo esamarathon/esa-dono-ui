@@ -140,8 +140,8 @@ export default function ScheduleStrip() {
     <div
       className="border-b px-6"
       style={{
-        background: 'rgba(25, 25, 25, 0.95)',
-        borderColor: 'rgba(239, 238, 236, 0.08)',
+        background: 'rgb(var(--ink-rgb) / 0.95)',
+        borderColor: 'var(--border)',
       }}
       data-testid="schedule-strip"
     >

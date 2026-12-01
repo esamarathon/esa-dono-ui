@@ -173,7 +173,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                   <button
                     onClick={() => handleDeactivate(s.id)}
                     className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                    style={{ color: 'var(--red)' }}
+                    style={{ color: 'var(--danger-text)' }}
                   >
                     deactivate
                   </button>
@@ -352,7 +352,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
             </label>
           </div>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

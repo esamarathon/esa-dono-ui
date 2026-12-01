@@ -38,7 +38,18 @@ function ask(goalId: string, donor: number, auto: number, order: number): GoalAs
   return { goal_id: goalId, donor_cents: donor, auto_cents: auto, order };
 }
 
+const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
+async function setAutoGoalFallback(enabled: boolean) {
+  await prisma.featureFlag.upsert({
+    where: { name: AUTO_GOAL_FALLBACK },
+    update: { is_enabled: enabled },
+    create: { name: AUTO_GOAL_FALLBACK, is_enabled: enabled },
+  });
+}
+
 afterEach(async () => {
+  // The migration installs the flag enabled; never leak a test's toggle.
+  await setAutoGoalFallback(true);
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { id: { in: donations } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
@@ -211,4 +222,129 @@ it('continues goal-Pool money through the Default goal list and leaves the rest 
   expect(byGoal.get(listed.id)).toMatchObject({ amount_cents: 200, source: 'auto' });
   expect(byGoal.get(closest.id)).toMatchObject({ amount_cents: 100, source: 'auto' });
   expect(rows.reduce((sum, row) => sum + row.amount_cents, 0)).toBe(500 - 100);
+});
+
+it('flag on: the fallback fills the closest-to-completion goal, own Channel before shared', async () => {
+  await ensureDefaultEvent(prisma);
+  const channel = await createTestChannel(prisma);
+  channels.push(channel.id);
+  const donor = await walletDonor(0);
+  const donation = await prisma.donation.create({
+    data: {
+      donor_id: donor.id,
+      external_id: crypto.randomUUID(),
+      amount_cents: 1000,
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      event_id: DEFAULT_EVENT_ID,
+    },
+  });
+  donations.push(donation.id);
+  const ownFar = await goal(1000, 100, channel.id); // remaining 900
+  const sharedClose = await goal(100, 50); // remaining 50, shared
+  const outcome = await prisma.$transaction((tx) =>
+    fulfillGoalMoneyTx(tx, {
+      donorId: donor.id,
+      donationId: donation.id,
+      channelId: channel.id,
+      asks: [],
+      fallbackCents: 1000,
+    }),
+  );
+  // Own Channel goals drain first even though the shared goal is closer;
+  // the shared goal takes the rest and the last $50 has nowhere to go.
+  expect(outcome.placements).toEqual([
+    { goal_id: ownFar.id, donor_cents: 0, auto_cents: 900 },
+    { goal_id: sharedClose.id, donor_cents: 0, auto_cents: 50 },
+  ]);
+  expect(outcome.unplacedCents).toBe(50);
+});
+
+it('flag off: Default goal list entries still take money but the closest-to-completion step never runs', async () => {
+  await ensureDefaultEvent(prisma);
+  await setAutoGoalFallback(false);
+  try {
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const donor = await walletDonor(0);
+    const donation = await prisma.donation.create({
+      data: {
+        donor_id: donor.id,
+        external_id: crypto.randomUUID(),
+        amount_cents: 500,
+        pledge_amount_cents: 500,
+        channel_id: channel.id,
+        event_id: DEFAULT_EVENT_ID,
+      },
+    });
+    donations.push(donation.id);
+    const selected = await goal(100, 0, channel.id);
+    const listed = await goal(200, 0, channel.id);
+    const closest = await goal(100, 0, channel.id);
+    await prisma.channelDefaultGoal.create({
+      data: { channel_id: channel.id, goal_id: listed.id, position: 0 },
+    });
+    const outcome = await prisma.$transaction((tx) =>
+      fulfillGoalMoneyTx(tx, {
+        donorId: donor.id,
+        donationId: donation.id,
+        channelId: channel.id,
+        asks: [ask(selected.id, 500, 0, 0)],
+      }),
+    );
+    // The capped $100 selection and the $200 listed entry still place; the
+    // $200 the fallback would spread over `closest` stays Unused instead.
+    expect(outcome.placedCents).toBe(300);
+    expect(outcome.unplacedCents).toBe(200);
+    expect(await prisma.fundGoal.findUnique({ where: { id: closest.id } })).toMatchObject({
+      current_cents: 0,
+      is_complete: false,
+    });
+    const rows = await prisma.fundContribution.findMany({ where: { donation_id: donation.id } });
+    expect(rows).toHaveLength(2);
+    expect(rows.some((row) => row.goal_id === closest.id)).toBe(false);
+  } finally {
+    await setAutoGoalFallback(true);
+  }
+});
+
+it('flag off: shared goals take nothing; the whole fallback remainder stays Unused', async () => {
+  await ensureDefaultEvent(prisma);
+  await setAutoGoalFallback(false);
+  try {
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const donor = await walletDonor(0);
+    const donation = await prisma.donation.create({
+      data: {
+        donor_id: donor.id,
+        external_id: crypto.randomUUID(),
+        amount_cents: 1000,
+        pledge_amount_cents: 1000,
+        channel_id: channel.id,
+        event_id: DEFAULT_EVENT_ID,
+      },
+    });
+    donations.push(donation.id);
+    const shared = await goal(1000, 0); // shared, closest to completion
+    const outcome = await prisma.$transaction((tx) =>
+      fulfillGoalMoneyTx(tx, {
+        donorId: donor.id,
+        donationId: donation.id,
+        channelId: channel.id,
+        asks: [],
+        fallbackCents: 1000,
+      }),
+    );
+    expect(outcome.placements).toEqual([]);
+    expect(outcome.unplacedCents).toBe(1000);
+    expect(await prisma.fundContribution.findMany({ where: { donation_id: donation.id } })).toEqual(
+      [],
+    );
+    expect(await prisma.fundGoal.findUnique({ where: { id: shared.id } })).toMatchObject({
+      current_cents: 0,
+    });
+  } finally {
+    await setAutoGoalFallback(true);
+  }
 });

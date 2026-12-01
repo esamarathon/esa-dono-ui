@@ -156,7 +156,7 @@ export default function AdminGoals() {
                   {g.is_complete && (
                     <span
                       className="font-data text-xs font-bold px-2 py-0.5 rounded-sm"
-                      style={{ background: 'rgba(92,189,125,.16)', color: 'var(--green)' }}
+                      style={{ background: 'var(--ok-tint)', color: 'var(--ok-text)' }}
                     >
                       complete
                     </span>
@@ -173,14 +173,14 @@ export default function AdminGoals() {
                 <button
                   onClick={() => handleRefund(g.id, g.title)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--d-yellow)' }}
+                  style={{ color: 'var(--accent-text)' }}
                 >
                   reverse contributions
                 </button>
                 <button
                   onClick={() => handleDelete(g.id)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   delete
                 </button>
@@ -241,7 +241,7 @@ export default function AdminGoals() {
             Completion is derived from allocated progress. Deactivate to close early.
           </p>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

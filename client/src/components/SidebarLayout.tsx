@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronsLeftIcon, ChevronsRightIcon } from './icons';
+import ThemeSelect from './ThemeSelect';
 
 export interface SidebarNavItem {
   to: string;
@@ -65,7 +66,7 @@ export default function SidebarLayout({
     <div className="flex h-screen overflow-hidden">
       <aside
         className={`flex flex-col p-4 overflow-y-auto transition-[width] duration-150 ${collapsed ? 'w-16' : 'w-52'}`}
-        style={{ background: 'var(--dark-gray)', borderRight: '1px solid rgba(239,238,236,.08)' }}
+        style={{ background: 'var(--bg)', borderRight: '1px solid var(--border)' }}
       >
         <div
           className={`font-display text-2xl mb-6 uppercase text-d-yellow ${collapsed ? 'text-center text-base' : ''}`}
@@ -89,7 +90,9 @@ export default function SidebarLayout({
                   className={({ isActive }) =>
                     `flex items-center gap-2 px-3 py-2 rounded-sm font-data font-bold text-sm tracking-wider uppercase ${collapsed ? 'justify-center' : ''} ${isActive ? 'text-off-white' : 'text-off-white/55 hover:text-off-white'}`
                   }
-                  style={({ isActive }) => (isActive ? { background: 'var(--grad)' } : {})}
+                  style={({ isActive }) =>
+                    isActive ? { background: 'var(--grad)', color: 'var(--on-brand)' } : {}
+                  }
                 >
                   <n.icon className="w-4 h-4 shrink-0" />
                   {!collapsed && <span>{n.label}</span>}
@@ -112,6 +115,11 @@ export default function SidebarLayout({
             </>
           )}
         </button>
+        {!collapsed && (
+          <div className="mt-2 px-3">
+            <ThemeSelect />
+          </div>
+        )}
         {footer?.(collapsed)}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -120,8 +128,8 @@ export default function SidebarLayout({
         <div
           className="flex h-10 shrink-0 items-center justify-between px-6"
           style={{
-            background: 'var(--dark-gray)',
-            borderBottom: '1px solid rgba(239,238,236,.08)',
+            background: 'var(--bg)',
+            borderBottom: '1px solid var(--border)',
           }}
         >
           <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">

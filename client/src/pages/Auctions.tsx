@@ -66,7 +66,7 @@ function AuctionCard({ auction, onBid }: { auction: Auction; onBid: () => void }
         {isHighestBidder && (
           <span
             className="font-data text-sm font-bold px-2 py-0.5 rounded-sm"
-            style={{ color: 'var(--green)', background: 'rgba(92,189,125,.16)' }}
+            style={{ color: 'var(--ok-text)', background: 'var(--ok-tint)' }}
           >
             You're the highest bidder
           </span>
@@ -109,7 +109,7 @@ function AuctionCard({ auction, onBid }: { auction: Auction; onBid: () => void }
         </p>
       )}
       {error && (
-        <p className="text-sm mt-2" style={{ color: 'var(--red)' }}>
+        <p className="text-sm mt-2" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -147,7 +147,7 @@ export default function Auctions() {
     return (
       <div className="max-w-3xl mx-auto p-8">
         <h1 className="font-display text-4xl uppercase mb-2">Auctions</h1>
-        <p className="font-body text-sm" style={{ color: 'var(--red)' }}>
+        <p className="font-body text-sm" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       </div>

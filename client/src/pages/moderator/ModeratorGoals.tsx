@@ -147,7 +147,7 @@ export default function ModeratorGoals() {
                 <button
                   onClick={() => handleDelete(g.id)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   delete
                 </button>
@@ -211,7 +211,7 @@ export default function ModeratorGoals() {
             </label>
           </div>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

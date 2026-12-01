@@ -3,7 +3,7 @@ export default function LoadingSpinner() {
     <div className="flex justify-center items-center py-12">
       <div
         className="animate-spin rounded-full h-10 w-10 border-4"
-        style={{ borderColor: 'var(--d-yellow)', borderTopColor: 'transparent' }}
+        style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
       />
     </div>
   );

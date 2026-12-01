@@ -46,7 +46,7 @@ export default function AdminFeatureFlags() {
       </p>
 
       {error && (
-        <p className="mb-4 text-sm" style={{ color: 'var(--red)' }}>
+        <p className="mb-4 text-sm" style={{ color: 'var(--danger-text)' }}>
           {error}
         </p>
       )}
@@ -62,7 +62,9 @@ export default function AdminFeatureFlags() {
                 )}
                 <p className="font-data text-xs text-off-white/40">
                   Status:{' '}
-                  <span style={{ color: flag.is_enabled ? 'var(--green)' : 'var(--red)' }}>
+                  <span
+                    style={{ color: flag.is_enabled ? 'var(--ok-text)' : 'var(--danger-text)' }}
+                  >
                     {flag.is_enabled ? 'ENABLED' : 'DISABLED'}
                   </span>
                 </p>
@@ -72,8 +74,8 @@ export default function AdminFeatureFlags() {
                   onClick={() => toggleFlag(flag.name, flag.is_enabled)}
                   className="btrl-button text-xs py-1 px-2"
                   style={{
-                    background: flag.is_enabled ? 'rgba(92,189,125,.16)' : 'rgba(239,68,68,.16)',
-                    color: flag.is_enabled ? 'var(--green)' : 'var(--red)',
+                    background: flag.is_enabled ? 'var(--ok-tint)' : 'var(--danger-tint)',
+                    color: flag.is_enabled ? 'var(--ok-text)' : 'var(--danger-text)',
                   }}
                 >
                   {flag.is_enabled ? 'disable' : 'enable'}

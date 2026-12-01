@@ -7,6 +7,26 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-01
+
+### Added
+
+- **Light and dark mode (#198)**: a `system` / `light` / `dark` selector in the donor
+  navbar and the staff sidebar, persisted per browser and applied through
+  `data-theme`-scoped semantic color tokens (the `system` default follows the OS
+  preference). `color-scheme` follows the mode so native controls and scrollbars
+  match, the navbar shows the ESA emblem designed for the active background, and
+  status colors keep their contrast in both modes. A client test guards the token
+  layer: new hard-coded colors outside `index.css` / `tailwind.config.ts` fail the
+  suite.
+
+- **`auto-goal-fallback` feature flag (#161)** — one global switch for the step
+  past the Default goal lists. On (default): goal-Pool money continues to the
+  eligible goal closest to completion, own Channel goals first, then shared
+  goals. Off: that remainder stays Unused pool money for a moderator to assign
+  and `dono_pool_unused_cents_by_channel{category="goal"}` counts it. Default
+  goal list entries take money in both modes.
+
 ## [0.18.0] — 2026-12-01
 
 ### Added

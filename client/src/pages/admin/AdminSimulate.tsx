@@ -167,7 +167,7 @@ export default function AdminSimulate() {
         </div>
 
         {error && (
-          <p className="text-sm mt-3" style={{ color: 'var(--red)' }}>
+          <p className="text-sm mt-3" style={{ color: 'var(--danger-text)' }}>
             {error}
           </p>
         )}
@@ -178,11 +178,11 @@ export default function AdminSimulate() {
       </Card>
 
       {result && (
-        <Card style={{ borderColor: 'rgba(92,189,125,.3)' }}>
-          <h2 className="font-data font-bold text-lg mb-2" style={{ color: 'var(--green)' }}>
+        <Card style={{ borderColor: 'var(--ok)' }}>
+          <h2 className="font-data font-bold text-lg mb-2" style={{ color: 'var(--ok-text)' }}>
             donation created!
           </h2>
-          <p className="font-data text-sm" style={{ color: 'var(--green)' }}>
+          <p className="font-data text-sm" style={{ color: 'var(--ok-text)' }}>
             balance: ${(result.donor.balance_remaining / 100).toFixed(2)}
           </p>
           <div className="mt-3">
@@ -217,7 +217,7 @@ export default function AdminSimulate() {
         </p>
         <pre
           className="p-3 rounded-sm text-xs overflow-x-auto"
-          style={{ background: 'rgba(0,0,0,0.4)', color: 'var(--green)' }}
+          style={{ background: 'var(--well)', color: 'var(--ok-text)' }}
         >{`curl -X POST http://localhost:3001/api/webhooks/stripe \\
   -H "Content-Type: application/json" \\
   -d '{"type":"checkout.session.completed","data":{"object":{"id":"cs_test_123","amount_total":1000,"customer_details":{"email":"test@example.com","name":"Test"}}}}'`}</pre>

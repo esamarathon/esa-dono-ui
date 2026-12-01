@@ -64,7 +64,7 @@ export default function ProgressBar({
       {/* Progress Track */}
       <div
         className="relative h-4 rounded-sm overflow-visible"
-        style={{ background: 'rgba(0,0,0,0.4)' }}
+        style={{ background: 'var(--well)' }}
         data-testid="progress-track"
       >
         {/* Donation-impact preview overlay (#52) — rendered first/underneath
@@ -77,7 +77,7 @@ export default function ProgressBar({
               width: `${clampedPreviewPct}%`,
               background: 'var(--grad)',
               opacity: 0.35,
-              boxShadow: '0 0 10px rgba(208, 152, 70, 0.55)',
+              boxShadow: '0 0 10px rgb(var(--accent-rgb) / 0.55)',
             }}
             data-testid="progress-preview"
           />
@@ -89,7 +89,7 @@ export default function ProgressBar({
           style={{
             width: `${pct}%`,
             background: 'var(--grad)',
-            boxShadow: animating ? '0 0 12px rgba(208, 152, 70, 0.6)' : undefined,
+            boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
           }}
           data-testid="progress-fill"
         />

@@ -196,7 +196,7 @@ export default function ModeratorRewards() {
                 <button
                   onClick={() => handleDelete(r.id)}
                   className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   delete
                 </button>
@@ -297,7 +297,7 @@ export default function ModeratorRewards() {
                   type="button"
                   onClick={() => setForm((d) => ({ ...d, image_url: null }))}
                   className="font-mono text-xs hover:underline"
-                  style={{ color: 'var(--red)' }}
+                  style={{ color: 'var(--danger-text)' }}
                 >
                   remove
                 </button>
@@ -313,7 +313,7 @@ export default function ModeratorRewards() {
             />
             {uploading && <p className="font-data text-xs text-off-white/55 mt-1">Uploading…</p>}
             {uploadError && (
-              <p className="font-data text-xs mt-1" style={{ color: 'var(--red)' }}>
+              <p className="font-data text-xs mt-1" style={{ color: 'var(--danger-text)' }}>
                 {uploadError}
               </p>
             )}
@@ -337,7 +337,7 @@ export default function ModeratorRewards() {
             </label>
           </div>
           {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--red)' }}>
+            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
               {error}
             </p>
           )}

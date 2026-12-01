@@ -5,15 +5,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        'off-white': '#efeeec',
-        'dark-gray': '#191919',
-        purple: '#734e9e',
+        // Named utilities map to SEMANTIC theme tokens (defined in
+        // src/index.css), not literal brand hex, so text and fills flip with
+        // the light/dark mode (#198). The literal brand palette lives in
+        // index.css; literal colours left here are brand constants that never
+        // flip (unused utilities kept for parity with the palette).
+        'off-white': 'rgb(var(--text-rgb) / <alpha-value>)', // primary text
+        ink: 'rgb(var(--ink-rgb) / <alpha-value>)', // text on accent fills
+        'dark-gray': 'rgb(var(--ink-rgb) / <alpha-value>)', // alias kept for existing classes
+        purple: 'rgb(115 78 158 / <alpha-value>)',
         'd-purple': '#5f4082',
-        'd-yellow': '#d09846',
-        yellow: '#fdbb1c',
-        green: '#5cbd7d',
+        'd-yellow': 'rgb(var(--accent-text-rgb) / <alpha-value>)', // accent text
+        yellow: 'rgb(var(--warn-text-rgb) / <alpha-value>)',
+        green: 'rgb(var(--ok-text-rgb) / <alpha-value>)',
         'green-pale': '#d0f2dc',
-        red: '#fc1c67',
+        red: 'rgb(var(--danger-text-rgb) / <alpha-value>)',
         'pink-pale': '#ff76a4',
       },
       fontFamily: {

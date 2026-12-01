@@ -3,6 +3,10 @@ import { isAvailableOn } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
 import { goalRemainingCents } from './spend.js';
+import { isFeatureFlagEnabledTx } from './featureFlags.js';
+
+/** Owns exactly the step past the Default goal lists (#161). */
+const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
 
 export interface DefaultGoalOptions {
   /** Skip the Channel's own list, for the primary Channel's fallback lookup. */
@@ -24,8 +28,9 @@ function canReceive(goal: {
 /**
  * One live policy shared by fulfillment, Pool credit and the read-only donate
  * preview. Order: the Channel's Default goal list, the primary Channel's list,
- * then the eligible goal closest to completion. A full goal is never returned,
- * even when its complete flag is stale (#201).
+ * then the eligible goal closest to completion (that last step only while
+ * `auto-goal-fallback` is on, #161). A full goal is never returned, even when
+ * its complete flag is stale (#201).
  */
 export async function defaultGoal(
   tx: Prisma.TransactionClient,
@@ -51,6 +56,12 @@ export async function defaultGoal(
     );
     if (entry) return entry.goal_id;
   }
+  // The Default goal lists end here. The closest-to-completion step below is
+  // exactly the `auto-goal-fallback` flag's scope (#161): off, goal-Pool money
+  // past the lists stays Unused pool money for a moderator to assign. Every
+  // caller walks this same resolver, so the fulfillment write, the preview
+  // chain and the staff projections agree either way.
+  if (!(await isFeatureFlagEnabledTx(tx, AUTO_GOAL_FALLBACK))) return null;
   for (const scope of [channelId, null]) {
     const goals = await tx.fundGoal.findMany({
       where: { channel_id: scope, event_id: channel.event_id, is_active: true, is_complete: false },

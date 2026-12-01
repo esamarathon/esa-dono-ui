@@ -200,8 +200,9 @@ Check the effect on other Events before changing them.
 ### Feature flags
 
 Flags are site-wide and toggled under **feature flags** (`/admin/feature-flags`).
-The seed installs the default flags below, disabled unless the environment says
-otherwise: `SEED_FLAG_<NAME>` with the flag name's hyphens as underscores
+A flag's installing migration carries the Default state below. The seed only
+installs a flag whose row is missing, and then disabled unless the environment
+says otherwise: `SEED_FLAG_<NAME>` with the flag name's hyphens as underscores
 (`SEED_FLAG_DONATION_ACKNOWLEDGEMENTS=on`) sets the initial state for a flag
 installed fresh — how a nightly-reset staging keeps its toggles on. Re-seeding
 an existing row always keeps its toggle. A flag that does not exist in the list
@@ -213,6 +214,7 @@ until code checks them — only the flags listed here have an effect.
 | `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                | Disabled |
 | `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                        | Disabled |
 | `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated. | Disabled |
+| `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
 
 ## 6. Connect the donation reader and stream overlay
 
