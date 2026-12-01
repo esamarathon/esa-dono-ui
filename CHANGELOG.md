@@ -17,6 +17,32 @@ breaking changes.
   `sitemap.xml` lists the four static public pages; event and channel URLs are
   not included because they follow the live schedule.
 
+### Changed
+
+- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
+  GET/POST/DELETE admin routes are gone (flags come from migrations) and
+  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
+  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
+  with read-only descriptions.
+
+- **Feature flags load once from a fixed public shape (#93)** — the client
+  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
+  every flag counts as disabled while loading or after a fetch error, so a
+  gated feature never flashes on. The endpoint returns only
+  `{ auctions, feedback }` instead of every flag row — new flags are private
+  until deliberately added there.
+
+### Security
+
+- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
+  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
+  and the seed runs outside production (the staging/demo reset scripts pass
+  both); otherwise the keys are printed to the console only.
+
+## [0.15.0] — 2026-12-01
+
+### Added
+
 - **SEO and share-preview meta tags** in the page head — a real document title,
   meta description, Open Graph tags and `twitter:card`, so links shared in
   Discord/Twitter/Slack render a preview card (#130).
@@ -27,17 +53,6 @@ breaking changes.
 
 ### Changed
 
-- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
-  GET/POST/DELETE admin routes are gone (flags come from migrations) and
-  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
-  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
-  with read-only descriptions.
-- **Feature flags load once from a fixed public shape (#93)** — the client
-  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
-  every flag counts as disabled while loading or after a fetch error, so a
-  gated feature never flashes on. The endpoint returns only
-  `{ auctions, feedback }` instead of every flag row — new flags are private
-  until deliberately added there.
 - **One shared "latest donation donor name" select** (no behavior change): the
   Prisma select that picks a donor's display name from their newest donation
   lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
@@ -49,10 +64,6 @@ breaking changes.
 
 ### Security
 
-- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
-  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
-  and the seed runs outside production (the staging/demo reset scripts pass
-  both); otherwise the keys are printed to the console only.
 - **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,
   `X-Frame-Options` (with `frame-ancestors`), `Referrer-Policy`,
   `Permissions-Policy` and a scoped `Content-Security-Policy`, applied to the
