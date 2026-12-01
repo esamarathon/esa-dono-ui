@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.21.1] — 2026-12-01
+
 ### Fixed
 
 - **react-router is patched to 7.18.5**: Trivy flagged `react-router` `7.18.2`
