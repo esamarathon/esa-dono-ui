@@ -74,7 +74,7 @@ export default function Help() {
       <Section title="Wallet & payments">
         <p>
           There are no accounts or passwords. Your wallet is identified by email and unlocked with
-          the link in your donation email. You can also sign in with Google, Discord, or Twitch.
+          the link in your donation email. You can also sign in with Discord.
         </p>
         <p>
           Every donation adds to your <Term>wallet credit</Term> (the donation amount, minus any
