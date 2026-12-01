@@ -25,6 +25,7 @@ export interface PledgeItemInput {
   target_id: string;
   amount_cents?: number;
   poll_id?: string | null;
+  variant_id?: string | null;
   data?: unknown;
   quantity?: number;
   /** Array position is the default; clients may keep order after removing a row. */
@@ -97,6 +98,7 @@ export function pledgeResponse(pledge: StoredPledge) {
       kind: item.kind,
       target_id: item.target_id,
       poll_id: item.poll_id,
+      variant_id: item.variant_id,
       amount_cents: item.amount_cents,
       quantity: item.quantity,
       data: item.data,
@@ -197,6 +199,7 @@ export async function createPledge(input: CreatePledgeInput) {
       const selections: PledgeSelection[] = [];
       const correctedItems: PledgeItemInput[] = [];
       const quantities = new Map<string, number>();
+      const variantQuantities = new Map<string, number>();
       const channelMatches = (row: { channel_id: string | null; event_id: string }) =>
         isAvailableOn(row, channel);
       for (const [index, item] of input.items.entries()) {
@@ -204,6 +207,8 @@ export async function createPledge(input: CreatePledgeInput) {
           throw httpError(400, 'Invalid item kind');
         }
         if (typeof item.target_id !== 'string') throw httpError(400, 'target_id is required');
+        if (item.variant_id != null && typeof item.variant_id !== 'string')
+          throw httpError(400, 'variant_id must be a string');
         let selection: PledgeSelection = {
           kind: item.kind,
           target_id: item.target_id,
@@ -218,24 +223,51 @@ export async function createPledge(input: CreatePledgeInput) {
             throw httpError(400, 'REWARD quantity must be a positive integer');
           const reward = await tx.reward.findUnique({ where: { id: item.target_id } });
           if (!reward || !reward.is_active || !channelMatches(reward)) continue;
+          // Variant identity (#67): a reward with variants needs an active one;
+          // an unknown or mismatched variant drops the line like an unknown reward.
+          const variantId = item.variant_id ?? null;
+          const variant = variantId
+            ? await tx.rewardVariant.findUnique({ where: { id: variantId } })
+            : null;
+          if (variantId && (!variant || variant.reward_id !== reward.id || !variant.is_active))
+            continue;
+          if (!variantId && (await tx.rewardVariant.count({ where: { reward_id: reward.id } })) > 0)
+            continue;
+          const unitKey = `${reward.id}:${variantId ?? ''}`;
           const already = quantities.get(reward.id) ?? 0;
-          const quantity =
+          const alreadyUnit = variantQuantities.get(unitKey) ?? 0;
+          // Per-donation cap: a hard 400 across all lines of one (reward, variant)
+          // (#67/#D4) — unlike the stock clip, which corrects the plan.
+          if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
+            throw httpError(400, 'Reward limit per donation reached');
+          // Stock clip: the shared pool counts every line of the reward; a variant
+          // sub-cap counts its own unit. Both apply.
+          const shared =
             reward.quantity_total === null
               ? requested
               : Math.min(
                   requested,
                   Math.max(0, reward.quantity_total - reward.quantity_claimed - already),
                 );
+          const quantity =
+            variant && variant.quantity_total !== null
+              ? Math.min(
+                  shared,
+                  Math.max(0, variant.quantity_total - variant.quantity_claimed - alreadyUnit),
+                )
+              : shared;
           if (quantity === 0) continue;
           // A labeled CUSTOM reward requires its claim answer (#78), at staging.
           const answerError = claimAnswerError(item.data, reward);
           if (answerError) throw httpError(400, answerError);
           quantities.set(reward.id, already + quantity);
+          variantQuantities.set(unitKey, alreadyUnit + quantity);
           selection = {
             ...selection,
             quantity,
             unit_price_cents: reward.cost_cents,
             reward_type: reward.type,
+            variant_id: variantId,
             amount_cents: reward.cost_cents * quantity,
           };
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
@@ -308,6 +340,7 @@ export async function createPledge(input: CreatePledgeInput) {
         kind: selection.kind,
         target_id: selection.target_id,
         poll_id: selection.poll_id,
+        variant_id: selection.variant_id,
         amount_cents: selection.amount_cents,
         quantity: selection.quantity,
         unit_price_cents: selection.unit_price_cents,

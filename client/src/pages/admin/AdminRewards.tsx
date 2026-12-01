@@ -5,6 +5,13 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
 import { apiErrorMessage, type Reward, type Channel } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
+import RewardVariantsEditor from '../../components/RewardVariantsEditor';
+import {
+  parseOptionSets,
+  parseValues,
+  type OptionSetDraft,
+  type VariantRow,
+} from '../../lib/rewardVariants';
 import { defaultOwner, ownerLabel, ownerPayload, useStaffEvents } from '../../utils/incentiveOwner';
 
 function fmt(cents: number) {
@@ -18,6 +25,8 @@ interface RewardForm {
   type: string;
   cost_dollars: number | string;
   quantity_total: number | string | null;
+  max_per_donation: number | string | null;
+  max_per_account: number | string | null;
   is_active: boolean;
   custom_type_label: string;
   image_url: string | null;
@@ -31,6 +40,8 @@ const EMPTY: RewardForm = {
   type: 'DIGITAL',
   cost_dollars: '1.00',
   quantity_total: '',
+  max_per_donation: '',
+  max_per_account: '',
   is_active: true,
   custom_type_label: '',
   image_url: null,
@@ -47,6 +58,8 @@ export default function AdminRewards() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<RewardModal>(null);
   const [form, setForm] = useState<RewardForm>(EMPTY);
+  const [optionSets, setOptionSets] = useState<OptionSetDraft[]>([]);
+  const [variantRows, setVariantRows] = useState<VariantRow[]>([]);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -61,6 +74,8 @@ export default function AdminRewards() {
 
   const openCreate = () => {
     setForm({ ...EMPTY, ...defaultOwner(events) });
+    setOptionSets([]);
+    setVariantRows([]);
     setModal('create');
     setError('');
     setUploadError('');
@@ -70,10 +85,23 @@ export default function AdminRewards() {
       ...r,
       cost_dollars: (r.cost_cents / 100).toFixed(2),
       quantity_total: r.quantity_total ?? '',
+      max_per_donation: r.max_per_donation ?? '',
+      max_per_account: r.max_per_account ?? '',
       image_url: r.image_url ?? null,
       channel_id: r.channel_id ?? null,
       event_id: r.event_id,
     } as RewardForm);
+    setOptionSets(
+      parseOptionSets(r.option_sets).map((s) => ({ name: s.name, values: s.values.join(', ') })),
+    );
+    setVariantRows(
+      (r.variants ?? []).map((v) => ({
+        id: v.id,
+        options: JSON.parse(v.options) as Record<string, string>,
+        quantity_total: v.quantity_total ?? '',
+        is_active: v.is_active !== false,
+      })),
+    );
     setModal(r);
     setError('');
     setUploadError('');
@@ -105,6 +133,27 @@ export default function AdminRewards() {
         form.quantity_total === '' || form.quantity_total === null
           ? null
           : Number(form.quantity_total),
+      max_per_donation:
+        form.max_per_donation === '' || form.max_per_donation === null
+          ? null
+          : Number(form.max_per_donation),
+      max_per_account:
+        form.max_per_account === '' || form.max_per_account === null
+          ? null
+          : Number(form.max_per_account),
+      option_sets: optionSets.length
+        ? optionSets.map((s) => ({ name: s.name.trim(), values: parseValues(s.values) }))
+        : null,
+      variants: variantRows.map((row, index) => ({
+        ...(row.id ? { id: row.id } : {}),
+        options: row.options,
+        sort_order: index,
+        quantity_total:
+          row.quantity_total === '' || row.quantity_total === null
+            ? null
+            : Number(row.quantity_total),
+        is_active: row.is_active,
+      })),
     };
     try {
       if (modal === 'create') {
@@ -227,6 +276,12 @@ export default function AdminRewards() {
               { key: 'description', label: 'Description', type: 'text' },
               { key: 'cost_dollars', label: 'Cost (dollars)', type: 'number', step: '0.01' },
               { key: 'quantity_total', label: 'Quantity (blank=unlimited)', type: 'number' },
+              {
+                key: 'max_per_donation',
+                label: 'Max per donation (blank=uncapped)',
+                type: 'number',
+              },
+              { key: 'max_per_account', label: 'Max per account (blank=uncapped)', type: 'number' },
               { key: 'custom_type_label', label: 'Custom Label (CUSTOM type)', type: 'text' },
             ] as { key: keyof RewardForm; label: string; type: string; step?: string }[]
           ).map((f) => (
@@ -255,6 +310,13 @@ export default function AdminRewards() {
               ))}
             </select>
           </div>
+          {/* Variant rows (#67) */}
+          <RewardVariantsEditor
+            optionSets={optionSets}
+            setOptionSets={setOptionSets}
+            rows={variantRows}
+            setRows={setVariantRows}
+          />
           {/* Image upload */}
           <div className="mb-3">
             <label className="block font-data font-bold text-sm mb-1 text-off-white">

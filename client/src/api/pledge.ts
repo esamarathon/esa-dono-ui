@@ -13,7 +13,14 @@ export interface CreatePledgeInput {
   items: Array<
     Pick<
       DraftSelection,
-      'kind' | 'target_id' | 'amount_cents' | 'quantity' | 'insertion_order' | 'poll_id' | 'data'
+      | 'kind'
+      | 'target_id'
+      | 'amount_cents'
+      | 'quantity'
+      | 'insertion_order'
+      | 'poll_id'
+      | 'variant_id'
+      | 'data'
     >
   >;
 }

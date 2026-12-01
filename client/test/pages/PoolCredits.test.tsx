@@ -373,6 +373,7 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
       {
         kind: 'REWARD',
         target_id: 'r1',
+        variant_id: null,
         quantity: 1,
         unit_price_cents: 1000,
         reward_type: 'DIGITAL',
@@ -426,6 +427,7 @@ it('collects the claim answer for a labeled CUSTOM reward and carries it per cla
     {
       kind: 'REWARD',
       target_id: 'r1',
+      variant_id: null,
       quantity: 1,
       unit_price_cents: 1000,
       reward_type: 'CUSTOM',

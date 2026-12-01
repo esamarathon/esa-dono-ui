@@ -227,6 +227,11 @@ export async function reconcilePaymentRefundTx(
       where: { id: claim.reward_id },
       data: { quantity_claimed: { decrement: 1 } },
     });
+    if (claim.variant_id)
+      await tx.rewardVariant.update({
+        where: { id: claim.variant_id },
+        data: { quantity_claimed: { decrement: 1 } },
+      });
     await applyPoolShrinkTx(tx, plan, record.created_by);
     await tx.donation.update({
       where: { id: donation.id },
