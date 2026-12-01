@@ -50,6 +50,11 @@ async function grantsTx(tx: Tx, donorId: string, eventId: string) {
       a.id.localeCompare(b.id),
   );
 }
+/** Per-unit effective stock: the shared pool and the variant sub-cap both apply. */
+function effectiveRemaining(shared: number | null, own: number | null): number | null {
+  return shared === null ? own : own === null ? shared : Math.min(shared, own);
+}
+
 function available(row: Awaited<ReturnType<typeof grantsTx>>[number]) {
   return (
     row.donation.pledge_amount_cents !== null &&
@@ -117,6 +122,18 @@ export async function readPoolCreditEventTx(
         custom_type_label: true,
         quantity_total: true,
         quantity_claimed: true,
+        max_per_donation: true,
+        variants: {
+          orderBy: { sort_order: 'asc' },
+          select: {
+            id: true,
+            options: true,
+            sort_order: true,
+            quantity_total: true,
+            quantity_claimed: true,
+            is_active: true,
+          },
+        },
       },
     }),
     tx.poll.findMany({
@@ -174,10 +191,25 @@ export async function readPoolCreditEventTx(
   const catalog: CreditEvent['catalog'] = {
     rewards: rewards
       .filter((r) => r.quantity_total === null || r.quantity_total > r.quantity_claimed)
-      .map(({ quantity_total, quantity_claimed, ...r }) => ({
-        ...r,
-        remaining: quantity_total === null ? null : quantity_total - quantity_claimed,
-      })),
+      .map(({ quantity_total, quantity_claimed, variants, ...r }) => {
+        // Variant stock is a sub-cap layered on the shared pool; the effective
+        // per-unit stock applies both (#67/Q1).
+        const shared = quantity_total === null ? null : quantity_total - quantity_claimed;
+        return {
+          ...r,
+          remaining: shared,
+          variants: variants.map((v) => ({
+            id: v.id,
+            options: v.options,
+            sort_order: v.sort_order,
+            is_active: v.is_active,
+            remaining: effectiveRemaining(
+              shared,
+              v.quantity_total === null ? null : Math.max(0, v.quantity_total - v.quantity_claimed),
+            ),
+          })),
+        };
+      }),
     polls: polls.filter((p) => p.options.length),
     goals,
   };
@@ -277,21 +309,39 @@ export async function applyPoolCreditTx(
     /** #201: the part of a goal pick its live remaining need can take. */
     goalCents = new Map<string, number>();
   for (const pick of request.selections) {
-    if (!pick || typeof pick.target_id !== 'string' || seen.has(`${pick.kind}:${pick.target_id}`))
+    if (!pick || typeof pick.target_id !== 'string')
       throw httpError(400, 'Invalid or duplicate credit selection');
-    seen.add(`${pick.kind}:${pick.target_id}`);
+    // Distinct variants of one reward are distinct cart lines (#67): only the
+    // same (reward, variant) pair is a duplicate.
+    const selectionKey =
+      pick.kind === 'REWARD'
+        ? `${pick.kind}:${pick.target_id}:${pick.variant_id ?? ''}`
+        : `${pick.kind}:${pick.target_id}`;
+    if (seen.has(selectionKey)) throw httpError(400, 'Invalid or duplicate credit selection');
+    seen.add(selectionKey);
     if (pick.kind === 'REWARD') {
       const reward = state.catalog.rewards.find((r) => r.id === pick.target_id);
+      const variant = reward?.variants?.find((v) => v.id === pick.variant_id);
+      const variantMismatch =
+        !!reward &&
+        (reward.variants?.length ? !variant || !variant.is_active : pick.variant_id != null);
       if (
         !reward ||
+        variantMismatch ||
         reward.type !== pick.reward_type ||
         reward.cost_cents !== pick.unit_price_cents ||
         !Number.isSafeInteger(pick.quantity) ||
         pick.quantity < 1 ||
         pick.quantity > 1000 ||
-        (reward.remaining !== null && pick.quantity > reward.remaining)
+        (reward.remaining !== null && pick.quantity > reward.remaining) ||
+        (variant && variant.remaining !== null && pick.quantity > variant.remaining)
       )
         throw httpError(409, 'Reward price, type or stock changed; refresh and review');
+      // Per-donation cap (#67/Q2): a credit request carries no donation, so the
+      // cap bounds the request's units of one (reward, variant). Per-account
+      // caps are enforced per unit in claimRewardTx.
+      if (reward.max_per_donation != null && pick.quantity > reward.max_per_donation)
+        throw httpError(400, 'Reward limit per donation reached');
       // A labeled CUSTOM reward requires its claim answer (#78), before any draw.
       const answerError = claimAnswerError(pick.claim_data, reward);
       if (answerError) throw httpError(400, answerError);
@@ -374,6 +424,7 @@ export async function applyPoolCreditTx(
           tx,
           donorId,
           pick.target_id,
+          pick.variant_id ?? null,
           pick.claim_data ?? null,
           1,
           null,

@@ -354,6 +354,10 @@ router.get('/rewards', async (req, res) => {
         (await tx.reward.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
           ...row,
           ...(await incentiveAllocationTx(tx, 'reward', row.id)),
+          variants: await tx.rewardVariant.findMany({
+            where: { reward_id: row.id },
+            orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+          }),
         })),
       ),
     ),
@@ -372,6 +376,10 @@ router.post('/rewards', async (req, res) => {
     image_url,
     channel_id,
     event_id,
+    option_sets,
+    max_per_donation,
+    max_per_account,
+    variants,
   } = req.body;
   const reward = await createReward({
     title,
@@ -384,6 +392,10 @@ router.post('/rewards', async (req, res) => {
     image_url: image_url || null,
     channel_id: channel_id ?? null,
     event_id,
+    option_sets: option_sets ?? null,
+    max_per_donation: max_per_donation ?? null,
+    max_per_account: max_per_account ?? null,
+    variants,
   });
   res.json(reward);
 });
@@ -400,6 +412,10 @@ router.put('/rewards/:id', async (req, res) => {
     image_url,
     channel_id,
     event_id,
+    option_sets,
+    max_per_donation,
+    max_per_account,
+    variants,
   } = req.body;
   const reward = await updateReward(req.params.id, {
     title,
@@ -412,6 +428,10 @@ router.put('/rewards/:id', async (req, res) => {
     image_url: image_url || null,
     channel_id,
     event_id,
+    option_sets,
+    max_per_donation,
+    max_per_account,
+    variants,
   });
   res.json(reward);
 });
@@ -563,7 +583,11 @@ router.get('/donors/:id', async (req, res) => {
       created_at: true,
       updated_at: true,
       donations: { orderBy: { created_at: 'desc' }, take: 50 },
-      reward_claims: { orderBy: { created_at: 'desc' }, take: 50, include: { reward: true } },
+      reward_claims: {
+        orderBy: { created_at: 'desc' },
+        take: 50,
+        include: { reward: true, variant: { select: { options: true } } },
+      },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
       fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },

@@ -209,6 +209,7 @@ export async function claimRewardTx(
   tx: Tx,
   donorId: string,
   rewardId: string,
+  variantId: string | null,
   claimData?: ClaimData | null,
   quantity = 1,
   donationId: string | null = null,
@@ -218,6 +219,15 @@ export async function claimRewardTx(
     throw httpError(400, 'quantity must be a positive integer');
   const reward = await tx.reward.findUnique({ where: { id: rewardId } });
   if (!reward || !reward.is_active) throw httpError(404, 'Reward not found');
+  // Variant identity (#67): a reward with variants must name an active one, and
+  // a named variant must belong to this reward.
+  const variant = variantId
+    ? await tx.rewardVariant.findUnique({ where: { id: variantId } })
+    : null;
+  if (variantId && (!variant || variant.reward_id !== rewardId || !variant.is_active))
+    throw httpError(400, 'Reward variant unavailable');
+  if (!variantId && (await tx.rewardVariant.count({ where: { reward_id: rewardId } })) > 0)
+    throw httpError(400, 'Reward variant required');
   // A labeled CUSTOM reward requires its claim answer (#78). Creation only:
   // historical claims with blank answers are never rewritten.
   const answerError = claimAnswerError(claimData, reward);
@@ -226,6 +236,33 @@ export async function claimRewardTx(
     throw httpError(400, 'Physical rewards require a cash-funded pledge through Stripe checkout');
   if (reward.quantity_total !== null && reward.quantity_claimed + quantity > reward.quantity_total)
     throw httpError(400, 'Reward sold out');
+  // A variant's own stock is a sub-cap layered ON the shared pool; both apply.
+  if (
+    variant &&
+    variant.quantity_total !== null &&
+    variant.quantity_claimed + quantity > variant.quantity_total
+  )
+    throw httpError(400, 'Reward sold out');
+  // Quantity caps (#67), per sellable unit (reward, variant). Per-account counts
+  // the donor's live claims: a reversed claim is an undone entitlement and frees
+  // the cap again (liveClaimWhere). All reads run on the tx client.
+  const unitWhere = { reward_id: rewardId, variant_id: variantId ?? null };
+  if (reward.max_per_donation != null) {
+    const prior = donationId
+      ? await tx.rewardClaim.count({
+          where: { donation_id: donationId, ...unitWhere, ...liveClaimWhere() },
+        })
+      : 0;
+    if (prior + quantity > reward.max_per_donation)
+      throw httpError(400, 'Reward limit per donation reached');
+  }
+  if (reward.max_per_account != null) {
+    const claimed = await tx.rewardClaim.count({
+      where: { donor_id: donorId, ...unitWhere, ...liveClaimWhere() },
+    });
+    if (claimed + quantity > reward.max_per_account)
+      throw httpError(400, 'Reward limit per account reached');
+  }
   const unitPrice = pool ? pool.unit_price_cents : reward.cost_cents;
   if (!Number.isSafeInteger(unitPrice) || unitPrice! < (pool ? 1 : 0))
     throw httpError(400, 'Confirmed reward price required');
@@ -278,6 +315,7 @@ export async function claimRewardTx(
     const claim = await tx.rewardClaim.create({
       data: {
         reward_id: reward.id,
+        variant_id: variantId ?? null,
         donor_id: donorId,
         claim_data: JSON.stringify(claimData || {}),
         status: 'PENDING',
@@ -292,6 +330,11 @@ export async function claimRewardTx(
     where: { id: reward.id },
     data: { quantity_claimed: { increment: quantity } },
   });
+  if (variant)
+    await tx.rewardVariant.update({
+      where: { id: variant.id },
+      data: { quantity_claimed: { increment: quantity } },
+    });
   return { cost: totalCost, claim_ids: claimIds };
 }
 

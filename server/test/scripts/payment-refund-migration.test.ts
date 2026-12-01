@@ -7,6 +7,26 @@ import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { expect, it } from 'vitest';
 
+// The anchor schema predates RewardClaim.variant_id (#67). Pin the historical
+// column shape so these comparisons read only columns that exist on both sides.
+const claimSelect = {
+  id: true,
+  reward_id: true,
+  donor_id: true,
+  status: true,
+  amount_cents: true,
+  claim_data: true,
+  donation_id: true,
+  reversed_at: true,
+  reversed_by: true,
+  created_at: true,
+  updated_at: true,
+  chargeback_flagged_at: true,
+  chargeback_acknowledged_at: true,
+  chargeback_acknowledged_by: true,
+  chargeback_acknowledgement_note: true,
+} as const;
+
 it('migrates populated immutable credit-consumption history with a checked zero effective reduction and no money/backfill changes', async () => {
   const server = fileURLToPath(new URL('../../', import.meta.url));
   const dir = mkdtempSync(path.join(os.tmpdir(), 'payment-refund-migration-'));
@@ -39,14 +59,14 @@ it('migrates populated immutable credit-consumption history with a checked zero 
     });
     const money = await db.donation.findMany();
     const donors = await db.donor.findMany();
-    const claims = await db.rewardClaim.findMany();
+    const claims = await db.rewardClaim.findMany({ select: claimSelect });
     const credits = await db.poolCredit.findMany();
     await db.$disconnect();
     deploy(path.join(server, 'prisma/schema.prisma'));
     db = new PrismaClient({ datasourceUrl: url });
     expect(await db.donation.findMany()).toEqual(money);
     expect(await db.donor.findMany()).toEqual(donors);
-    expect(await db.rewardClaim.findMany()).toEqual(claims);
+    expect(await db.rewardClaim.findMany({ select: claimSelect })).toEqual(claims);
     expect(await db.poolCredit.findMany()).toEqual(credits);
     expect(await db.poolCreditRedemption.findMany()).toMatchObject([
       {

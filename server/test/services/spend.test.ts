@@ -67,7 +67,7 @@ describe('proposeCustomEntryTx', () => {
     });
     try {
       await prisma.$transaction(async (tx) => {
-        await claimRewardTx(tx, donor.id, reward.id, {}, 1, donation.id, {
+        await claimRewardTx(tx, donor.id, reward.id, null, {}, 1, donation.id, {
           mode: 'pool',
           source: 'donor',
           unit_price_cents: 1000,
@@ -219,7 +219,7 @@ describe('proposeCustomEntryTx', () => {
     });
     try {
       await expect(
-        prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id)),
+        prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, null)),
       ).rejects.toMatchObject({
         status: 400,
         message: 'Physical rewards require a cash-funded pledge through Stripe checkout',
@@ -244,7 +244,7 @@ describe('proposeCustomEntryTx', () => {
       data: { event_id: DEFAULT_EVENT_ID, title: 'Legacy price', type: 'DIGITAL', cost_cents: 50 },
     });
     try {
-      await prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id));
+      await prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, null));
       expect(await prisma.donor.findUnique({ where: { id: donor.id } })).toMatchObject({
         balance_remaining: 0,
       });
@@ -475,7 +475,7 @@ describe('proposeCustomEntryTx', () => {
     try {
       for (const claimData of [undefined, null, {}, { data: '   ' }]) {
         await expect(
-          prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, claimData)),
+          prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, null, claimData)),
         ).rejects.toMatchObject({ status: 400, message: 'answer is required' });
       }
       expect(await prisma.donor.findUnique({ where: { id: donor.id } })).toMatchObject({
@@ -505,7 +505,7 @@ describe('proposeCustomEntryTx', () => {
     });
     try {
       await prisma.$transaction((tx) =>
-        claimRewardTx(tx, donor.id, reward.id, { data: 'Outer Wilds' }),
+        claimRewardTx(tx, donor.id, reward.id, null, { data: 'Outer Wilds' }),
       );
       expect(await prisma.rewardClaim.findMany({ where: { donor_id: donor.id } })).toMatchObject([
         { claim_data: '{"data":"Outer Wilds"}', amount_cents: 1000 },
@@ -547,10 +547,10 @@ describe('proposeCustomEntryTx', () => {
     });
     try {
       await prisma.$transaction(async (tx) => {
-        await claimRewardTx(tx, donor.id, custom.id, {});
-        await claimRewardTx(tx, donor.id, shoutout.id, {});
-        await claimRewardTx(tx, donor.id, digital.id, {});
-        await claimRewardTx(tx, donor.id, physical.id, {}, 1, donation.id, {
+        await claimRewardTx(tx, donor.id, custom.id, null, {});
+        await claimRewardTx(tx, donor.id, shoutout.id, null, {});
+        await claimRewardTx(tx, donor.id, digital.id, null, {});
+        await claimRewardTx(tx, donor.id, physical.id, null, {}, 1, donation.id, {
           mode: 'pool',
           source: 'donor',
           unit_price_cents: 500,
@@ -589,12 +589,12 @@ describe('proposeCustomEntryTx', () => {
     });
     try {
       await prisma.$transaction((tx) =>
-        claimRewardTx(tx, donor.id, required.id, { data: 'x'.repeat(200) }),
+        claimRewardTx(tx, donor.id, required.id, null, { data: 'x'.repeat(200) }),
       );
       for (const reward of [required, optional]) {
         await expect(
           prisma.$transaction((tx) =>
-            claimRewardTx(tx, donor.id, reward.id, { data: 'x'.repeat(201) }),
+            claimRewardTx(tx, donor.id, reward.id, null, { data: 'x'.repeat(201) }),
           ),
         ).rejects.toMatchObject({
           status: 400,

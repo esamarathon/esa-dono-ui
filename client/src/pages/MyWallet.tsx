@@ -4,6 +4,7 @@ import { getDonor, getSession, requestToken } from '../api/donor';
 import { getOAuthProviders } from '../api/auth';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { track, identifyDonor } from '../lib/tracing';
+import { variantOptionsText } from '../lib/rewardVariants';
 import {
   extractToken,
   startSession,
@@ -327,7 +328,10 @@ export default function MyWallet() {
           {donor.reward_claims.map((c) => (
             <Card key={c.id} className="flex justify-between items-center">
               <div>
-                <p className="font-data font-bold text-off-white">{c.reward.title}</p>
+                <p className="font-data font-bold text-off-white">
+                  {c.reward.title}
+                  {c.variant ? ` · ${variantOptionsText(c.variant.options)}` : ''}
+                </p>
                 <p className="font-data text-sm text-off-white/55">
                   {fmt(c.amount_cents)} allocated
                 </p>

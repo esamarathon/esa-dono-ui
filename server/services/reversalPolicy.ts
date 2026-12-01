@@ -80,14 +80,22 @@ export async function reverseClaimRowTx(
   claim: { id: string; reward_id: string },
   actor: string,
 ) {
-  await tx.rewardClaim.update({
+  // Read variant_id back from the update: freeing per-variant stock must not
+  // depend on what a caller happened to select (#67).
+  const row = await tx.rewardClaim.update({
     where: { id: claim.id },
     data: { status: 'REVERSED', reversed_at: new Date(), reversed_by: actor },
+    select: { variant_id: true },
   });
   await tx.reward.update({
     where: { id: claim.reward_id },
     data: { quantity_claimed: { decrement: 1 } },
   });
+  if (row.variant_id)
+    await tx.rewardVariant.update({
+      where: { id: row.variant_id },
+      data: { quantity_claimed: { decrement: 1 } },
+    });
 }
 
 export async function reverseVoteRowTx(

@@ -329,6 +329,7 @@ async function fulfillPooledPledge(
         item.kind === selection.kind &&
         item.target_id === selection.target_id &&
         item.poll_id === selection.poll_id &&
+        (item.variant_id ?? null) === (selection.variant_id ?? null) &&
         item.amount_cents === selection.amount_cents &&
         (item.data ?? 'null') === JSON.stringify(selection.data),
     );
@@ -348,6 +349,7 @@ async function fulfillPooledPledge(
           tx,
           donorId,
           item.target_id,
+          item.variant_id ?? null,
           item.data ? JSON.parse(item.data) : {},
           item.quantity,
           donationId,
@@ -533,6 +535,7 @@ async function fulfillPledge(
             tx,
             donorId,
             item.target_id,
+            item.variant_id ?? null,
             data,
             item.quantity,
             donationId,

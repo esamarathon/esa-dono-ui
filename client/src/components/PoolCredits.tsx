@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../types';
 import ProgressBar from './ProgressBar';
 import RewardClaimModal from './incentives/RewardClaimModal';
 import { claimFieldsFor } from '../lib/rewardClaimFields';
+import { variantOptionsText } from '../lib/rewardVariants';
 const categories: PoolCategory[] = ['poll', 'goal', 'reward'];
 const labels = { reward: 'Rewards', poll: 'Polls', goal: 'Goals' };
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -165,7 +166,10 @@ function CreditPlanner({
   const [state, setState] = useState<CreditEvent | null>(null);
   const [picks, setPicks] = useState<CreditSelection[]>([]);
   const [review, setReview] = useState<CreditApplyRequest | null>(null);
-  const [claiming, setClaiming] = useState<CreditEvent['catalog']['rewards'][number] | null>(null);
+  const [claiming, setClaiming] = useState<{
+    reward: CreditEvent['catalog']['rewards'][number];
+    variant: NonNullable<CreditEvent['catalog']['rewards'][number]['variants']>[number] | null;
+  } | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
@@ -193,12 +197,19 @@ function CreditPlanner({
   for (const pick of picks) used[categoryOf(pick)] += cost(pick);
   const remaining: CreditAmounts = { reward: 0, poll: 0, goal: 0 };
   for (const c of categories) remaining[c] = (state?.available_cents[c] ?? 0) - used[c];
+  const variantOf = (p: CreditSelection) => (p.kind === 'REWARD' ? (p.variant_id ?? null) : null);
   const select = (pick: CreditSelection) => {
     setSuccess('');
     setError('');
     setReview(null);
     setPicks((old) => [
-      ...old.filter((p) => p.kind !== pick.kind || p.target_id !== pick.target_id),
+      // Distinct variants of one reward are distinct picks (#67).
+      ...old.filter(
+        (p) =>
+          p.kind !== pick.kind ||
+          p.target_id !== pick.target_id ||
+          variantOf(p) !== variantOf(pick),
+      ),
       ...(cost(pick) > 0 ? [pick] : []),
     ]);
   };
@@ -266,22 +277,30 @@ function CreditPlanner({
         {!error && <p>Loading incentives…</p>}
       </>
     );
-  const quantity = (id: string) => {
-    const pick = picks.find((p) => p.kind === 'REWARD' && p.target_id === id);
+  const quantity = (id: string, variantId: string | null) => {
+    const pick = picks.find(
+      (p) => p.kind === 'REWARD' && p.target_id === id && (p.variant_id ?? null) === variantId,
+    );
     return pick?.kind === 'REWARD' ? pick.quantity : 0;
   };
   const amount = (id: string) => {
     const pick = picks.find((p) => p.target_id === id);
     return pick && pick.kind !== 'REWARD' ? pick.amount_cents : 0;
   };
-  const title = (pick: CreditSelection) =>
-    pick.kind === 'REWARD'
-      ? state.catalog.rewards.find((r) => r.id === pick.target_id)?.title
-      : pick.kind === 'GOAL'
-        ? state.catalog.goals.find((g) => g.id === pick.target_id)?.title
-        : state.catalog.polls
-            .find((p) => p.id === pick.poll_id)
-            ?.options.find((o) => o.id === pick.target_id)?.label;
+  const title = (pick: CreditSelection) => {
+    if (pick.kind === 'REWARD') {
+      const reward = state.catalog.rewards.find((r) => r.id === pick.target_id);
+      const variant = reward?.variants?.find((v) => v.id === pick.variant_id);
+      return variant
+        ? `${reward?.title} · ${variantOptionsText(variant.options)}`
+        : (reward?.title ?? '');
+    }
+    return pick.kind === 'GOAL'
+      ? (state.catalog.goals.find((g) => g.id === pick.target_id)?.title ?? '')
+      : (state.catalog.polls
+          .find((p) => p.id === pick.poll_id)
+          ?.options.find((o) => o.id === pick.target_id)?.label ?? '');
+  };
   const tag = (channel: { name: string } | null) => (
     <span className="ml-2 font-data text-sm uppercase text-off-white/55">
       {channel?.name ?? 'SHARED'}
@@ -386,85 +405,113 @@ function CreditPlanner({
             </section>
             <section aria-label="Rewards incentives" className="mb-8">
               <h2 className="font-display text-3xl mb-4">Rewards</h2>
-              {state.catalog.rewards.map((r) => (
-                <article key={r.id} className="btrl-panel p-4 mb-3">
-                  <p className="font-data font-bold">
-                    {r.title} · {fmt(r.cost_cents)}
-                    {tag(r.channel)}
-                  </p>
-                  <p>{r.remaining === null ? 'Unlimited stock' : `${r.remaining} left`}</p>
-                  {claimFieldsFor(r).length === 0 ? (
-                    <div className="flex items-center gap-3 mt-2">
-                      <button
-                        aria-label={`Remove ${r.title}`}
-                        disabled={!quantity(r.id)}
-                        onClick={() =>
-                          select({
-                            kind: 'REWARD',
-                            target_id: r.id,
-                            unit_price_cents: r.cost_cents,
-                            reward_type: r.type,
-                            quantity: quantity(r.id) - 1,
-                          })
-                        }
-                      >
-                        −
-                      </button>
-                      <output aria-label={`${r.title} quantity`}>{quantity(r.id)}</output>
-                      <button
-                        aria-label={`Add ${r.title}`}
-                        disabled={
-                          remaining.reward < r.cost_cents ||
-                          (r.remaining !== null && quantity(r.id) >= r.remaining)
-                        }
-                        onClick={() =>
-                          select({
-                            kind: 'REWARD',
-                            target_id: r.id,
-                            unit_price_cents: r.cost_cents,
-                            reward_type: r.type,
-                            quantity: quantity(r.id) + 1,
-                          })
-                        }
-                      >
-                        +
-                      </button>
-                    </div>
-                  ) : (
-                    // Field-carrying rewards stay quantity-1 from the donor UI; their
-                    // claim answer is collected before the pick is staged (#78).
-                    <div className="flex items-center gap-3 mt-2">
-                      {quantity(r.id) ? (
-                        <button
-                          aria-label={`Remove ${r.title}`}
-                          onClick={() =>
-                            select({
-                              kind: 'REWARD',
-                              target_id: r.id,
-                              unit_price_cents: r.cost_cents,
-                              reward_type: r.type,
-                              quantity: 0,
-                            })
-                          }
-                        >
-                          Remove
-                        </button>
-                      ) : (
-                        <button
-                          aria-label={`Add ${r.title}`}
-                          disabled={
-                            remaining.reward < r.cost_cents ||
-                            (r.remaining !== null && r.remaining <= 0)
-                          }
-                          onClick={() => setClaiming(r)}
-                        >
-                          Add
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
-              ))}
+              {state.catalog.rewards.map((r) => {
+                // Variant rewards stage per sellable unit (#67): each variant is
+                // its own pick line; a variant-less reward behaves as before.
+                const variants = (r.variants ?? []).filter((v) => v.is_active !== false);
+                const units = variants.length
+                  ? variants.map((v) => ({
+                      variant: v as (typeof variants)[number] | null,
+                      label: variantOptionsText(v.options),
+                      stock: v.remaining,
+                    }))
+                  : [{ variant: null, label: null, stock: r.remaining }];
+                return (
+                  <article key={r.id} className="btrl-panel p-4 mb-3">
+                    <p className="font-data font-bold">
+                      {r.title} · {fmt(r.cost_cents)}
+                      {tag(r.channel)}
+                    </p>
+                    {units.map((unit) => {
+                      const variantId = unit.variant?.id ?? null;
+                      return (
+                        <div key={variantId ?? 'base'}>
+                          {unit.label && <p className="font-data text-sm">{unit.label}</p>}
+                          <p>{unit.stock === null ? 'Unlimited stock' : `${unit.stock} left`}</p>
+                          {claimFieldsFor(r).length === 0 ? (
+                            <div className="flex items-center gap-3 mt-2">
+                              <button
+                                aria-label={`Remove ${r.title}`}
+                                disabled={!quantity(r.id, variantId)}
+                                onClick={() =>
+                                  select({
+                                    kind: 'REWARD',
+                                    target_id: r.id,
+                                    variant_id: variantId,
+                                    unit_price_cents: r.cost_cents,
+                                    reward_type: r.type,
+                                    quantity: quantity(r.id, variantId) - 1,
+                                  })
+                                }
+                              >
+                                −
+                              </button>
+                              <output aria-label={`${r.title} quantity`}>
+                                {quantity(r.id, variantId)}
+                              </output>
+                              <button
+                                aria-label={`Add ${r.title}`}
+                                disabled={
+                                  remaining.reward < r.cost_cents ||
+                                  (unit.stock !== null &&
+                                    quantity(r.id, variantId) >= unit.stock) ||
+                                  (r.max_per_donation != null &&
+                                    quantity(r.id, variantId) >= r.max_per_donation)
+                                }
+                                onClick={() =>
+                                  select({
+                                    kind: 'REWARD',
+                                    target_id: r.id,
+                                    variant_id: variantId,
+                                    unit_price_cents: r.cost_cents,
+                                    reward_type: r.type,
+                                    quantity: quantity(r.id, variantId) + 1,
+                                  })
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+                          ) : (
+                            // Field-carrying rewards stay quantity-1 from the donor UI; their
+                            // claim answer is collected before the pick is staged (#78).
+                            <div className="flex items-center gap-3 mt-2">
+                              {quantity(r.id, variantId) ? (
+                                <button
+                                  aria-label={`Remove ${r.title}`}
+                                  onClick={() =>
+                                    select({
+                                      kind: 'REWARD',
+                                      target_id: r.id,
+                                      variant_id: variantId,
+                                      unit_price_cents: r.cost_cents,
+                                      reward_type: r.type,
+                                      quantity: 0,
+                                    })
+                                  }
+                                >
+                                  Remove
+                                </button>
+                              ) : (
+                                <button
+                                  aria-label={`Add ${r.title}`}
+                                  disabled={
+                                    remaining.reward < r.cost_cents ||
+                                    (unit.stock !== null && unit.stock <= 0)
+                                  }
+                                  onClick={() => setClaiming({ reward: r, variant: unit.variant })}
+                                >
+                                  Add
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </article>
+                );
+              })}
             </section>
           </fieldset>
         </div>
@@ -505,7 +552,7 @@ function CreditPlanner({
             <>
               <ul aria-label="Reviewed credit picks">
                 {review.selections.map((pick) => (
-                  <li key={`${pick.kind}:${pick.target_id}`}>
+                  <li key={`${pick.kind}:${pick.target_id}:${variantOf(pick) ?? ''}`}>
                     {title(pick)} {pick.kind === 'REWARD' ? `× ${pick.quantity}` : ''} ·{' '}
                     {fmt(cost(pick))}
                   </li>
@@ -584,20 +631,24 @@ function CreditPlanner({
       </details>
       {claiming && (
         <RewardClaimModal
-          reward={claiming}
+          reward={claiming.reward}
           intro={
             <p className="font-body text-sm text-off-white/55 mb-3">
+              {claiming.variant
+                ? `${title({ kind: 'REWARD', target_id: claiming.reward.id, variant_id: claiming.variant.id, quantity: 1, unit_price_cents: claiming.reward.cost_cents, reward_type: claiming.reward.type })} — `
+                : null}
               This will use your reward credit for{' '}
-              <strong className="text-d-yellow">{fmt(claiming.cost_cents)}</strong>.
+              <strong className="text-d-yellow">{fmt(claiming.reward.cost_cents)}</strong>.
             </p>
           }
           submitLabel="Add reward"
           onSubmit={(data) => {
             select({
               kind: 'REWARD',
-              target_id: claiming.id,
-              unit_price_cents: claiming.cost_cents,
-              reward_type: claiming.type,
+              target_id: claiming.reward.id,
+              variant_id: claiming.variant?.id ?? null,
+              unit_price_cents: claiming.reward.cost_cents,
+              reward_type: claiming.reward.type,
               quantity: 1,
               claim_data: data,
             });

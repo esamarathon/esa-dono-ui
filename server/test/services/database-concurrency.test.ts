@@ -65,8 +65,8 @@ describe('database transaction serialization', () => {
     });
     try {
       const results = await Promise.allSettled([
-        first.$transaction((tx) => claimRewardTx(tx, donors[0]!.id, reward.id)),
-        second.$transaction((tx) => claimRewardTx(tx, donors[1]!.id, reward.id)),
+        first.$transaction((tx) => claimRewardTx(tx, donors[0]!.id, reward.id, null)),
+        second.$transaction((tx) => claimRewardTx(tx, donors[1]!.id, reward.id, null)),
       ]);
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const rejected = results.find((r) => r.status === 'rejected');
