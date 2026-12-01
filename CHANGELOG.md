@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-01
+
+### Added
+
+- **Seasonal themes (#324)**: Winter and Summer overlays on top of the light/dark
+  mode, tinting accents, gradients and backgrounds while text, borders and status
+  colors keep their contrast in both modes. Visitors choose `auto` (calendar),
+  `off` or a specific season in the theme controls; the per-browser preference is
+  stored defensively. A new `seasonal-themes` feature flag is the site-wide switch
+  (seeded disabled), and its off state outranks every visitor preference.
+
 ## [0.19.0] — 2026-12-01
 
 ### Added

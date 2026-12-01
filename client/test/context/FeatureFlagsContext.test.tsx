@@ -22,7 +22,11 @@ describe('FeatureFlagsContext', () => {
     const { result } = renderHook(() => useFeatureFlags(), { wrapper });
 
     expect(result.current.loading).toBe(true);
-    expect(result.current.flags).toEqual({ auctions: false, feedback: false });
+    expect(result.current.flags).toEqual({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   it('keeps every flag disabled after a fetch error', async () => {
@@ -31,16 +35,28 @@ describe('FeatureFlagsContext', () => {
     const { result } = renderHook(() => useFeatureFlags(), { wrapper });
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.flags).toEqual({ auctions: false, feedback: false });
+    expect(result.current.flags).toEqual({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   it('shows the real values after a successful fetch', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: true, feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: true,
+      feedback: true,
+      'seasonal-themes': false,
+    });
 
     const { result } = renderHook(() => useFeatureFlags(), { wrapper });
 
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.flags).toEqual({ auctions: true, feedback: true });
+    expect(result.current.flags).toEqual({
+      auctions: true,
+      feedback: true,
+      'seasonal-themes': false,
+    });
     expect(getFeatureFlags).toHaveBeenCalledTimes(1);
   });
 });

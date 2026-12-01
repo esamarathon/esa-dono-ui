@@ -53,7 +53,11 @@ function mockGet() {
 describe('ModeratorAuctions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getFeatureFlags.mockResolvedValue({ auctions: true, feedback: false });
+    getFeatureFlags.mockResolvedValue({
+      auctions: true,
+      feedback: false,
+      'seasonal-themes': false,
+    });
   });
 
   it('lists auctions', async () => {
@@ -190,7 +194,11 @@ describe('ModeratorAuctions', () => {
   });
 
   it('shows the hidden-from-donors notice with the flag off but keeps management usable', async () => {
-    getFeatureFlags.mockResolvedValue({ auctions: false, feedback: false });
+    getFeatureFlags.mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
     mockGet();
     renderPage();
 

@@ -6,7 +6,11 @@ import { getFeatureFlags, type PublicFeatureFlags } from '../api/featureFlags';
  * disabled while the fetch is in progress or if it fails, so a gated feature
  * never flashes on before its real value is known.
  */
-const DEFAULT_FLAGS: PublicFeatureFlags = { auctions: false, feedback: false };
+const DEFAULT_FLAGS: PublicFeatureFlags = {
+  auctions: false,
+  feedback: false,
+  'seasonal-themes': false,
+};
 
 interface FeatureFlagsContextValue {
   flags: PublicFeatureFlags;

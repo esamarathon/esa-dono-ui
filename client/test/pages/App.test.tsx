@@ -13,7 +13,9 @@ vi.mock('../../src/api/donor', () => ({
 }));
 vi.mock('../../src/api/pledge', () => ({ createPledge: vi.fn(), getPledge: vi.fn() }));
 vi.mock('../../src/api/featureFlags', () => ({
-  getFeatureFlags: vi.fn().mockResolvedValue({ auctions: false, feedback: false }),
+  getFeatureFlags: vi
+    .fn()
+    .mockResolvedValue({ auctions: false, feedback: false, 'seasonal-themes': false }),
 }));
 vi.mock('../../src/lib/tracing', () => ({
   track: vi.fn(),

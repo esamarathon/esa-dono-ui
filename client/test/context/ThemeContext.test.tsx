@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
+import { SEASON_PREF_KEY } from '../../src/lib/season';
 import { THEME_MODE_KEY } from '../../src/lib/theme';
+import { getFeatureFlags } from '../../src/api/featureFlags';
+
+vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
 
 function Probe() {
   const { mode, setMode, resolved } = useTheme();
@@ -76,5 +81,75 @@ describe('ThemeContext', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
     // an explicit override does not follow later OS changes
     expect(screen.getByTestId('resolved')).toHaveTextContent('light');
+  });
+});
+
+function SeasonProbe() {
+  const { mode, resolved, seasonPref, season } = useTheme();
+  return (
+    <div>
+      <span data-testid="mode">{mode}</span>
+      <span data-testid="resolved">{resolved}</span>
+      <span data-testid="seasonPref">{seasonPref}</span>
+      <span data-testid="season">{season ?? 'none'}</span>
+    </div>
+  );
+}
+
+function renderWithFlags(seasonalThemes: boolean) {
+  vi.mocked(getFeatureFlags).mockResolvedValue({
+    auctions: false,
+    feedback: false,
+    'seasonal-themes': seasonalThemes,
+  });
+  return render(
+    <FeatureFlagsProvider>
+      <ThemeProvider>
+        <SeasonProbe />
+      </ThemeProvider>
+    </FeatureFlagsProvider>,
+  );
+}
+
+describe('ThemeContext seasonal overlay (#324)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('applies an explicit season as data-season alongside the mode', async () => {
+    localStorage.setItem(SEASON_PREF_KEY, 'winter');
+    localStorage.setItem(THEME_MODE_KEY, 'light');
+    renderWithFlags(true);
+    await waitFor(() => expect(screen.getByTestId('season')).toHaveTextContent('winter'));
+    expect(document.documentElement.dataset.season).toBe('winter');
+    expect(document.documentElement.dataset.theme).toBe('light');
+  });
+
+  it('honours the user-level off preference', async () => {
+    localStorage.setItem(SEASON_PREF_KEY, 'off');
+    renderWithFlags(true);
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
+    expect(screen.getByTestId('seasonPref')).toHaveTextContent('off');
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('lets the site-wide flag disable seasonal theming over a user preference', async () => {
+    localStorage.setItem(SEASON_PREF_KEY, 'summer');
+    renderWithFlags(false);
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
+    expect(screen.getByTestId('season')).toHaveTextContent('none');
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('auto resolves by the calendar and still composes with the mode', async () => {
+    localStorage.setItem(THEME_MODE_KEY, 'dark');
+    renderWithFlags(true);
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
+    // auto is month-dependent; whatever it resolves to, the mode stays dark
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    const season = screen.getByTestId('season').textContent;
+    expect(['winter', 'summer', 'none']).toContain(season);
   });
 });

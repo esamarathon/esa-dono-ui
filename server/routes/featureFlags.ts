@@ -7,7 +7,7 @@ const router = Router();
 // FeatureFlag table. A new flag is private by default; it becomes public only
 // when someone deliberately adds it here (a flag may gate an admin-only path
 // and must not be exposed at all).
-const PUBLIC_FLAGS = ['auctions', 'feedback'] as const;
+const PUBLIC_FLAGS = ['auctions', 'feedback', 'seasonal-themes'] as const;
 
 router.get('/', async (_req: Request, res: Response) => {
   const entries = await Promise.all(
