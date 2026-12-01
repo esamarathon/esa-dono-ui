@@ -22,7 +22,7 @@ describe('ThemeSelect', () => {
 
   it('offers system, light and dark and stores the selection', () => {
     renderSelect();
-    const select = screen.getByRole('combobox', { name: 'color theme' });
+    const select = screen.getByRole('combobox', { name: 'color mode' });
     expect(Array.from(select.querySelectorAll('option')).map((o) => o.value)).toEqual([
       'system',
       'light',
@@ -44,7 +44,7 @@ describe('ThemeSelect', () => {
     const amount = screen.getByRole('textbox', { name: 'amount' }) as HTMLInputElement;
 
     fireEvent.change(amount, { target: { value: '40' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'color theme' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'color mode' }), {
       target: { value: 'light' },
     });
 

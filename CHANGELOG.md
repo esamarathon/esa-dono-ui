@@ -7,6 +7,25 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-01
+
+### Added
+
+- **Theme variants: default, seasonal or colourblind (#330)**: the user-facing theme
+  choice is now a single control with exactly three options, replacing the
+  Winter/Summer season picker. `seasonal` keeps the calendar-driven seasonal overlay
+  (still governed by the site-wide `seasonal-themes` flag), `colorblind` swaps the
+  status palette onto the colourblind-safe set (vermillion danger, blue ok text,
+  amber warn) in both light and dark mode, and `default` is the base theme. The
+  light/dark/system mode selector is unchanged, the previous season preference is
+  migrated, and a client test covers the new options.
+
+### Fixed
+
+- **/help no longer promises Google/Twitch wallet sign-in (#134)**: the "Wallet &
+  payments" section said "You can also sign in with Google, Discord, or Twitch"
+  while `/wallet` only offers Discord; the copy now names Discord only.
+
 ## [0.20.0] — 2026-12-01
 
 ### Added

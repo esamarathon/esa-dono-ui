@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
-import { SEASON_PREF_KEY } from '../../src/lib/season';
+import { THEME_VARIANT_KEY } from '../../src/lib/themeVariant';
+import { seasonForMonth } from '../../src/lib/season';
 import { THEME_MODE_KEY } from '../../src/lib/theme';
 import { getFeatureFlags } from '../../src/api/featureFlags';
 
@@ -85,12 +86,12 @@ describe('ThemeContext', () => {
 });
 
 function SeasonProbe() {
-  const { mode, resolved, seasonPref, season } = useTheme();
+  const { mode, resolved, variant, season } = useTheme();
   return (
     <div>
       <span data-testid="mode">{mode}</span>
       <span data-testid="resolved">{resolved}</span>
-      <span data-testid="seasonPref">{seasonPref}</span>
+      <span data-testid="variant">{variant}</span>
       <span data-testid="season">{season ?? 'none'}</span>
     </div>
   );
@@ -111,45 +112,50 @@ function renderWithFlags(seasonalThemes: boolean) {
   );
 }
 
-describe('ThemeContext seasonal overlay (#324)', () => {
+describe('ThemeContext seasonal and colourblind variants (#324, #330)', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('applies an explicit season as data-season alongside the mode', async () => {
-    localStorage.setItem(SEASON_PREF_KEY, 'winter');
+  it('applies the calendar season for the seasonal variant alongside the mode', async () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
     localStorage.setItem(THEME_MODE_KEY, 'light');
     renderWithFlags(true);
-    await waitFor(() => expect(screen.getByTestId('season')).toHaveTextContent('winter'));
-    expect(document.documentElement.dataset.season).toBe('winter');
-    expect(document.documentElement.dataset.theme).toBe('light');
-  });
-
-  it('honours the user-level off preference', async () => {
-    localStorage.setItem(SEASON_PREF_KEY, 'off');
-    renderWithFlags(true);
+    const expected = seasonForMonth(new Date().getMonth());
     await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
-    expect(screen.getByTestId('seasonPref')).toHaveTextContent('off');
-    expect(document.documentElement.dataset.season).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    if (expected) {
+      await waitFor(() => expect(document.documentElement.dataset.season).toBe(expected));
+    } else {
+      expect(document.documentElement.dataset.season).toBeUndefined();
+    }
+    expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
-  it('lets the site-wide flag disable seasonal theming over a user preference', async () => {
-    localStorage.setItem(SEASON_PREF_KEY, 'summer');
+  it('lets the site-wide flag disable seasonal theming over a stored choice', async () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
     renderWithFlags(false);
     await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
     expect(screen.getByTestId('season')).toHaveTextContent('none');
     expect(document.documentElement.dataset.season).toBeUndefined();
   });
 
-  it('auto resolves by the calendar and still composes with the mode', async () => {
+  it('marks the colourblind variant on the root in either mode', async () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
     localStorage.setItem(THEME_MODE_KEY, 'dark');
-    renderWithFlags(true);
-    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
-    // auto is month-dependent; whatever it resolves to, the mode stays dark
+    renderWithFlags(false);
+    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
     expect(document.documentElement.dataset.theme).toBe('dark');
-    const season = screen.getByTestId('season').textContent;
-    expect(['winter', 'summer', 'none']).toContain(season);
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('keeps the colourblind variant available when the seasonal flag is off', async () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
+    renderWithFlags(false);
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
+    expect(screen.getByTestId('variant')).toHaveTextContent('colorblind');
+    expect(document.documentElement.dataset.variant).toBe('colorblind');
   });
 });
