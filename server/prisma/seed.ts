@@ -26,6 +26,7 @@ import { availableSlugFrom } from '../lib/slugs.js';
 import { assertCanActivateEvent } from '../services/events.js';
 import { ensureDefaultFeatureFlags } from '../services/featureFlags.js';
 import { shouldWriteKeyBanner } from '../lib/seedKeyBanner.js';
+import { setBanner } from '../services/banner.js';
 
 const DEV_MODERATOR_EMAIL = 'moderator@localhost';
 const DEV_ADMIN_EMAIL = 'admin@localhost';
@@ -87,30 +88,13 @@ async function main() {
   // for readability rather than cramming both keys onto a single '|'-joined line.
   const writeKeyBanner = shouldWriteKeyBanner(process.env);
   if (writeKeyBanner) {
-    const existingBanner = await prisma.broadcast.findFirst();
     const bannerMessage = [
       `🔑 Moderator login: go to /moderate and paste this key: ${MODERATOR_API_KEY}`,
       `🔑 Admin login: go to /admin and paste this key: ${ADMIN_API_KEY}`,
     ].join('\n');
 
-    if (existingBanner) {
-      await prisma.broadcast.update({
-        where: { id: existingBanner.id },
-        data: {
-          message: bannerMessage,
-          level: 'INFO',
-          is_active: true,
-        },
-      });
-    } else {
-      await prisma.broadcast.create({
-        data: {
-          message: bannerMessage,
-          level: 'INFO',
-          is_active: true,
-        },
-      });
-    }
+    // The seed acts as the operator (the admin key path): 'admin' attribution.
+    await setBanner({ message: bannerMessage, level: 'INFO' }, 'admin');
     console.log(`✓ Banner created/updated with moderator and admin keys`);
   } else {
     console.log(

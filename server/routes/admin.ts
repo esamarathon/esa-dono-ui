@@ -2,12 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { pledgePaymentState } from '../services/pledge.js';
 import crypto from 'crypto';
-import {
-  MIN_SPEND_CENTS,
-  DONATION_STATUSES,
-  BROADCAST_LEVELS,
-  type DonationStatus,
-} from '@dono/shared';
+import { MIN_SPEND_CENTS, DONATION_STATUSES, type DonationStatus } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
 import {
@@ -1628,41 +1623,8 @@ router.patch('/feature-flags/:name', async (req, res) => {
   res.json(flag);
 });
 
-// Broadcast Banner CRUD
-router.get('/broadcast', async (req, res) => {
-  const broadcast = await prisma.broadcast.findFirst();
-  res.json(broadcast || { id: null, message: '', level: null, is_active: false });
-});
-
-router.put('/broadcast', async (req, res) => {
-  const { message, level } = req.body;
-  if (typeof message !== 'string') {
-    return res.status(400).json({ error: 'message must be a string' });
-  }
-  if (level !== undefined && level !== null && !BROADCAST_LEVELS.includes(level)) {
-    return res.status(400).json({ error: 'level must be one of INFO, WARNING, CRITICAL, or null' });
-  }
-  const normalizedLevel = level ?? null;
-  const trimmed = message.trim();
-  if (!trimmed) {
-    // Clear the broadcast
-    await prisma.broadcast.deleteMany();
-    return res.json({ id: null, message: '', level: null, is_active: false });
-  }
-  // Upsert: update if exists, create if not
-  const existing = await prisma.broadcast.findFirst();
-  const broadcast = await prisma.broadcast.upsert({
-    where: { id: existing?.id || 'default' },
-    create: { id: 'default', message: trimmed, level: normalizedLevel, is_active: true },
-    update: { message: trimmed, level: normalizedLevel, is_active: true, updated_at: new Date() },
-  });
-  res.json(broadcast);
-});
-
-router.delete('/broadcast', async (req, res) => {
-  await prisma.broadcast.deleteMany();
-  res.json({ success: true });
-});
+// Broadcast banner management moved to the moderator tier (#99):
+// GET/PUT/DELETE /api/moderator/banner. These admin routes are gone.
 
 // ---------------------------------------------------------------------------
 // Feedback queue (ported from the esa-crew-corner feedback bubble). Read and

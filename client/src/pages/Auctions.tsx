@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { getAuctions, placeBid } from '../api/auctions';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import Card from '../components/Card';
@@ -120,35 +121,27 @@ export default function Auctions() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Fail-safe (#93): counts as disabled while flags load or after a fetch
-  // error, so the page never flashes on before its real value is known.
-  const { flags } = useFeatureFlags();
+  // Fail-safe (#93/#94): counts as disabled while flags load or after a fetch
+  // error, so the page never flashes on and never redirects before the real
+  // value is known.
+  const { flags, loading: flagsLoading } = useFeatureFlags();
   const isEnabled = flags.auctions;
 
   const reload = () => getAuctions().then(setAuctions);
 
   useEffect(() => {
-    if (!isEnabled) {
-      setLoading(false);
-      return;
-    }
+    if (flagsLoading || !isEnabled) return;
     reload()
       .catch((err) => {
         setError(apiErrorMessage(err, 'Failed to load auctions'));
       })
       .finally(() => setLoading(false));
-  }, [isEnabled]);
+  }, [flagsLoading, isEnabled]);
+
+  if (flagsLoading) return null;
+  if (!isEnabled) return <Navigate to="/" replace />;
 
   if (loading) return <LoadingSpinner />;
-
-  if (!isEnabled) {
-    return (
-      <div className="max-w-3xl mx-auto p-8">
-        <h1 className="font-display text-4xl uppercase mb-2">Auctions</h1>
-        <p className="font-body text-sm text-off-white/55">Auctions are not currently enabled.</p>
-      </div>
-    );
-  }
 
   if (error) {
     return (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import moderatorClient from '../../api/moderator';
-import { getFeatureFlags } from '../../api/featureFlags';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -96,28 +96,14 @@ export default function ModeratorAuctions() {
   const [bids, setBids] = useState<AuctionBid[]>([]);
   const { channels, selectedChannelId } = useModeratorChannelFilter();
   const events = useStaffEvents(moderatorClient);
-  const [isEnabled, setIsEnabled] = useState(true);
+  // Never gated for staff (#69/#96): management stays available while the
+  // auctions flag is off; the notice below explains why donor bidding is quiet.
+  const { flags, loading: flagsLoading } = useFeatureFlags();
 
   const reload = () => moderatorClient.get('/auctions').then((r) => setAuctions(r.data));
   useEffect(() => {
-    const checkFlag = async () => {
-      try {
-        const flags = await getFeatureFlags();
-        setIsEnabled(flags.auctions ?? false);
-      } catch (e) {
-        console.error('Failed to fetch feature flags:', e);
-      }
-    };
-    checkFlag();
-  }, []);
-
-  useEffect(() => {
-    if (!isEnabled) {
-      setLoading(false);
-      return;
-    }
     reload().finally(() => setLoading(false));
-  }, [isEnabled]);
+  }, []);
 
   const filteredAuctions = auctions.filter((a) =>
     availableOnSelected(a, channels, selectedChannelId),
@@ -220,15 +206,6 @@ export default function ModeratorAuctions() {
 
   if (loading) return <LoadingSpinner />;
 
-  if (!isEnabled) {
-    return (
-      <div>
-        <h1 className="font-display text-4xl uppercase mb-2">auctions</h1>
-        <p className="font-body text-sm text-off-white/55">Auctions are not currently enabled.</p>
-      </div>
-    );
-  }
-
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -237,6 +214,16 @@ export default function ModeratorAuctions() {
           + new auction
         </button>
       </div>
+
+      {!flagsLoading && flags.auctions === false && (
+        <div
+          role="status"
+          className="p-3 rounded-sm text-sm mb-4"
+          style={{ background: 'rgba(253, 187, 28, 0.15)', borderLeft: '3px solid var(--yellow)' }}
+        >
+          Auctions are hidden from donors while the auctions feature flag is off.
+        </div>
+      )}
 
       <div className="space-y-4">
         {filteredAuctions.map((a) => (

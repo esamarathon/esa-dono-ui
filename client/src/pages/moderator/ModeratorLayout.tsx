@@ -13,6 +13,7 @@ import {
   AuctionIcon,
   ShareIcon,
   InfoIcon,
+  BroadcastIcon,
 } from '../../components/icons';
 import {
   ModeratorChannelFilterProvider,
@@ -24,7 +25,10 @@ import {
 const NAV_GROUPS: SidebarNavGroup[] = [
   {
     heading: 'overview',
-    items: [{ to: '/moderate', label: 'dashboard', end: true, icon: DashboardIcon }],
+    items: [
+      { to: '/moderate', label: 'dashboard', end: true, icon: DashboardIcon },
+      { to: '/moderate/banner', label: 'banner', icon: BroadcastIcon },
+    ],
   },
   {
     heading: 'event content',

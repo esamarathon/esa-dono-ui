@@ -68,7 +68,7 @@ docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-d
 ## Verification
 
 1. Visit the staging app: **https://donate.codescales.xyz**
-2. Check the banner directly: `curl -s https://donate.codescales.xyz/api/campaign/broadcast`
+2. Check the banner directly: `curl -s https://donate.codescales.xyz/api/banner`
 3. Test moderator login at `/moderate` with the `key_mod_...` key from the banner
 4. Test admin login at `/admin` with the `key_admin_...` key from the banner
 

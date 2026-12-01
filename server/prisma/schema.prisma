@@ -708,6 +708,7 @@ model Broadcast {
   message    String   // The banner message/content
   level      String?  // INFO | WARNING | CRITICAL (#68); null = original single fixed style
   is_active  Boolean  @default(true)
+  updated_by String?  // operator identity (#99, moderator read only; never public)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 }

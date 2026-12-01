@@ -85,7 +85,7 @@ This should be part of the staging deployment workflow.
 
 The banner is displayed at the top of the app via the existing `BroadcastBanner` component in React:
 
-- Fetches from `GET /api/campaign/broadcast`
+- Fetches from `GET /api/banner`
 - Displays at app root level (in `client/src/App.tsx`)
 - Styled with `INFO` level styling (blue gradient, subtle border)
 - Shows on every page load, providing always-visible access to the dev API keys
