@@ -43,6 +43,11 @@ function renderNavbar() {
   );
 }
 
+/** The single account menu (#344) hides the theme controls and login. */
+function openAccountMenu() {
+  fireEvent.click(screen.getByRole('button', { name: 'account menu' }));
+}
+
 function donor(overrides: Partial<DonorWallet> = {}): DonorWallet {
   return {
     id: '1',
@@ -110,9 +115,15 @@ describe('Navbar', () => {
     );
   });
 
-  it('shows a plain login link when no donor token is present', async () => {
+  it('hides the login entry under the account menu when no donor token is present', async () => {
     renderNavbar();
-    expect(await screen.findByText('login')).toBeDefined();
+    // nothing theme- or login-related sits inline in the navbar (#344)
+    expect(screen.queryByText('login')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'color mode' })).toBeNull();
+
+    openAccountMenu();
+    const login = await screen.findByRole('link', { name: 'login' });
+    expect(login).toHaveAttribute('href', '/wallet');
     expect(screen.queryByText('Logged in as')).toBeNull();
   });
 
@@ -130,15 +141,15 @@ describe('Navbar', () => {
     });
 
     renderNavbar();
-
-    await waitFor(() => expect(screen.queryByText('login')).toBeNull());
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
     expect(screen.queryByText('Wallet')).toBeNull(); // collapsed until opened
 
-    const trigger = screen.getByText(/donor@example.com/);
-    fireEvent.click(trigger);
+    openAccountMenu();
 
     expect(await screen.findByText('Wallet')).toBeDefined();
     expect(screen.getByText('Logout')).toBeDefined();
+    expect(screen.getByText('Logged in as')).toBeDefined();
+    expect(screen.queryByText('login')).toBeNull();
     expect(screen.queryByText('Moderate')).toBeNull();
     expect(screen.queryByText('Admin')).toBeNull();
   });
@@ -152,8 +163,8 @@ describe('Navbar', () => {
 
     renderNavbar();
 
-    const trigger = await screen.findByText(/donor@example.com/);
-    fireEvent.click(trigger);
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    openAccountMenu();
 
     expect(await screen.findByText('Moderate')).toBeDefined();
     expect(screen.queryByText('Admin')).toBeNull();
@@ -168,8 +179,8 @@ describe('Navbar', () => {
 
     renderNavbar();
 
-    const trigger = await screen.findByText(/donor@example.com/);
-    fireEvent.click(trigger);
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
+    openAccountMenu();
 
     expect(await screen.findByText('Moderate')).toBeDefined();
     expect(await screen.findByText('Admin')).toBeDefined();
@@ -183,8 +194,10 @@ describe('Navbar', () => {
     vi.mocked(getSession).mockResolvedValue({ authenticated: false });
 
     renderNavbar();
+    await waitFor(() => expect(getSession).toHaveBeenCalled());
 
-    expect(await screen.findByText('login')).toBeDefined();
+    openAccountMenu();
+    expect(await screen.findByRole('link', { name: 'login' })).toBeDefined();
     expect(screen.queryByText('Logged in as')).toBeNull();
   });
 
@@ -219,7 +232,7 @@ describe('Navbar', () => {
 
   it('hides the auctions nav link when the auctions feature flag is disabled', async () => {
     renderNavbar();
-    await screen.findByText('login');
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
     expect(screen.queryByText('auctions')).toBeNull();
   });
 

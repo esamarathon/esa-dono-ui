@@ -7,6 +7,23 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.21.1] — 2026-12-01
+
+### Fixed
+
+- **react-router is patched to 7.18.5**: Trivy flagged `react-router` `7.18.2`
+  with two HIGH CVEs — CVE-2026-139995 (unauthenticated denial of service) and
+  CVE-2026-139996 (prototype pollution via vendored turbo-stream) — in the
+  backend image and `package-lock.json`. The patch release `7.18.5` fixes both;
+  `react-router-dom` moves to `7.18.5` with it. No code changes.
+
+### Changed
+
+- **One profile menu for theme settings and login (#344)**: the donor navbar and the
+  staff location bar now carry a single account icon at the top right. The theme
+  settings and the login entry (or the signed-in donor's Wallet / Moderate / Admin /
+  Logout links) live inside it instead of sitting inline in the navbar.
+
 ## [0.21.0] — 2026-12-01
 
 ### Added

@@ -6,9 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { emblemSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
-import ThemeSelect from './ThemeSelect';
-import ThemeVariantSelect from './ThemeVariantSelect';
-import UserMenu from './UserMenu';
+import ProfileMenu from './ProfileMenu';
 import type { SessionDonor } from '../types';
 
 function fmt(cents: number) {
@@ -102,18 +100,7 @@ export default function Navbar() {
         {resume ? `resume ${fmt(draft.amountCents)} donation` : 'donate'}
       </NavLink>
       <div className="ml-auto flex items-center gap-4">
-        <ThemeSelect />
-        <ThemeVariantSelect />
-        {donor ? (
-          <UserMenu donor={donor} onLogout={logout} />
-        ) : (
-          <NavLink
-            to="/wallet"
-            className="font-data font-bold text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
-          >
-            login
-          </NavLink>
-        )}
+        <ProfileMenu donor={donor} onLogout={logout} />
       </div>
     </nav>
   );
