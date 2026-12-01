@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.19.0] — 2026-12-01
+
 ### Added
 
 - **Light and dark mode (#198)**: a `system` / `light` / `dark` selector in the donor
