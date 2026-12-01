@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-01
+
 ### Added
 
 - **Poll option images (#220)** — each poll option can carry an image
