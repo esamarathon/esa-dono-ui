@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronsLeftIcon, ChevronsRightIcon } from './icons';
-import ThemeSelect from './ThemeSelect';
-import ThemeVariantSelect from './ThemeVariantSelect';
+import ProfileMenu from './ProfileMenu';
 
 export interface SidebarNavItem {
   to: string;
@@ -116,12 +115,6 @@ export default function SidebarLayout({
             </>
           )}
         </button>
-        {!collapsed && (
-          <div className="mt-2 px-3">
-            <ThemeSelect />
-            <ThemeVariantSelect />
-          </div>
-        )}
         {footer?.(collapsed)}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -137,7 +130,10 @@ export default function SidebarLayout({
           <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">
             {activeItem?.label}
           </span>
-          {header && <div className="flex items-center gap-3">{header}</div>}
+          <div className="flex items-center gap-3">
+            {header}
+            <ProfileMenu />
+          </div>
         </div>
         <main className="flex-1 overflow-y-auto p-8">
           <Outlet />

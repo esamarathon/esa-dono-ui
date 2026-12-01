@@ -15,6 +15,13 @@ breaking changes.
   backend image and `package-lock.json`. The patch release `7.18.5` fixes both;
   `react-router-dom` moves to `7.18.5` with it. No code changes.
 
+### Changed
+
+- **One profile menu for theme settings and login (#344)**: the donor navbar and the
+  staff location bar now carry a single account icon at the top right. The theme
+  settings and the login entry (or the signed-in donor's Wallet / Moderate / Admin /
+  Logout links) live inside it instead of sitting inline in the navbar.
+
 ## [0.21.0] — 2026-12-01
 
 ### Added
