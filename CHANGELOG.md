@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-01
+
 ### Added
 
 - **Crawler and agent files at the web root**: `robots.txt` opens the public
