@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-01
+
 ### Added
 
 - **Theme variants: default, seasonal or colourblind (#330)**: the user-facing theme
