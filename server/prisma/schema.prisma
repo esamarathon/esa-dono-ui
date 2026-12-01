@@ -219,6 +219,7 @@ model PollOption {
   id              String          @id @default(uuid())
   poll_id         String
   label           String
+  image_url       String?         // served at /api/uploads/<uuid>.webp
   votes_cents     Int             @default(0)
   status          String          @default("ACTIVE") // ACTIVE | PENDING_APPROVAL | REJECTED
   custom_entry_id String?         @unique

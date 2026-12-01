@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.17.0'
+  version: '0.18.0'
 
 servers:
   - url: /api
@@ -2908,7 +2908,7 @@ paths:
   /admin/polls/options/{id}:
     patch:
       tags: [Admin]
-      summary: Edit a poll option label
+      summary: Edit a poll option label or image
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -2924,6 +2924,13 @@ paths:
               required: [label]
               properties:
                 label: { type: string }
+                image_url:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Option image URL from POST /moderator/uploads. Setting or
+                    clearing (null) it deletes the previous upload. Omit the
+                    field to keep the current image.
       responses:
         '200':
           description: Option updated
@@ -5718,6 +5725,8 @@ components:
         id: { type: string, format: uuid }
         poll_id: { type: string, format: uuid }
         label: { type: string }
+        image_url:
+          { type: string, nullable: true, description: 'Served at /api/uploads/<uuid>.webp' }
         votes_cents: { type: integer }
         status: { type: string, enum: [ACTIVE, PENDING_APPROVAL, REJECTED] }
         custom_entry_id: { type: string, nullable: true }
@@ -5765,6 +5774,7 @@ components:
           - id: bbbbbbbb-0000-4000-8000-000000000002
             poll_id: bbbbbbbb-0000-4000-8000-000000000001
             label: Celeste
+            image_url: null
             votes_cents: 1500
             status: ACTIVE
             custom_entry_id: null

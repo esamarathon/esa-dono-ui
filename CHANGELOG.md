@@ -7,6 +7,25 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-01
+
+### Added
+
+- **Poll option images (#220)** — each poll option can carry an image
+  (`PollOption.image_url`, served at `/api/uploads/<uuid>.webp` like reward
+  images). Admins set, replace or remove it in the poll admin flow; replacing or
+  removing deletes the previous upload. The donor-facing poll list shows the
+  image beside its option; options without one render as before.
+
+### Changed
+
+- **Seed docs consolidated (#104)** — `docs/STAGING_SEED.md` is the single source
+  for staging and demo seeding and `docs/local-development.md` § Dev Seed for
+  local seeding; the two root-level seed notes (the dev-seed summary and the
+  staging run instructions) are gone. The merged docs correct the seed's
+  `ADMIN_API_KEY` default (`dev-admin-key`) and the banner message format (one
+  raw key per line).
+
 ## [0.17.0] — 2026-12-01
 
 ### Changed

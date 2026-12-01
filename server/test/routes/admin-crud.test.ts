@@ -4,6 +4,9 @@ import request from 'supertest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
 import adminRouter from '../../routes/admin.js';
+import { access, writeFile, unlink } from 'fs/promises';
+import { join } from 'path';
+import { UPLOADS_DIR, ensureUploadsDir } from '../../lib/uploads.js';
 import {
   createLegacyPledge as createPledge,
   DEFAULT_EVENT_ID,
@@ -17,6 +20,7 @@ import { createTestChannel } from '../helpers/fixtures.js';
 
 const prisma = createDatabaseClient();
 const AUTH = { Authorization: 'Bearer key_admin_test-admin-key' };
+const imagePaths: string[] = [];
 
 function createApp() {
   const app = express();
@@ -38,6 +42,7 @@ describe('Admin CRUD routes', () => {
   });
 
   afterAll(async () => {
+    for (const path of imagePaths) await unlink(path).catch(() => {});
     await prisma.broadcast.deleteMany();
     await prisma.webhookDelivery.deleteMany({ where: { destination_id: { in: destinationIds } } });
     await prisma.webhookDestinationSeq.deleteMany({
@@ -523,6 +528,80 @@ describe('Admin CRUD routes', () => {
         .delete(`/api/admin/polls/options/${addRes.body.id}`)
         .set(AUTH);
       expect(delRes.status).toBe(200);
+    });
+
+    it('sets, replaces, and clears a poll option image, deleting replaced uploads', async () => {
+      await ensureUploadsDir();
+      const names = [0, 1].map(() => `${crypto.randomUUID()}.webp`);
+      const paths = names.map((name) => join(UPLOADS_DIR, name));
+      for (const path of paths) {
+        await writeFile(path, 'fake image');
+        imagePaths.push(path);
+      }
+      const poll = await prisma.poll.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Image Poll' },
+      });
+      pollIds.push(poll.id);
+      const addRes = await request(createApp())
+        .post(`/api/admin/polls/${poll.id}/options`)
+        .send({ label: 'Pictured' })
+        .set(AUTH);
+      expect(addRes.status).toBe(200);
+      expect(addRes.body.image_url).toBeNull();
+
+      // Set an image.
+      const setRes = await request(createApp())
+        .patch(`/api/admin/polls/options/${addRes.body.id}`)
+        .send({ label: 'Pictured', image_url: `/api/uploads/${names[0]}` })
+        .set(AUTH);
+      expect(setRes.status).toBe(200);
+      expect(setRes.body.image_url).toBe(`/api/uploads/${names[0]}`);
+
+      // Replace: the old upload is deleted, the new one kept.
+      const replaceRes = await request(createApp())
+        .patch(`/api/admin/polls/options/${addRes.body.id}`)
+        .send({ label: 'Pictured', image_url: `/api/uploads/${names[1]}` })
+        .set(AUTH);
+      expect(replaceRes.body.image_url).toBe(`/api/uploads/${names[1]}`);
+      await expect(access(paths[0]!)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(access(paths[1]!)).resolves.toBeUndefined();
+
+      // Omitting image_url keeps the current image.
+      const renameRes = await request(createApp())
+        .patch(`/api/admin/polls/options/${addRes.body.id}`)
+        .send({ label: 'Renamed' })
+        .set(AUTH);
+      expect(renameRes.body.label).toBe('Renamed');
+      expect(renameRes.body.image_url).toBe(`/api/uploads/${names[1]}`);
+      await expect(access(paths[1]!)).resolves.toBeUndefined();
+
+      // Clear: the upload is deleted too.
+      const clearRes = await request(createApp())
+        .patch(`/api/admin/polls/options/${addRes.body.id}`)
+        .send({ label: 'Renamed', image_url: null })
+        .set(AUTH);
+      expect(clearRes.body.image_url).toBeNull();
+      await expect(access(paths[1]!)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
+    it('deletes poll option uploads when the poll is deleted', async () => {
+      await ensureUploadsDir();
+      const name = `${crypto.randomUUID()}.webp`;
+      const path = join(UPLOADS_DIR, name);
+      await writeFile(path, 'fake image');
+      imagePaths.push(path);
+      const poll = await prisma.poll.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Delete Image Poll',
+          options: { create: [{ label: 'With image', image_url: `/api/uploads/${name}` }] },
+        },
+      });
+      pollIds.push(poll.id);
+
+      const delRes = await request(createApp()).delete(`/api/admin/polls/${poll.id}`).set(AUTH);
+      expect(delRes.status).toBe(200);
+      await expect(access(path)).rejects.toMatchObject({ code: 'ENOENT' });
     });
   });
 
