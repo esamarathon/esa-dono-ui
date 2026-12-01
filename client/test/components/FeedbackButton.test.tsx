@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import FeedbackButton from '../../src/components/FeedbackButton';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn().mockResolvedValue([]) }));
@@ -28,9 +29,11 @@ import { FEEDBACK_BUTTON_ID } from '../../src/lib/feedback/capture';
 
 function renderButton() {
   return render(
-    <CartProvider>
-      <FeedbackButton />
-    </CartProvider>,
+    <FeatureFlagsProvider>
+      <CartProvider>
+        <FeedbackButton />
+      </CartProvider>
+    </FeatureFlagsProvider>,
   );
 }
 
@@ -42,20 +45,20 @@ beforeEach(() => {
 
 describe('FeedbackButton', () => {
   it('does not render when the feedback flag is off', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: false });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: false });
     renderButton();
     await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: 'Send feedback' })).not.toBeInTheDocument();
   });
 
   it('renders the floating button when the flag is on', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     renderButton();
     expect(await screen.findByRole('button', { name: 'Send feedback' })).toBeInTheDocument();
   });
 
   it('captures the whole page from its top, laid out at the real window height', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
     await screen.findByPlaceholderText("What's going on?");
@@ -73,7 +76,7 @@ describe('FeedbackButton', () => {
   });
 
   it('excludes the widget and the modal overlay from the capture', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
     await screen.findByPlaceholderText("What's going on?");
@@ -85,7 +88,7 @@ describe('FeedbackButton', () => {
   });
 
   it('retains the text and shows a retry button when submission fails', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     vi.mocked(sendFeedback).mockRejectedValue({
       response: { data: { error: 'Feedback is not enabled' } },
     });
@@ -104,7 +107,7 @@ describe('FeedbackButton', () => {
   });
 
   it('never shows the captured screenshot to the sender — text box and submit only', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
     await screen.findByPlaceholderText("What's going on?");
@@ -116,7 +119,7 @@ describe('FeedbackButton', () => {
   });
 
   it('sends text, metadata, the scroll position, the snapshot and the diagnostics payload', async () => {
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     vi.mocked(sendFeedback).mockResolvedValue({ success: true });
 
     renderButton();
@@ -149,7 +152,7 @@ describe('FeedbackButton', () => {
     // (issue #135) — the logged-out state is expected, not an error.
     localStorage.setItem('donor_session_active', '1');
     vi.mocked(getSession).mockResolvedValue({ authenticated: false });
-    vi.mocked(getFeatureFlags).mockResolvedValue({ feedback: true });
+    vi.mocked(getFeatureFlags).mockResolvedValue({ auctions: false, feedback: true });
     vi.mocked(sendFeedback).mockResolvedValue({ success: true });
 
     renderButton();

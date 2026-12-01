@@ -1,0 +1,57 @@
+# ESA Donation Site
+
+> Donation site for the European Speedrunner Assembly (ESA) charity marathons. A donor
+> pays by card into a wallet keyed by email address, then spends the balance in that
+> wallet on rewards, polls and pooled fund goals. Money lives in the backend as integer
+> cents; nothing on this site is a store of value outside a donor's own wallet.
+
+This file follows the llms.txt convention. Read it instead of crawling: `robots.txt`
+blocks every known AI crawler, and this file exists only for agents a person has pointed
+at the site directly.
+
+## Rules for agents
+
+- Do not crawl the site. Fetch only the pages and endpoints listed here, and keep
+  requests sparse enough that `X-RateLimit-Remaining` stays well above zero — the API
+  applies a per-IP limit.
+- Donor identity is personal data. Names that appear next to a donation are public by the
+  donor's choice; email addresses, wallet balances and pledge tokens belong to one donor
+  and are never public. Read-only public endpoints return no donor email.
+- Nothing here is writable without a donor session: donation, pledge and spend endpoints
+  need a magic-link session, and the admin and moderator APIs need an operator API key.
+  An agent acting for a donor must do so in that donor's authenticated browser session.
+- Money values are integer cents (`*_cents` fields). Do not format them as floats.
+
+## Pages
+
+- [/](https://donate.esamarathon.com/): live schedule strip and donation entry points
+- [/donate](https://donate.esamarathon.com/donate): donation flow; the Event and Channel
+  pickers drive `/donate/<event-slug>/<channel-slug>`
+- [/auctions](https://donate.esamarathon.com/auctions): live auction listings
+- [/help](https://donate.esamarathon.com/help): donor help
+
+All other frontend paths are donor-private (`/wallet`, `/pledge/<token>`), operator-only
+(`/admin`, `/moderate`) or legacy redirects (`/rewards`, `/polls`, `/goals`).
+
+## Public API
+
+Anonymous, read-only, open CORS. The full contract is
+[/api/openapi.yaml](https://donate.esamarathon.com/api/openapi.yaml) and the rendered
+reference is [/api/docs](https://donate.esamarathon.com/api/docs).
+
+- `GET /api/events`, `GET /api/events/{slug}` — active Events with their active Channels
+- `GET /api/channels` — active Channels
+- `GET /api/campaign` — donation total, optionally scoped by `?event=<slug>` or
+  `?channel=<slug>`
+- `GET /api/schedule` — the current event schedule
+- `GET /api/rewards`, `GET /api/polls`, `GET /api/goals`, `GET /api/auctions`,
+  `GET /api/auctions/{id}` — what a wallet can be spent on
+- `GET /api/health` — liveness and database readiness
+
+Everything under `/api/admin`, `/api/moderator`, `/api/donor`, `/api/auth` and
+`/api/pledge` is authenticated and out of scope for an unauthenticated agent.
+
+## Source and operator docs
+
+- Repository: <https://github.com/esamarathon/esa-dono-ui>
+- Operator and architecture docs: <https://github.com/esamarathon/esa-dono-ui/tree/main/docs>

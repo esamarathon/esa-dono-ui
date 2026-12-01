@@ -7,6 +7,40 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-01
+
+### Added
+
+- **Crawler and agent files at the web root**: `robots.txt` opens the public
+  pages to search engines, keeps `/admin`, `/moderate`, `/wallet`, `/pledge/`,
+  `/api/` and `/traces` out of crawlers, and blocks every known AI crawler
+  (training, answer-engine and agent-user agents). `llms.txt` states the rules
+  for agents and lists the public pages and anonymous API endpoints. A static
+  `sitemap.xml` lists the four static public pages; event and channel URLs are
+  not included because they follow the live schedule.
+
+### Changed
+
+- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
+  GET/POST/DELETE admin routes are gone (flags come from migrations) and
+  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
+  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
+  with read-only descriptions.
+
+- **Feature flags load once from a fixed public shape (#93)** — the client
+  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
+  every flag counts as disabled while loading or after a fetch error, so a
+  gated feature never flashes on. The endpoint returns only
+  `{ auctions, feedback }` instead of every flag row — new flags are private
+  until deliberately added there.
+
+### Security
+
+- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
+  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
+  and the seed runs outside production (the staging/demo reset scripts pass
+  both); otherwise the keys are printed to the console only.
+
 ## [0.15.0] — 2026-12-01
 
 ### Added

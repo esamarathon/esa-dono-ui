@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getDonor, getSession, requestToken } from '../api/donor';
 import { getOAuthProviders } from '../api/auth';
-import { getFeatureFlags } from '../api/featureFlags';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { track, identifyDonor } from '../lib/tracing';
 import {
   extractToken,
@@ -180,13 +180,9 @@ export default function MyWallet() {
   const [donor, setDonor] = useState<DonorWallet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [auctionsEnabled, setAuctionsEnabled] = useState(false);
-
-  useEffect(() => {
-    getFeatureFlags()
-      .then((flags) => setAuctionsEnabled(flags.auctions ?? false))
-      .catch(() => setAuctionsEnabled(false));
-  }, []);
+  // Fail-safe (#93): counts as disabled while flags load or after a fetch
+  // error, so auction details never flash on before their real value is known.
+  const { flags } = useFeatureFlags();
 
   const loadDonor = async () => {
     setLoading(true);
@@ -403,7 +399,7 @@ export default function MyWallet() {
         </div>
       )}
 
-      {auctionsEnabled && (
+      {flags.auctions && (
         <>
           {(donor.auction_offers ?? []).length > 0 && (
             <>

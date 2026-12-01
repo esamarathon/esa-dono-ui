@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.15.0'
+  version: '0.16.0'
 
 servers:
   - url: /api
@@ -88,6 +88,7 @@ tags:
   - name: Health
   - name: Schedule
   - name: Campaign
+  - name: FeatureFlags
   - name: Donor
   - name: Auth
   - name: Rewards
@@ -270,6 +271,28 @@ paths:
                     nullable: true
                     enum: [INFO, WARNING, CRITICAL]
                     description: Banner severity; null uses the original fixed style
+
+  # ─── Feature Flags ───
+  /feature-flags:
+    get:
+      tags: [FeatureFlags]
+      summary: Public feature flags (fixed shape)
+      description: Hand-picked public flags only; a new flag is private until deliberately added here.
+      responses:
+        '200':
+          description: Fixed public flag shape
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [auctions, feedback]
+                properties:
+                  auctions:
+                    type: boolean
+                    description: Donor-facing auction system is enabled
+                  feedback:
+                    type: boolean
+                    description: Public feedback widget is enabled
 
   # ─── Donor ───
   /donor:
@@ -3049,46 +3072,11 @@ paths:
       responses:
         '200':
           description: Feature flags ordered by name
-    post:
-      tags: [Admin]
-      summary: Create a feature flag (disabled by default)
-      security: [{ AdminKey: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string }
-                description: { type: string, nullable: true }
-      responses:
-        '200':
-          description: Flag created
-        '400':
-          description: name is required
-        '409':
-          description: Flag name already exists
 
   /admin/feature-flags/{name}:
-    get:
-      tags: [Admin]
-      summary: Get a feature flag by name
-      security: [{ AdminKey: [] }]
-      parameters:
-        - name: name
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        '200':
-          description: Feature flag
-        '404':
-          description: Feature flag not found
     patch:
       tags: [Admin]
-      summary: Toggle or update a feature flag
+      summary: Toggle a feature flag
       security: [{ AdminKey: [] }]
       parameters:
         - name: name
@@ -3101,26 +3089,14 @@ paths:
           application/json:
             schema:
               type: object
+              required: [enabled]
               properties:
-                is_enabled: { type: boolean }
-                description: { type: string, nullable: true }
+                enabled: { type: boolean }
       responses:
         '200':
           description: Flag updated
         '400':
-          description: No fields to update
-    delete:
-      tags: [Admin]
-      summary: Delete a feature flag
-      security: [{ AdminKey: [] }]
-      parameters:
-        - name: name
-          in: path
-          required: true
-          schema: { type: string }
-      responses:
-        '200':
-          description: Deleted
+          description: enabled must be a boolean
         '404':
           description: Feature flag not found
 

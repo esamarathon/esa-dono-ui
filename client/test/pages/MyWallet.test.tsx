@@ -39,6 +39,7 @@ vi.mock('../../src/utils/authToken', () => ({
 }));
 
 import MyWallet from '../../src/pages/MyWallet';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 const wallet = {
   id: 'd1',
@@ -70,7 +71,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -86,7 +89,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -109,7 +114,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -126,7 +133,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -169,7 +178,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -207,7 +218,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -221,7 +234,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -238,7 +253,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -255,7 +272,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -273,7 +292,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -287,7 +308,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 
@@ -315,7 +338,9 @@ describe('MyWallet', () => {
 
     render(
       <MemoryRouter>
-        <MyWallet />
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
       </MemoryRouter>,
     );
 

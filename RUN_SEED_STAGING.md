@@ -10,6 +10,11 @@ To run the dev seed script on the oci-public staging server and create persisten
 - Docker compose deployed and running on staging
 - Images pulled from `ghcr.io/esamarathon/esa-dono-ui` (the canonical org — do **not** use `ghcr.io/codescales/esa-dono-ui`)
 
+The API-key banner is opt-in (#92): the seed writes it only when
+`SEED_KEY_BANNER=true` and the seed process is not production. The container
+runs `NODE_ENV=production`, so this demo/staging seed run carries both values
+explicitly; a plain seed run writes no keys into the public banner.
+
 ### Execute on Staging Server
 
 ```bash
@@ -26,7 +31,7 @@ docker compose up -d
 # Run the seed — the runtime image has no npm/npx (stripped to save space),
 # so invoke tsx directly against the seed script from server/'s working dir,
 # where server/package.json's "prisma.seed" config and relative imports resolve.
-docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 
 # Expected output:
 # 🌱 Starting seed...
@@ -45,7 +50,8 @@ docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.
 
 **Banner:**
 
-- Displayed at top of app showing moderator and admin API keys
+- Displayed at top of app showing moderator and admin API keys (written only
+  behind the `SEED_KEY_BANNER=true` opt-in outside production, #92)
 - Message: `🔑 Moderator login: go to /moderate and paste this key: <KEY> | Admin login: go to /admin and paste this key: <KEY>`
   (the raw key, not prefixed — the /moderate and /admin login forms add `key_mod_`/`key_admin_` themselves)
 - Uses keys from MODERATOR_API_KEY and ADMIN_API_KEY env vars set in staging's `.env`
@@ -83,7 +89,7 @@ docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.
 The runtime image strips npm to keep it slim. Use the binary directly instead:
 
 ```bash
-docker exec -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server esa-dono-ui-dono-backend-1 sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 ```
 
 ### "spawn tsx ENOENT" (when using `prisma db seed`)

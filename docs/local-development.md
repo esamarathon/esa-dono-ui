@@ -38,6 +38,9 @@ The seed script creates:
 - **Moderator account** (`moderator@localhost`) with role `MODERATOR`
 - **Admin account** (`admin@localhost`) with role `ADMIN`
 - **Banner** at the top of the app displaying the moderator and admin API keys
+  (opt-in, #92: written only when `SEED_KEY_BANNER=true` and the seed runs
+  outside production — `true` in `.env.example`; in every other case the keys
+  are only printed to the console)
 - **Default feature flags** (`feedback`, `auctions`), installed disabled so they
   show up under `/admin/feature-flags`; re-seeding preserves an operator's
   toggles (see `docs/admin-event-setup.md` § Feature flags)
@@ -56,7 +59,9 @@ described in `docs/api-consumers.md`; the cold cross-Channel Kollekt dependency 
 deferred out of 0.3.0. Local tests or seeding do not establish the runtime release gates in
 `docs/deployment.md`.
 
-The banner uses the keys from `MODERATOR_API_KEY` and `ADMIN_API_KEY` env vars (seed defaults:
+The banner is written only when `SEED_KEY_BANNER=true` and `NODE_ENV` is not
+`production` (#92), so a seed run against a real deployment can never put the
+keys into the public banner. The banner uses the keys from `MODERATOR_API_KEY` and `ADMIN_API_KEY` env vars (seed defaults:
 raw `dev-moderator-key` and `dev-admin-key`; configure matching backend keys explicitly).
 The accounts and banner survive restarts and are preserved on staging through daily
 resets — the banner always displays

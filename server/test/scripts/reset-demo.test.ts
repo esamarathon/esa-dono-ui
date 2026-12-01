@@ -129,3 +129,61 @@ esac
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+// #92: the nightly demo reset must still produce the API-key banner, so its
+// prisma seed run carries the opt-in (SEED_KEY_BANNER=true) and runs outside
+// production (the container's NODE_ENV is production).
+it('runs the key-banner seed with the SEED_KEY_BANNER opt-in outside production', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'reset-demo-'));
+  const log = join(dir, 'docker-calls');
+  try {
+    await writeFile(log, '');
+    await writeFile(
+      join(dir, 'docker'),
+      `#!/bin/sh
+case "$*" in
+  'compose ps -q dono-backend') echo backend-container ;;
+  'compose exec -T -e ADMIN_API_KEY dono-backend node --input-type=module -e '*) exit 0 ;;
+  'compose down -v'|'compose up -d') exit 0 ;;
+  'inspect backend-container --format '*println*) printf 'demo-net\n' ;;
+  'network inspect --format {{.Internal}} demo-net') echo false ;;
+  'run --rm --network '*' curlimages/curl:'*)
+    echo "health $4" >> "$CALL_LOG"
+    exit 0
+    ;;
+  'run --rm --network '*' -v '*)
+    echo "seed-helper $4" >> "$CALL_LOG"
+    exit 0
+    ;;
+  'compose exec -T -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server dono-backend sh -c '*)
+    echo "seed-exec $*" >> "$CALL_LOG"
+    exit 99
+    ;;
+  *) exit 98 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    // The host port is unreachable, and waiting is instant.
+    await writeFile(join(dir, 'curl'), '#!/bin/sh\nexit 7\n', { mode: 0o755 });
+    await writeFile(join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    await expect(
+      exec('bash', [script], {
+        env: {
+          ...process.env,
+          PATH: `${dir}${delimiter}${process.env.PATH}`,
+          DEMO_RESET_ALLOWED: '1',
+          ADMIN_API_KEY: 'test-admin-key',
+          CALL_LOG: log,
+        },
+      }),
+    ).rejects.toMatchObject({ code: 99 });
+    expect((await readFile(log, 'utf8')).trim().split('\n')).toEqual([
+      'health demo-net',
+      'seed-helper demo-net',
+      'seed-exec compose exec -T -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server dono-backend sh -c /app/node_modules/.bin/tsx prisma/seed.ts',
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

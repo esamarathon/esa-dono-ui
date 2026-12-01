@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAuctions, placeBid } from '../api/auctions';
-import { getFeatureFlags } from '../api/featureFlags';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import Card from '../components/Card';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { apiErrorMessage, type Auction } from '../types';
@@ -119,20 +119,11 @@ function AuctionCard({ auction, onBid }: { auction: Auction; onBid: () => void }
 export default function Auctions() {
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isEnabled, setIsEnabled] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const checkFlag = async () => {
-      try {
-        const flags = await getFeatureFlags();
-        setIsEnabled(flags.auctions ?? false);
-      } catch (e) {
-        console.error('Failed to fetch feature flags:', e);
-      }
-    };
-    checkFlag();
-  }, []);
+  // Fail-safe (#93): counts as disabled while flags load or after a fetch
+  // error, so the page never flashes on before its real value is known.
+  const { flags } = useFeatureFlags();
+  const isEnabled = flags.auctions;
 
   const reload = () => getAuctions().then(setAuctions);
 

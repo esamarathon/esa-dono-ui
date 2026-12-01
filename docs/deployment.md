@@ -411,7 +411,12 @@ A timestamp or a zero creation count alone is not permission to restore.
 ### Seeding data (development / staging)
 
 To create persistent dev accounts (moderator@localhost, admin@localhost) and a
-banner displaying API keys, run the seed script.
+banner displaying API keys, run the seed script. The API-key banner is opt-in
+(#92): the seed writes it only when `SEED_KEY_BANNER=true` **and** the seed
+process runs outside production. A production deployment never shows the keys
+in the public banner; a plain seed run prints them to the console only. The
+staging/demo reset scripts (`scripts/reset-demo.sh`,
+`scripts/run-seed-staging.sh`) pass both values explicitly.
 
 The production runtime image has no npm/npx (stripped to keep the image slim),
 so invoke `tsx` directly against `node_modules/.bin` rather than
@@ -419,7 +424,7 @@ so invoke `tsx` directly against `node_modules/.bin` rather than
 which isn't set up in an `exec` session):
 
 ```bash
-docker exec -w /app/server <backend-container-name> sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
+docker exec -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server <backend-container-name> sh -c '/app/node_modules/.bin/tsx prisma/seed.ts'
 ```
 
 (In local development, where npm is available, `cd server && npx prisma db seed` works directly — see `docs/local-development.md`.)
@@ -429,6 +434,7 @@ This creates:
 - Moderator account (role: MODERATOR, email_verified: true)
 - Admin account (role: ADMIN, email_verified: true)
 - Broadcast banner showing current MODERATOR_API_KEY and ADMIN_API_KEY from .env
+  (only with the `SEED_KEY_BANNER=true` opt-in outside production, see above)
 - One **active Event** with an active **primary Channel**. The seed reuses the first Event (the migration creates `default-event`) and its earliest active Channel, or creates "Main Channel". This is why donations route without any setup (ADR-0008)
 
 The seed is idempotent — running it multiple times updates existing records

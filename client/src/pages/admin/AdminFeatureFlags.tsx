@@ -13,10 +13,11 @@ export interface FeatureFlag {
   updated_at: string;
 }
 
+// Toggles only (#97): flags are created by migrations, so the page lists them
+// with a read-only description and an on/off toggle.
 export default function AdminFeatureFlags() {
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
-  const [newFlag, setNewFlag] = useState({ name: '', description: '' });
   const [error, setError] = useState('');
 
   const reload = () => adminClient.get('/feature-flags').then((r) => setFlags(r.data));
@@ -25,37 +26,12 @@ export default function AdminFeatureFlags() {
     reload().finally(() => setLoading(false));
   }, []);
 
-  const addFlag = async () => {
-    if (!newFlag.name.trim()) return;
-    setError('');
-    try {
-      await adminClient.post('/feature-flags', {
-        name: newFlag.name.trim(),
-        description: newFlag.description.trim() || null,
-      });
-      setNewFlag({ name: '', description: '' });
-      await reload();
-    } catch (e) {
-      setError(apiErrorMessage(e, 'Failed to create feature flag'));
-    }
-  };
-
   const toggleFlag = async (name: string, currentState: boolean) => {
     try {
-      await adminClient.patch(`/feature-flags/${name}`, { is_enabled: !currentState });
+      await adminClient.patch(`/feature-flags/${name}`, { enabled: !currentState });
       await reload();
     } catch (e) {
       setError(apiErrorMessage(e, 'Failed to update feature flag'));
-    }
-  };
-
-  const deleteFlag = async (name: string) => {
-    if (!confirm(`Delete feature flag "${name}"?`)) return;
-    try {
-      await adminClient.delete(`/feature-flags/${name}`);
-      await reload();
-    } catch (e) {
-      setError(apiErrorMessage(e, 'Failed to delete feature flag'));
     }
   };
 
@@ -68,29 +44,6 @@ export default function AdminFeatureFlags() {
         Feature flags control which features are enabled. All flags are disabled by default and must
         be explicitly toggled on.
       </p>
-
-      <Card className="mb-6">
-        <h2 className="font-data font-bold text-lg mb-4">Create New Flag</h2>
-        <div className="space-y-3">
-          <input
-            type="text"
-            className="w-full px-3 py-2 text-sm"
-            placeholder="Flag name (e.g., auctions)"
-            value={newFlag.name}
-            onChange={(e) => setNewFlag({ ...newFlag, name: e.target.value })}
-          />
-          <textarea
-            className="w-full px-3 py-2 text-sm"
-            placeholder="Description (optional)"
-            value={newFlag.description}
-            onChange={(e) => setNewFlag({ ...newFlag, description: e.target.value })}
-            rows={2}
-          />
-          <button onClick={addFlag} className="btrl-button w-full">
-            create flag
-          </button>
-        </div>
-      </Card>
 
       {error && (
         <p className="mb-4 text-sm" style={{ color: 'var(--red)' }}>
@@ -124,13 +77,6 @@ export default function AdminFeatureFlags() {
                   }}
                 >
                   {flag.is_enabled ? 'disable' : 'enable'}
-                </button>
-                <button
-                  onClick={() => deleteFlag(flag.name)}
-                  className="btrl-button text-xs py-1 px-2"
-                  style={{ background: 'rgba(239,68,68,.16)', color: 'var(--red)' }}
-                >
-                  delete
                 </button>
               </div>
             </div>

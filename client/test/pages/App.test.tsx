@@ -12,6 +12,9 @@ vi.mock('../../src/api/donor', () => ({
   requestToken: vi.fn(),
 }));
 vi.mock('../../src/api/pledge', () => ({ createPledge: vi.fn(), getPledge: vi.fn() }));
+vi.mock('../../src/api/featureFlags', () => ({
+  getFeatureFlags: vi.fn().mockResolvedValue({ auctions: false, feedback: false }),
+}));
 vi.mock('../../src/lib/tracing', () => ({
   track: vi.fn(),
   trackAsync: vi.fn(),
