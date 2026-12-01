@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-01
+
 ### Added
 
 - **Seasonal themes (#324)**: Winter and Summer overlays on top of the light/dark
