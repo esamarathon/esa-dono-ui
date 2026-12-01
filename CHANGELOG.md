@@ -18,12 +18,26 @@ breaking changes.
   light/dark/system mode selector is unchanged, the previous season preference is
   migrated, and a client test covers the new options.
 
+### Fixed
+
+- **/help no longer promises Google/Twitch wallet sign-in (#134)**: the "Wallet &
+  payments" section said "You can also sign in with Google, Discord, or Twitch"
+  while `/wallet` only offers Discord; the copy now names Discord only.
+
+## [0.20.0] — 2026-12-01
+
+### Added
+
 - **Seasonal themes (#324)**: Winter and Summer overlays on top of the light/dark
   mode, tinting accents, gradients and backgrounds while text, borders and status
   colors keep their contrast in both modes. Visitors choose `auto` (calendar),
   `off` or a specific season in the theme controls; the per-browser preference is
   stored defensively. A new `seasonal-themes` feature flag is the site-wide switch
   (seeded disabled), and its off state outranks every visitor preference.
+
+## [0.19.0] — 2026-12-01
+
+### Added
 
 - **Light and dark mode (#198)**: a `system` / `light` / `dark` selector in the donor
   navbar and the staff sidebar, persisted per browser and applied through
@@ -34,6 +48,83 @@ breaking changes.
   layer: new hard-coded colors outside `index.css` / `tailwind.config.ts` fail the
   suite.
 
+- **`auto-goal-fallback` feature flag (#161)** — one global switch for the step
+  past the Default goal lists. On (default): goal-Pool money continues to the
+  eligible goal closest to completion, own Channel goals first, then shared
+  goals. Off: that remainder stays Unused pool money for a moderator to assign
+  and `dono_pool_unused_cents_by_channel{category="goal"}` counts it. Default
+  goal list entries take money in both modes.
+
+## [0.18.0] — 2026-12-01
+
+### Added
+
+- **Poll option images (#220)** — each poll option can carry an image
+  (`PollOption.image_url`, served at `/api/uploads/<uuid>.webp` like reward
+  images). Admins set, replace or remove it in the poll admin flow; replacing or
+  removing deletes the previous upload. The donor-facing poll list shows the
+  image beside its option; options without one render as before.
+
+### Changed
+
+- **Seed docs consolidated (#104)** — `docs/STAGING_SEED.md` is the single source
+  for staging and demo seeding and `docs/local-development.md` § Dev Seed for
+  local seeding; the two root-level seed notes (the dev-seed summary and the
+  staging run instructions) are gone. The merged docs correct the seed's
+  `ADMIN_API_KEY` default (`dev-admin-key`) and the banner message format (one
+  raw key per line).
+
+## [0.17.0] — 2026-12-01
+
+### Changed
+
+- **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
+  now runs `requireFeatureFlag('feedback')` (the same 404 gate as auctions)
+  instead of its own inline check; still before the size gate and multer, so a
+  disabled feature never buffers the upload.
+
+- **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
+  re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
+  dismiss button hides it for the current banner version only
+  (`localStorage['dono_banner_dismissed']` = the dismissed `updated_at`); editing
+  the banner shows it again to everyone. The dismissal is per browser, not per
+  account.
+
+- **The public banner read is `GET /api/banner` (#100)** — it returns only
+  `{ id, message, level, updated_at }` (or the all-null shape when no banner
+  is active); `updated_by` and `is_active` are never public. It replaces
+  `GET /api/campaign/broadcast`, which is removed.
+
+- **The banner is managed at the moderator tier with attribution (#99)** — the
+  `/moderate/banner` page (set/update and clear, site-wide note, "last edited
+  by" line) replaces the admin broadcast page and routes, which now 404. The
+  banner records `updated_by` (the acting moderator's own email, or the
+  literal `admin`/`moderator` for the key paths) — visible to operators only,
+  never by the public read.
+
+- **Staff auction pages show a hidden-from-donors notice (#96)** — while the
+  `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
+  small notice (the admin page links to the feature flags page) and keep full
+  management available instead of replacing the page.
+
+- **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
+  `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
+  the `auctions` flag is off (previously 403), so callers cannot tell the
+  feature exists; the client `/auctions` route silently redirects to `/`.
+  A migration seeds the disabled `auctions` flag row so it shows up in the
+  admin list on a fresh database.
+
+- **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
+  (admin delete or an empty PUT message) now keeps the row inactive with its
+  message, so the last message can be re-posted without re-typing, instead of
+  deleting it. New `server/services/banner.ts` owns the singleton banner
+  read/write/validation (used by the seed, the admin routes and the public
+  campaign read).
+
+## [0.16.0] — 2026-12-01
+
+### Added
+
 - **Crawler and agent files at the web root**: `robots.txt` opens the public
   pages to search engines, keeps `/admin`, `/moderate`, `/wallet`, `/pledge/`,
   `/api/` and `/traces` out of crawlers, and blocks every known AI crawler
@@ -42,6 +133,32 @@ breaking changes.
   `sitemap.xml` lists the four static public pages; event and channel URLs are
   not included because they follow the live schedule.
 
+### Changed
+
+- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
+  GET/POST/DELETE admin routes are gone (flags come from migrations) and
+  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
+  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
+  with read-only descriptions.
+
+- **Feature flags load once from a fixed public shape (#93)** — the client
+  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
+  every flag counts as disabled while loading or after a fetch error, so a
+  gated feature never flashes on. The endpoint returns only
+  `{ auctions, feedback }` instead of every flag row — new flags are private
+  until deliberately added there.
+
+### Security
+
+- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
+  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
+  and the seed runs outside production (the staging/demo reset scripts pass
+  both); otherwise the keys are printed to the console only.
+
+## [0.15.0] — 2026-12-01
+
+### Added
+
 - **SEO and share-preview meta tags** in the page head — a real document title,
   meta description, Open Graph tags and `twitter:card`, so links shared in
   Discord/Twitter/Slack render a preview card (#130).
@@ -49,68 +166,9 @@ breaking changes.
   URL (sensitive query values like `?token=` redacted), status code and response
   time: JSON lines in production, a concise line in development (`NODE_ENV`).
   `/api/health` is suppressed unless `REQUEST_LOG_HEALTH` is set (#3).
-- **Poll option images (#220)** — each poll option can carry an image
-  (`PollOption.image_url`, served at `/api/uploads/<uuid>.webp` like reward
-  images). Admins set, replace or remove it in the poll admin flow; replacing or
-  removing deletes the previous upload. The donor-facing poll list shows the
-  image beside its option; options without one render as before.
-
-- **`auto-goal-fallback` feature flag (#161)** — one global switch for the step
-  past the Default goal lists. On (default): goal-Pool money continues to the
-  eligible goal closest to completion, own Channel goals first, then shared
-  goals. Off: that remainder stays Unused pool money for a moderator to assign
-  and `dono_pool_unused_cents_by_channel{category="goal"}` counts it. Default
-  goal list entries take money in both modes.
 
 ### Changed
 
-- **Feedback gating uses the shared flag middleware (#95)** — `POST /api/feedback`
-  now runs `requireFeatureFlag('feedback')` (the same 404 gate as auctions)
-  instead of its own inline check; still before the size gate and multer, so a
-  disabled feature never buffers the upload.
-- **The banner polls and can be dismissed per version (#101)** — `BroadcastBanner`
-  re-reads `GET /api/banner` every `CAMPAIGN_POLL_MS` (15 s, one timer) and a
-  dismiss button hides it for the current banner version only
-  (`localStorage['dono_banner_dismissed']` = the dismissed `updated_at`); editing
-  the banner shows it again to everyone. The dismissal is per browser, not per
-  account.
-- **The public banner read is `GET /api/banner` (#100)** — it returns only
-  `{ id, message, level, updated_at }` (or the all-null shape when no banner
-  is active); `updated_by` and `is_active` are never public. It replaces
-  `GET /api/campaign/broadcast`, which is removed.
-- **The banner is managed at the moderator tier with attribution (#99)** — the
-  `/moderate/banner` page (set/update and clear, site-wide note, "last edited
-  by" line) replaces the admin broadcast page and routes, which now 404. The
-  banner records `updated_by` (the acting moderator's own email, or the
-  literal `admin`/`moderator` for the key paths) — visible to operators only,
-  never by the public read.
-- **Staff auction pages show a hidden-from-donors notice (#96)** — while the
-  `auctions` flag is off, `/admin/auctions` and `/moderate/auctions` show a
-  small notice (the admin page links to the feature flags page) and keep full
-  management available instead of replacing the page.
-- **Disabled auctions answer 404 everywhere (#94)** — `GET /api/auctions`,
-  `GET /api/auctions/{id}` and `POST /api/auctions/{id}/bid` return 404 while
-  the `auctions` flag is off (previously 403), so callers cannot tell the
-  feature exists; the client `/auctions` route silently redirects to `/`.
-  A migration seeds the disabled `auctions` flag row so it shows up in the
-  admin list on a fresh database.
-- **Banner clearing is a soft clear (#98)** — clearing the broadcast banner
-  (admin delete or an empty PUT message) now keeps the row inactive with its
-  message, so the last message can be re-posted without re-typing, instead of
-  deleting it. New `server/services/banner.ts` owns the singleton banner
-  read/write/validation (used by the seed, the admin routes and the public
-  campaign read).
-- **Admin feature-flag API trimmed to GET + PATCH (#97)** — the per-flag
-  GET/POST/DELETE admin routes are gone (flags come from migrations) and
-  `PATCH /api/admin/feature-flags/{name}` takes `{ enabled: boolean }` (400 on
-  a non-boolean, 404 on an unknown name). The admin page is a list of toggles
-  with read-only descriptions.
-- **Feature flags load once from a fixed public shape (#93)** — the client
-  fetches `GET /api/feature-flags` once at boot through `FeatureFlagsContext`;
-  every flag counts as disabled while loading or after a fetch error, so a
-  gated feature never flashes on. The endpoint returns only
-  `{ auctions, feedback }` instead of every flag row — new flags are private
-  until deliberately added there.
 - **One shared "latest donation donor name" select** (no behavior change): the
   Prisma select that picks a donor's display name from their newest donation
   lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
@@ -119,25 +177,9 @@ breaking changes.
   change): `@dono/shared` defines `DONATION_STATUSES`/`DonationStatus` and
   `BROADCAST_LEVELS`/`BroadcastLevel`, and the server routes plus the admin and
   broadcast pages import them instead of keeping local copies (#106).
-- **Seed docs consolidated (#104)** — `docs/STAGING_SEED.md` is the single source
-  for staging and demo seeding and `docs/local-development.md` § Dev Seed for
-  local seeding; the two root-level seed notes (the dev-seed summary and the
-  staging run instructions) are gone. The merged docs correct the seed's
-  `ADMIN_API_KEY` default (`dev-admin-key`) and the banner message format (one
-  raw key per line).
-
-### Fixed
-
-- **/help no longer promises Google/Twitch wallet sign-in (#134)**: the "Wallet &
-  payments" section said "You can also sign in with Google, Discord, or Twitch"
-  while `/wallet` only offers Discord; the copy now names Discord only.
 
 ### Security
 
-- **The seed's API-key banner is opt-in (#92)** — `prisma/seed.ts` writes the
-  public banner with the moderator/admin keys only when `SEED_KEY_BANNER=true`
-  and the seed runs outside production (the staging/demo reset scripts pass
-  both); otherwise the keys are printed to the console only.
 - **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,
   `X-Frame-Options` (with `frame-ancestors`), `Referrer-Policy`,
   `Permissions-Policy` and a scoped `Content-Security-Policy`, applied to the
