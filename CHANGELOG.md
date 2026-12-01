@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **react-router is patched to 7.18.5**: Trivy flagged `react-router` `7.18.2`
+  with two HIGH CVEs — CVE-2026-139995 (unauthenticated denial of service) and
+  CVE-2026-139996 (prototype pollution via vendored turbo-stream) — in the
+  backend image and `package-lock.json`. The patch release `7.18.5` fixes both;
+  `react-router-dom` moves to `7.18.5` with it. No code changes.
+
 ## [0.21.0] — 2026-12-01
 
 ### Added
