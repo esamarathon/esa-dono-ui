@@ -31,6 +31,7 @@ import { startMetricsRefresh } from './services/metrics.js';
 import { startAuctionScheduler } from './services/auctionScheduler.js';
 import { UPLOADS_DIR, ensureUploadsDir } from './lib/uploads.js';
 import { tracingMiddleware } from './lib/tracing.js';
+import { requestLogger } from './middleware/requestLogging.js';
 import { catchAsyncErrors, errorHandler } from './lib/httpError.js';
 
 const app = express();
@@ -44,6 +45,11 @@ app.use(cors());
 // Trace every request (including the raw-body webhook) so donation processing
 // shows up in the same trace. Mounted before express.json()/routes.
 app.use(tracingMiddleware);
+// Log every request (method, URL, status, response time; #3). Mounted right
+// after tracing so response time covers the whole downstream pipeline —
+// including the raw-body webhook — and before express.json() because it never
+// reads the body (the raw-body invariant below stays intact).
+app.use(requestLogger());
 
 // MUST mount webhook BEFORE express.json()
 app.use('/api/webhooks/stripe', express.raw({ type: 'application/json' }), webhookRouter);

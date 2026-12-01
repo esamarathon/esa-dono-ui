@@ -7,6 +7,36 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-01
+
+### Added
+
+- **SEO and share-preview meta tags** in the page head — a real document title,
+  meta description, Open Graph tags and `twitter:card`, so links shared in
+  Discord/Twitter/Slack render a preview card (#130).
+- **Structured request logging on the backend** — every request logs method,
+  URL (sensitive query values like `?token=` redacted), status code and response
+  time: JSON lines in production, a concise line in development (`NODE_ENV`).
+  `/api/health` is suppressed unless `REQUEST_LOG_HEALTH` is set (#3).
+
+### Changed
+
+- **One shared "latest donation donor name" select** (no behavior change): the
+  Prisma select that picks a donor's display name from their newest donation
+  lives in `server/lib/donorDisplayName.ts`; the credit sweep and the staff
+  claims read use it instead of two inline copies (#107).
+- **Donation status and broadcast level values have one home** (no behavior
+  change): `@dono/shared` defines `DONATION_STATUSES`/`DonationStatus` and
+  `BROADCAST_LEVELS`/`BroadcastLevel`, and the server routes plus the admin and
+  broadcast pages import them instead of keeping local copies (#106).
+
+### Security
+
+- **Security response headers on the frontend** — HSTS, `X-Content-Type-Options`,
+  `X-Frame-Options` (with `frame-ancestors`), `Referrer-Policy`,
+  `Permissions-Policy` and a scoped `Content-Security-Policy`, applied to the
+  document, hashed assets, proxied API responses and uploads (#131).
+
 ## [0.14.0] — 2026-11-27
 
 ### Changed
@@ -447,6 +477,7 @@ and esa-layouts-v2 can now run on this platform instead of Tiltify and ESATiltif
   balancer). With the default `1`, every visitor shares one rate-limit counter (#140).
   See `docs/deployment.md` § Client IP and `TRUST_PROXY`.
 - **New env vars:**
+
   - `RATE_LIMIT_API` (600/min per IP, on all of `/api`);
   - `TRUST_PROXY`;
   - `SEED_RABBITMQ_*` (staging seed only).
@@ -456,6 +487,7 @@ and esa-layouts-v2 can now run on this platform instead of Tiltify and ESATiltif
 
 - **Moving a consumer from Tiltify:** follow `docs/outbound-events.md` § Consumer setup,
   in this order:
+
   1. Deploy.
   2. Point the REST URL at `<APP_BASE_URL>/api/tiltify/`.
   3. Switch RabbitMQ.
@@ -474,6 +506,7 @@ and esa-layouts-v2 can now run on this platform instead of Tiltify and ESATiltif
   - Admin and moderator Event management.
   - Donate URLs are `/donate/<event>/<channel>`.
 - **Donation routing** (#115). A donation goes to:
+
   1. its pledge's Channel;
   2. else its Event's primary Channel;
   3. else the primary Channel of the only active Event;
