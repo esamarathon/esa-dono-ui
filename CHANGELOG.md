@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-01
+
 ### Added
 
 - **SEO and share-preview meta tags** in the page head — a real document title,
