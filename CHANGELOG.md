@@ -19,6 +19,13 @@ breaking changes.
   free the cap again). Variant-less rewards and existing rows are unchanged: both
   limits default to uncapped and variant stock layers on the shared pool.
 
+- **Simulator and dev seed cover reward variants (#67)**: the seeded platform
+  simulator picks one variant per reward claim line and sends it on direct claims
+  and pledge items, so runs exercise variants and hit the quantity caps naturally.
+  `seed-dev.sh` creates a "Commemorative Badge" reward with three finishes (one
+  with its own stock sub-cap) and both caps, plus one variant claim for the donor
+  and staff claim views.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed

@@ -10,6 +10,7 @@ const catalog: Catalog = {
   rewardCostCents: { r1: 500, r2: 1500, r3: 2000 },
   rewardType: {},
   rewardCustomLabel: {},
+  rewardVariants: { r1: [], r2: [], r3: [] },
   polls: [
     { pollRef: 'empty', options: [] },
     { pollRef: 'p1', options: ['p1o1', 'p1o2'] },
@@ -29,6 +30,31 @@ function itemRef(item: NonNullable<DecisionEntry['items']>[number]): string {
 }
 
 describe('simulator decision generation', () => {
+  it('picks one variant per claim line on variant rewards (#67)', () => {
+    const variantCatalog: Catalog = {
+      ...catalog,
+      pledgeableRewards: ['r3'],
+      rewardVariants: { r1: [], r2: [], r3: ['r3v1', 'r3v2'] },
+    };
+    const log = generate({ ...options, catalog: variantCatalog, events: 500 });
+    const claims = log.filter((e) => e.action === 'CLAIM_REWARD');
+    expect(claims.length).toBeGreaterThan(0);
+    for (const entry of claims) {
+      expect(['r3v1', 'r3v2']).toContain(entry.targetRef!.variantRef);
+    }
+    for (const entry of log.filter((e) => e.action === 'PLEDGE_CHECKOUT')) {
+      for (const item of entry.items ?? []) {
+        if (item.kind === 'REWARD') expect(['r3v1', 'r3v2']).toContain(item.variantRef);
+      }
+    }
+    // A variant-less reward never carries one.
+    for (const entry of generate({ ...options, events: 500 }).filter(
+      (e) => e.action === 'CLAIM_REWARD',
+    )) {
+      expect(entry.targetRef?.variantRef).toBeUndefined();
+    }
+  });
+
   it('is deterministic for identical inputs, with different streams for different seeds', () => {
     const first = generate(options);
     expect(generate(options)).toEqual(first);

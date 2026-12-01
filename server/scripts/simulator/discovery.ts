@@ -20,6 +20,8 @@ interface RewardShape {
   cost_cents: number;
   custom_type_label?: string | null;
   channel_id?: string | null;
+  /** Sellable variant rows (#67); absent/empty for a variant-less reward. */
+  variants?: { id: string }[];
 }
 interface GoalShape {
   id: string;
@@ -79,6 +81,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     rewardCostCents: {},
     rewardType: {},
     rewardCustomLabel: {},
+    rewardVariants: {},
   };
 
   channels.forEach((c, i) => {
@@ -98,6 +101,11 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     cat.rewardCostCents[ref] = r.cost_cents;
     cat.rewardType[ref] = r.type;
     cat.rewardCustomLabel[ref] = r.custom_type_label ?? null;
+    cat.rewardVariants[ref] = (r.variants ?? []).map((v, j) => {
+      const vRef = `${ref}v${j + 1}`;
+      resolve[vRef] = v.id;
+      return vRef;
+    });
     if (r.type !== 'PHYSICAL') cat.pledgeableRewards.push(ref);
   });
   polls.forEach((p, i) => {
