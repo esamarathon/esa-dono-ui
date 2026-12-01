@@ -194,7 +194,17 @@ R_COSTUME=$(curl -sf -X POST $BASE/api/admin/rewards \
   -H "Content-Type: application/json" -H "$AUTH" \
   -d "{\"title\":\"Choose the Runner's Costume\",\"description\":\"Pick a themed costume for the next runner\",\"type\":\"CUSTOM\",\"cost_cents\":3000,\"quantity_total\":300,\"is_active\":true,\"custom_type_label\":\"Costume idea\",\"image_url\":\"$IMG_AUCTION_STREAM\"}" | jq -r .id)
 
-echo "   Rewards: $R_THANKS $R_DISC $R_SHIRT $R_GAME $R_CHEATSHEET $R_ARTPRINT $R_COSTUME"
+# The #67 variant demo: three finishes as distinct cart lines (each its own
+# claim line and quantity), Gold with its own stock sub-cap on top of the
+# shared pool, plus both quantity caps. DIGITAL, so the simulator's
+# CLAIM_REWARD/PLEDGE_CHECKOUT pool claims it and exercises the caps.
+BADGE=$(curl -sf -X POST $BASE/api/admin/rewards \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Commemorative Badge\",\"description\":\"A digital collector badge in three finishes\",\"type\":\"DIGITAL\",\"cost_cents\":750,\"quantity_total\":5000,\"max_per_donation\":2,\"max_per_account\":10,\"is_active\":true,\"image_url\":\"$IMG_REWARD_THANKS\",\"option_sets\":[{\"name\":\"finish\",\"values\":[\"Gold\",\"Silver\",\"Bronze\"]}],\"variants\":[{\"options\":{\"finish\":\"Gold\"},\"quantity_total\":1000},{\"options\":{\"finish\":\"Silver\"}},{\"options\":{\"finish\":\"Bronze\"}}]}")
+R_BADGE=$(jq -r .id <<< "$BADGE")
+V_BADGE_GOLD=$(jq -r '.variants[] | select(.options_key == "finish=Gold") | .id' <<< "$BADGE")
+
+echo "   Rewards: $R_THANKS $R_DISC $R_SHIRT $R_GAME $R_CHEATSHEET $R_ARTPRINT $R_COSTUME $R_BADGE"
 
 # --- Auctions ---
 # A1 (signed memorabilia) is left shared — biddable from either channel's
@@ -348,7 +358,11 @@ curl -sf -X POST "$BASE/api/rewards/$R_GAME/claim" -H "Content-Type: application
   -d "{\"channel_id\":\"$C_MAIN\",\"claim_data\":{\"your_game_pick\":\"Outer Wilds\"}}" > /dev/null
 curl -sf -X POST "$BASE/api/rewards/$R_THANKS/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB" \
   -d "{\"channel_id\":\"$C_BONUS\",\"claim_data\":{}}" > /dev/null
-echo "   5 claims created."
+# A variant claim (#67): the Gold finish is its own claim line, stamped with
+# its variant (visible in My wallet and the staff claims lists).
+curl -sf -X POST "$BASE/api/rewards/$R_BADGE/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" \
+  -d "{\"channel_id\":\"$C_MAIN\",\"variant_id\":\"$V_BADGE_GOLD\",\"claim_data\":{}}" > /dev/null
+echo "   6 claims created."
 
 # --- Poll votes ---
 echo "==> Voting on polls..."
@@ -380,7 +394,7 @@ echo "==> Done. Summary:"
 curl -sf $BASE/api/admin/stats -H "$AUTH" | jq .
 echo ""
 echo "Channels:     Stream 1 ($C_MAIN), Stream 2 ($C_BONUS)"
-echo "Rewards:      $R_THANKS (shared), $R_DISC (shared), $R_SHIRT (Stream 1), $R_GAME (Stream 1), $R_CHEATSHEET (shared), $R_ARTPRINT (shared), $R_COSTUME (shared) — all with test images or reused images"
+echo "Rewards:      $R_THANKS (shared), $R_DISC (shared), $R_SHIRT (Stream 1), $R_GAME (Stream 1), $R_CHEATSHEET (shared), $R_ARTPRINT (shared), $R_COSTUME (shared), $R_BADGE (shared, 3 finishes as variant lines) — all with test images or reused images"
 echo "Auctions:     $A_SHARED (shared), $A_STREAM (Stream 2) — all with test images, no bids (needs verified-email donor)"
 echo "Polls:        $P1 (Stream 1), $P2 (Stream 2), $P3 (shared)"
 echo "Goals:        $G1 (Stream 2), $G2 (shared), $G3 (shared)"

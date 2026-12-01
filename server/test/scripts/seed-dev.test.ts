@@ -231,8 +231,24 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         channel_id: main.id,
       },
       { title: 'Pick the Next Game', type: 'CUSTOM', cost_cents: 5000 },
+      {
+        title: 'Commemorative Badge',
+        type: 'DIGITAL',
+        cost_cents: 750,
+        option_sets: '[{"name":"finish","values":["Gold","Silver","Bronze"]}]',
+        variants: {
+          create: [
+            { options: '{"finish":"Gold"}', options_key: 'finish=Gold', quantity_total: 1000 },
+            { options: '{"finish":"Silver"}', options_key: 'finish=Silver' },
+            { options: '{"finish":"Bronze"}', options_key: 'finish=Bronze' },
+          ],
+        },
+      },
     ].map((data) => prisma.reward.create({ data: { ...data, event_id: main.event_id } })),
   );
+  const goldVariant = await prisma.rewardVariant.findFirstOrThrow({
+    where: { reward_id: rewards[4]!.id, options_key: 'finish=Gold' },
+  });
   const polls = await Promise.all(
     [
       { title: 'Finale', channel_id: main.id },
@@ -301,6 +317,8 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         R_DISC: rewards[1]!.id,
         R_SHIRT: rewards[2]!.id,
         R_GAME: rewards[3]!.id,
+        R_BADGE: rewards[4]!.id,
+        V_BADGE_GOLD: goldVariant.id,
         P1: polls[0]!.id,
         P2: polls[1]!.id,
         P3: polls[2]!.id,
@@ -317,7 +335,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         G3: goals[2]!.id,
       },
     });
-    expect(result.stdout).toContain('5 claims created.');
+    expect(result.stdout).toContain('6 claims created.');
     expect(result.stdout).toContain('6 contributions made.');
     expect(result.stdout).toContain('==> Done. Summary:');
     expect(result.stdout).toContain('Admin panel:');
@@ -337,7 +355,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     });
     expect(
       await prisma.rewardClaim.count({ where: { donor_id: { in: donors.map((d) => d.id) } } }),
-    ).toBe(5);
+    ).toBe(6);
     expect(await prisma.donor.findUniqueOrThrow({ where: { id: donors[3]!.id } })).toMatchObject({
       balance_remaining: 3000,
     });

@@ -87,6 +87,7 @@ function mockCatalog(): Awaited<ReturnType<typeof discover>> {
     rewardCostCents: { r1: 500, r2: 1000, r3: 1500 },
     rewardType: { r1: 'DIGITAL', r2: 'SHOUTOUT', r3: 'CUSTOM' },
     rewardCustomLabel: { r3: null },
+    rewardVariants: { r1: [], r2: ['r2v1', 'r2v2'], r3: [] },
     resolve: {},
   };
 }

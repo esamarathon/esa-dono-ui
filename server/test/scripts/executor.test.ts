@@ -22,6 +22,7 @@ const catalog: Catalog = {
   rewardCostCents: { reward: 100, reward2: 200 },
   rewardType: { reward: 'DIGITAL', reward2: 'CUSTOM' },
   rewardCustomLabel: { reward: null, reward2: 'Your game pick' },
+  rewardVariants: { reward: [], reward2: [] },
 };
 
 function decision(
@@ -105,6 +106,70 @@ afterEach(() => {
 });
 
 describe('Simulator Executor', () => {
+  it('sends the picked variant on claims and pledge lines (#67)', async () => {
+    executor = new Executor({
+      baseUrl,
+      adminKey: 'admin-secret',
+      runId: 'run1',
+      catalog: {
+        ...catalog,
+        rewardVariants: { reward: ['rewardv1'], reward2: [] },
+        resolve: { ...catalog.resolve, rewardv1: 'rewardv1-id' },
+      },
+    });
+    await fund();
+
+    await executor.execute(
+      decision('CLAIM_REWARD', {
+        targetRef: { rewardRef: 'reward', variantRef: 'rewardv1', channelRef: 'channel' },
+        params: { quantity: 2 },
+      }),
+    );
+    expectPost('/api/rewards/reward-id/claim', {
+      channel_id: 'channel-id',
+      claim_data: {},
+      quantity: 2,
+      variant_id: 'rewardv1-id',
+    });
+    fetchMock.mockClear();
+
+    fetchMock
+      .mockResolvedValueOnce(response({ balance_remaining: 5000 }))
+      .mockResolvedValueOnce(response([{ id: 'reward-id', cost_cents: 100, type: 'DIGITAL' }]))
+      .mockResolvedValueOnce(
+        response({ pledge_token: 'confirmed', format: 'POOLED', new_money_cents: 0 }),
+      )
+      .mockResolvedValueOnce(response({ format: 'POOLED', status: 'FULFILLED' }));
+    await executor.execute(
+      decision('PLEDGE_CHECKOUT', {
+        targetRef: { channelRef: 'channel' },
+        params: { pledgeAmountCents: 500 },
+        items: [
+          {
+            kind: 'REWARD',
+            rewardRef: 'reward',
+            variantRef: 'rewardv1',
+            amountCents: 100,
+            quantity: 2,
+          },
+        ],
+      }),
+    );
+    const post = fetchMock.mock.calls.find(([url]) => url === `${baseUrl}/api/pledge`);
+    expect(post).toBeDefined();
+    expect(JSON.parse(post![1]!.body as string)).toMatchObject({
+      items: [
+        {
+          kind: 'REWARD',
+          target_id: 'reward-id',
+          variant_id: 'rewardv1-id',
+          amount_cents: 100,
+          quantity: 2,
+        },
+      ],
+    });
+  });
+
   it('maps every v2 cart line, per-unit reward amounts, quantities, channel and metadata', async () => {
     await fund();
     fetchMock
