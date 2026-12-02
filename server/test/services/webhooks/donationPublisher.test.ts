@@ -330,7 +330,10 @@ describe('Donation publisher through the SQLite outbox', () => {
       if ('duplicate' in second) throw new Error('Unexpected duplicate');
       donors.push(second.donor.id);
       await prisma.$transaction((tx) =>
-        votePollTx(tx, second.donor.id, poll.id, option.id, 500, second.donation.id),
+        votePollTx(tx, second.donor.id, poll.id, option.id, 500, {
+          mode: 'legacy_pledge',
+          donation_id: second.donation.id,
+        }),
       );
       const beforeNative = await messages(native.id);
       const beforeTiltify = await messages(tiltify.id);
@@ -718,7 +721,10 @@ describe('Donation publisher through the SQLite outbox', () => {
       });
       polls.push(poll.id);
       const { entry, option } = await prisma.$transaction((tx) =>
-        proposeCustomEntryTx(tx, donor.id, poll.id, 'Idea', 400, donation.id),
+        proposeCustomEntryTx(tx, donor.id, poll.id, 'Idea', 400, {
+          mode: 'legacy_pledge',
+          donation_id: donation.id,
+        }),
       );
       let release!: () => void;
       let started!: () => void;
@@ -795,7 +801,10 @@ describe('Donation publisher through the SQLite outbox', () => {
     });
     polls.push(poll.id);
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, donor.id, poll.id, 'Idea', 400, donation.id),
+      proposeCustomEntryTx(tx, donor.id, poll.id, 'Idea', 400, {
+        mode: 'legacy_pledge',
+        donation_id: donation.id,
+      }),
     );
     await expect(
       withWebhooks(async (tx, _emit, publisher) => {

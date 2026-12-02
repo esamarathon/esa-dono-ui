@@ -15,10 +15,13 @@ import { setDonationStatusTx } from '../../services/reversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../../services/walletAdjust.js';
 import { withWebhooks } from '../../services/webhooks/outbox.js';
 import { proposeCustomEntryTx } from '../../services/spend.js';
-import { DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
+import { DEFAULT_EVENT_ID, createWalletSpend, ensureDefaultEvent } from '../helpers/fixtures.js';
+
+let wallet: Awaited<ReturnType<typeof createWalletSpend>>;
 
 beforeAll(async () => {
   await ensureDefaultEvent(prisma);
+  wallet = await createWalletSpend(prisma);
 });
 
 const donorIds: string[] = [];
@@ -269,7 +272,7 @@ describe('Reversal accounting on SQLite', () => {
     });
     pollIds.push(poll.id);
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400),
+      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400, wallet),
     );
     const vote = await prisma.pollVote.findFirstOrThrow({ where: { poll_option_id: option.id } });
 
@@ -477,7 +480,7 @@ describe('Reversal accounting on SQLite', () => {
       });
       pollIds.push(poll.id);
       const { entry, option } = await prisma.$transaction((tx) =>
-        proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400),
+        proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400, wallet),
       );
       let release!: () => void;
       let started!: () => void;
@@ -544,7 +547,7 @@ describe('Reversal accounting on SQLite', () => {
     });
     pollIds.push(poll.id);
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400),
+      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400, wallet),
     );
     const vote = await prisma.pollVote.findFirstOrThrow({ where: { poll_option_id: option.id } });
     await withWebhooks((tx, _emit, publisher) =>
@@ -585,7 +588,7 @@ describe('Reversal accounting on SQLite', () => {
     });
     pollIds.push(poll.id);
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400),
+      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400, wallet),
     );
     const vote = await prisma.pollVote.findFirstOrThrow({ where: { poll_option_id: option.id } });
     const results = await Promise.allSettled([
@@ -671,7 +674,7 @@ describe('Reversal accounting on SQLite', () => {
     });
     pollIds.push(poll.id);
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400),
+      proposeCustomEntryTx(tx, owner.id, poll.id, 'Idea', 400, wallet),
     );
     const results = await Promise.allSettled(
       Array.from({ length: 2 }, () =>

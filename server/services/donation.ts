@@ -357,9 +357,9 @@ async function fulfillPooledPledge(
           item.target_id,
           item.data ? JSON.parse(item.data) : {},
           item.quantity,
-          donationId,
           {
             mode: 'pool',
+            donation_id: donationId,
             source: 'donor',
             unit_price_cents: item.unit_price_cents!,
             confirmed_reward_type: item.confirmed_reward_type!,
@@ -496,9 +496,14 @@ async function fulfillPooledPledge(
     }
     for (const { item, donor, auto } of writes.values()) {
       const amount = donor + auto;
-      const mode = { mode: 'pool' as const, source: 'donor' as const, auto_cents: auto };
+      const mode = {
+        mode: 'pool' as const,
+        donation_id: donationId,
+        source: 'donor' as const,
+        auto_cents: auto,
+      };
       if (item.kind === 'POLL_VOTE')
-        await votePollTx(tx, donorId, item.poll_id!, item.target_id, amount, donationId, mode);
+        await votePollTx(tx, donorId, item.poll_id!, item.target_id, amount, mode);
       else if (item.kind === 'POLL_CUSTOM')
         await proposeCustomEntryTx(
           tx,
@@ -506,7 +511,6 @@ async function fulfillPooledPledge(
           item.poll_id!,
           JSON.parse(item.data!).label,
           amount,
-          donationId,
           mode,
         );
       totalSpent += amount;
@@ -528,20 +532,14 @@ async function fulfillPledge(
     const results: Array<Record<string, unknown>> = [];
     let totalSpent = 0;
     let skipped = 0;
+    const funding = { mode: 'legacy_pledge' as const, donation_id: donationId };
 
     for (const item of pledge.items) {
       try {
         let result: { cost: number } | undefined;
         if (item.kind === 'REWARD') {
           const data = item.data ? JSON.parse(item.data) : {};
-          result = await claimRewardTx(
-            tx,
-            donorId,
-            item.target_id,
-            data,
-            item.quantity,
-            donationId,
-          );
+          result = await claimRewardTx(tx, donorId, item.target_id, data, item.quantity, funding);
         } else if (item.kind === 'POLL_VOTE') {
           result = await votePollTx(
             tx,
@@ -549,16 +547,10 @@ async function fulfillPledge(
             item.poll_id!,
             item.target_id,
             item.amount_cents,
-            donationId,
+            funding,
           );
         } else if (item.kind === 'GOAL') {
-          result = await contributeGoalTx(
-            tx,
-            donorId,
-            item.target_id,
-            item.amount_cents,
-            donationId,
-          );
+          result = await contributeGoalTx(tx, donorId, item.target_id, item.amount_cents, funding);
         } else if (item.kind === 'POLL_CUSTOM') {
           const data = item.data ? JSON.parse(item.data) : {};
           result = await proposeCustomEntryTx(
@@ -567,7 +559,7 @@ async function fulfillPledge(
             item.poll_id!,
             data.label,
             item.amount_cents,
-            donationId,
+            funding,
           );
         }
         totalSpent += result!.cost;

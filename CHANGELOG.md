@@ -15,6 +15,13 @@ breaking changes.
   spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
   copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
   on this boundary, so behaviour and error messages are unchanged.
+- **Spend functions name their funding source (#352)**: `claimRewardTx`, `votePollTx`,
+  `proposeCustomEntryTx` and `contributeGoalTx` take one explicit `SpendFunding` (`wallet`,
+  `legacy_pledge`, the donation's own `pool`, or Pool `credit`) instead of an optional `pool`
+  where "absent" meant Wallet. A Wallet spend now checks the ADR-0012 Channel scope inside the
+  module, so the routes no longer call `assertWalletSpendScopeTx`. Pool mode also rejects a
+  donation with a `REQUESTED` Payment refund like the other modes (defensive: no live path
+  reached it). No HTTP change.
 
 ## [0.21.1] — 2026-12-01
 
