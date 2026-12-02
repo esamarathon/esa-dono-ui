@@ -9,6 +9,12 @@ breaking changes.
 
 ### Changed
 
+- **One intent-level donation re-publish interface (#351)**: callers now run
+  `publisher.republish(ids, change)` or `publisher.republishSpend(category, rows, change)`
+  instead of hand-writing the snapshot, mutate, publish bracket. `republishSpend` derives the
+  donation ids from the spend rows (a claim includes its Pool-credit funding donations)
+  through `spendFundingDonationIdsTx`, the one derivation. No behaviour change: identical
+  messages are still suppressed and forced re-publishes stay where they were.
 - **One row-reversal plan for spend-reversal preview and commit (#350)**: the admin
   reverse-spend preview and `reverse-spend` now share `planSpendReversalTx`, which loads the
   row, resolves its funding donations once and applies every guard, so the preview can no

@@ -68,13 +68,12 @@ export async function assignDonationChannel(donationId: string, channelId: unkno
     if (donation.channel_id || donation.event_id) {
       throw httpError(409, 'Donation is already assigned');
     }
-    const before = await publisher.snapshot(donationId);
-    const route = await resolveDonationRoute(tx, { channelId });
-    const updated = await tx.donation.update({
-      where: { id: donationId },
-      data: { channel_id: route.channelId, event_id: route.eventId },
+    return publisher.republish(donationId, async () => {
+      const route = await resolveDonationRoute(tx, { channelId });
+      return tx.donation.update({
+        where: { id: donationId },
+        data: { channel_id: route.channelId, event_id: route.eventId },
+      });
     });
-    await publisher.publish(donationId, before);
-    return updated;
   });
 }

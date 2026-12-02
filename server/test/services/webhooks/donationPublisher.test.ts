@@ -5,7 +5,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '../../../lib/prisma.js';
 import { withWebhooks } from '../../../services/webhooks/outbox.js';
 import { moderateCustomEntryTx } from '../../../services/incentiveReversal.js';
-import { reverseSpendTx } from '../../../services/spendReversal.js';
+import { reverseSpendTx, setClaimStatusTx } from '../../../services/spendReversal.js';
 import { proposeCustomEntryTx, votePollTx } from '../../../services/spend.js';
 import { createPledge } from '../../../services/pledge.js';
 import { intakeDonation } from '../../../services/donation.js';
@@ -28,6 +28,7 @@ const channels: string[] = [];
 const events: string[] = [];
 const polls: string[] = [];
 const pledges: string[] = [];
+const rewards: string[] = [];
 
 async function fixture() {
   const donor = await prisma.donor.create({
@@ -137,7 +138,11 @@ afterEach(async () => {
     where: { destination_id: { in: destinations } },
   });
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinations } } });
+  await prisma.poolCreditRedemption.deleteMany({ where: { batch: { donor_id: { in: donors } } } });
+  await prisma.poolCreditBatch.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.poolCredit.deleteMany({ where: { donation: { donor_id: { in: donors } } } });
+  await prisma.rewardClaim.deleteMany({ where: { donor_id: { in: donors } } });
+  await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollVote.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.pollCustomEntry.deleteMany({ where: { donor_id: { in: donors } } });
@@ -154,6 +159,7 @@ afterEach(async () => {
     events.length =
     polls.length =
     pledges.length =
+    rewards.length =
       0;
 });
 afterAll(() => prisma.$disconnect());
@@ -609,9 +615,9 @@ describe('Donation publisher through the SQLite outbox', () => {
       });
       if (initial) await prisma.donation.update({ where: { id: donation.id }, data: initial });
       await withWebhooks(async (tx, _emit, publisher) => {
-        const before = await publisher.snapshot(donation.id);
-        await tx.donation.update({ where: { id: donation.id }, data: change });
-        await publisher.publish(donation.id, before);
+        await publisher.republish(donation.id, () =>
+          tx.donation.update({ where: { id: donation.id }, data: change }),
+        );
       });
       const nativeMessages = await messages(native.id);
       const tiltifyMessages = await messages(tiltify.id);
@@ -651,19 +657,19 @@ describe('Donation publisher through the SQLite outbox', () => {
     );
     const ids = created.map((d) => d.id);
     await withWebhooks(async (tx, _emit, publisher) => {
-      const before = await publisher.snapshot(ids);
-      for (const [index, donation] of created.entries()) {
-        await tx.donation.update({
-          where: { id: donation.id },
-          data: {
-            channel_id: index === 2 ? otherChannel.id : channel.id,
-            event_id: event.id,
-            moderated: true,
-            hidden_from_overlay: true,
-          },
-        });
-      }
-      await publisher.publish(ids, before);
+      await publisher.republish(ids, async () => {
+        for (const [index, donation] of created.entries()) {
+          await tx.donation.update({
+            where: { id: donation.id },
+            data: {
+              channel_id: index === 2 ? otherChannel.id : channel.id,
+              event_id: event.id,
+              moderated: true,
+              hidden_from_overlay: true,
+            },
+          });
+        }
+      });
     });
     expect((await messages(native.id)).map((m) => [m.type, m.payload.data.donation_id])).toEqual(
       ids.flatMap((id) => [
@@ -941,5 +947,78 @@ describe('Donation publisher through the SQLite outbox', () => {
       '12.00',
       '12.00',
     ]);
+  });
+
+  it('a claim funded by Pool credit re-publishes its source donation', async () => {
+    const { donor, event, channel, native } = await fixture();
+    const source = await prisma.donation.create({
+      data: {
+        donor_id: donor.id,
+        external_id: crypto.randomUUID(),
+        amount_cents: 1000,
+        channel_id: channel.id,
+        event_id: event.id,
+      },
+    });
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: event.id,
+        title: 'Credit funded',
+        type: 'DIGITAL',
+        cost_cents: 500,
+        channel_id: channel.id,
+      },
+    });
+    rewards.push(reward.id);
+    // The claim names no donation of its own: only its redemption leads to the source.
+    const claim = await prisma.rewardClaim.create({
+      data: { reward_id: reward.id, donor_id: donor.id, amount_cents: 500 },
+    });
+    const origin = await prisma.rewardClaim.create({
+      data: {
+        reward_id: reward.id,
+        donor_id: donor.id,
+        donation_id: source.id,
+        amount_cents: 500,
+        status: 'REVERSED',
+        reversed_at: new Date(),
+      },
+    });
+    const credit = await prisma.poolCredit.create({
+      data: {
+        donation_id: source.id,
+        source_claim_id: origin.id,
+        category: 'reward',
+        amount_cents: 500,
+        remaining_cents: 0,
+        created_by: 'fixture',
+      },
+    });
+    const batch = await prisma.poolCreditBatch.create({
+      data: {
+        donor_id: donor.id,
+        event_id: event.id,
+        idempotency_key: crypto.randomUUID(),
+        request_data: '{}',
+      },
+    });
+    await prisma.poolCreditRedemption.create({
+      data: { credit_id: credit.id, batch_id: batch.id, amount_cents: 500, claim_id: claim.id },
+    });
+
+    await withWebhooks((tx, _emit, publisher) =>
+      publisher.republishSpend('reward', claim, () =>
+        tx.donation.update({ where: { id: source.id }, data: { moderated: true } }),
+      ),
+    );
+    expect((await messages(native.id)).map((m) => [m.type, m.payload.data.donation_id])).toEqual([
+      ['donation.moderated', source.id],
+    ]);
+
+    // An unchanged source publishes nothing (ADR-0011 section 7).
+    await withWebhooks((tx, _emit, publisher) =>
+      setClaimStatusTx(tx, claim.id, 'FULFILLED', publisher),
+    );
+    expect(await messages(native.id)).toHaveLength(1);
   });
 });

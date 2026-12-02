@@ -572,18 +572,18 @@ router.patch('/donations/:id', async (req, res) => {
       : { moderated: false, moderated_at: null, moderated_by: null };
 
   const donation = await withWebhooks(async (tx, _emit, publisher) => {
-    // Snapshot inside the transaction, so two concurrent hides publish once.
-    const before = await publisher.snapshot(req.params.id);
-    if (!before.get(req.params.id)) return null;
-    const updated = await tx.donation.update({
-      where: { id: req.params.id },
-      data: {
-        ...(moderated === undefined ? {} : reviewFields(moderated)),
-        ...(hidden === undefined ? {} : { hidden_from_overlay: hidden }),
-      },
+    // The snapshot is inside the transaction, so two concurrent hides publish once.
+    return publisher.republish(req.params.id, async () => {
+      if (!(await tx.donation.findUnique({ where: { id: req.params.id }, select: { id: true } })))
+        return null;
+      return tx.donation.update({
+        where: { id: req.params.id },
+        data: {
+          ...(moderated === undefined ? {} : reviewFields(moderated)),
+          ...(hidden === undefined ? {} : { hidden_from_overlay: hidden }),
+        },
+      });
     });
-    await publisher.publish(updated.id, before);
-    return updated;
   });
 
   if (!donation) return res.status(404).json({ error: 'Donation not found' });
