@@ -12,7 +12,13 @@ import {
   proposeCustomEntryTx,
   customEntryTextErrorTx,
 } from './spend.js';
-import { isAvailableOn, planPledge, type PledgePlan, type PledgeItemKind } from '@dono/shared';
+import {
+  isAvailableOn,
+  planPledge,
+  sameVariant,
+  type PledgePlan,
+  type PledgeItemKind,
+} from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import { fulfillGoalMoneyTx } from './goalAllocation.js';
 
@@ -329,7 +335,7 @@ async function fulfillPooledPledge(
         item.kind === selection.kind &&
         item.target_id === selection.target_id &&
         item.poll_id === selection.poll_id &&
-        (item.variant_id ?? null) === (selection.variant_id ?? null) &&
+        sameVariant(item.variant_id, selection.variant_id) &&
         item.amount_cents === selection.amount_cents &&
         (item.data ?? 'null') === JSON.stringify(selection.data),
     );

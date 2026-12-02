@@ -62,7 +62,15 @@ async function pending({
   });
   donors.push(donor.id);
   const selections = goalId
-    ? [{ kind: 'GOAL' as const, target_id: goalId, amount_cents: goalCents, insertion_order: 0 }]
+    ? [
+        {
+          kind: 'GOAL' as const,
+          variant_id: null,
+          target_id: goalId,
+          amount_cents: goalCents,
+          insertion_order: 0,
+        },
+      ]
     : [];
   const input = {
     draft_id: crypto.randomUUID(),

@@ -8,8 +8,9 @@ export type CreditSelection =
       quantity: number;
       unit_price_cents: number;
       reward_type: string;
-      /** The RewardVariant selected (#67); null/absent for variant-less rewards. */
-      variant_id?: string | null;
+      /** The RewardVariant selected (#67); null for the variant-less base unit.
+       * Always present (never undefined), matching PlannedSelection. */
+      variant_id: string | null;
       /** The claim answer, carried per claim (#78); shared across whole units. */
       claim_data?: ClaimData;
     }

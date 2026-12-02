@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import {
   claimAnswerError,
+  effectiveStock,
+  sameVariant,
+  unitKey,
   type CreditAmounts,
   type CreditApplyRequest,
   type CreditApplyResult,
@@ -50,10 +53,8 @@ async function grantsTx(tx: Tx, donorId: string, eventId: string) {
       a.id.localeCompare(b.id),
   );
 }
-/** Per-unit effective stock: the shared pool and the variant sub-cap both apply. */
-function effectiveRemaining(shared: number | null, own: number | null): number | null {
-  return shared === null ? own : own === null ? shared : Math.min(shared, own);
-}
+/** Wire shape of stock: the effective count, or null when unlimited. */
+const asRemaining = (left: number) => (Number.isFinite(left) ? left : null);
 
 function available(row: Awaited<ReturnType<typeof grantsTx>>[number]) {
   return (
@@ -194,19 +195,16 @@ export async function readPoolCreditEventTx(
       .map(({ quantity_total, quantity_claimed, variants, ...r }) => {
         // Variant stock is a sub-cap layered on the shared pool; the effective
         // per-unit stock applies both (#67/Q1).
-        const shared = quantity_total === null ? null : quantity_total - quantity_claimed;
+        const shared = { quantity_total, quantity_claimed };
         return {
           ...r,
-          remaining: shared,
+          remaining: asRemaining(effectiveStock(shared)),
           variants: variants.map((v) => ({
             id: v.id,
             options: v.options,
             sort_order: v.sort_order,
             is_active: v.is_active,
-            remaining: effectiveRemaining(
-              shared,
-              v.quantity_total === null ? null : Math.max(0, v.quantity_total - v.quantity_claimed),
-            ),
+            remaining: asRemaining(effectiveStock(shared, v)),
           })),
         };
       }),
@@ -311,17 +309,17 @@ export async function applyPoolCreditTx(
   for (const pick of request.selections) {
     if (!pick || typeof pick.target_id !== 'string')
       throw httpError(400, 'Invalid or duplicate credit selection');
-    // Distinct variants of one reward are distinct cart lines (#67): only the
-    // same (reward, variant) pair is a duplicate.
+    // Distinct variants of one reward are distinct draft pledge lines (#67):
+    // only the same (reward, variant) pair is a duplicate.
     const selectionKey =
       pick.kind === 'REWARD'
-        ? `${pick.kind}:${pick.target_id}:${pick.variant_id ?? ''}`
+        ? `${pick.kind}:${unitKey(pick.target_id, pick.variant_id)}`
         : `${pick.kind}:${pick.target_id}`;
     if (seen.has(selectionKey)) throw httpError(400, 'Invalid or duplicate credit selection');
     seen.add(selectionKey);
     if (pick.kind === 'REWARD') {
       const reward = state.catalog.rewards.find((r) => r.id === pick.target_id);
-      const variant = reward?.variants?.find((v) => v.id === pick.variant_id);
+      const variant = reward?.variants?.find((v) => sameVariant(v.id, pick.variant_id));
       const variantMismatch =
         !!reward &&
         (reward.variants?.length ? !variant || !variant.is_active : pick.variant_id != null);
@@ -424,7 +422,7 @@ export async function applyPoolCreditTx(
           tx,
           donorId,
           pick.target_id,
-          pick.variant_id ?? null,
+          pick.variant_id,
           pick.claim_data ?? null,
           1,
           null,

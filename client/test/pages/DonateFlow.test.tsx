@@ -291,6 +291,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 200,
@@ -350,6 +351,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             label: 'Runner',
@@ -394,6 +396,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 1000,
@@ -469,6 +472,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             amount_cents: 500,
             label: 'Digital Reward',
@@ -499,6 +503,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             label: 'Runner',
@@ -507,6 +512,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 200,
@@ -542,6 +548,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             amount_cents: 500,
@@ -549,6 +556,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_CUSTOM',
+            variant_id: null,
             target_id: 'p1',
             poll_id: 'p1',
             amount_cents: 500,
@@ -1080,6 +1088,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             label: 'Digital Reward',
             amount_cents: 1500,
@@ -1091,6 +1100,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'sold',
             label: 'Sold reward',
             amount_cents: 500,
@@ -1100,6 +1110,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'deleted',
             label: 'Deleted reward',
             amount_cents: 500,
@@ -1109,6 +1120,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'reject',
             poll_id: 'p1',
             label: 'Rejected option',
@@ -1117,6 +1129,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'missing',
             poll_id: 'p1',
             label: 'Deleted option',
@@ -1125,6 +1138,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_CUSTOM',
+            variant_id: null,
             target_id: 'closed',
             poll_id: 'closed',
             label: 'Ended poll',
@@ -1133,6 +1147,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Completed goal',
             amount_cents: 500,
@@ -1140,6 +1155,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'missing',
             label: 'Deleted goal',
             amount_cents: 500,
@@ -1205,6 +1221,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'own',
             label: 'Own item',
             channel_id: 'c1',
@@ -1215,6 +1232,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             label: 'Digital Reward',
             channel_id: null,
@@ -1256,6 +1274,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'own',
             channel_id: 'c1',
             label: 'Own item',
@@ -1266,6 +1285,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             channel_id: null,
             label: 'Digital Reward',
@@ -1307,6 +1327,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             channel_id: null,
             label: 'Digital Reward',

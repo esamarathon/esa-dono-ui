@@ -8,9 +8,16 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isAvailableOn, planPledge, type PledgePlan, type PledgeSelection } from '@dono/shared';
+import {
+  effectiveStock,
+  isAvailableOn,
+  planPledge,
+  sameVariant,
+  type PledgePlan,
+  type PledgeSelection,
+} from '@dono/shared';
 import { getRewards } from '../api/rewards';
-import { effectiveStock, rewardLineLabel, stepperMax } from '../lib/rewardVariants';
+import { rewardLineLabel, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getGoals } from '../api/goals';
 import { getChannels } from '../api/channels';
@@ -91,6 +98,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
           !Number.isSafeInteger(i.insertion_order) ||
           i.insertion_order! < 0 ||
           (i.quantity !== undefined && (!Number.isSafeInteger(i.quantity) || i.quantity < 1)) ||
+          // Old drafts predate variant_id; absent and null are the base unit.
           (i.variant_id !== undefined && i.variant_id !== null && typeof i.variant_id !== 'string'),
       )
     )
@@ -820,7 +828,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           i.kind === item.kind &&
           i.target_id === item.target_id &&
           i.poll_id === item.poll_id &&
-          (i.variant_id ?? null) === (item.variant_id ?? null),
+          sameVariant(i.variant_id, item.variant_id),
       );
       const next = {
         ...item,
@@ -848,10 +856,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       edit({
         selections:
           current.current?.selections.filter(
-            (i) =>
-              i.kind !== kind ||
-              i.target_id !== id ||
-              (i.variant_id ?? null) !== (variantId ?? null),
+            (i) => i.kind !== kind || i.target_id !== id || !sameVariant(i.variant_id, variantId),
           ) ?? [],
       }),
     [edit],
@@ -859,10 +864,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const changeQuantity = useCallback(
     (id: string, delta: number, variantId?: string | null) => {
       const item = current.current?.selections.find(
-        (i) =>
-          i.kind === 'REWARD' &&
-          i.target_id === id &&
-          (i.variant_id ?? null) === (variantId ?? null),
+        (i) => i.kind === 'REWARD' && i.target_id === id && sameVariant(i.variant_id, variantId),
       );
       const reward = allRewards.find((r) => r.id === id);
       if (!item || !reward) return;
@@ -904,6 +906,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         item = {
           kind: 'REWARD',
           target_id: r.id,
+          variant_id: null,
           amount_cents: r.cost_cents,
           label: r.title,
           channel_id: r.channel_id,
@@ -921,6 +924,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           kind: 'POLL_VOTE',
           target_id: o.id,
           poll_id: p.id,
+          variant_id: null,
           amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_VOTE_AMOUNT) * 100),
           label: o.label,
           channel_id: p.channel_id,
@@ -931,6 +935,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         item = {
           kind: 'GOAL',
           target_id: g.id,
+          variant_id: null,
           amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_GOAL_AMOUNT) * 100),
           label: g.title,
           channel_id: g.channel_id,

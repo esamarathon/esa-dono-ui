@@ -2387,61 +2387,8 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              allOf: [{ $ref: '#/components/schemas/RewardWrite' }]
               required: [title, type, cost_cents]
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type:
-                  type: string
-                  enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM]
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                option_sets:
-                  {
-                    type: array,
-                    nullable: true,
-                    description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
-                    items:
-                      {
-                        type: object,
-                        required: [name, values],
-                        properties:
-                          {
-                            name: { type: string },
-                            values: { type: array, minItems: 1, items: { type: string } },
-                          },
-                      },
-                  }
-                max_per_donation:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
-                  }
-                max_per_account:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Live units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
-                  }
-                variants:
-                  {
-                    type: array,
-                    description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
-                    items: { $ref: '#/components/schemas/RewardVariantInput' },
-                  }
-                is_active: { type: boolean, default: true }
-                custom_type_label: { type: string }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: |
-                    Owning Event (ADR-0012). With channel_id it must be that Channel's Event.
-                    Without channel_id (a shared incentive) it defaults to the only Event;
-                    when two or more Events exist it is required.
       responses:
         '200':
           description: Reward created
@@ -2459,56 +2406,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                option_sets:
-                  {
-                    type: array,
-                    nullable: true,
-                    description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
-                    items:
-                      {
-                        type: object,
-                        required: [name, values],
-                        properties:
-                          {
-                            name: { type: string },
-                            values: { type: array, minItems: 1, items: { type: string } },
-                          },
-                      },
-                  }
-                max_per_donation:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
-                  }
-                max_per_account:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Live units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
-                  }
-                variants:
-                  {
-                    type: array,
-                    description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
-                    items: { $ref: '#/components/schemas/RewardVariantInput' },
-                  }
-                is_active: { type: boolean }
-                custom_type_label: { type: string }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+            schema: { $ref: '#/components/schemas/RewardWrite' }
       responses:
         '200':
           description: Reward updated
@@ -4395,60 +4293,8 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              allOf: [{ $ref: '#/components/schemas/RewardWrite' }]
               required: [title, type, cost_cents]
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                option_sets:
-                  {
-                    type: array,
-                    nullable: true,
-                    description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
-                    items:
-                      {
-                        type: object,
-                        required: [name, values],
-                        properties:
-                          {
-                            name: { type: string },
-                            values: { type: array, minItems: 1, items: { type: string } },
-                          },
-                      },
-                  }
-                max_per_donation:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
-                  }
-                max_per_account:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Live units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
-                  }
-                variants:
-                  {
-                    type: array,
-                    description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
-                    items: { $ref: '#/components/schemas/RewardVariantInput' },
-                  }
-                is_active: { type: boolean, default: true }
-                custom_type_label: { type: string }
-                image_url: { type: string, nullable: true }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: |
-                    Owning Event (ADR-0012). With channel_id it must be that Channel's Event.
-                    Without channel_id (a shared incentive) it defaults to the only Event;
-                    when two or more Events exist it is required.
       responses:
         '200':
           description: Reward created
@@ -4466,57 +4312,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                option_sets:
-                  {
-                    type: array,
-                    nullable: true,
-                    description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
-                    items:
-                      {
-                        type: object,
-                        required: [name, values],
-                        properties:
-                          {
-                            name: { type: string },
-                            values: { type: array, minItems: 1, items: { type: string } },
-                          },
-                      },
-                  }
-                max_per_donation:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
-                  }
-                max_per_account:
-                  {
-                    type: integer,
-                    nullable: true,
-                    minimum: 1,
-                    description: 'Live units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
-                  }
-                variants:
-                  {
-                    type: array,
-                    description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
-                    items: { $ref: '#/components/schemas/RewardVariantInput' },
-                  }
-                is_active: { type: boolean }
-                custom_type_label: { type: string }
-                image_url: { type: string, nullable: true }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+            schema: { $ref: '#/components/schemas/RewardWrite' }
       responses:
         '200':
           description: Reward updated
@@ -5969,6 +5765,62 @@ components:
         quantity_claimed: 2
         is_active: true
         remaining_per_account: null
+    RewardWrite:
+      type: object
+      description: |
+        Reward create/update body (admin and moderator). `event_id` is the owning
+        Event (ADR-0012): on create, with channel_id it must be that Channel's
+        Event, and without channel_id (a shared incentive) it defaults to the only
+        Event (required when two or more exist); on update it must be the current
+        Event — an incentive never moves to another Event. Create requires
+        `title`, `type` and `cost_cents`.
+      properties:
+        title: { type: string }
+        description: { type: string }
+        type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
+        cost_cents: { type: integer }
+        quantity_total: { type: integer, nullable: true }
+        option_sets:
+          {
+            type: array,
+            nullable: true,
+            description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
+            items:
+              {
+                type: object,
+                required: [name, values],
+                properties:
+                  {
+                    name: { type: string },
+                    values: { type: array, minItems: 1, items: { type: string } },
+                  },
+              },
+          }
+        max_per_donation:
+          {
+            type: integer,
+            nullable: true,
+            minimum: 1,
+            description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
+          }
+        max_per_account:
+          {
+            type: integer,
+            nullable: true,
+            minimum: 1,
+            description: 'Units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
+          }
+        variants:
+          {
+            type: array,
+            description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
+            items: { $ref: '#/components/schemas/RewardVariantInput' },
+          }
+        is_active: { type: boolean, default: true }
+        custom_type_label: { type: string }
+        image_url: { type: string, nullable: true }
+        channel_id: { type: string, nullable: true }
+        event_id: { type: string }
     RewardVariantInput:
       type: object
       required: [options]

@@ -5,7 +5,11 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  effectiveStock,
   planPledge,
+  sameVariant,
+  sellableUnits,
+  unitKey,
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
@@ -25,7 +29,8 @@ export interface PledgeItemInput {
   target_id: string;
   amount_cents?: number;
   poll_id?: string | null;
-  variant_id?: string | null;
+  /** Always present (never undefined), matching PlannedSelection (#67). */
+  variant_id: string | null;
   data?: unknown;
   quantity?: number;
   /** Array position is the default; clients may keep order after removing a row. */
@@ -221,47 +226,44 @@ export async function createPledge(input: CreatePledgeInput) {
           const requested = item.quantity ?? 1;
           if (!Number.isInteger(requested) || requested < 1)
             throw httpError(400, 'REWARD quantity must be a positive integer');
-          const reward = await tx.reward.findUnique({ where: { id: item.target_id } });
+          const reward = await tx.reward.findUnique({
+            where: { id: item.target_id },
+            include: { variants: true },
+          });
           if (!reward || !reward.is_active || !channelMatches(reward)) continue;
-          // Variant identity (#67): a reward with variants needs an active one;
-          // an unknown or mismatched variant drops the line like an unknown reward.
+          // Unit identity (#67): the reward sells one unit per variant row and a
+          // variant-less reward only its base unit; an unknown, inactive or
+          // mismatched variant drops the line like an unknown reward.
           const variantId = item.variant_id ?? null;
-          const variant = variantId
-            ? await tx.rewardVariant.findUnique({ where: { id: variantId } })
-            : null;
-          if (variantId && (!variant || variant.reward_id !== reward.id || !variant.is_active))
-            continue;
-          if (!variantId && (await tx.rewardVariant.count({ where: { reward_id: reward.id } })) > 0)
-            continue;
-          const unitKey = `${reward.id}:${variantId ?? ''}`;
+          const unit = sellableUnits(reward).find((u) => sameVariant(u.variant?.id, variantId));
+          const variant = unit?.variant ?? null;
+          if (!unit || (variant && !variant.is_active)) continue;
+          const key = unitKey(reward.id, variantId);
           const already = quantities.get(reward.id) ?? 0;
-          const alreadyUnit = variantQuantities.get(unitKey) ?? 0;
+          const alreadyUnit = variantQuantities.get(key) ?? 0;
           // Per-donation cap: a hard 400 across all lines of one (reward, variant)
           // (#67/#D4) — unlike the stock clip, which corrects the plan.
           if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
             throw httpError(400, 'Reward limit per donation reached');
-          // Stock clip: the shared pool counts every line of the reward; a variant
-          // sub-cap counts its own unit. Both apply.
-          const shared =
-            reward.quantity_total === null
-              ? requested
-              : Math.min(
-                  requested,
-                  Math.max(0, reward.quantity_total - reward.quantity_claimed - already),
-                );
-          const quantity =
-            variant && variant.quantity_total !== null
-              ? Math.min(
-                  shared,
-                  Math.max(0, variant.quantity_total - variant.quantity_claimed - alreadyUnit),
-                )
-              : shared;
+          // Stock clip: the shared pool and the variant sub-cap both apply, and
+          // lines staged earlier in this request count as already claimed.
+          const left = effectiveStock(
+            {
+              quantity_total: reward.quantity_total,
+              quantity_claimed: reward.quantity_claimed + already,
+            },
+            variant && {
+              quantity_total: variant.quantity_total,
+              quantity_claimed: variant.quantity_claimed + alreadyUnit,
+            },
+          );
+          const quantity = Math.min(requested, left === Infinity ? requested : Math.max(0, left));
           if (quantity === 0) continue;
           // A labeled CUSTOM reward requires its claim answer (#78), at staging.
           const answerError = claimAnswerError(item.data, reward);
           if (answerError) throw httpError(400, answerError);
           quantities.set(reward.id, already + quantity);
-          variantQuantities.set(unitKey, alreadyUnit + quantity);
+          variantQuantities.set(key, alreadyUnit + quantity);
           selection = {
             ...selection,
             quantity,

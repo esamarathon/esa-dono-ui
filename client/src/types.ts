@@ -167,7 +167,7 @@ export interface Reward extends IncentiveAllocation {
   event_id: string;
 }
 
-/** One sellable (reward, option combination): its own cart line (#67). */
+/** One sellable (reward, option combination): its own draft pledge line (#67). */
 export interface RewardVariant {
   id: string;
   /** JSON string {"size":"Large","color":"Black"}. */
@@ -417,9 +417,10 @@ export interface DraftSelection {
   target_id: string;
   amount_cents: number;
   poll_id?: string;
-  /** REWARD only: the RewardVariant this line claims (#67); null/absent for a
-   *  variant-less reward. Distinct variants are distinct cart lines. */
-  variant_id?: string | null;
+  /** REWARD only: the RewardVariant this line claims (#67); null for the
+   *  variant-less base unit. Distinct variants are distinct draft pledge lines.
+   *  Always present (never undefined), matching PlannedSelection. */
+  variant_id: string | null;
   label?: string;
   data?: Record<string, string> | { label: string };
   /** REWARD only: number of units this line claims. amount_cents is always
@@ -434,7 +435,7 @@ export interface PledgeItem {
   target_id: string;
   amount_cents: number;
   poll_id?: string | null;
-  variant_id?: string | null;
+  variant_id: string | null;
   data?: string | null;
   quantity?: number;
   source?: 'donor' | 'auto';

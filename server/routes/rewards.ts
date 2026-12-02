@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import type { Prisma } from '@prisma/client';
+import { unitKey } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { donorAuth, resolveDonorToken } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
@@ -27,17 +28,22 @@ router.get('/', async (req: Request, res: Response) => {
       where: { donor_id: usable.id, ...liveClaimWhere() },
       _count: { _all: true },
     })) {
-      claimedByUnit.set(`${row.reward_id}:${row.variant_id ?? ''}`, row._count._all);
+      claimedByUnit.set(unitKey(row.reward_id, row.variant_id), row._count._all);
     }
   }
+  // The donor's remaining per-account allowance per sellable unit (#67).
+  const remainingPerAccount = (
+    rewardId: string,
+    variantId: string | null,
+    cap: number | null,
+  ): number | null =>
+    cap == null ? null : Math.max(0, cap - (claimedByUnit.get(unitKey(rewardId, variantId)) ?? 0));
   res.json(
     rewards.map((row) => {
-      const remainingFor = (unit: string, cap: number | null) =>
-        cap == null ? null : Math.max(0, cap - (claimedByUnit.get(unit) ?? 0));
       const { variants, ...reward } = row;
       return {
         ...reward,
-        remaining_per_account: remainingFor(`${row.id}:`, reward.max_per_account),
+        remaining_per_account: remainingPerAccount(row.id, null, reward.max_per_account),
         variants: variants.map((variant) => ({
           id: variant.id,
           options: variant.options,
@@ -45,7 +51,7 @@ router.get('/', async (req: Request, res: Response) => {
           quantity_total: variant.quantity_total,
           quantity_claimed: variant.quantity_claimed,
           is_active: variant.is_active,
-          remaining_per_account: remainingFor(`${row.id}:${variant.id}`, reward.max_per_account),
+          remaining_per_account: remainingPerAccount(row.id, variant.id, reward.max_per_account),
         })),
       };
     }),

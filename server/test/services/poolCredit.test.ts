@@ -176,6 +176,7 @@ async function fixture({
     selections: [
       {
         kind: 'REWARD',
+        variant_id: null,
         target_id: reward.id,
         quantity,
         unit_price_cents: rewardPrice,

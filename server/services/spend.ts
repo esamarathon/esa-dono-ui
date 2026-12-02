@@ -3,7 +3,10 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  effectiveStock,
   isAvailableOn,
+  sameVariant,
+  sellableUnits,
   type ClaimData,
   type PoolCategory,
 } from '@dono/shared';
@@ -217,36 +220,30 @@ export async function claimRewardTx(
 ) {
   if (!Number.isInteger(quantity) || quantity < 1)
     throw httpError(400, 'quantity must be a positive integer');
-  const reward = await tx.reward.findUnique({ where: { id: rewardId } });
+  const reward = await tx.reward.findUnique({
+    where: { id: rewardId },
+    include: { variants: true },
+  });
   if (!reward || !reward.is_active) throw httpError(404, 'Reward not found');
-  // Variant identity (#67): a reward with variants must name an active one, and
-  // a named variant must belong to this reward.
-  const variant = variantId
-    ? await tx.rewardVariant.findUnique({ where: { id: variantId } })
-    : null;
-  if (variantId && (!variant || variant.reward_id !== rewardId || !variant.is_active))
-    throw httpError(400, 'Reward variant unavailable');
-  if (!variantId && (await tx.rewardVariant.count({ where: { reward_id: rewardId } })) > 0)
-    throw httpError(400, 'Reward variant required');
+  // Unit identity (#67): the reward sells one unit per variant row; a variant-
+  // less reward sells only its base unit, and a named variant must be one of
+  // this reward's active rows.
+  const unit = sellableUnits(reward).find((u) => sameVariant(u.variant?.id, variantId));
+  const variant = unit?.variant ?? null;
+  if (!unit || (variant && !variant.is_active))
+    throw httpError(400, variantId ? 'Reward variant unavailable' : 'Reward variant required');
   // A labeled CUSTOM reward requires its claim answer (#78). Creation only:
   // historical claims with blank answers are never rewritten.
   const answerError = claimAnswerError(claimData, reward);
   if (answerError) throw httpError(400, answerError);
   if (reward.type === 'PHYSICAL' && !pool)
     throw httpError(400, 'Physical rewards require a cash-funded pledge through Stripe checkout');
-  if (reward.quantity_total !== null && reward.quantity_claimed + quantity > reward.quantity_total)
-    throw httpError(400, 'Reward sold out');
-  // A variant's own stock is a sub-cap layered ON the shared pool; both apply.
-  if (
-    variant &&
-    variant.quantity_total !== null &&
-    variant.quantity_claimed + quantity > variant.quantity_total
-  )
-    throw httpError(400, 'Reward sold out');
+  // The shared pool and the variant sub-cap both bound the unit (#67/Q1).
+  if (effectiveStock(reward, variant) < quantity) throw httpError(400, 'Reward sold out');
   // Quantity caps (#67), per sellable unit (reward, variant). Per-account counts
   // the donor's live claims: a reversed claim is an undone entitlement and frees
   // the cap again (liveClaimWhere). All reads run on the tx client.
-  const unitWhere = { reward_id: rewardId, variant_id: variantId ?? null };
+  const unitWhere = { reward_id: rewardId, variant_id: variant?.id ?? null };
   if (reward.max_per_donation != null) {
     const prior = donationId
       ? await tx.rewardClaim.count({
@@ -315,7 +312,7 @@ export async function claimRewardTx(
     const claim = await tx.rewardClaim.create({
       data: {
         reward_id: reward.id,
-        variant_id: variantId ?? null,
+        variant_id: variant?.id ?? null,
         donor_id: donorId,
         claim_data: JSON.stringify(claimData || {}),
         status: 'PENDING',

@@ -443,7 +443,7 @@ type RewardData = Pick<
 
 /** One sellable variant row of a reward's replace-set update (#67). */
 export interface RewardVariantInput {
-  id?: string | null;
+  id?: string;
   options: Record<string, string>;
   sort_order?: number;
   quantity_total?: number | null;
