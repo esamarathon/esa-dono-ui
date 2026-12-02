@@ -415,6 +415,10 @@ function CreditPlanner({
                     variant: u.variant,
                     label: u.variant ? variantOptionsText(u.variant.options) : null,
                     stock: u.variant ? u.variant.remaining : r.remaining,
+                    // The donor's remaining per-account allowance for the unit (#67).
+                    accountRemaining:
+                      (u.variant ? u.variant.remaining_per_account : r.remaining_per_account) ??
+                      null,
                   }));
                 return (
                   <article key={r.id} className="btrl-panel p-4 mb-3">
@@ -456,7 +460,9 @@ function CreditPlanner({
                                   (unit.stock !== null &&
                                     quantity(r.id, variantId) >= unit.stock) ||
                                   (r.max_per_donation != null &&
-                                    quantity(r.id, variantId) >= r.max_per_donation)
+                                    quantity(r.id, variantId) >= r.max_per_donation) ||
+                                  (unit.accountRemaining != null &&
+                                    quantity(r.id, variantId) >= unit.accountRemaining)
                                 }
                                 onClick={() =>
                                   select({
@@ -497,7 +503,8 @@ function CreditPlanner({
                                   aria-label={`Add ${r.title}`}
                                   disabled={
                                     remaining.reward < r.cost_cents ||
-                                    (unit.stock !== null && unit.stock <= 0)
+                                    (unit.stock !== null && unit.stock <= 0) ||
+                                    (unit.accountRemaining != null && unit.accountRemaining < 1)
                                   }
                                   onClick={() => setClaiming({ reward: r, variant: unit.variant })}
                                 >

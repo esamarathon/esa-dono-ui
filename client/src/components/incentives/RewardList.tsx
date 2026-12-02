@@ -67,6 +67,8 @@ export default function RewardList() {
     data: Record<string, string>,
     variant: RewardVariant | null,
   ) => {
+    // Never stage past the ceiling: stock, per-donation cap, per-account quota.
+    if (stepperMax(reward, variant) < 1) return;
     const key = unitKey(reward.id, variant?.id ?? null);
     addToCart({
       kind: 'REWARD',

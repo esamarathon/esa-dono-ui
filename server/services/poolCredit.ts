@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import {
   claimAnswerError,
   effectiveStock,
+  remainingQuota,
   sameVariant,
   unitKey,
   type CreditAmounts,
@@ -13,6 +14,7 @@ import {
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
+  claimedUnitsByDonorTx,
   claimRewardTx,
   contributeGoalTx,
   goalRemainingCents,
@@ -124,6 +126,7 @@ export async function readPoolCreditEventTx(
         quantity_total: true,
         quantity_claimed: true,
         max_per_donation: true,
+        max_per_account: true,
         variants: {
           orderBy: { sort_order: 'asc' },
           select: {
@@ -189,6 +192,14 @@ export async function readPoolCreditEventTx(
       },
     }),
   ]);
+  // The donor's remaining per-account allowance per sellable unit (#67): the
+  // cap counts every claim row of the unit, reversed ones included.
+  const claimedByUnit = await claimedUnitsByDonorTx(tx, donorId);
+  const remainingPerAccount = (
+    rewardId: string,
+    variantId: string | null,
+    cap: number | null,
+  ): number | null => remainingQuota(cap, claimedByUnit.get(unitKey(rewardId, variantId)) ?? 0);
   const catalog: CreditEvent['catalog'] = {
     rewards: rewards
       .filter((r) => r.quantity_total === null || r.quantity_total > r.quantity_claimed)
@@ -199,12 +210,14 @@ export async function readPoolCreditEventTx(
         return {
           ...r,
           remaining: asRemaining(effectiveStock(shared)),
+          remaining_per_account: remainingPerAccount(r.id, null, r.max_per_account),
           variants: variants.map((v) => ({
             id: v.id,
             options: v.options,
             sort_order: v.sort_order,
             is_active: v.is_active,
             remaining: asRemaining(effectiveStock(shared, v)),
+            remaining_per_account: remainingPerAccount(r.id, v.id, r.max_per_account),
           })),
         };
       }),

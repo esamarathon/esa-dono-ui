@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveStock, sameVariant, sellableUnits, unitKey } from './sellableUnit.js';
+import {
+  effectiveStock,
+  remainingQuota,
+  sameVariant,
+  sellableUnits,
+  unitKey,
+} from './sellableUnit.js';
 
 const variantA = { id: 'v-a', quantity_total: 5, quantity_claimed: 2, is_active: true };
 const variantB = { id: 'v-b', quantity_total: null, quantity_claimed: 0, is_active: false };
@@ -48,6 +54,15 @@ describe('sameVariant', () => {
     expect(sameVariant('v-a', 'v-a')).toBe(true);
     expect(sameVariant('v-a', 'v-b')).toBe(false);
     expect(sameVariant('v-a', null)).toBe(false);
+  });
+});
+
+describe('remainingQuota', () => {
+  it('is null when uncapped and never negative', () => {
+    expect(remainingQuota(null, 9)).toBeNull();
+    expect(remainingQuota(2, 0)).toBe(2);
+    expect(remainingQuota(2, 2)).toBe(0);
+    expect(remainingQuota(2, 5)).toBe(0);
   });
 });
 

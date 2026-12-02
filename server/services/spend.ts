@@ -7,6 +7,7 @@ import {
   isAvailableOn,
   sameVariant,
   sellableUnits,
+  unitKey,
   type ClaimData,
   type PoolCategory,
 } from '@dono/shared';
@@ -206,6 +207,23 @@ function validateCents(cents: number, pool?: SpendFunding) {
   if (!Number.isSafeInteger(cents) || cents < minimum)
     throw httpError(400, `amount_cents (min ${minimum}) required`);
   allocationRows(cents, pool);
+}
+
+/**
+ * The donor's claimed units per sellable unit, keyed by `unitKey`: cap
+ * accounting counts EVERY RewardClaim row of the unit — a reversal frees
+ * stock, never the donor's lifetime quota (#67).
+ */
+export async function claimedUnitsByDonorTx(tx: Tx, donorId: string): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (const row of await tx.rewardClaim.groupBy({
+    by: ['reward_id', 'variant_id'],
+    where: { donor_id: donorId },
+    _count: { _all: true },
+  })) {
+    counts.set(unitKey(row.reward_id, row.variant_id), row._count._all);
+  }
+  return counts;
 }
 
 export async function claimRewardTx(

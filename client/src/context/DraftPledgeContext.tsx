@@ -556,11 +556,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         if (!r || r.is_active === false || !matches(r)) reason = 'No longer available';
         else if (item.variant_id && (!v || v.is_active === false)) reason = 'No longer available';
         else {
-          // Effective stock per unit: the shared pool and the variant sub-cap
-          // both apply (#67).
-          const stock = effectiveStock(r, v);
-          const quantity = Math.min(item.quantity ?? 1, stock);
-          if (quantity === 0) reason = 'Sold out';
+          // The stepper ceiling: stock, the per-donation cap and the donor's
+          // remaining per-account allowance (#67).
+          const ceiling = stepperMax(r, v);
+          const quantity = Math.min(item.quantity ?? 1, ceiling);
+          if (quantity === 0)
+            reason = effectiveStock(r, v) <= 0 ? 'Sold out' : 'Reward limit reached';
           else {
             if (quantity !== (item.quantity ?? 1))
               changes.push(`${item.label ?? item.target_id}: quantity reduced to ${quantity}`);
@@ -913,6 +914,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           : null;
         if (sellableUnits(r).some((u) => u.variant) && !variant)
           return 'Choose an option for that reward, then add it.';
+        // Cap check (#67): stock, per-donation cap and per-account quota.
+        if (effectiveStock(r, variant) <= 0) return 'That reward is no longer available.';
+        if (stepperMax(r, variant) < 1) return 'You have reached the limit for that reward.';
         item = {
           kind: 'REWARD',
           target_id: r.id,

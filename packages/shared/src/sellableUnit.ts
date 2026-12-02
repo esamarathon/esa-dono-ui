@@ -61,6 +61,15 @@ export function sameVariant(a?: string | null, b?: string | null): boolean {
 }
 
 /**
+ * The remaining units of one sellable unit under a per-account cap: the cap
+ * minus the counted claims (every row, reversed ones included — #67).
+ * null = uncapped.
+ */
+export function remainingQuota(cap: number | null, claimed: number): number | null {
+  return cap == null ? null : Math.max(0, cap - claimed);
+}
+
+/**
  * Effective stock of one sellable unit: the shared pool and the variant sub-cap
  * both apply (#67/Q1). Infinity = unlimited. `own` is the unit's variant row;
  * pass the staged quantities in `quantity_claimed` to clip an in-flight

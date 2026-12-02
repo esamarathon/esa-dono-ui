@@ -50,6 +50,12 @@ export interface CreditEvent extends CreditEventSummary {
       custom_type_label?: string | null;
       /** Units of one (reward, variant) per spend request; null = uncapped (#67). */
       max_per_donation?: number | null;
+      /** Units of one (reward, variant) per donor, lifetime; null = uncapped (#67).
+       *  Every claim row counts, even reversed ones. */
+      max_per_account?: number | null;
+      /** The signed-in donor's remaining per-account allowance for the variant-
+       *  less base unit; null = uncapped or anonymous (#67). */
+      remaining_per_account?: number | null;
       /** Sellable variants (#67); absent/empty = variant-less reward. `remaining`
        * is the effective stock (shared pool and variant sub-cap both applied). */
       variants?: {
@@ -58,6 +64,8 @@ export interface CreditEvent extends CreditEventSummary {
         sort_order: number;
         remaining: number | null;
         is_active: boolean;
+        /** The signed-in donor's remaining per-account allowance for this unit. */
+        remaining_per_account?: number | null;
       }[];
     })[];
     polls: (CreditCatalogTarget & {

@@ -1421,6 +1421,42 @@ describe('amount-first donate through the routed flow', () => {
     expect(draft.selections).toEqual([]);
   });
 
+  it("clamps a draft line to the donor's remaining per-account allowance (#67)", async () => {
+    save(
+      saved({
+        selections: [
+          {
+            kind: 'REWARD',
+            target_id: 'r1',
+            variant_id: null,
+            label: 'Digital Reward',
+            amount_cents: 3000,
+            quantity: 3,
+            insertion_order: 0,
+            unit_price_cents: 1000,
+            reward_type: 'DIGITAL',
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([
+      {
+        ...reward,
+        cost_cents: 1000,
+        quantity_total: null,
+        quantity_claimed: 0,
+        max_per_account: 2,
+        remaining_per_account: 1,
+      },
+    ]);
+    renderAt();
+    // Stock is unlimited; the clamp comes from the per-account allowance.
+    expect(await screen.findByText('Digital Reward: quantity reduced to 1')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
+      'Digital Reward$10.00',
+    );
+  });
+
   it('blocks payment when authenticated Wallet availability cannot be refreshed, and permits it after a successful retry', async () => {
     localStorage.setItem('donor_session_active', '1');
     save(saved({ amountCents: 1000 }));

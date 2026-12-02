@@ -1,7 +1,7 @@
--- Reward variants (#67): per-reward option sets (size/color) as distinct cart
--- lines with per-variant stock sub-caps layered on the shared Reward pool, and
--- per-donation/per-account quantity caps on Reward. Variant-less rewards keep
--- today's behavior (variant_id NULL end to end).
+-- Reward variants (#67): per-reward option sets (size/color) as distinct draft
+-- pledge lines with per-variant stock sub-caps layered on the shared Reward
+-- pool, and per-donation/per-account quantity caps on Reward. Variant-less
+-- rewards keep today's behavior (variant_id NULL end to end).
 
 -- CreateTable
 CREATE TABLE "RewardVariant" (
