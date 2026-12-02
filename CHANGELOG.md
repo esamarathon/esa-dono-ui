@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Incentive routes are mounted once for admin and moderator (#349)**: the reward,
+  poll, goal and auction routes that were duplicated in `admin.ts` and `moderator.ts`
+  now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in
+  `identityRoutes.ts`. Internal refactor; paths, status codes and response shapes
+  are unchanged.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
