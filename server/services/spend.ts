@@ -3,7 +3,10 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  goalEligibility,
   isAvailableOn,
+  pollEligibility,
+  pollOptionEligibility,
   type ClaimData,
   type PoolCategory,
 } from '@dono/shared';
@@ -306,11 +309,15 @@ export async function votePollTx(
 ) {
   validateCents(cents, pool);
   const poll = await tx.poll.findUnique({ where: { id: pollId } });
-  if (!poll || !poll.is_active) throw httpError(404, 'Poll not found or inactive');
-  if (poll.ends_at && new Date() >= poll.ends_at) throw httpError(400, 'Poll has ended');
+  const open = poll && pollEligibility(poll, undefined);
+  if (!poll || (open?.ok === false && open.reason === 'inactive'))
+    throw httpError(404, 'Poll not found or inactive');
+  if (open?.ok === false) throw httpError(400, 'Poll has ended');
   const option = await tx.pollOption.findUnique({ where: { id: pollOptionId } });
-  if (!option || option.poll_id !== poll.id) throw httpError(404, 'Option not found');
-  if (option.status === 'REJECTED') throw httpError(400, 'Option was rejected');
+  const fundable = option && pollOptionEligibility(option, poll.id);
+  if (!option || (fundable?.ok === false && fundable.reason === 'wrong_poll'))
+    throw httpError(404, 'Option not found');
+  if (fundable?.ok === false) throw httpError(400, 'Option was rejected');
   await fundSpend(tx, donorId, donationId, 'poll', cents, poll, pool);
   const voteIds: string[] = [];
   for (const row of allocationRows(cents, pool)) {
@@ -370,9 +377,12 @@ export async function proposeCustomEntryTx(
   const trimmed = (label || '').trim();
   if (!trimmed) throw httpError(400, 'label is required');
   const poll = await tx.poll.findUnique({ where: { id: pollId } });
-  if (!poll || !poll.is_active) throw httpError(404, 'Poll not found or inactive');
-  if (!poll.allow_custom_entries) throw httpError(400, 'This poll does not allow custom entries');
-  if (poll.ends_at && new Date() >= poll.ends_at) throw httpError(400, 'Poll has ended');
+  const open = poll && pollEligibility(poll, undefined, new Date(), { customEntry: true });
+  if (!poll || (open?.ok === false && open.reason === 'inactive'))
+    throw httpError(404, 'Poll not found or inactive');
+  if (open?.ok === false && open.reason === 'custom_entries_closed')
+    throw httpError(400, 'This poll does not allow custom entries');
+  if (open?.ok === false) throw httpError(400, 'Poll has ended');
   const textError = await customEntryTextErrorTx(tx, trimmed, poll.max_entry_chars);
   if (textError) throw httpError(400, textError);
   await fundSpend(tx, donorId, donationId, 'poll', cents, poll, pool);
@@ -449,7 +459,11 @@ export async function contributeGoalSplitTx(
   const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
   // Credit batches validate the WHOLE selection against open goals before
   // mutation. An earlier source component may complete this same selection.
-  if (!goal || !goal.is_active || (goal.is_complete && pool?.mode !== 'credit'))
+  const fundable = goal && goalEligibility(goal, undefined);
+  if (
+    !goal ||
+    (fundable?.ok === false && !(fundable.reason === 'complete' && pool?.mode === 'credit'))
+  )
     throw httpError(404, 'Goal not found, inactive, or complete');
   const placed = Math.min(cents, goalRemainingCents(goal));
   if (placed === 0) return { cost: 0, contribution_ids: [] };
