@@ -7,6 +7,13 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Shared domain unions and feature-flag names (#353)**: `Role`, `UnusedCategory`,
+  `WebhookMessageType` (with `WEBHOOK_MESSAGE_TYPES`) and the feature-flag name catalog
+  (name plus public/private) are defined once in `@dono/shared`; server and client import
+  them instead of keeping copies. Internal refactor, no behaviour change.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
