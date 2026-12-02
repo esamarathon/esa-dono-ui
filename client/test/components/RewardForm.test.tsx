@@ -23,6 +23,7 @@ const reward: Reward = {
     {
       id: 'v1',
       options: '{"size":"Large"}',
+      options_key: 'size=Large',
       quantity_total: 4,
       quantity_claimed: 0,
       is_active: true,

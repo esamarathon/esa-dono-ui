@@ -172,6 +172,8 @@ export interface RewardVariant {
   id: string;
   /** JSON string {"size":"Large","color":"Black"}. */
   options: string;
+  /** Canonical variant identity, sorted "color=Black|size=Large" (#67). */
+  options_key: string;
   sort_order?: number;
   /** Sub-cap layered ON Reward.quantity_total (both enforced); null = shared pool only. */
   quantity_total: number | null;

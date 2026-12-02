@@ -240,7 +240,9 @@ function RewardCard({
           <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
           <div className="flex items-center justify-end gap-2 mt-2">
             <ShareLinkButton
-              path={`/rewards?reward=${r.id}`}
+              path={`/rewards?reward=${r.id}${
+                variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
+              }`}
               label="Copy a link that starts a donation with this reward selected"
             />
             {inCartHere ? (

@@ -76,6 +76,29 @@ const reward: Reward = {
   image_url: '/reward.png',
 };
 const channel = { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true };
+const variantReward: Reward = {
+  ...reward,
+  id: 'rv',
+  title: 'T-shirt',
+  variants: [
+    {
+      id: 'v-large',
+      options: '{"size":"Large"}',
+      options_key: 'size=Large',
+      quantity_total: null,
+      quantity_claimed: 0,
+      is_active: true,
+    },
+    {
+      id: 'v-small',
+      options: '{"size":"Small"}',
+      options_key: 'size=Small',
+      quantity_total: null,
+      quantity_claimed: 0,
+      is_active: true,
+    },
+  ],
+};
 const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Fund goals' } as const;
 function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
   return {
@@ -1371,6 +1394,31 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('region', { name: 'Fund goals review' })).not.toHaveTextContent(
       'Glitch run',
     );
+  });
+
+  it('prefills a share link variant as its own draft pledge line (#67)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt('/donate?channel=c1&reward=rv&variant=size%3DLarge');
+    await choose();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toMatchObject([
+        { kind: 'REWARD', target_id: 'rv', variant_id: 'v-large', label: 'T-shirt · Large' },
+      ]);
+    });
+  });
+
+  it('never prefills a variant reward without a variant; the option picker is opened instead (#67)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt('/donate?channel=c1&reward=rv');
+    await choose();
+    expect(
+      await screen.findByText('Choose an option for that reward, then add it.'),
+    ).toBeInTheDocument();
+    // The picker is on the reward card; no variant-less line is created.
+    expect(await screen.findByLabelText('T-shirt option')).toBeInTheDocument();
+    const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+    expect(draft.selections).toEqual([]);
   });
 
   it('blocks payment when authenticated Wallet availability cannot be refreshed, and permits it after a successful retry', async () => {

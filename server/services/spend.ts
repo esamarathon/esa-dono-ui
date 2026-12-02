@@ -240,23 +240,20 @@ export async function claimRewardTx(
     throw httpError(400, 'Physical rewards require a cash-funded pledge through Stripe checkout');
   // The shared pool and the variant sub-cap both bound the unit (#67/Q1).
   if (effectiveStock(reward, variant) < quantity) throw httpError(400, 'Reward sold out');
-  // Quantity caps (#67), per sellable unit (reward, variant). Per-account counts
-  // the donor's live claims: a reversed claim is an undone entitlement and frees
-  // the cap again (liveClaimWhere). All reads run on the tx client.
+  // Quantity caps (#67), per sellable unit (reward, variant): lifetime, and
+  // both counts include EVERY claim row of the unit — a reversal frees stock,
+  // never the donor's quota (the issue asks for the donor's existing rows).
+  // All reads run on the tx client.
   const unitWhere = { reward_id: rewardId, variant_id: variant?.id ?? null };
   if (reward.max_per_donation != null) {
     const prior = donationId
-      ? await tx.rewardClaim.count({
-          where: { donation_id: donationId, ...unitWhere, ...liveClaimWhere() },
-        })
+      ? await tx.rewardClaim.count({ where: { donation_id: donationId, ...unitWhere } })
       : 0;
     if (prior + quantity > reward.max_per_donation)
       throw httpError(400, 'Reward limit per donation reached');
   }
   if (reward.max_per_account != null) {
-    const claimed = await tx.rewardClaim.count({
-      where: { donor_id: donorId, ...unitWhere, ...liveClaimWhere() },
-    });
+    const claimed = await tx.rewardClaim.count({ where: { donor_id: donorId, ...unitWhere } });
     if (claimed + quantity > reward.max_per_account)
       throw httpError(400, 'Reward limit per account reached');
   }

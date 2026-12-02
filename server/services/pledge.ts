@@ -245,6 +245,16 @@ export async function createPledge(input: CreatePledgeInput) {
           // (#67/#D4) — unlike the stock clip, which corrects the plan.
           if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
             throw httpError(400, 'Reward limit per donation reached');
+          // Per-account cap (#67): lifetime units of one (reward, variant) for
+          // this donor, counting EVERY claim row (reversals included) plus the
+          // lines staged above. An anonymous pledge is capped at claim time.
+          if (reward.max_per_account != null && donor) {
+            const claimed = await tx.rewardClaim.count({
+              where: { donor_id: donor.id, reward_id: reward.id, variant_id: variantId },
+            });
+            if (claimed + alreadyUnit + requested > reward.max_per_account)
+              throw httpError(400, 'Reward limit per account reached');
+          }
           // Stock clip: the shared pool and the variant sub-cap both apply, and
           // lines staged earlier in this request count as already claimed.
           const left = effectiveStock(

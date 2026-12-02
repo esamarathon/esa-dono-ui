@@ -4,7 +4,6 @@ import { unitKey } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { donorAuth, resolveDonorToken } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
-import { liveClaimWhere } from '../services/poolAccounting.js';
 import { assertWalletSpendScopeTx, claimRewardTx } from '../services/spend.js';
 
 const router = Router();
@@ -23,9 +22,11 @@ router.get('/', async (req: Request, res: Response) => {
     donor && !(donor.token_expires_at && new Date() > donor.token_expires_at) ? donor : null;
   const claimedByUnit = new Map<string, number>();
   if (usable) {
+    // Cap accounting counts EVERY claim row of the unit, reversed ones too —
+    // a reversal frees stock, never the donor's lifetime quota (#67).
     for (const row of await prisma.rewardClaim.groupBy({
       by: ['reward_id', 'variant_id'],
-      where: { donor_id: usable.id, ...liveClaimWhere() },
+      where: { donor_id: usable.id },
       _count: { _all: true },
     })) {
       claimedByUnit.set(unitKey(row.reward_id, row.variant_id), row._count._all);
@@ -47,6 +48,7 @@ router.get('/', async (req: Request, res: Response) => {
         variants: variants.map((variant) => ({
           id: variant.id,
           options: variant.options,
+          options_key: variant.options_key,
           sort_order: variant.sort_order,
           quantity_total: variant.quantity_total,
           quantity_claimed: variant.quantity_claimed,

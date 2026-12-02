@@ -13,6 +13,8 @@ import {
   isAvailableOn,
   planPledge,
   sameVariant,
+  sellableUnits,
+  unitKey,
   type PledgePlan,
   type PledgeSelection,
 } from '@dono/shared';
@@ -903,12 +905,20 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           (r.quantity_total !== null && r.quantity_claimed >= r.quantity_total)
         )
           return 'That reward is no longer available.';
+        // Unit identity (#67): a share link names the variant by its options_key.
+        // A variant reward without a matching variant never creates a
+        // variant-less line — the donor picks the option on the reward card.
+        const variant = params.get('variant')
+          ? (r.variants?.find((v) => v.options_key === params.get('variant')) ?? null)
+          : null;
+        if (sellableUnits(r).some((u) => u.variant) && !variant)
+          return 'Choose an option for that reward, then add it.';
         item = {
           kind: 'REWARD',
           target_id: r.id,
-          variant_id: null,
+          variant_id: variant?.id ?? null,
           amount_cents: r.cost_cents,
-          label: r.title,
+          label: rewardLineLabel(r, variant),
           channel_id: r.channel_id,
         };
       } else if (params.has('poll') && params.has('option')) {
@@ -949,7 +959,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           selectChannel(item.channel_id);
         return null;
       }
-      const key = `${item.kind}:${item.target_id}`;
+      const key = `${item.kind}:${unitKey(item.target_id, item.variant_id ?? null)}`;
       if (consumedLinks.current.has(key)) return null;
       if (item.channel_id && item.channel_id !== d.channelId) {
         selectChannel(item.channel_id);

@@ -5740,12 +5740,17 @@ components:
     RewardVariant:
       type: object
       description: >-
-        One sellable (reward, option combination): its own cart line and stock sub-cap (#67).
-        Public list rows carry the fields below; staff list rows add `reward_id`,
-        `options_key` and timestamps.
+        One sellable (reward, option combination): its own draft pledge line and
+        stock sub-cap (#67). Public list rows carry the fields below; staff list
+        rows add `reward_id` and timestamps.
       properties:
         id: { type: string, format: uuid }
         options: { type: string, description: 'JSON string {"size":"Large","color":"Black"}' }
+        options_key:
+          {
+            type: string,
+            description: 'Sorted "color=Black|size=Large"; carried as &variant= on share links (#67)',
+          }
         sort_order: { type: integer }
         quantity_total:
           {
@@ -5760,6 +5765,7 @@ components:
       example:
         id: aaaaaaaa-0000-4000-8000-000000000002
         options: '{"color":"Black","size":"Large"}'
+        options_key: 'color=Black|size=Large'
         sort_order: 0
         quantity_total: 20
         quantity_claimed: 2
