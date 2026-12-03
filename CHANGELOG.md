@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **One source for balance-adjustment types (#360)**: `@dono/shared` now holds the
+  `BalanceAdjustment.type` values, the types the admin adjust-balance route accepts, and
+  a typed `Record` from reversal status to adjustment type. No behaviour change.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed

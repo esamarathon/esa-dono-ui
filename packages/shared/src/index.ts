@@ -9,3 +9,4 @@ export * from './incentiveScope.js';
 export * from './feedback.js';
 export * from './donationStatus.js';
 export * from './broadcastLevel.js';
+export * from './balanceAdjustment.js';
