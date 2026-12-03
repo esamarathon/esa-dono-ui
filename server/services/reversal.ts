@@ -10,6 +10,7 @@ import {
 } from './poolAccounting.js';
 import {
   assertSpendSourceTx,
+  spendFundingDonationIdsTx,
   reverseClaimRowTx,
   reverseContributionRowTx,
   reverseVoteRowTx,
@@ -27,8 +28,7 @@ async function walkReversalSourcesTx(
   const affectedIds = new Set([state.id]);
   for (const allocation of state.allocations.reward) {
     const claim = await tx.rewardClaim.findUniqueOrThrow({ where: { id: allocation.id } });
-    const funding = await readRewardFundingTx(tx, claim);
-    for (const id of funding.donation_ids) {
+    for (const id of await spendFundingDonationIdsTx(tx, 'reward', claim)) {
       // Retaining a fulfilled claim never changes another source's funding.
       if (allocation.status !== 'FULFILLED') await assertSpendSourceTx(tx, id);
       affectedIds.add(id);

@@ -14,6 +14,25 @@ breaking changes.
   now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in
   `identityRoutes.ts`. Internal refactor; paths, status codes and response shapes
   are unchanged.
+- **One row-reversal plan for spend-reversal preview and commit (#350)**: the admin
+  reverse-spend preview and `reverse-spend` now share `planSpendReversalTx`, which loads the
+  row, resolves its funding donations once and applies every guard, so the preview can no
+  longer offer what the commit refuses. Refusals are unified (no client code depended on the
+  old values; the claim tooltip in `AdminDonors` already matches):
+  already-reversed claim, vote or contribution is now 409 `Claim|Vote|Contribution already
+reversed` (reverse was 400 `... already reversed`, preview 409 `Already reversed`);
+  a fulfilled claim is now 409 `Only pending claims can be reversed; mark fulfilled claims
+pending first` (reverse was 400 `Cannot reverse fulfilled claim; mark it as PENDING first`);
+  a missing row is now 404 `Claim|Vote|Contribution not found` on preview too (was `Spend
+record not found`); an invalid `spend_type` on preview is now 400 `Invalid spend_type. Must
+be claim, vote, or contribution` (was 404); the preview also checks the donor exists
+  (404 `Donor not found`); claims in any other non-PENDING status are refused 409 on both.
+- **One Incentive eligibility rule for client and server (#348)**: whether a reward, goal,
+  poll, option or write-in is still fundable now lives in `@dono/shared`
+  (`incentiveEligibility.ts`). The donor draft repair, pledge staging, pooled fulfilment,
+  spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
+  copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
+  on this boundary, so behaviour and error messages are unchanged.
 
 ## [0.21.1] — 2026-12-01
 
