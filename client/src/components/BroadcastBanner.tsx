@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BroadcastLevel } from '@dono/shared';
 import client from '../api/client';
-import { CAMPAIGN_POLL_MS } from '../config';
+import { BANNER_POLL_MS } from '../config';
 
 // Minimal public banner shape from `GET /api/banner` (#100) — the route never
 // returns updated_by or is_active.
@@ -87,7 +87,7 @@ export default function BroadcastBanner() {
     };
 
     load();
-    const timer = setInterval(load, CAMPAIGN_POLL_MS);
+    const timer = setInterval(load, BANNER_POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);

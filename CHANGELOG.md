@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **`CAMPAIGN_POLL_MS` is renamed to `BANNER_POLL_MS` (#355)**: the client constant
+  only sets how often `BroadcastBanner` re-reads `GET /api/banner`, and "campaign" is
+  not the glossary term for it. Same 15 s interval; no behaviour change.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
