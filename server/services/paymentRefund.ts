@@ -157,21 +157,20 @@ async function rejectTx(
   stripeId?: string,
 ) {
   if (record.accepted_at || record.status !== 'REQUESTED') return record;
-  const before = await publisher.snapshot(record.donation_id);
-  await tx.rewardClaim.update({ where: { id: record.claim_id }, data: { status: 'PENDING' } });
-  const updated = await tx.paymentRefund.update({
-    where: { id: record.id },
-    data: {
-      status: 'RESOLVED',
-      resolution: 'REJECTED',
-      resolved_at: new Date(),
-      resolved_by: record.created_by,
-      failure_reason: reason,
-      ...(stripeId ? { stripe_refund_id: stripeId } : {}),
-    },
+  return publisher.republish(record.donation_id, async () => {
+    await tx.rewardClaim.update({ where: { id: record.claim_id }, data: { status: 'PENDING' } });
+    return tx.paymentRefund.update({
+      where: { id: record.id },
+      data: {
+        status: 'RESOLVED',
+        resolution: 'REJECTED',
+        resolved_at: new Date(),
+        resolved_by: record.created_by,
+        failure_reason: reason,
+        ...(stripeId ? { stripe_refund_id: stripeId } : {}),
+      },
+    });
   });
-  await publisher.publish(record.donation_id, before);
-  return updated;
 }
 
 /** The receipt, claim, money, financial shrink and outbox commit together, exactly once. */
@@ -212,46 +211,46 @@ export async function reconcilePaymentRefundTx(
     const claim = await tx.rewardClaim.findUniqueOrThrow({ where: { id: record.claim_id } });
     if (claim.status !== 'CANCELLING' || claim.reversed_at)
       throw httpError(409, 'Requested Payment refund claim changed');
-    const before = await publisher.snapshot(record.donation_id);
-    const plan = await previewPoolShrinkTx(
-      tx,
-      record.donation_id,
-      record.claim_id,
-      record.item_cents,
-    );
-    await tx.rewardClaim.update({
-      where: { id: record.claim_id },
-      data: { status: 'REVERSED', reversed_at: new Date(), reversed_by: record.created_by },
+    return publisher.republish(record.donation_id, async () => {
+      const plan = await previewPoolShrinkTx(
+        tx,
+        record.donation_id,
+        record.claim_id,
+        record.item_cents,
+      );
+      await tx.rewardClaim.update({
+        where: { id: record.claim_id },
+        data: { status: 'REVERSED', reversed_at: new Date(), reversed_by: record.created_by },
+      });
+      await tx.reward.update({
+        where: { id: claim.reward_id },
+        data: { quantity_claimed: { decrement: 1 } },
+      });
+      await applyPoolShrinkTx(tx, plan, record.created_by);
+      await tx.donation.update({
+        where: { id: donation.id },
+        data: {
+          amount_cents: { decrement: record.item_cents },
+          pledge_amount_cents: { decrement: record.item_cents },
+          shipping_refunded_cents: { increment: record.shipping_cents },
+        },
+      });
+      await tx.donor.update({
+        where: { id: donation.donor_id },
+        data: { total_donated: { decrement: record.item_cents } },
+      });
+      const updated = await tx.paymentRefund.update({
+        where: { id },
+        data: {
+          status: receipt.status!.toUpperCase(),
+          stripe_refund_id: receipt.id,
+          accepted_at: new Date(),
+          pool_shrink_data: JSON.stringify(plan),
+          failure_reason: null,
+        },
+      });
+      return updated;
     });
-    await tx.reward.update({
-      where: { id: claim.reward_id },
-      data: { quantity_claimed: { decrement: 1 } },
-    });
-    await applyPoolShrinkTx(tx, plan, record.created_by);
-    await tx.donation.update({
-      where: { id: donation.id },
-      data: {
-        amount_cents: { decrement: record.item_cents },
-        pledge_amount_cents: { decrement: record.item_cents },
-        shipping_refunded_cents: { increment: record.shipping_cents },
-      },
-    });
-    await tx.donor.update({
-      where: { id: donation.donor_id },
-      data: { total_donated: { decrement: record.item_cents } },
-    });
-    const updated = await tx.paymentRefund.update({
-      where: { id },
-      data: {
-        status: receipt.status!.toUpperCase(),
-        stripe_refund_id: receipt.id,
-        accepted_at: new Date(),
-        pool_shrink_data: JSON.stringify(plan),
-        failure_reason: null,
-      },
-    });
-    await publisher.publish(record.donation_id, before);
-    return updated;
   }
   // Terminal local decisions never regress on a stale HTTP response or webhook.
   if (
@@ -349,19 +348,19 @@ export async function requestPaymentRefund(claimId: string, actor: string) {
   const record = await withWebhooks(async (tx, _emit, publisher) => {
     const preview = await previewPaymentRefundTx(tx, claimId);
     if (!preview.eligible) throw httpError(409, preview.reason ?? 'Claim is not eligible');
-    const before = await publisher.snapshot(preview.donation_id);
-    const record = await tx.paymentRefund.create({
-      data: {
-        donation_id: preview.donation_id,
-        claim_id: claimId,
-        item_cents: preview.item_cents,
-        shipping_cents: preview.shipping_cents,
-        created_by: actor,
-      },
+    return publisher.republish(preview.donation_id, async () => {
+      const record = await tx.paymentRefund.create({
+        data: {
+          donation_id: preview.donation_id,
+          claim_id: claimId,
+          item_cents: preview.item_cents,
+          shipping_cents: preview.shipping_cents,
+          created_by: actor,
+        },
+      });
+      await tx.rewardClaim.update({ where: { id: claimId }, data: { status: 'CANCELLING' } });
+      return record;
     });
-    await tx.rewardClaim.update({ where: { id: claimId }, data: { status: 'CANCELLING' } });
-    await publisher.publish(preview.donation_id, before);
-    return record;
   });
   return executePaymentRefund(record.id, false);
 }
@@ -394,49 +393,49 @@ export async function resolvePaymentRefundItem(id: string, resolution: unknown, 
       throw httpError(409, 'Only a CHARGEBACK can settle this item by dispute');
     if (resolution === 'WALLET_CREDIT' && !['COMPLETED', 'REFUNDED'].includes(donation.status))
       throw httpError(409, 'Wallet credit requires a COMPLETED or REFUNDED donation');
-    const before = await publisher.snapshot(donation.id);
-    if (resolution === 'WALLET_CREDIT') {
-      const donor = await tx.donor.update({
-        where: { id: donation.donor_id },
+    return publisher.republish(donation.id, async () => {
+      if (resolution === 'WALLET_CREDIT') {
+        const donor = await tx.donor.update({
+          where: { id: donation.donor_id },
+          data: {
+            total_donated: { increment: record.item_cents },
+            balance_remaining: { increment: record.item_cents },
+          },
+        });
+        await tx.donation.update({
+          where: { id: donation.id },
+          data: {
+            amount_cents: { increment: record.item_cents },
+            pledge_amount_cents: { increment: record.item_cents },
+            wallet_credit_granted_cents: { increment: record.item_cents },
+            failed_payment_wallet_credit_cents: { increment: record.item_cents },
+          },
+        });
+        await tx.balanceAdjustment.create({
+          data: {
+            donor_id: donation.donor_id,
+            donation_id: donation.id,
+            payment_refund_id: record.id,
+            reference_id: record.id,
+            type: 'FAILED_PAYMENT_REFUND',
+            amount_cents: record.item_cents,
+            balance_after_cents: donor.balance_remaining,
+            created_by: actor,
+            reason: 'Failed Payment refund given as Wallet credit',
+          },
+        });
+      }
+      const result = await tx.paymentRefund.update({
+        where: { id },
         data: {
-          total_donated: { increment: record.item_cents },
-          balance_remaining: { increment: record.item_cents },
+          status: 'RESOLVED',
+          resolution: String(resolution),
+          resolved_at: new Date(),
+          resolved_by: actor,
         },
       });
-      await tx.donation.update({
-        where: { id: donation.id },
-        data: {
-          amount_cents: { increment: record.item_cents },
-          pledge_amount_cents: { increment: record.item_cents },
-          wallet_credit_granted_cents: { increment: record.item_cents },
-          failed_payment_wallet_credit_cents: { increment: record.item_cents },
-        },
-      });
-      await tx.balanceAdjustment.create({
-        data: {
-          donor_id: donation.donor_id,
-          donation_id: donation.id,
-          payment_refund_id: record.id,
-          reference_id: record.id,
-          type: 'FAILED_PAYMENT_REFUND',
-          amount_cents: record.item_cents,
-          balance_after_cents: donor.balance_remaining,
-          created_by: actor,
-          reason: 'Failed Payment refund given as Wallet credit',
-        },
-      });
-    }
-    const result = await tx.paymentRefund.update({
-      where: { id },
-      data: {
-        status: 'RESOLVED',
-        resolution: String(resolution),
-        resolved_at: new Date(),
-        resolved_by: actor,
-      },
+      return result;
     });
-    await publisher.publish(donation.id, before);
-    return result;
   });
 }
 

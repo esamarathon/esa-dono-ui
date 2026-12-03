@@ -5,10 +5,13 @@ import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
 import moderatorRouter from '../../routes/moderator.js';
 import { proposeCustomEntryTx } from '../../services/spend.js';
-import { DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
+import { DEFAULT_EVENT_ID, createWalletSpend, ensureDefaultEvent } from '../helpers/fixtures.js';
+
+let wallet: Awaited<ReturnType<typeof createWalletSpend>>;
 
 beforeAll(async () => {
   await ensureDefaultEvent(prisma);
+  wallet = await createWalletSpend(prisma);
 });
 
 const prisma = createDatabaseClient();
@@ -66,7 +69,7 @@ describe('Moderator custom-entry approve/reject money movement', () => {
     });
 
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, donor.id, poll.id, 'pending idea', 400),
+      proposeCustomEntryTx(tx, donor.id, poll.id, 'pending idea', 400, wallet),
     );
     expect(option.status).toBe('PENDING_APPROVAL');
 
@@ -110,7 +113,7 @@ describe('Moderator custom-entry approve/reject money movement', () => {
     });
 
     const { entry, option } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, donor.id, poll.id, 'bad idea', 400),
+      proposeCustomEntryTx(tx, donor.id, poll.id, 'bad idea', 400, wallet),
     );
     expect(option.status).toBe('PENDING_APPROVAL');
     // Funds already committed at proposal time
@@ -167,7 +170,7 @@ describe('Moderator custom-entry approve/reject money movement', () => {
     });
 
     const { entry } = await prisma.$transaction((tx) =>
-      proposeCustomEntryTx(tx, donor.id, poll.id, 'auto approved idea', 200),
+      proposeCustomEntryTx(tx, donor.id, poll.id, 'auto approved idea', 200, wallet),
     );
     // auto_approve defaults true, so this entry is already APPROVED
 

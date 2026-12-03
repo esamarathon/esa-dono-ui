@@ -13,6 +13,47 @@ breaking changes.
   `setBanner` takes a `BroadcastLevel`, checked at the route by the new
   `isBroadcastLevel` guard; `countsTowardTotals` drops its `DonationStatus` cast; the
   client derives its Wallet refund / Chargeback status type from `DonationStatus` (#356).
+- **One intent-level donation re-publish interface (#351)**: callers now run
+  `publisher.republish(ids, change)` or `publisher.republishSpend(category, rows, change)`
+  instead of hand-writing the snapshot, mutate, publish bracket. `republishSpend` derives the
+  donation ids from the spend rows (a claim includes its Pool-credit funding donations)
+  through `spendFundingDonationIdsTx`, the one derivation. No behaviour change: identical
+  messages are still suppressed and forced re-publishes stay where they were.
+- **Shared domain unions and feature-flag names (#353)**: `Role`, `UnusedCategory`,
+  `WebhookMessageType` (with `WEBHOOK_MESSAGE_TYPES`) and the feature-flag name catalog
+  (name plus public/private) are defined once in `@dono/shared`; server and client import
+  them instead of keeping copies. Internal refactor, no behaviour change.
+- **Incentive routes are mounted once for admin and moderator (#349)**: the reward,
+  poll, goal and auction routes that were duplicated in `admin.ts` and `moderator.ts`
+  now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in
+  `identityRoutes.ts`. Internal refactor; paths, status codes and response shapes
+  are unchanged.
+- **One row-reversal plan for spend-reversal preview and commit (#350)**: the admin
+  reverse-spend preview and `reverse-spend` now share `planSpendReversalTx`, which loads the
+  row, resolves its funding donations once and applies every guard, so the preview can no
+  longer offer what the commit refuses. Refusals are unified (no client code depended on the
+  old values; the claim tooltip in `AdminDonors` already matches):
+  already-reversed claim, vote or contribution is now 409 `Claim|Vote|Contribution already
+reversed` (reverse was 400 `... already reversed`, preview 409 `Already reversed`);
+  a fulfilled claim is now 409 `Only pending claims can be reversed; mark fulfilled claims
+pending first` (reverse was 400 `Cannot reverse fulfilled claim; mark it as PENDING first`);
+  a missing row is now 404 `Claim|Vote|Contribution not found` on preview too (was `Spend
+record not found`); an invalid `spend_type` on preview is now 400 `Invalid spend_type. Must
+be claim, vote, or contribution` (was 404); the preview also checks the donor exists
+  (404 `Donor not found`); claims in any other non-PENDING status are refused 409 on both.
+- **One Incentive eligibility rule for client and server (#348)**: whether a reward, goal,
+  poll, option or write-in is still fundable now lives in `@dono/shared`
+  (`incentiveEligibility.ts`). The donor draft repair, pledge staging, pooled fulfilment,
+  spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
+  copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
+  on this boundary, so behaviour and error messages are unchanged.
+- **Spend functions name their funding source (#352)**: `claimRewardTx`, `votePollTx`,
+  `proposeCustomEntryTx` and `contributeGoalTx` take one explicit `SpendFunding` (`wallet`,
+  `legacy_pledge`, the donation's own `pool`, or Pool `credit`) instead of an optional `pool`
+  where "absent" meant Wallet. A Wallet spend now checks the ADR-0012 Channel scope inside the
+  module, so the routes no longer call `assertWalletSpendScopeTx`. Pool mode also rejects a
+  donation with a `REQUESTED` Payment refund like the other modes (defensive: no live path
+  reached it). No HTTP change.
 
 ## [0.21.1] — 2026-12-01
 
