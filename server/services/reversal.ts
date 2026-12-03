@@ -11,6 +11,7 @@ import {
 } from './poolAccounting.js';
 import {
   assertSpendSourceTx,
+  spendFundingDonationIdsTx,
   reverseClaimRowTx,
   reverseContributionRowTx,
   reverseVoteRowTx,
@@ -28,8 +29,7 @@ async function walkReversalSourcesTx(
   const affectedIds = new Set([state.id]);
   for (const allocation of state.allocations.reward) {
     const claim = await tx.rewardClaim.findUniqueOrThrow({ where: { id: allocation.id } });
-    const funding = await readRewardFundingTx(tx, claim);
-    for (const id of funding.donation_ids) {
+    for (const id of await spendFundingDonationIdsTx(tx, 'reward', claim)) {
       // Retaining a fulfilled claim never changes another source's funding.
       if (allocation.status !== 'FULFILLED') await assertSpendSourceTx(tx, id);
       affectedIds.add(id);
@@ -126,72 +126,72 @@ export async function setDonationStatusTx(
   const initial = await readDonationAccountingTx(tx, donationId);
   assertPaymentRefundFreeze(initial.payment_refund_requested);
   const affectedIds = await walkReversalSourcesTx(tx, initial);
-  const before = await publisher.snapshot([...affectedIds]);
-  let refundId: string | undefined;
-  let granted = 0;
-  if (status === 'REFUNDED' || status === 'CHARGEBACK') {
-    if (status === 'CHARGEBACK' && initial.amount_cents === 0)
-      throw httpError(400, 'Cannot record a chargeback for zero money');
-    const donor = await tx.donor.findUniqueOrThrow({
-      where: { id: initial.donor_id },
-      select: { balance_remaining: true },
-    });
-    const { preview, retained, claims } = planDonationReversal(
-      initial,
-      status,
-      donor.balance_remaining,
-    );
-    for (const claim of claims) {
-      const wholeClaim = await tx.rewardClaim.findUniqueOrThrow({ where: { id: claim.id } });
-      const funding = await readRewardFundingTx(tx, wholeClaim);
-      if (funding.redemption_backed)
-        await returnRowFundingTx(
-          tx,
-          wholeClaim,
-          'reward',
-          actor,
-          'Terminal source reversal',
-          donationId,
-        );
-      await reverseClaimRowTx(tx, claim, actor);
+  return publisher.republish([...affectedIds], async () => {
+    let refundId: string | undefined;
+    let granted = 0;
+    if (status === 'REFUNDED' || status === 'CHARGEBACK') {
+      if (status === 'CHARGEBACK' && initial.amount_cents === 0)
+        throw httpError(400, 'Cannot record a chargeback for zero money');
+      const donor = await tx.donor.findUniqueOrThrow({
+        where: { id: initial.donor_id },
+        select: { balance_remaining: true },
+      });
+      const { preview, retained, claims } = planDonationReversal(
+        initial,
+        status,
+        donor.balance_remaining,
+      );
+      for (const claim of claims) {
+        const wholeClaim = await tx.rewardClaim.findUniqueOrThrow({ where: { id: claim.id } });
+        const funding = await readRewardFundingTx(tx, wholeClaim);
+        if (funding.redemption_backed)
+          await returnRowFundingTx(
+            tx,
+            wholeClaim,
+            'reward',
+            actor,
+            'Terminal source reversal',
+            donationId,
+          );
+        await reverseClaimRowTx(tx, claim, actor);
+      }
+      if (status === 'CHARGEBACK')
+        for (const claim of retained)
+          await tx.rewardClaim.update({
+            where: { id: claim.id },
+            data: { chargeback_flagged_at: new Date() },
+          });
+      for (const vote of initial.allocations.poll) await reverseVoteRowTx(tx, vote, actor);
+      for (const row of initial.allocations.goal)
+        await reverseContributionRowTx(tx, row, actor, status === 'CHARGEBACK');
+      await tx.poolCredit.updateMany({
+        where: { donation_id: donationId, remaining_cents: { gt: 0 } },
+        data: { remaining_cents: 0, cleared_at: new Date(), cleared_by: actor },
+      });
+      const adjustment = await adjustWalletTx(
+        tx,
+        donation.donor_id,
+        preview.wallet_adjustment_cents,
+        REVERSAL_ADJUSTMENT_TYPES[status],
+        reason || `Donation ${status.toLowerCase()}`,
+        actor,
+        donation.id,
+        donation.id,
+      );
+      refundId = adjustment.id;
+      granted = Math.max(0, preview.wallet_adjustment_cents);
     }
-    if (status === 'CHARGEBACK')
-      for (const claim of retained)
-        await tx.rewardClaim.update({
-          where: { id: claim.id },
-          data: { chargeback_flagged_at: new Date() },
-        });
-    for (const vote of initial.allocations.poll) await reverseVoteRowTx(tx, vote, actor);
-    for (const row of initial.allocations.goal)
-      await reverseContributionRowTx(tx, row, actor, status === 'CHARGEBACK');
-    await tx.poolCredit.updateMany({
-      where: { donation_id: donationId, remaining_cents: { gt: 0 } },
-      data: { remaining_cents: 0, cleared_at: new Date(), cleared_by: actor },
+    const row = await tx.donation.update({
+      where: { id: donationId },
+      data: {
+        status,
+        wallet_credit_granted_cents: { increment: granted },
+        ...(refundId ? { refund_id: refundId } : {}),
+      },
+      include: { channel: { select: { id: true, name: true, slug: true, event_id: true } } },
     });
-    const adjustment = await adjustWalletTx(
-      tx,
-      donation.donor_id,
-      preview.wallet_adjustment_cents,
-      REVERSAL_ADJUSTMENT_TYPES[status],
-      reason || `Donation ${status.toLowerCase()}`,
-      actor,
-      donation.id,
-      donation.id,
-    );
-    refundId = adjustment.id;
-    granted = Math.max(0, preview.wallet_adjustment_cents);
-  }
-  const row = await tx.donation.update({
-    where: { id: donationId },
-    data: {
-      status,
-      wallet_credit_granted_cents: { increment: granted },
-      ...(refundId ? { refund_id: refundId } : {}),
-    },
-    include: { channel: { select: { id: true, name: true, slug: true, event_id: true } } },
+    return row;
   });
-  await publisher.publish([...affectedIds], before);
-  return row;
 }
 
 /** Verified old async failure; terminal history and duplicate receipts are deliberately untouched. */

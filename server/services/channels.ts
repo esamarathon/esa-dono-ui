@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { isAvailableOn } from '@dono/shared';
+import { goalEligibility, isAvailableOn } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
 import { assertUsableSlug, availableSlugFrom } from '../lib/slugs.js';
@@ -21,7 +21,7 @@ export async function readStaffChannelsTx(tx: Prisma.TransactionClient) {
       default_goal: await goal(await defaultGoal(tx, channel.id)),
       fallback_goal: await goal(await defaultGoal(tx, channel.id, { skipOwnList: true })),
       has_eligible_default: channel.default_goals.some(
-        ({ goal }) => goal.is_active && !goal.is_complete && isAvailableOn(goal, channel),
+        ({ goal }) => goalEligibility(goal, channel).ok,
       ),
     })),
   );
