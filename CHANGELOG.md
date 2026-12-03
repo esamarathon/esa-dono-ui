@@ -22,6 +22,12 @@ pending first` (reverse was 400 `Cannot reverse fulfilled claim; mark it as PEND
 record not found`); an invalid `spend_type` on preview is now 400 `Invalid spend_type. Must
 be claim, vote, or contribution` (was 404); the preview also checks the donor exists
   (404 `Donor not found`); claims in any other non-PENDING status are refused 409 on both.
+- **One Incentive eligibility rule for client and server (#348)**: whether a reward, goal,
+  poll, option or write-in is still fundable now lives in `@dono/shared`
+  (`incentiveEligibility.ts`). The donor draft repair, pledge staging, pooled fulfilment,
+  spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
+  copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
+  on this boundary, so behaviour and error messages are unchanged.
 
 ## [0.21.1] — 2026-12-01
 
