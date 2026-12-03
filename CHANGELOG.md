@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **The quantity stepper counts sibling variants against shared stock (#67)**: the draft
+  stepper, the Add button and the review repair now subtract the units a reward's other
+  variant lines already take from the shared pool, so the draft total no longer exceeds
+  stock and gets silently clipped at staging. Per-donation and per-account caps stay per
+  variant.
 - **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
   drops option-set rows with no name or no values from the payload, the same rule
   "generate combinations" uses, instead of sending them for the server to reject (400).
