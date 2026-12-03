@@ -22,6 +22,10 @@ breaking changes.
 
 ### Fixed
 
+- **Swapping reward variant labels in one save no longer fails (#67)**: updating kept
+  variant rows one at a time let the first row take an `options_key` another kept row still
+  held, so a swap or rotation hit the unique index and answered 500. Changed keys now move
+  to temporary keys first, then to their final values; row ids and claims stay attached.
 - **Reward variant removal is blocked while a pledge can still be fulfilled (#67)**:
   removing a variant only checked OPEN and PAYMENT_REVIEW pledges, so a POOLED pledge
   already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
