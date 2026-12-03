@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma.js';
-import type { BroadcastLevel } from '@dono/shared';
+import { BANNER_MESSAGE_MAX, type BroadcastLevel } from '@dono/shared';
 
 /**
  * The site-wide broadcast banner singleton (#61, #98): at most one row, shared
@@ -7,9 +7,6 @@ import type { BroadcastLevel } from '@dono/shared';
  * (`is_active: false`) that keeps the row, so the last message can be
  * re-posted without re-typing it.
  */
-
-/** Mirrors the admin banner form's maxLength (#98). */
-const BANNER_MESSAGE_MAX = 500;
 
 /** Invalid input to `setBanner`; routes map this to HTTP 400. */
 export class BannerInputError extends Error {}

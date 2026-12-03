@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BroadcastLevel } from '@dono/shared';
+import { bannerLevelStyle } from '../lib/bannerLevelStyle';
+import { readStorage, writeStorage } from '../lib/storage';
 import client from '../api/client';
 import { BANNER_POLL_MS } from '../config';
 
@@ -15,61 +17,12 @@ interface BannerResponse {
 /** Key holding the `updated_at` of the banner version this visitor dismissed. */
 const BANNER_DISMISS_KEY = 'dono_banner_dismissed';
 
-/** The dismissed banner version; a broken or blocked localStorage never throws. */
-function readDismissedVersion(): string | null {
-  try {
-    return localStorage.getItem(BANNER_DISMISS_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** Remember the dismissed banner version; a broken or blocked store never throws. */
-function writeDismissedVersion(updatedAt: string): void {
-  try {
-    localStorage.setItem(BANNER_DISMISS_KEY, updatedAt);
-  } catch {
-    // The dismissal still holds for this visit; only the persistence is lost.
-  }
-}
-
-// level → style map (#68), driven by the --banner-* tokens from index.css so
-// both light/dark modes stay readable. `null`/undefined renders the original
-// fixed style unchanged, so the banner remains non-breaking for existing
-// broadcasts. Border values are whole `var()` values (not shorthands with
-// var() inside): jsdom/cssstyle drops those silently, see BroadcastBanner.test.
-const LEVEL_STYLES: Record<
-  BroadcastLevel | 'default',
-  { background: string; borderBottom: string; color: string; fontWeight?: number }
-> = {
-  default: {
-    background: 'var(--banner-notice-bg)',
-    borderBottom: 'var(--banner-notice-border)',
-    color: 'var(--text)',
-  },
-  INFO: {
-    background: 'var(--banner-info-bg)',
-    borderBottom: 'var(--banner-info-border)',
-    color: 'var(--text)',
-  },
-  WARNING: {
-    background: 'var(--banner-warning-bg)',
-    borderBottom: 'var(--banner-warning-border)',
-    color: 'var(--text)',
-    fontWeight: 600,
-  },
-  CRITICAL: {
-    background: 'var(--banner-critical-bg)',
-    borderBottom: 'var(--banner-critical-border)',
-    color: 'var(--text)',
-    fontWeight: 700,
-  },
-};
-
 export default function BroadcastBanner() {
   const [broadcast, setBroadcast] = useState<BannerResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [dismissedVersion, setDismissedVersion] = useState<string | null>(readDismissedVersion);
+  const [dismissedVersion, setDismissedVersion] = useState<string | null>(() =>
+    readStorage(BANNER_DISMISS_KEY),
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -105,11 +58,11 @@ export default function BroadcastBanner() {
 
   const dismiss = () => {
     if (!updatedAt) return;
-    writeDismissedVersion(updatedAt);
+    writeStorage(BANNER_DISMISS_KEY, updatedAt);
     setDismissedVersion(updatedAt);
   };
 
-  const style = LEVEL_STYLES[broadcast?.level ?? 'default'];
+  const style = bannerLevelStyle(broadcast?.level);
 
   return (
     <div className="relative">

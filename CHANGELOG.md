@@ -15,6 +15,11 @@ breaking changes.
 
 ### Changed
 
+- **Banner code has one source per shape (#358)**: the 500-character banner limit is
+  shared from `@dono/shared`, the moderator preview uses the real banner's level styles,
+  localStorage reads and writes go through one defensive helper, both auctions pages
+  share the flag-off notice, and `GET /api/banner` uses the shared route error helpers
+  (an unexpected failure now answers `Internal server error`, still a 500).
 - **`CAMPAIGN_POLL_MS` is renamed to `BANNER_POLL_MS` (#355)**: the client constant
   only sets how often `BroadcastBanner` re-reads `GET /api/banner`, and "campaign" is
   not the glossary term for it. Same 15 s interval; no behaviour change.
