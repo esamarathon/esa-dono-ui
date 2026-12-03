@@ -7,6 +7,13 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Banner level and donation status use the shared unions** (no behavior change):
+  `setBanner` takes a `BroadcastLevel`, checked at the route by the new
+  `isBroadcastLevel` guard; `countsTowardTotals` drops its `DonationStatus` cast; the
+  client derives its Wallet refund / Chargeback status type from `DonationStatus` (#356).
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed

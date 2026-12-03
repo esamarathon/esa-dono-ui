@@ -120,4 +120,5 @@ it('rejects an empty message and an unknown level with 400', async () => {
     .set(auth)
     .send({ message: 'fine', level: 'URGENT' });
   expect(level.status).toBe(400);
+  expect(level.body.error).toBe('level must be one of INFO, WARNING, CRITICAL, or null');
 });
