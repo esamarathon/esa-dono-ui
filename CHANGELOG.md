@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Banner code has one source per shape (#358)**: the 500-character banner limit is
+  shared from `@dono/shared`, the moderator preview uses the real banner's level styles,
+  localStorage reads and writes go through one defensive helper, both auctions pages
+  share the flag-off notice, and `GET /api/banner` uses the shared route error helpers
+  (an unexpected failure now answers `Internal server error`, still a 500).
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
