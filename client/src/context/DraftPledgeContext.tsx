@@ -579,6 +579,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         if (!r || !fundable || (!fundable.ok && fundable.reason !== 'sold_out'))
           reason = 'No longer available';
         else if (item.variant_id && (!v || v.is_active === false)) reason = 'No longer available';
+        else if (!item.variant_id && sellableUnits(r).some((u) => u.variant))
+          reason = 'Choose an option';
         else {
           // The stepper ceiling: stock, the per-donation cap and the donor's
           // remaining per-account allowance (#67).

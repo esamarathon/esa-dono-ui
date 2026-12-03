@@ -514,6 +514,24 @@ async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantIn
       },
     };
   });
+  // A reward with variant rows has no variant-less base unit, so a pending line that holds
+  // the reward without an option could no longer be fulfilled (the donor would pay for nothing).
+  if (
+    !prior.length &&
+    plans.length &&
+    (await tx.pledgeItem.count({
+      where: {
+        kind: 'REWARD',
+        target_id: rewardId,
+        variant_id: null,
+        pledge: STILL_FULFILLABLE_PLEDGE,
+      },
+    })) > 0
+  )
+    throw httpError(
+      409,
+      'Pending pledges hold this reward without an option. Wait for them to resolve before adding options.',
+    );
   const kept = new Set<string>();
   const keys = new Set<string>();
   for (const plan of plans) {

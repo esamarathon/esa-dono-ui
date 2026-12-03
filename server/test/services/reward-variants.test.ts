@@ -499,3 +499,59 @@ describe('variant removal vs unpaid pledges (#67)', () => {
     expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(0);
   });
 });
+
+describe('adding the first variants vs pending base-unit pledges (#67)', () => {
+  async function baseLine(rewardId: string, status: string, format: string) {
+    return prisma.pendingPledge.create({
+      data: {
+        pledge_token: `fv-${Date.now()}-${Math.random()}`,
+        format,
+        status,
+        ...(format === 'POOLED'
+          ? {
+              pledge_amount_cents: 500,
+              new_money_cents: 500,
+              draft_id: `fv-draft-${Math.random()}`,
+              confirmed_plan: '{}',
+            }
+          : {}),
+        expires_at: new Date(Date.now() + 3_600_000),
+        items: { create: { kind: 'REWARD', target_id: rewardId, amount_cents: 500 } },
+      },
+    });
+  }
+
+  it.each([
+    ['POOLED', 'OPEN'],
+    ['POOLED', 'EXPIRED'],
+    ['LEGACY', 'OPEN'],
+  ])(
+    'refuses the first variants while a %s %s pledge holds a variant-less line',
+    async (format, status) => {
+      const reward = await makeReward('fv1');
+      await baseLine(reward.id, status, format);
+      await expect(
+        updateReward(reward.id, { variants: [{ options: { size: 'M' } }] }),
+      ).rejects.toMatchObject({
+        status: 409,
+        message: expect.stringContaining('without an option'),
+      });
+      expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(0);
+    },
+  );
+
+  it('allows the first variants when the variant-less pledge cannot be fulfilled', async () => {
+    const reward = await makeReward('fv2');
+    await baseLine(reward.id, 'EXPIRED', 'LEGACY');
+    await updateReward(reward.id, { variants: [{ options: { size: 'M' } }] });
+    expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(1);
+  });
+
+  it('allows the first variants when the pending line is for another reward', async () => {
+    const reward = await makeReward('fv3');
+    const other = await makeReward('fv3-other');
+    await baseLine(other.id, 'OPEN', 'POOLED');
+    await updateReward(reward.id, { variants: [{ options: { size: 'M' } }] });
+    expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(1);
+  });
+});
