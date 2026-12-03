@@ -33,34 +33,31 @@ export async function moderateCustomEntryTx(
     throw httpError(400, 'Only pending entries can be moderated');
   }
 
-  const donationIds = [
-    ...new Set(votes.flatMap((vote) => (vote.donation_id ? [vote.donation_id] : []))),
-  ];
-  for (const id of donationIds) await assertNoRequestedPaymentRefundTx(tx, id);
-  const before = await publisher.snapshot(donationIds);
-  if (status === 'APPROVED') {
-    const cents = votes.reduce((sum, vote) => sum + vote.amount_cents, 0);
-    await tx.pollOption.update({
-      where: { id: option.id },
-      data: { status: 'ACTIVE', votes_cents: { increment: cents } },
-    });
-    await tx.poll.update({
-      where: { id: entry.poll_id },
-      data: { total_votes_cents: { increment: cents } },
-    });
-  } else {
-    for (const vote of votes) {
-      await returnRowFundingTx(tx, vote, 'poll', actor, 'Rejected custom poll entry');
-      await tx.pollVote.update({
-        where: { id: vote.id },
-        data: { reversed_at: new Date(), reversed_by: actor },
+  for (const id of new Set(votes.flatMap((vote) => (vote.donation_id ? [vote.donation_id] : []))))
+    await assertNoRequestedPaymentRefundTx(tx, id);
+  return publisher.republishSpend('poll', votes, async () => {
+    if (status === 'APPROVED') {
+      const cents = votes.reduce((sum, vote) => sum + vote.amount_cents, 0);
+      await tx.pollOption.update({
+        where: { id: option.id },
+        data: { status: 'ACTIVE', votes_cents: { increment: cents } },
       });
+      await tx.poll.update({
+        where: { id: entry.poll_id },
+        data: { total_votes_cents: { increment: cents } },
+      });
+    } else {
+      for (const vote of votes) {
+        await returnRowFundingTx(tx, vote, 'poll', actor, 'Rejected custom poll entry');
+        await tx.pollVote.update({
+          where: { id: vote.id },
+          data: { reversed_at: new Date(), reversed_by: actor },
+        });
+      }
+      await tx.pollOption.update({ where: { id: option.id }, data: { status: 'REJECTED' } });
     }
-    await tx.pollOption.update({ where: { id: option.id }, data: { status: 'REJECTED' } });
-  }
-  const updated = await tx.pollCustomEntry.update({ where: { id: entry.id }, data: { status } });
-  await publisher.publish(donationIds, before);
-  return updated;
+    return tx.pollCustomEntry.update({ where: { id: entry.id }, data: { status } });
+  });
 }
 
 export async function refundGoalContributions(
@@ -75,28 +72,31 @@ export async function refundGoalContributions(
     where: { goal_id: goalId, ...liveRowWhere() },
     orderBy: { created_at: 'asc' },
   });
-  const ids = [
-    ...new Set(contributions.flatMap((row) => (row.donation_id ? [row.donation_id] : []))),
-  ];
-  const before = await publisher.snapshot(ids);
-  let refundedCents = 0;
-  for (const contribution of contributions) {
-    await returnRowFundingTx(tx, contribution, 'goal', actor, 'Refunded removed fundraising goal');
-    await tx.fundContribution.update({
-      where: { id: contribution.id },
-      data: { reversed_at: new Date(), reversed_by: actor },
+  return publisher.republishSpend('goal', contributions, async () => {
+    let refundedCents = 0;
+    for (const contribution of contributions) {
+      await returnRowFundingTx(
+        tx,
+        contribution,
+        'goal',
+        actor,
+        'Refunded removed fundraising goal',
+      );
+      await tx.fundContribution.update({
+        where: { id: contribution.id },
+        data: { reversed_at: new Date(), reversed_by: actor },
+      });
+      refundedCents += contribution.amount_cents;
+    }
+    await tx.fundGoal.update({
+      where: { id: goal.id },
+      data: {
+        current_cents: { decrement: refundedCents },
+        is_complete: goal.current_cents - refundedCents >= goal.target_cents,
+      },
     });
-    refundedCents += contribution.amount_cents;
-  }
-  await tx.fundGoal.update({
-    where: { id: goal.id },
-    data: {
-      current_cents: { decrement: refundedCents },
-      is_complete: goal.current_cents - refundedCents >= goal.target_cents,
-    },
+    return { refunded_count: contributions.length, refunded_cents: refundedCents };
   });
-  await publisher.publish(ids, before);
-  return { refunded_count: contributions.length, refunded_cents: refundedCents };
 }
 
 export async function refundPollOptionVotes(
@@ -111,22 +111,21 @@ export async function refundPollOptionVotes(
     where: { poll_option_id: optionId, ...liveRowWhere() },
     orderBy: { created_at: 'asc' },
   });
-  const ids = [...new Set(votes.flatMap((row) => (row.donation_id ? [row.donation_id] : [])))];
-  const before = await publisher.snapshot(ids);
-  let refundedCents = 0;
-  for (const vote of votes) {
-    await returnRowFundingTx(tx, vote, 'poll', actor, 'Refunded removed poll option');
-    await tx.pollVote.update({
-      where: { id: vote.id },
-      data: { reversed_at: new Date(), reversed_by: actor },
-    });
-    refundedCents += vote.amount_cents;
-  }
-  if (option.status === 'ACTIVE' && refundedCents > 0) {
-    await decrementPollTalliesTx(tx, option.id, option.poll_id, refundedCents);
-  }
-  await publisher.publish(ids, before);
-  return { refunded_count: votes.length, refunded_cents: refundedCents };
+  return publisher.republishSpend('poll', votes, async () => {
+    let refundedCents = 0;
+    for (const vote of votes) {
+      await returnRowFundingTx(tx, vote, 'poll', actor, 'Refunded removed poll option');
+      await tx.pollVote.update({
+        where: { id: vote.id },
+        data: { reversed_at: new Date(), reversed_by: actor },
+      });
+      refundedCents += vote.amount_cents;
+    }
+    if (option.status === 'ACTIVE' && refundedCents > 0) {
+      await decrementPollTalliesTx(tx, option.id, option.poll_id, refundedCents);
+    }
+    return { refunded_count: votes.length, refunded_cents: refundedCents };
+  });
 }
 
 export async function previewIncentiveReversalTx(tx: Tx, kind: 'goal' | 'option', id: string) {

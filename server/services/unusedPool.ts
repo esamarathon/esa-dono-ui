@@ -193,48 +193,48 @@ export async function assignUnusedTx(
     throw httpError(409, 'Unused amount changed; reload before assigning');
   if (!picker.targets.some((target) => target.id === targetId))
     throw httpError(409, 'Target is no longer eligible');
-  const before = await publisher.snapshot(donationId);
-  const data = {
-    donation_id: donationId,
-    donor_id: donation.donor_id,
-    amount_cents: expected,
-    source: 'moderator',
-    allocated_by: actor,
-    allocated_at: new Date(),
-  };
-  let row;
-  if (category === 'poll') {
-    const option = await tx.pollOption.findUniqueOrThrow({ where: { id: targetId } });
-    row = await tx.pollVote.create({
-      data: { ...data, poll_id: option.poll_id, poll_option_id: option.id },
-    });
-    await tx.pollOption.update({
-      where: { id: option.id },
-      data: { votes_cents: { increment: expected } },
-    });
-    await tx.poll.update({
-      where: { id: option.poll_id },
-      data: { total_votes_cents: { increment: expected } },
-    });
-  } else {
-    const goal = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
-    // #201: cap at the goal's remaining need; the remainder stays Unused pool
-    // money on the donation (it is computed, so it reappears automatically).
-    const placed = Math.min(expected, goalRemainingCents(goal));
-    if (placed <= 0) throw httpError(409, 'Target is no longer eligible');
-    row = await tx.fundContribution.create({
-      data: { ...data, goal_id: goal.id, amount_cents: placed },
-    });
-    await tx.fundGoal.update({
-      where: { id: goal.id },
-      data: {
-        current_cents: { increment: placed },
-        is_complete: goal.current_cents + placed >= goal.target_cents,
-      },
-    });
-  }
-  await publisher.publish(donationId, before);
-  return row;
+  return publisher.republish(donationId, async () => {
+    const data = {
+      donation_id: donationId,
+      donor_id: donation.donor_id,
+      amount_cents: expected,
+      source: 'moderator',
+      allocated_by: actor,
+      allocated_at: new Date(),
+    };
+    let row;
+    if (category === 'poll') {
+      const option = await tx.pollOption.findUniqueOrThrow({ where: { id: targetId } });
+      row = await tx.pollVote.create({
+        data: { ...data, poll_id: option.poll_id, poll_option_id: option.id },
+      });
+      await tx.pollOption.update({
+        where: { id: option.id },
+        data: { votes_cents: { increment: expected } },
+      });
+      await tx.poll.update({
+        where: { id: option.poll_id },
+        data: { total_votes_cents: { increment: expected } },
+      });
+    } else {
+      const goal = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
+      // #201: cap at the goal's remaining need; the remainder stays Unused pool
+      // money on the donation (it is computed, so it reappears automatically).
+      const placed = Math.min(expected, goalRemainingCents(goal));
+      if (placed <= 0) throw httpError(409, 'Target is no longer eligible');
+      row = await tx.fundContribution.create({
+        data: { ...data, goal_id: goal.id, amount_cents: placed },
+      });
+      await tx.fundGoal.update({
+        where: { id: goal.id },
+        data: {
+          current_cents: { increment: placed },
+          is_complete: goal.current_cents + placed >= goal.target_cents,
+        },
+      });
+    }
+    return row;
+  });
 }
 
 export async function undoUnusedTx(

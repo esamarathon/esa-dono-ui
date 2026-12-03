@@ -9,6 +9,12 @@ breaking changes.
 
 ### Changed
 
+- **One intent-level donation re-publish interface (#351)**: callers now run
+  `publisher.republish(ids, change)` or `publisher.republishSpend(category, rows, change)`
+  instead of hand-writing the snapshot, mutate, publish bracket. `republishSpend` derives the
+  donation ids from the spend rows (a claim includes its Pool-credit funding donations)
+  through `spendFundingDonationIdsTx`, the one derivation. No behaviour change: identical
+  messages are still suppressed and forced re-publishes stay where they were.
 - **Shared domain unions and feature-flag names (#353)**: `Role`, `UnusedCategory`,
   `WebhookMessageType` (with `WEBHOOK_MESSAGE_TYPES`) and the feature-flag name catalog
   (name plus public/private) are defined once in `@dono/shared`; server and client import

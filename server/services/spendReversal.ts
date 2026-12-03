@@ -121,15 +121,13 @@ export async function setClaimStatusTx(
   if (!claim) throw httpError(404, 'Claim not found');
   const disabled = await claimStatusReasonTx(tx, claimId);
   if (disabled) throw httpError(409, disabled);
-  const ids = await spendFundingDonationIdsTx(tx, 'reward', claim);
-  const before = await publisher.snapshot(ids);
-  const result = await tx.rewardClaim.update({
-    where: { id: claimId },
-    data: { status },
-    include: { reward: true },
-  });
-  await publisher.publish(ids, before);
-  return result;
+  return publisher.republishSpend('reward', claim, () =>
+    tx.rewardClaim.update({
+      where: { id: claimId },
+      data: { status },
+      include: { reward: true },
+    }),
+  );
 }
 
 export async function acknowledgeChargebackClaimTx(
@@ -165,10 +163,10 @@ export async function reverseSpendTx(
   publisher: DonationPublisher,
 ) {
   const plan = await planSpendReversalTx(tx, donorId, spendType, spendId);
-  const before = await publisher.snapshot(plan.donationIds);
-  await returnRowFundingTx(tx, plan.row, plan.category, actor, plan.reason);
-  if (plan.kind === 'claim') await reverseClaimRowTx(tx, plan.row, actor);
-  else if (plan.kind === 'vote') await reverseVoteRowTx(tx, plan.row, actor);
-  else await reverseContributionRowTx(tx, plan.row, actor);
-  await publisher.publish(plan.donationIds, before);
+  await publisher.republishSpend(plan.category, plan.row, async () => {
+    await returnRowFundingTx(tx, plan.row, plan.category, actor, plan.reason);
+    if (plan.kind === 'claim') await reverseClaimRowTx(tx, plan.row, actor);
+    else if (plan.kind === 'vote') await reverseVoteRowTx(tx, plan.row, actor);
+    else await reverseContributionRowTx(tx, plan.row, actor);
+  });
 }
