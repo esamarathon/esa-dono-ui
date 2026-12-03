@@ -15,18 +15,25 @@ const menuLinkClass =
 /**
  * The single account menu at the top right (#344): the theme settings and the
  * login entry (or the signed-in donor's links) live behind one profile icon,
- * so the navbar and the staff location bar carry no inline controls. Staff
- * surfaces render it without a donor: theme settings only.
+ * so the navbar and the staff location bar carry no inline controls.
+ *
+ * The account section is chosen explicitly, never inferred from a missing
+ * donor: staff surfaces (`variant: 'staff'`) get theme settings only, while
+ * the site navbar always passes `donor` (null when signed out) with a working
+ * `onLogout`.
  */
-export default function ProfileMenu({
-  donor,
-  onLogout,
-}: {
-  // Only the identity fields rendered here (email, balance, role) — Navbar
-  // fills them from the session probe, not the full wallet (issue #135).
-  donor?: SessionDonor | null;
-  onLogout?: () => void;
-}) {
+export type ProfileMenuProps =
+  | { variant: 'staff' }
+  | {
+      variant?: 'site';
+      // Only the identity fields rendered here (email, balance, role) — Navbar
+      // fills them from the session probe, not the full wallet (issue #135).
+      donor: SessionDonor | null | undefined;
+      onLogout: () => void;
+    };
+
+export default function ProfileMenu(props: ProfileMenuProps) {
+  const site = props.variant === 'staff' ? null : props;
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -72,45 +79,55 @@ export default function ProfileMenu({
             <ThemeSelect />
             <ThemeVariantSelect />
           </div>
-          <div className="my-1" style={{ borderTop: '1px solid var(--border)' }} />
-          {donor ? (
+          {site && (
             <>
-              <div className="px-3 py-2">
-                <p className="font-mono text-sm tracking-widest uppercase text-d-yellow">
-                  Logged in as
-                </p>
-                <p className="font-data font-bold text-sm text-off-white truncate">{donor.email}</p>
-                <p className="font-data text-sm text-off-white/55">
-                  {fmt(donor.balance_remaining)}
-                </p>
-              </div>
-              <NavLink to="/wallet" onClick={() => setOpen(false)} className={menuLinkClass}>
-                Wallet
-              </NavLink>
-              {hasModeratorAccess(donor.role) && (
-                <NavLink to="/moderate" onClick={() => setOpen(false)} className={menuLinkClass}>
-                  Moderate
+              <div className="my-1" style={{ borderTop: '1px solid var(--border)' }} />
+              {site.donor ? (
+                <>
+                  <div className="px-3 py-2">
+                    <p className="font-mono text-sm tracking-widest uppercase text-d-yellow">
+                      Logged in as
+                    </p>
+                    <p className="font-data font-bold text-sm text-off-white truncate">
+                      {site.donor.email}
+                    </p>
+                    <p className="font-data text-sm text-off-white/55">
+                      {fmt(site.donor.balance_remaining)}
+                    </p>
+                  </div>
+                  <NavLink to="/wallet" onClick={() => setOpen(false)} className={menuLinkClass}>
+                    Wallet
+                  </NavLink>
+                  {hasModeratorAccess(site.donor.role) && (
+                    <NavLink
+                      to="/moderate"
+                      onClick={() => setOpen(false)}
+                      className={menuLinkClass}
+                    >
+                      Moderate
+                    </NavLink>
+                  )}
+                  {hasAdminAccess(site.donor.role) && (
+                    <NavLink to="/admin" onClick={() => setOpen(false)} className={menuLinkClass}>
+                      Admin
+                    </NavLink>
+                  )}
+                  <button
+                    onClick={() => {
+                      site.onLogout();
+                      setOpen(false);
+                    }}
+                    className={`${menuLinkClass} w-full text-left`}
+                  >
+                    Logout
+                  </button>
+                </>
+              ) : (
+                <NavLink to="/wallet" onClick={() => setOpen(false)} className={menuLinkClass}>
+                  login
                 </NavLink>
               )}
-              {hasAdminAccess(donor.role) && (
-                <NavLink to="/admin" onClick={() => setOpen(false)} className={menuLinkClass}>
-                  Admin
-                </NavLink>
-              )}
-              <button
-                onClick={() => {
-                  onLogout?.();
-                  setOpen(false);
-                }}
-                className={`${menuLinkClass} w-full text-left`}
-              >
-                Logout
-              </button>
             </>
-          ) : (
-            <NavLink to="/wallet" onClick={() => setOpen(false)} className={menuLinkClass}>
-              login
-            </NavLink>
           )}
         </div>
       )}
