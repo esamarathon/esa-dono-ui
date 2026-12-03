@@ -1,3 +1,4 @@
+import type { UnusedCategory } from '@dono/shared';
 import type { Prisma } from '@prisma/client';
 import { isGoalOpen, isPollOpen } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
@@ -11,7 +12,7 @@ import { reverseSpendTx } from './spendReversal.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
 
 type Tx = Prisma.TransactionClient;
-export type UnusedCategory = 'poll' | 'goal';
+export type { UnusedCategory };
 export function unusedCategory(value: unknown): UnusedCategory {
   if (value !== 'poll' && value !== 'goal') throw httpError(400, 'Category must be poll or goal');
   return value;

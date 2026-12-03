@@ -9,6 +9,10 @@ breaking changes.
 
 ### Changed
 
+- **Shared domain unions and feature-flag names (#353)**: `Role`, `UnusedCategory`,
+  `WebhookMessageType` (with `WEBHOOK_MESSAGE_TYPES`) and the feature-flag name catalog
+  (name plus public/private) are defined once in `@dono/shared`; server and client import
+  them instead of keeping copies. Internal refactor, no behaviour change.
 - **Incentive routes are mounted once for admin and moderator (#349)**: the reward,
   poll, goal and auction routes that were duplicated in `admin.ts` and `moderator.ts`
   now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in

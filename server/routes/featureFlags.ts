@@ -1,3 +1,4 @@
+import { PUBLIC_FEATURE_FLAG_NAMES } from '@dono/shared';
 import { Router, type Request, type Response } from 'express';
 import { isFeatureFlagEnabled } from '../services/featureFlags.js';
 
@@ -5,9 +6,8 @@ const router = Router();
 
 // Public flags only (#93): a fixed, hand-picked shape — never the raw
 // FeatureFlag table. A new flag is private by default; it becomes public only
-// when someone deliberately adds it here (a flag may gate an admin-only path
-// and must not be exposed at all).
-const PUBLIC_FLAGS = ['auctions', 'feedback', 'seasonal-themes'] as const;
+// when deliberately marked public in `@dono/shared` `featureFlagNames.ts`.
+const PUBLIC_FLAGS = PUBLIC_FEATURE_FLAG_NAMES;
 
 router.get('/', async (_req: Request, res: Response) => {
   const entries = await Promise.all(

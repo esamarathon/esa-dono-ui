@@ -1,12 +1,12 @@
 import type { Prisma } from '@prisma/client';
-import { isAvailableOn } from '@dono/shared';
+import { isAvailableOn, type FeatureFlagName } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
 import { goalRemainingCents } from './spend.js';
 import { isFeatureFlagEnabledTx } from './featureFlags.js';
 
 /** Owns exactly the step past the Default goal lists (#161). */
-const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
+const AUTO_GOAL_FALLBACK = 'auto-goal-fallback' satisfies FeatureFlagName;
 
 export interface DefaultGoalOptions {
   /** Skip the Channel's own list, for the primary Channel's fallback lookup. */
