@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Reward variant removal is blocked while a pledge can still be fulfilled (#67)**:
+  removing a variant only checked OPEN and PAYMENT_REVIEW pledges, so a POOLED pledge
+  already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
+  `variant_id` to `SetNull` and the paid reward line was skipped. Removal now answers
+  409 for any pledge that can still be fulfilled; deactivate the variant instead.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.
