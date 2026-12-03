@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **One Incentive eligibility rule for client and server (#348)**: whether a reward, goal,
+  poll, option or write-in is still fundable now lives in `@dono/shared`
+  (`incentiveEligibility.ts`). The donor draft repair, pledge staging, pooled fulfilment,
+  spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
+  copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
+  on this boundary, so behaviour and error messages are unchanged.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
