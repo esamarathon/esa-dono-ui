@@ -1,3 +1,4 @@
+import type { FeatureFlagName } from '@dono/shared';
 import { Router, type Request, type Response } from 'express';
 import prisma from '../lib/prisma.js';
 import { countedDonation } from '../lib/donationTotals.js';
@@ -10,7 +11,7 @@ const router = Router();
 export const ACK_WINDOW_MS = 60_000;
 
 /** The `donation-acknowledgements` feature flag (D11, default off). */
-const ACK_FLAG = 'donation-acknowledgements';
+const ACK_FLAG = 'donation-acknowledgements' satisfies FeatureFlagName;
 
 /** One acknowledgement candidate as the client receives it (D8). */
 export interface ScheduleRecentDonation {

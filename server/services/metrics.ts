@@ -1,4 +1,5 @@
 import client from 'prom-client';
+import { BALANCE_ADJUSTMENT_TYPES } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from './accountingStats.js';
 import { register } from '../lib/metrics.js';
@@ -234,15 +235,6 @@ const paymentRefundsOldestRequestedAge = new client.Gauge({
   registers: [register],
 });
 
-const ADJUSTMENT_TYPES = [
-  'REFUND',
-  'FREEZE_ZERO',
-  'MANUAL',
-  'CHARGEBACK',
-  'WALLET_REFUND',
-  'FAILED_PAYMENT_REFUND',
-] as const;
-
 /**
  * Refreshes the bulk accounting snapshot and existing operational aggregates.
  * A query failure is logged without throwing or replacing the previous cache;
@@ -263,7 +255,7 @@ export async function refreshBusinessMetrics(): Promise<void> {
     ] = await Promise.all([
       prisma.$transaction((tx) => readAccountingStatsTx(tx)),
       Promise.all(
-        ADJUSTMENT_TYPES.map((type) =>
+        BALANCE_ADJUSTMENT_TYPES.map((type) =>
           prisma.balanceAdjustment
             .count({ where: { type } })
             .then((count: number) => ({ type, count })),

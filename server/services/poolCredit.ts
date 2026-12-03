@@ -328,102 +328,102 @@ export async function applyPoolCreditTx(
         .map((g) => g.donation_id),
     ),
   ];
-  const before = await publisher.snapshot(ids);
-  const batch = await tx.poolCreditBatch.create({
-    data: {
-      donor_id: donorId,
+  return publisher.republish(ids, async () => {
+    const batch = await tx.poolCreditBatch.create({
+      data: {
+        donor_id: donorId,
+        event_id: eventId,
+        idempotency_key: request.idempotency_key,
+        request_data: requestData,
+      },
+    });
+    const result: CreditApplyResult = {
+      batch_id: batch.id,
+      spent_cents: spent,
+      claim_ids: [],
+      vote_ids: [],
+      contribution_ids: [],
+      donation_ids: [],
+    };
+    const draw = (category: PoolCategory, cents: number) => {
+      const funding: CreditSpend['funding'] = [];
+      for (const grant of grants) {
+        if (grant.category !== category || !grant.remaining_cents) continue;
+        const amount = Math.min(cents, grant.remaining_cents);
+        funding.push({ credit_id: grant.id, amount_cents: amount });
+        if (!result.donation_ids.includes(grant.donation_id))
+          result.donation_ids.push(grant.donation_id);
+        grant.remaining_cents -= amount;
+        cents -= amount;
+        if (!cents) break;
+      }
+      return funding;
+    };
+    const mode = (funding: CreditSpend['funding'], donationId: string | null): CreditSpend => ({
+      mode: 'credit',
+      source: 'donor',
+      donation_id: donationId,
+      batch_id: batch.id,
       event_id: eventId,
-      idempotency_key: request.idempotency_key,
-      request_data: requestData,
-    },
-  });
-  const result: CreditApplyResult = {
-    batch_id: batch.id,
-    spent_cents: spent,
-    claim_ids: [],
-    vote_ids: [],
-    contribution_ids: [],
-    donation_ids: [],
-  };
-  const draw = (category: PoolCategory, cents: number) => {
-    const funding: CreditSpend['funding'] = [];
-    for (const grant of grants) {
-      if (grant.category !== category || !grant.remaining_cents) continue;
-      const amount = Math.min(cents, grant.remaining_cents);
-      funding.push({ credit_id: grant.id, amount_cents: amount });
-      if (!result.donation_ids.includes(grant.donation_id))
-        result.donation_ids.push(grant.donation_id);
-      grant.remaining_cents -= amount;
-      cents -= amount;
-      if (!cents) break;
-    }
-    return funding;
-  };
-  const mode = (funding: CreditSpend['funding']): CreditSpend => ({
-    mode: 'credit',
-    source: 'donor',
-    batch_id: batch.id,
-    event_id: eventId,
-    funding,
-  });
-  for (const pick of request.selections) {
-    if (pick.kind === 'REWARD') {
-      for (let unit = 0; unit < pick.quantity; unit++) {
-        const funded = mode(draw('reward', pick.unit_price_cents));
-        const claim = await claimRewardTx(
-          tx,
-          donorId,
-          pick.target_id,
-          pick.claim_data ?? null,
-          1,
-          null,
-          {
-            ...funded,
-            unit_price_cents: pick.unit_price_cents,
-            confirmed_reward_type: pick.reward_type,
-          },
-        );
-        result.claim_ids.push(...claim.claim_ids);
-      }
-    } else {
-      const cents = pick.kind === 'GOAL' ? (goalCents.get(pick.target_id) ?? 0) : pick.amount_cents;
-      // A goal that filled after review takes nothing; its credit stays credit.
-      if (cents <= 0) continue;
-      const funding = draw(pick.kind === 'GOAL' ? 'goal' : 'poll', cents);
-      // Poll/goal rows stay source-linked. Multiple grants of one source can fund one row.
-      for (const id of [
-        ...new Set(funding.map((r) => grants.find((g) => g.id === r.credit_id)!.donation_id)),
-      ]) {
-        const components = funding.filter(
-          (r) => grants.find((g) => g.id === r.credit_id)!.donation_id === id,
-        );
-        const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
-        if (pick.kind === 'GOAL')
-          result.contribution_ids.push(
-            ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, id, mode(components)))
-              .contribution_ids,
+      funding,
+    });
+    for (const pick of request.selections) {
+      if (pick.kind === 'REWARD') {
+        for (let unit = 0; unit < pick.quantity; unit++) {
+          const funded = mode(draw('reward', pick.unit_price_cents), null);
+          const claim = await claimRewardTx(
+            tx,
+            donorId,
+            pick.target_id,
+            pick.claim_data ?? null,
+            1,
+            {
+              ...funded,
+              unit_price_cents: pick.unit_price_cents,
+              confirmed_reward_type: pick.reward_type,
+            },
           );
-        else
-          result.vote_ids.push(
-            ...(
-              await votePollTx(
-                tx,
-                donorId,
-                pick.poll_id,
-                pick.target_id,
-                cents,
-                id,
-                mode(components),
-              )
-            ).vote_ids,
+          result.claim_ids.push(...claim.claim_ids);
+        }
+      } else {
+        const cents =
+          pick.kind === 'GOAL' ? (goalCents.get(pick.target_id) ?? 0) : pick.amount_cents;
+        // A goal that filled after review takes nothing; its credit stays credit.
+        if (cents <= 0) continue;
+        const funding = draw(pick.kind === 'GOAL' ? 'goal' : 'poll', cents);
+        // Poll/goal rows stay source-linked. Multiple grants of one source can fund one row.
+        for (const id of [
+          ...new Set(funding.map((r) => grants.find((g) => g.id === r.credit_id)!.donation_id)),
+        ]) {
+          const components = funding.filter(
+            (r) => grants.find((g) => g.id === r.credit_id)!.donation_id === id,
           );
+          const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
+          if (pick.kind === 'GOAL')
+            result.contribution_ids.push(
+              ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, mode(components, id)))
+                .contribution_ids,
+            );
+          else
+            result.vote_ids.push(
+              ...(
+                await votePollTx(
+                  tx,
+                  donorId,
+                  pick.poll_id,
+                  pick.target_id,
+                  cents,
+                  mode(components, id),
+                )
+              ).vote_ids,
+            );
+        }
       }
     }
-  }
-  await publisher.publish(result.donation_ids, before);
-  await tx.poolCreditBatch.update({
-    where: { id: batch.id },
-    data: { result_data: JSON.stringify(result) },
+    await tx.poolCreditBatch.update({
+      where: { id: batch.id },
+      data: { result_data: JSON.stringify(result) },
+    });
+    return result;
   });
-  return result;
 }
