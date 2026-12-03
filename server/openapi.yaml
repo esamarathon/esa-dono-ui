@@ -3803,7 +3803,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: The kept banner row (empty shape when none ever existed); updated_by is the acting operator of the last write
+          description: The kept banner row (empty shape when none ever existed); updated_by is an opaque operator label of the last write (admin, moderator, or moderator:<id prefix>), never an email
     put:
       tags: [Moderator]
       summary: Set or update the site-wide banner

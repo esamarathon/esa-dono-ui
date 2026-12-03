@@ -78,7 +78,7 @@ it('the admin key writes with updated_by: admin', async () => {
   expect(set.body.updated_by).toBe('admin');
 });
 
-it('a MODERATOR-role donor writes with their own email as updated_by', async () => {
+it('a MODERATOR-role donor writes with an opaque id, never their email, as updated_by (#354)', async () => {
   const { donor, token } = await makeDonor('MODERATOR');
 
   const set = await request(createApp())
@@ -86,7 +86,13 @@ it('a MODERATOR-role donor writes with their own email as updated_by', async () 
     .set('Authorization', `Bearer ${token}`)
     .send({ message: 'from a moderator donor' });
   expect(set.status).toBe(200);
-  expect(set.body.updated_by).toBe(donor.email);
+  expect(set.body.updated_by).toBe(`moderator:${donor.id.slice(0, 8)}`);
+  expect(JSON.stringify(set.body)).not.toContain(donor.email);
+
+  const read = await request(createApp())
+    .get('/api/moderator/banner')
+    .set('Authorization', `Bearer ${token}`);
+  expect(JSON.stringify(read.body)).not.toContain(donor.email);
 
   await prisma.donor.delete({ where: { id: donor.id } });
 });
@@ -121,4 +127,17 @@ it('rejects an empty message and an unknown level with 400', async () => {
     .send({ message: 'fine', level: 'URGENT' });
   expect(level.status).toBe(400);
   expect(level.body.error).toBe('level must be one of INFO, WARNING, CRITICAL, or null');
+});
+
+it('redacts an email stored by an earlier version from the banner read (#354)', async () => {
+  await prisma.broadcast.deleteMany();
+  await prisma.broadcast.create({
+    data: { id: 'default', message: 'legacy', is_active: true, updated_by: 'old@example.com' },
+  });
+  const read = await request(createApp())
+    .get('/api/moderator/banner')
+    .set('Authorization', 'Bearer key_mod_test-moderator-key');
+  expect(read.status).toBe(200);
+  expect(read.body.updated_by).toBe('moderator');
+  expect(JSON.stringify(read.body)).not.toContain('@');
 });
