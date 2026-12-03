@@ -22,6 +22,9 @@ breaking changes.
 
 ### Fixed
 
+- **OpenAPI documents the unified spend-reversal refusals (#350)**: admin reverse-spend and
+  its preview, and moderator unused-pool-money undo, now list the 409 (already reversed, claim
+  not pending, chargeback, REQUESTED refund), 404 and 400 responses they return. Docs only.
 - **Applying pool credit validates variant picks against shared stock and the per-account
   allowance (#67)**: picks of different variants of one reward are now summed against the
   reward's shared remaining stock, and each pick is checked against the donor's remaining

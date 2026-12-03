@@ -1984,9 +1984,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SpendReversalPreview' }
-        '400': { description: Missing spend_type or spend_id }
-        '404': { description: Spend record not found or belongs to another donor }
-        '409': { description: 'Reversed, fulfilled, CANCELLING, charged-back or REQUESTED source' }
+        '400':
+          {
+            description: 'Missing spend_type or spend_id, or spend_type not claim, vote or contribution',
+          }
+        '404':
+          { description: 'Donor not found, or spend record not found or belongs to another donor' }
+        '409':
+          description: >-
+            Already reversed (`Claim|Vote|Contribution already reversed`), claim not PENDING
+            (`Only pending claims can be reversed; mark fulfilled claims pending first`), claim
+            CANCELLING, charged-back source, or REQUESTED Payment refund source
 
   /admin/goals/{id}/reversal-preview:
     get:
@@ -2773,6 +2781,17 @@ paths:
       responses:
         '200':
           description: Spend reversed
+        '400':
+          {
+            description: 'Missing spend_type or spend_id, or spend_type not claim, vote or contribution',
+          }
+        '404':
+          { description: 'Donor not found, or spend record not found or belongs to another donor' }
+        '409':
+          description: >-
+            Already reversed (`Claim|Vote|Contribution already reversed`), claim not PENDING
+            (`Only pending claims can be reversed; mark fulfilled claims pending first`), claim
+            CANCELLING, charged-back source, or REQUESTED Payment refund source
 
   /admin/polls:
     get:
@@ -4736,9 +4755,12 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: Assignment reversed }
-        '400': { description: Invalid category or already reversed }
+        '400': { description: Category is not poll or goal }
         '404': { description: Moderator assignment not found }
-        '409': { description: 'Target closed, chargeback or REQUESTED Payment refund' }
+        '409':
+          {
+            description: 'Already reversed (`Vote|Contribution already reversed`), target closed, chargeback or REQUESTED Payment refund',
+          }
   /admin/events/{id}/end-preview:
     get:
       tags: [Admin]
