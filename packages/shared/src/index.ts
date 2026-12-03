@@ -6,6 +6,7 @@ export * from './pledgePlan.js';
 export * from './goalCap.js';
 export * from './poolCredit.js';
 export * from './incentiveScope.js';
+export * from './incentiveEligibility.js';
 export * from './feedback.js';
 export * from './donationStatus.js';
 export * from './broadcastLevel.js';

@@ -345,7 +345,7 @@ describe('Admin donor management', () => {
       '/donors/d1/reverse-spend',
       spendReversal.reverseSpendTx,
       { spend_type: 'claim', spend_id: 'c1' },
-      400,
+      409,
       'Claim already reversed',
     ],
     [
