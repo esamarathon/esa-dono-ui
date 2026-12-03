@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Reward variant removal is blocked while a pledge can still be fulfilled (#67)**:
+  removing a variant only checked OPEN and PAYMENT_REVIEW pledges, so a POOLED pledge
+  already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
+  `variant_id` to `SetNull` and the paid reward line was skipped. Removal now answers
+  409 for any pledge that can still be fulfilled; deactivate the variant instead.
 - **Public reward catalog ignores a stale or expired credential**: `GET /api/rewards` served
   a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
   page failed to load for such donors. It now answers 200 with the catalog and no
