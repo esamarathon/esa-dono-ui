@@ -381,6 +381,53 @@ describe('variant replace-set (#67/D5/D6)', () => {
     });
   });
 
+  it('swaps labels between kept rows in one save, keeping ids and claims', async () => {
+    const donor = await makeDonor('vswap');
+    const reward = await makeReward('vswap', {
+      variants: [{ options: { size: 'S' } }, { options: { size: 'M' } }],
+    });
+    const x = reward.variants.find((v) => v.options_key === 'size=S')!;
+    const y = reward.variants.find((v) => v.options_key === 'size=M')!;
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, x.id, null, 1, wallet),
+    );
+    await updateReward(reward.id, {
+      variants: [
+        { id: x.id, options: { size: 'M' } },
+        { id: y.id, options: { size: 'S' } },
+      ],
+    });
+    const rows = await prisma.rewardVariant.findMany({ where: { reward_id: reward.id } });
+    expect(rows.find((r) => r.id === x.id)!.options_key).toBe('size=M');
+    expect(rows.find((r) => r.id === y.id)!.options_key).toBe('size=S');
+    expect(
+      (await prisma.rewardClaim.findFirstOrThrow({ where: { reward_id: reward.id } })).variant_id,
+    ).toBe(x.id);
+  });
+
+  it('rotates labels across three kept rows in one save', async () => {
+    const reward = await makeReward('vrot', {
+      variants: [
+        { options: { size: 'S' } },
+        { options: { size: 'M' } },
+        { options: { size: 'L' } },
+      ],
+    });
+    const [a, b, c] = ['S', 'M', 'L'].map((s) =>
+      reward.variants.find((v) => v.options_key === `size=${s}`)!,
+    );
+    await updateReward(reward.id, {
+      variants: [
+        { id: a!.id, options: { size: 'M' } },
+        { id: b!.id, options: { size: 'L' } },
+        { id: c!.id, options: { size: 'S' } },
+      ],
+    });
+    const rows = await prisma.rewardVariant.findMany({ where: { reward_id: reward.id } });
+    const key = (id: string) => rows.find((r) => r.id === id)!.options_key;
+    expect([key(a!.id), key(b!.id), key(c!.id)]).toEqual(['size=M', 'size=L', 'size=S']);
+  });
+
   it('rejects duplicate option combinations', async () => {
     const reward = await makeReward('vdup');
     await expect(
@@ -401,5 +448,54 @@ describe('variant-less rewards (#67 regression)', () => {
     const { claim_ids } = await claim(donor.id, reward.id);
     const row = await prisma.rewardClaim.findUniqueOrThrow({ where: { id: claim_ids[0]! } });
     expect(row.variant_id).toBeNull();
+  });
+});
+
+describe('variant removal vs unpaid pledges (#67)', () => {
+  async function pledgeOn(variantId: string, rewardId: string, status: string, format: string) {
+    return prisma.pendingPledge.create({
+      data: {
+        pledge_token: `vr-${Date.now()}-${Math.random()}`,
+        format,
+        status,
+        ...(format === 'POOLED'
+          ? {
+              pledge_amount_cents: 500,
+              new_money_cents: 500,
+              draft_id: `vr-draft-${Math.random()}`,
+              confirmed_plan: '{}',
+            }
+          : {}),
+        expires_at: new Date(Date.now() + 3_600_000),
+        items: {
+          create: { kind: 'REWARD', target_id: rewardId, amount_cents: 500, variant_id: variantId },
+        },
+      },
+    });
+  }
+
+  it.each([
+    ['POOLED', 'OPEN'],
+    ['POOLED', 'PAYMENT_REVIEW'],
+    ['POOLED', 'EXPIRED'],
+    ['POOLED', 'CANCELLED'],
+    ['LEGACY', 'OPEN'],
+  ])('blocks removal while a %s %s pledge can still be fulfilled', async (format, status) => {
+    const reward = await makeReward('vrem', { variants: [{ options: { size: 'M' } }] });
+    const variant = reward.variants[0]!;
+    const pledge = await pledgeOn(variant.id, reward.id, status, format);
+    await expect(updateReward(reward.id, { variants: [] })).rejects.toMatchObject({ status: 409 });
+    const item = await prisma.pledgeItem.findFirstOrThrow({ where: { pledge_id: pledge.id } });
+    expect(item.variant_id).toBe(variant.id);
+  });
+
+  it.each([
+    ['LEGACY', 'EXPIRED'],
+    ['LEGACY', 'CANCELLED'],
+  ])('allows removal for a %s %s pledge (cash-only late receipt)', async (format, status) => {
+    const reward = await makeReward('vrem2', { variants: [{ options: { size: 'M' } }] });
+    await pledgeOn(reward.variants[0]!.id, reward.id, status, format);
+    await updateReward(reward.id, { variants: [] });
+    expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(0);
   });
 });

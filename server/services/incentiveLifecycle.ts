@@ -475,6 +475,18 @@ function variantIdentity(options: unknown): { options: string; options_key: stri
  * reversed (removeIncentive precedent) — or by a pending pledge still using the
  * row, since fulfillment re-reads PledgeItem.variant_id.
  */
+/**
+ * Pledges whose lines can still be fulfilled and so still need their variant_id
+ * (PledgeItem.variant_id is SetNull). A POOLED pledge is fulfilled by a late
+ * payment in ANY status short of linked fulfillment (resolvePledge returns it by
+ * token even when EXPIRED or CANCELLED). A LEGACY pledge is fulfilled only while
+ * OPEN; a late LEGACY receipt is cash-only. PAYMENT_REVIEW stays protected.
+ */
+const STILL_FULFILLABLE_PLEDGE: Prisma.PendingPledgeWhereInput = {
+  fulfilled_by_donation_id: null,
+  OR: [{ format: 'POOLED' }, { status: { in: ['OPEN', 'PAYMENT_REVIEW'] } }],
+};
+
 async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantInput[] | undefined) {
   if (inputs === undefined) return;
   if (!Array.isArray(inputs)) throw httpError(400, 'variants must be an array');
@@ -517,12 +529,24 @@ async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantIn
     protectHistory(await tx.rewardClaim.count({ where: { variant_id: row.id } }));
     if (
       (await tx.pledgeItem.count({
-        where: { variant_id: row.id, pledge: { status: { in: ['OPEN', 'PAYMENT_REVIEW'] } } },
+        where: { variant_id: row.id, pledge: STILL_FULFILLABLE_PLEDGE },
       })) > 0
     )
       throw httpError(409, 'This is in a pending pledge. Deactivate it instead.');
     await tx.rewardVariant.delete({ where: { id: row.id } });
   }
+  // Phase 1: park every kept row whose key changes on a unique temporary key, so a swap or
+  // rotation of labels never collides with a row that has not been updated yet (the
+  // @@unique([reward_id, options_key]) is checked per statement). Row ids are unique, so the
+  // temporary key cannot clash with another row or a real key.
+  for (const plan of plans) {
+    if (plan.row && plan.row.options_key !== plan.identity.options_key)
+      await tx.rewardVariant.update({
+        where: { id: plan.row.id },
+        data: { options_key: `__relabel:${plan.row.id}` },
+      });
+  }
+  // Phase 2: final keys and the remaining fields.
   for (const plan of plans) {
     const fields = { ...plan.identity, ...plan.data };
     if (plan.row) await tx.rewardVariant.update({ where: { id: plan.row.id }, data: fields });

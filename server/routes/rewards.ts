@@ -9,17 +9,24 @@ import { claimedUnitsByDonorTx, claimRewardTx } from '../services/spend.js';
 const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
-  // Per-account allowance for the stepper (#67): optional donor identity with
-  // exactly donorAuth's treatment (S8) — a presented credential that is
-  // invalid, expired or frozen gets the same answer as on any donor route; an
-  // absent one gets the public catalog without allowances.
+  // Per-account allowance for the stepper (#67): optional donor identity. This
+  // is a public read, and magic tokens rotate on every login and admin revoke,
+  // so an unknown or expired credential (401) is just an anonymous visitor:
+  // the catalog loads without allowances instead of breaking the donate page.
+  // A FROZEN account (403) is still refused, exactly as on any donor route
+  // (S8: a frozen donor is never a usable donor).
   const auth = await authenticateDonor(req);
-  if (auth && 'status' in auth) return res.status(auth.status).json({ error: auth.error });
-  const donor = auth?.donor ?? null;
+  if (auth && 'status' in auth && auth.status === 403) {
+    return res.status(auth.status).json({ error: auth.error });
+  }
+  const donor = auth && 'donor' in auth ? auth.donor : null;
   const rewards = await prisma.reward.findMany({
     where: { is_active: true },
     orderBy: { cost_cents: 'asc' },
-    include: { variants: { where: { is_active: true }, orderBy: { sort_order: 'asc' } } },
+    // Every variant row, with is_active: a reward whose variants are all
+    // inactive must not look variant-less, because the server has no base unit
+    // for it (#67). Clients filter on is_active, as for the pool-credit catalog.
+    include: { variants: { orderBy: { sort_order: 'asc' } } },
   });
   const claimedByUnit = donor
     ? await claimedUnitsByDonorTx(prisma, donor.id)
