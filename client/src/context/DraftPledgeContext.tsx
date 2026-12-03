@@ -925,7 +925,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         // A variant reward without a matching variant never creates a
         // variant-less line — the donor picks the option on the reward card.
         const variant = params.get('variant')
-          ? (r.variants?.find((v) => v.options_key === params.get('variant')) ?? null)
+          ? (r.variants?.find(
+              (v) => v.options_key === params.get('variant') && v.is_active !== false,
+            ) ?? null)
           : null;
         if (sellableUnits(r).some((u) => u.variant) && !variant)
           return 'Choose an option for that reward, then add it.';

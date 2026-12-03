@@ -45,6 +45,33 @@ describe('Rewards routes', () => {
     await prisma.$disconnect();
   });
 
+  it('GET / returns every variant row with is_active, so an all-inactive reward is not a plain reward (#67)', async () => {
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'All Inactive Variants',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+        variants: {
+          create: [
+            { options: '[]', options_key: 'a', sort_order: 0, is_active: false },
+            { options: '[]', options_key: 'b', sort_order: 1, is_active: false },
+          ],
+        },
+      },
+    });
+
+    const res = await request(createApp()).get('/api/rewards');
+
+    expect(res.status).toBe(200);
+    const row = res.body.find((r: any) => r.id === reward.id);
+    expect(row.variants).toHaveLength(2);
+    expect(row.variants.every((v: any) => v.is_active === false)).toBe(true);
+
+    await prisma.reward.delete({ where: { id: reward.id } });
+  });
+
   it('GET / returns only active rewards', async () => {
     const active = await prisma.reward.create({
       data: {
