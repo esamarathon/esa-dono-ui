@@ -149,6 +149,48 @@ async function cleanText(tx: Prisma.TransactionClient, value: unknown, label: st
   return text || null;
 }
 
+/** Same normalization intake applies before looking up or creating the Donor. */
+function normalizedEmail(email: string | null | undefined): string | null {
+  return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+}
+
+/**
+ * Units of one (reward, variant) on the account's other pledges that can still
+ * be fulfilled: unexpired OPEN, or PAYMENT_REVIEW. Matched by Wallet donor or
+ * by pledge email, the keys fulfillment resolves the Donor from.
+ */
+async function pendingUnits(
+  tx: Prisma.TransactionClient,
+  donorId: string | null,
+  email: string | null,
+  rewardId: string,
+  variantId: string | null,
+): Promise<number> {
+  const owner = [
+    ...(donorId ? [{ wallet_donor_id: donorId }] : []),
+    ...(email ? [{ donor_email: email }] : []),
+  ];
+  if (owner.length === 0) return 0;
+  const sum = await tx.pledgeItem.aggregate({
+    _sum: { quantity: true },
+    where: {
+      kind: 'REWARD',
+      target_id: rewardId,
+      variant_id: variantId,
+      pledge: {
+        format: 'POOLED',
+        OR: owner,
+        AND: [
+          {
+            OR: [{ status: 'OPEN', expires_at: { gt: new Date() } }, { status: 'PAYMENT_REVIEW' }],
+          },
+        ],
+      },
+    },
+  });
+  return sum._sum.quantity ?? 0;
+}
+
 /**
  * Validate live review inputs and atomically store the immutable plan + initial
  * Wallet hold. Existing drafts resolve first: their own held funding is never
@@ -202,6 +244,11 @@ export async function createPledge(input: CreatePledgeInput) {
         : null;
       if (input.walletDonorId && (!donor || donor.is_frozen))
         throw httpError(403, 'Donor unavailable');
+      // The account the claims will land on: the wallet donor, else the Donor
+      // intake upserts for the payment email (trimmed, lower-cased).
+      const capEmail = donor?.email ?? normalizedEmail(input.email);
+      const capDonor =
+        donor ?? (capEmail ? await tx.donor.findUnique({ where: { email: capEmail } }) : null);
       const comment = await cleanText(tx, input.comment, 'Comment', 500);
       const displayName = await cleanText(tx, input.display_name, 'Display name', 60);
       const selections: PledgeSelection[] = [];
@@ -250,14 +297,24 @@ export async function createPledge(input: CreatePledgeInput) {
           // (#67/#D4) — unlike the stock clip, which corrects the plan.
           if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
             throw httpError(400, 'Reward limit per donation reached');
-          // Per-account cap (#67): lifetime units of one (reward, variant) for
-          // this donor, counting EVERY claim row (reversals included) plus the
-          // lines staged above. An anonymous pledge is capped at claim time.
-          if (reward.max_per_account != null && donor) {
-            const claimed = await tx.rewardClaim.count({
-              where: { donor_id: donor.id, reward_id: reward.id, variant_id: variantId },
-            });
-            if (claimed + alreadyUnit + requested > reward.max_per_account)
+          // Per-account cap (#67): lifetime units of one (reward, variant) for the
+          // account the claims will land on, counting EVERY claim row (reversals
+          // included), units on its other pledges that can still be fulfilled,
+          // and the lines staged above. Claim time rechecks as a backstop.
+          if (reward.max_per_account != null) {
+            const claimed = capDonor
+              ? await tx.rewardClaim.count({
+                  where: { donor_id: capDonor.id, reward_id: reward.id, variant_id: variantId },
+                })
+              : 0;
+            const pending = await pendingUnits(
+              tx,
+              capDonor?.id ?? null,
+              capEmail,
+              reward.id,
+              variantId,
+            );
+            if (claimed + pending + alreadyUnit + requested > reward.max_per_account)
               throw httpError(400, 'Reward limit per account reached');
           }
           // Stock clip: the shared pool and the variant sub-cap both apply, and
@@ -370,7 +427,7 @@ export async function createPledge(input: CreatePledgeInput) {
           held_wallet_cents: plan.wallet_applied_cents,
           wallet_donor_id: donor?.id ?? null,
           wallet_hold_status: plan.wallet_applied_cents > 0 ? 'HELD' : 'NONE',
-          donor_email: donor?.email ?? input.email ?? null,
+          donor_email: capEmail,
           comment,
           display_name: displayName,
           requires_shipping: plan.requires_shipping,

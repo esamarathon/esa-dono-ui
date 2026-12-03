@@ -25,6 +25,10 @@ breaking changes.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.
+- **Per-account reward cap enforced at staging (#67)**: a guest pledge is checked against
+  the claims of the donor its email maps to (as intake resolves it), and units on that
+  donor's other unfulfilled pledges now count, so a donor can no longer pay for units
+  that fulfillment would skip. Reversed claims still count.
 
 ### Changed
 
