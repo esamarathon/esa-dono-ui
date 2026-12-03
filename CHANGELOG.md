@@ -22,6 +22,7 @@ breaking changes.
 
 ### Fixed
 
+- Docs point at `ProfileMenu.tsx` instead of the removed `UserMenu.tsx`.
 - **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
   drops option-set rows with no name or no values from the payload, the same rule
   "generate combinations" uses, instead of sending them for the server to reject (400).
