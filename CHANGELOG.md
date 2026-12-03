@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Reward variants must match the reward's option sets (#67)**: when a reward has
+  `option_sets`, every variant must name exactly those sets and use one of each set's
+  values, or the save is rejected (400). Changing `option_sets` without resending
+  variants is rejected (409) if existing rows no longer conform. A reward without
+  `option_sets` is unchanged.
 - **The quantity stepper counts sibling variants against shared stock (#67)**: the draft
   stepper, the Add button and the review repair now subtract the units a reward's other
   variant lines already take from the shared pool, so the draft total no longer exceeds
