@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Staff account menu no longer offers "login"**: the admin and moderator location bar
+  rendered the profile menu without a donor, so a signed-in operator saw a `login` link that
+  left the dashboard for `/wallet`. The menu now takes an explicit `variant`: staff surfaces
+  show the theme settings only, and the site navbar always passes the donor together with a
+  working logout handler.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.
