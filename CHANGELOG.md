@@ -31,6 +31,15 @@ breaking changes.
   already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
   `variant_id` to `SetNull` and the paid reward line was skipped. Removal now answers
   409 for any pledge that can still be fulfilled; deactivate the variant instead.
+- **Public reward catalog ignores a stale or expired credential**: `GET /api/rewards` served
+  a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
+  page failed to load for such donors. It now answers 200 with the catalog and no
+  per-account allowances; a frozen account is still refused (403).
+- **Staff account menu no longer offers "login"**: the admin and moderator location bar
+  rendered the profile menu without a donor, so a signed-in operator saw a `login` link that
+  left the dashboard for `/wallet`. The menu now takes an explicit `variant`: staff surfaces
+  show the theme settings only, and the site navbar always passes the donor together with a
+  working logout handler.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.
