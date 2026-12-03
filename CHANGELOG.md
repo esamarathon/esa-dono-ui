@@ -22,6 +22,10 @@ breaking changes.
 
 ### Fixed
 
+- **Public reward catalog ignores a stale or expired credential**: `GET /api/rewards` served
+  a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
+  page failed to load for such donors. It now answers 200 with the catalog and no
+  per-account allowances; a frozen account is still refused (403).
 - **Staff account menu no longer offers "login"**: the admin and moderator location bar
   rendered the profile menu without a donor, so a signed-in operator saw a `login` link that
   left the dashboard for `/wallet`. The menu now takes an explicit `variant`: staff surfaces
