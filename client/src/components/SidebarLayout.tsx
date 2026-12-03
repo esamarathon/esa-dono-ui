@@ -132,7 +132,7 @@ export default function SidebarLayout({
           </span>
           <div className="flex items-center gap-3">
             {header}
-            <ProfileMenu />
+            <ProfileMenu variant="staff" />
           </div>
         </div>
         <main className="flex-1 overflow-y-auto p-8">
