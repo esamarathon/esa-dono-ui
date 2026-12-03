@@ -9,6 +9,11 @@ breaking changes.
 
 ### Changed
 
+- **Incentive routes are mounted once for admin and moderator (#349)**: the reward,
+  poll, goal and auction routes that were duplicated in `admin.ts` and `moderator.ts`
+  now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in
+  `identityRoutes.ts`. Internal refactor; paths, status codes and response shapes
+  are unchanged.
 - **One row-reversal plan for spend-reversal preview and commit (#350)**: the admin
   reverse-spend preview and `reverse-spend` now share `planSpendReversalTx`, which loads the
   row, resolves its funding donations once and applies every guard, so the preview can no
