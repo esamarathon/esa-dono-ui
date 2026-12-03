@@ -22,7 +22,7 @@ export const countedDonation = { status: { in: [...COUNTED_DONATION_STATUSES] } 
 
 /** Whether a donation with this status counts toward money totals. */
 export function countsTowardTotals(status: string): boolean {
-  return COUNTED_DONATION_STATUSES.includes(status as DonationStatus);
+  return COUNTED_DONATION_STATUSES.some((s) => s === status);
 }
 
 /** Money raised on a Channel (the rule above). */

@@ -513,9 +513,11 @@ export interface PoolAccounting {
   unused_cents: number;
   used_cents: number;
 }
+/** The statuses a Wallet refund or a Chargeback moves a donation to. */
+export type DonationReversalStatus = import('@dono/shared').DonationReversalStatus;
 export interface DonationReversalPreview {
   donation_id: string;
-  status: 'REFUNDED' | 'CHARGEBACK';
+  status: DonationReversalStatus;
   accounting: 'POOLED' | 'LEGACY';
   wallet_adjustment_cents: number;
   money_before_cents: number;
@@ -539,7 +541,7 @@ export interface AdminDonationDetail extends AdminDonation {
     payment_refund_id: string;
   })[];
   event: { id: string; name: string; ended_at: string | null } | null;
-  action_disabled_reasons: Record<'REFUNDED' | 'CHARGEBACK', string | null>;
+  action_disabled_reasons: Record<DonationReversalStatus, string | null>;
 }
 export interface AdminDonation {
   id: string;

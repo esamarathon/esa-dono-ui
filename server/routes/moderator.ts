@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import multer from 'multer';
+import { isBroadcastLevel } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
 import {
@@ -80,6 +81,9 @@ router.put('/banner', async (req, res) => {
   const { message, level } = req.body;
   if (typeof message !== 'string') {
     return res.status(400).json({ error: 'message must be a string' });
+  }
+  if (level != null && !isBroadcastLevel(level)) {
+    return res.status(400).json({ error: 'level must be one of INFO, WARNING, CRITICAL, or null' });
   }
   try {
     res.json(await setBanner({ message, level }, bannerActor(req)));
