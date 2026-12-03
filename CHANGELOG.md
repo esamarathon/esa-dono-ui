@@ -25,6 +25,11 @@ breaking changes.
 - **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
   drops option-set rows with no name or no values from the payload, the same rule
   "generate combinations" uses, instead of sending them for the server to reject (400).
+- **Applying pool credit validates variant picks against shared stock and the per-account
+  allowance (#67)**: picks of different variants of one reward are now summed against the
+  reward's shared remaining stock, and each pick is checked against the donor's remaining
+  per-account allowance, before any draw. An over-stock batch answers 409 "refresh and
+  review" instead of a misleading 400 "Reward sold out" from mid-batch.
 - **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
   reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
   holding the reward without an option was paid for and never fulfilled. Saving the first
