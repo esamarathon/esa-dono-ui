@@ -1,3 +1,4 @@
+import { WEBHOOK_MESSAGE_TYPES, type WebhookMessageType } from '@dono/shared';
 import type { TiltifyMessage } from './tiltifyPayload.js';
 import crypto from 'crypto';
 import type { Prisma } from '@prisma/client';
@@ -12,19 +13,8 @@ export type PayloadFormat = (typeof PAYLOAD_FORMATS)[number];
 /** The exchange a TILTIFY Destination publishes to when none is set (PRD-0002 §T2). */
 export const TILTIFY_DEFAULT_EXCHANGE = 'tiltify';
 
-export const WEBHOOK_MESSAGE_TYPES = [
-  'donation.created',
-  'donation.updated',
-  'donation.moderated',
-  'donation.hidden',
-  'donation.unhidden',
-  'incentive.created',
-  'incentive.enabled',
-  'incentive.disabled',
-  'incentive.value_changed',
-] as const;
-
-export type WebhookMessageType = (typeof WEBHOOK_MESSAGE_TYPES)[number];
+export { WEBHOOK_MESSAGE_TYPES };
+export type { WebhookMessageType };
 
 export function isWebhookMessageType(value: unknown): value is WebhookMessageType {
   return (WEBHOOK_MESSAGE_TYPES as readonly unknown[]).includes(value);

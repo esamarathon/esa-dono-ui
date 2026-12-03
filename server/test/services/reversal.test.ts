@@ -1075,7 +1075,7 @@ describe('Reversal accounting on SQLite', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
-      reason: { status: 400, message: 'Contribution already reversed' },
+      reason: { status: 409, message: 'Contribution already reversed' },
     });
     expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toMatchObject({
       current_cents: 0,
@@ -1142,7 +1142,7 @@ describe('Reversal accounting on SQLite', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
-      reason: { status: 400, message: 'Vote already reversed' },
+      reason: { status: 409, message: 'Vote already reversed' },
     });
     expect(await prisma.donor.findUnique({ where: { id: owner.id } })).toMatchObject({
       balance_remaining: 500,
@@ -1194,13 +1194,13 @@ describe('Reversal accounting on SQLite', () => {
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
-      reason: { status: 400, message: 'Claim already reversed' },
+      reason: { status: 409, message: 'Claim already reversed' },
     });
     await expect(
       withWebhooks((tx, _emit, publisher) =>
         reverseSpendTx(tx, owner.id, 'claim', claim.id, 'admin', publisher),
       ),
-    ).rejects.toMatchObject({ status: 400, message: 'Claim already reversed' });
+    ).rejects.toMatchObject({ status: 409, message: 'Claim already reversed' });
 
     expect(await prisma.donor.findUnique({ where: { id: owner.id } })).toMatchObject({
       balance_remaining: 600,
