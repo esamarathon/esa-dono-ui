@@ -1,5 +1,5 @@
 import type { Reward, RewardVariant } from '../types';
-import { effectiveStock } from '@dono/shared';
+import { effectiveStock, sameVariant } from '@dono/shared';
 
 /** One editable variant row of a reward's replace-set (#67/D6). */
 export interface VariantRow {
@@ -52,18 +52,46 @@ export function rewardLineLabel(reward: Pick<Reward, 'title'>, variant?: RewardV
   return variant ? `${reward.title} · ${variantOptionsText(variant.options)}` : reward.title;
 }
 
+/** Units of a reward that its OTHER draft lines (sibling variants) already take
+ *  from the shared stock pool (#67). */
+export function siblingQuantity(
+  lines: readonly {
+    kind: string;
+    target_id: string;
+    variant_id?: string | null;
+    quantity?: number;
+  }[],
+  rewardId: string,
+  variantId?: string | null,
+): number {
+  return lines
+    .filter(
+      (i) =>
+        i.kind === 'REWARD' && i.target_id === rewardId && !sameVariant(i.variant_id, variantId),
+    )
+    .reduce((sum, i) => sum + (i.quantity ?? 1), 0);
+}
+
 /** The quantity-stepper ceiling for one unit: stock, per-donation cap and the
- *  donor's remaining per-account allowance (#67). Infinity = unlimited. */
+ *  donor's remaining per-account allowance (#67). Infinity = unlimited.
+ *  `takenBySiblings` is what the reward's other variant lines already draw from
+ *  the shared pool; it reduces the stock bound only. The per-donation and
+ *  per-account caps are per (reward, variant) and are never summed. */
 export function stepperMax(
   reward: Pick<
     Reward,
     'quantity_total' | 'quantity_claimed' | 'max_per_donation' | 'remaining_per_account'
   >,
   variant?: RewardVariant | null,
+  takenBySiblings = 0,
 ): number {
   const account =
     (variant ? variant.remaining_per_account : reward.remaining_per_account) ?? Infinity;
-  return Math.min(effectiveStock(reward, variant), reward.max_per_donation ?? Infinity, account);
+  const stock = effectiveStock(
+    { ...reward, quantity_claimed: reward.quantity_claimed + takenBySiblings },
+    variant,
+  );
+  return Math.min(stock, reward.max_per_donation ?? Infinity, account);
 }
 
 /** Parsed option sets of a reward: [{ name, values }]. */

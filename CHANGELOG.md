@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **The quantity stepper counts sibling variants against shared stock (#67)**: the draft
+  stepper, the Add button and the review repair now subtract the units a reward's other
+  variant lines already take from the shared pool, so the draft total no longer exceeds
+  stock and gets silently clipped at staging. Per-donation and per-account caps stay per
+  variant.
 - **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
   reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
   holding the reward without an option was paid for and never fulfilled. Saving the first
