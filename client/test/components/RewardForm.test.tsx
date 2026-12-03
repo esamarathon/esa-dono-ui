@@ -82,6 +82,16 @@ describe('RewardForm', () => {
     });
   });
 
+  it('omits a blank option-set row from the payload', async () => {
+    const { onSave } = renderForm();
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Pin' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ option set' }));
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave.mock.calls[0]![0].option_sets).toBeNull();
+  });
+
   it('prefills an existing reward and keeps variant row ids on save (S4)', async () => {
     const { onSave } = renderForm({ reward });
 

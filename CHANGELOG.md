@@ -22,6 +22,9 @@ breaking changes.
 
 ### Fixed
 
+- **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
+  drops option-set rows with no name or no values from the payload, the same rule
+  "generate combinations" uses, instead of sending them for the server to reject (400).
 - **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
   reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
   holding the reward without an option was paid for and never fulfilled. Saving the first
