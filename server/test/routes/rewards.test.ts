@@ -272,4 +272,56 @@ describe('Rewards routes', () => {
 
     await prisma.donor.delete({ where: { id: donor.id } });
   });
+
+  it('serves the anonymous catalog for an unknown token or stale session cookie', async () => {
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Stale Credential Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+        max_per_account: 2,
+      },
+    });
+    const bearer = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', 'Bearer not-a-real-token');
+    const cookie = await request(createApp())
+      .get('/api/rewards')
+      .set('Cookie', 'dono_session=rotated-away-token');
+
+    for (const res of [bearer, cookie]) {
+      expect(res.status).toBe(200);
+      const row = res.body.find((r: { id: string }) => r.id === reward.id);
+      expect(row.remaining_per_account).toBe(2);
+    }
+    await prisma.reward.delete({ where: { id: reward.id } });
+  });
+
+  it('serves the anonymous catalog for an expired token', async () => {
+    const { donor, token } = await makeDonor(0);
+    await prisma.donor.update({
+      where: { id: donor.id },
+      data: { token_expires_at: new Date(Date.now() - 60_000) },
+    });
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Expired Token Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+      },
+    });
+
+    const res = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.some((r: { id: string }) => r.id === reward.id)).toBe(true);
+    await prisma.reward.delete({ where: { id: reward.id } });
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
 });
