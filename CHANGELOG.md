@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
+  reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
+  holding the reward without an option was paid for and never fulfilled. Saving the first
+  variants now answers 409 while such a pledge exists, and a saved draft line without an
+  option for a reward that now has variants is dropped with "Choose an option".
 - **Swapping reward variant labels in one save no longer fails (#67)**: updating kept
   variant rows one at a time let the first row take an `options_key` another kept row still
   held, so a swap or rotation hit the unique index and answered 500. Changed keys now move

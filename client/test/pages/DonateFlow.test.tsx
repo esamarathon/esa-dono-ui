@@ -1421,6 +1421,33 @@ describe('amount-first donate through the routed flow', () => {
     expect(draft.selections).toEqual([]);
   });
 
+  it('drops a saved variant-less line once its reward has variants, asking for an option (#67)', async () => {
+    save(
+      saved({
+        selections: [
+          {
+            kind: 'REWARD',
+            target_id: 'rv',
+            variant_id: null,
+            label: 'T-shirt',
+            amount_cents: 3000,
+            quantity: 1,
+            insertion_order: 0,
+            unit_price_cents: 3000,
+            reward_type: 'DIGITAL',
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt();
+    expect(await screen.findByText('T-shirt: Choose an option')).toBeInTheDocument();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toEqual([]);
+    });
+  });
+
   it("clamps a draft line to the donor's remaining per-account allowance (#67)", async () => {
     save(
       saved({
