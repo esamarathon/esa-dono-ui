@@ -1,7 +1,7 @@
 import {
   optionsKey,
   optionsText,
-  parseValues,
+  usableOptionSets,
   type OptionSetDraft,
   type VariantRow,
 } from '../lib/rewardVariants';
@@ -32,9 +32,7 @@ export default function RewardVariantsEditor({
   setRows: (next: VariantRow[]) => void;
 }) {
   const generate = () => {
-    const sets = optionSets
-      .map((s) => ({ name: s.name.trim(), values: parseValues(s.values) }))
-      .filter((s) => s.name && s.values.length);
+    const sets = usableOptionSets(optionSets);
     if (!sets.length) return;
     const existing = new Set(rows.map((r) => optionsKey(r.options)));
     const additions = cartesian(sets)

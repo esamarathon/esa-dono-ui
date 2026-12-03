@@ -318,7 +318,9 @@ export async function applyPoolCreditTx(
   const spent = zero(),
     seen = new Set<string>(),
     /** #201: the part of a goal pick its live remaining need can take. */
-    goalCents = new Map<string, number>();
+    goalCents = new Map<string, number>(),
+    /** Requested units per reward, summed across its variants. */
+    rewardUnits = new Map<string, number>();
   for (const pick of request.selections) {
     if (!pick || typeof pick.target_id !== 'string')
       throw httpError(400, 'Invalid or duplicate credit selection');
@@ -348,11 +350,21 @@ export async function applyPoolCreditTx(
         (variant && variant.remaining !== null && pick.quantity > variant.remaining)
       )
         throw httpError(409, 'Reward price, type or stock changed; refresh and review');
+      // Variants share the reward's stock pool (#67/Q1): the picks of every
+      // variant of one reward together must fit its remaining stock.
+      const requested = (rewardUnits.get(reward.id) ?? 0) + pick.quantity;
+      rewardUnits.set(reward.id, requested);
+      if (reward.remaining !== null && requested > reward.remaining)
+        throw httpError(409, 'Reward price, type or stock changed; refresh and review');
       // Per-donation cap (#67/Q2): a credit request carries no donation, so the
-      // cap bounds the request's units of one (reward, variant). Per-account
-      // caps are enforced per unit in claimRewardTx.
+      // cap bounds the request's units of one (reward, variant).
       if (reward.max_per_donation != null && pick.quantity > reward.max_per_donation)
         throw httpError(400, 'Reward limit per donation reached');
+      // Per-account cap (#67): a limit rule like the per-donation cap above, so
+      // the same 400 claimRewardTx would raise, but before any draw or write.
+      const perAccount = variant ? variant.remaining_per_account : reward.remaining_per_account;
+      if (perAccount != null && pick.quantity > perAccount)
+        throw httpError(400, 'Reward limit per account reached');
       // A labeled CUSTOM reward requires its claim answer (#78), before any draw.
       const answerError = claimAnswerError(pick.claim_data, reward);
       if (answerError) throw httpError(400, answerError);
