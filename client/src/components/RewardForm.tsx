@@ -4,7 +4,7 @@ import RewardVariantsEditor from './RewardVariantsEditor';
 import { apiErrorMessage, type Channel, type Event, type Reward } from '../types';
 import {
   parseOptionSets,
-  parseValues,
+  usableOptionSets,
   type OptionSetDraft,
   type VariantRow,
 } from '../lib/rewardVariants';
@@ -51,6 +51,7 @@ export function rewardFormPayload(
   optionSets: OptionSetDraft[],
   variantRows: VariantRow[],
 ) {
+  const sets = usableOptionSets(optionSets);
   return {
     ...form,
     ...ownerPayload(form),
@@ -58,9 +59,7 @@ export function rewardFormPayload(
     quantity_total: blankableNumber(form.quantity_total),
     max_per_donation: blankableNumber(form.max_per_donation),
     max_per_account: blankableNumber(form.max_per_account),
-    option_sets: optionSets.length
-      ? optionSets.map((s) => ({ name: s.name.trim(), values: parseValues(s.values) }))
-      : null,
+    option_sets: sets.length ? sets : null,
     variants: variantRows.map((row, index) => ({
       ...(row.id ? { id: row.id } : {}),
       options: row.options,
