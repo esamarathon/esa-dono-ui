@@ -22,6 +22,7 @@ breaking changes.
 
 ### Fixed
 
+- Docs point at `ProfileMenu.tsx` instead of the removed `UserMenu.tsx`.
 - **Reward variants must match the reward's option sets (#67)**: when a reward has
   `option_sets`, every variant must name exactly those sets and use one of each set's
   values, or the save is rejected (400). Changing `option_sets` without resending
