@@ -1,9 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
-import { readRewardFundingTx } from './poolAccounting.js';
 import {
-  assertSpendSourceTx,
+  assertSpendSourcesTx,
+  spendFundingDonationIdsTx,
   reverseClaimRowTx,
   reverseContributionRowTx,
   reverseVoteRowTx,
@@ -13,37 +13,93 @@ import {
 
 type Tx = Prisma.TransactionClient;
 
-/** Read-only destination projection of the existing reversal policy. Mutation rechecks all locks. */
-export async function previewSpendReversalTx(tx: Tx, donorId: string, kind: string, id: string) {
-  const row =
-    kind === 'claim'
-      ? await tx.rewardClaim.findUnique({ where: { id } })
-      : kind === 'vote'
-        ? await tx.pollVote.findUnique({ where: { id } })
-        : kind === 'contribution'
-          ? await tx.fundContribution.findUnique({ where: { id } })
-          : null;
-  if (!row || row.donor_id !== donorId) throw httpError(404, 'Spend record not found');
-  const category = kind === 'claim' ? 'reward' : kind === 'vote' ? 'poll' : 'goal';
-  if (row.reversed_at) throw httpError(409, 'Already reversed');
-  if ('status' in row && row.status !== 'PENDING')
+/** Refusals shared by every spend kind; `status` only exists on claims. */
+function assertReversibleState(
+  label: string,
+  row: { reversed_at: Date | null; status?: string },
+): void {
+  if (row.reversed_at || row.status === 'REVERSED')
+    throw httpError(409, `${label} already reversed`);
+  if (row.status === 'CANCELLING') throw httpError(409, 'Claim has a Payment refund in progress');
+  if (row.status !== undefined && row.status !== 'PENDING')
     throw httpError(
       409,
       'Only pending claims can be reversed; mark fulfilled claims pending first',
     );
-  if (kind === 'claim')
-    for (const source of (await readRewardFundingTx(tx, row)).donation_ids)
-      await assertSpendSourceTx(tx, source);
-  else await assertSpendSourceTx(tx, row.donation_id);
-  return { destinations: await rowReturnPreviewTx(tx, row, category) };
 }
+
+/**
+ * The one row-reversal plan: loads the row, resolves its funding donations and applies every
+ * refusal. Preview and commit both consume it, so they cannot disagree. Refusal order:
+ * 404 donor; 400 invalid spend_type; 404 row; 409 payment-refund freeze or charged-back
+ * source; 409 already reversed / refund in progress / not pending.
+ */
+export async function planSpendReversalTx(
+  tx: Tx,
+  donorId: string,
+  spendType: string,
+  spendId: string,
+) {
+  if (!(await tx.donor.findUnique({ where: { id: donorId }, select: { id: true } })))
+    throw httpError(404, 'Donor not found');
+  const owned = <T extends { donor_id: string }>(row: T | null, label: string): T => {
+    if (!row || row.donor_id !== donorId) throw httpError(404, `${label} not found`);
+    return row;
+  };
+  const plan = async <
+    T extends {
+      id: string;
+      donation_id: string | null;
+      amount_cents: number;
+      reversed_at: Date | null;
+    },
+  >(
+    row: T,
+    category: 'reward' | 'poll' | 'goal',
+    label: string,
+    reason: string,
+  ) => {
+    const donationIds = await spendFundingDonationIdsTx(tx, category, row);
+    await assertSpendSourcesTx(tx, donationIds);
+    assertReversibleState(label, row as T & { status?: string });
+    return { row, category, reason, donationIds };
+  };
+  if (spendType === 'claim') {
+    const row = owned(await tx.rewardClaim.findUnique({ where: { id: spendId } }), 'Claim');
+    return {
+      kind: 'claim' as const,
+      ...(await plan(row, 'reward', 'Claim', 'Reversed reward claim')),
+    };
+  }
+  if (spendType === 'vote') {
+    const row = owned(await tx.pollVote.findUnique({ where: { id: spendId } }), 'Vote');
+    return { kind: 'vote' as const, ...(await plan(row, 'poll', 'Vote', 'Reversed poll vote')) };
+  }
+  if (spendType === 'contribution') {
+    const row = owned(
+      await tx.fundContribution.findUnique({ where: { id: spendId } }),
+      'Contribution',
+    );
+    return {
+      kind: 'contribution' as const,
+      ...(await plan(row, 'goal', 'Contribution', 'Reversed fund contribution')),
+    };
+  }
+  throw httpError(400, 'Invalid spend_type. Must be claim, vote, or contribution');
+}
+
+/** Read-only destination projection of the shared plan. Mutation re-plans inside its own tx. */
+export async function previewSpendReversalTx(tx: Tx, donorId: string, kind: string, id: string) {
+  const plan = await planSpendReversalTx(tx, donorId, kind, id);
+  return { destinations: await rowReturnPreviewTx(tx, plan.row, plan.category) };
+}
+
 /** Shared read/mutation guard checks EVERY funding source, including credit-backed claims. */
 export async function claimStatusReasonTx(tx: Tx, claimId: string): Promise<string | null> {
   const claim = await tx.rewardClaim.findUnique({ where: { id: claimId } });
   if (!claim) throw httpError(404, 'Claim not found');
   try {
-    for (const id of (await readRewardFundingTx(tx, claim)).donation_ids)
-      await assertSpendSourceTx(tx, id);
+    await assertSpendSourcesTx(tx, await spendFundingDonationIdsTx(tx, 'reward', claim));
     if (claim.reversed_at || !['PENDING', 'FULFILLED'].includes(claim.status))
       return 'Only pending or fulfilled claims can change status';
     return null;
@@ -63,18 +119,15 @@ export async function setClaimStatusTx(
   if (!['PENDING', 'FULFILLED'].includes(status)) throw httpError(400, 'Invalid status');
   const claim = await tx.rewardClaim.findUnique({ where: { id: claimId } });
   if (!claim) throw httpError(404, 'Claim not found');
-  const funding = await readRewardFundingTx(tx, claim);
   const disabled = await claimStatusReasonTx(tx, claimId);
   if (disabled) throw httpError(409, disabled);
-  const ids = funding.donation_ids;
-  const before = await publisher.snapshot(ids);
-  const result = await tx.rewardClaim.update({
-    where: { id: claimId },
-    data: { status },
-    include: { reward: true },
-  });
-  await publisher.publish(ids, before);
-  return result;
+  return publisher.republishSpend('reward', claim, () =>
+    tx.rewardClaim.update({
+      where: { id: claimId },
+      data: { status },
+      include: { reward: true },
+    }),
+  );
 }
 
 export async function acknowledgeChargebackClaimTx(
@@ -109,65 +162,11 @@ export async function reverseSpendTx(
   actor: string,
   publisher: DonationPublisher,
 ) {
-  const donor = await tx.donor.findUnique({ where: { id: donorId } });
-  if (!donor) throw httpError(404, 'Donor not found');
-  const reverse = async (
-    row: {
-      id: string;
-      donor_id: string;
-      donation_id: string | null;
-      amount_cents: number;
-      source?: string;
-    },
-    category: 'reward' | 'poll' | 'goal',
-    reason: string,
-    mutate: () => Promise<void>,
-  ) => {
-    const ids =
-      category === 'reward'
-        ? (await readRewardFundingTx(tx, row)).donation_ids
-        : row.donation_id
-          ? [row.donation_id]
-          : [];
-    const before = await publisher.snapshot(ids);
-    await returnRowFundingTx(tx, row, category, actor, reason);
-    await mutate();
-    await publisher.publish(ids, before);
-  };
-
-  if (spendType === 'claim') {
-    const claim = await tx.rewardClaim.findUnique({ where: { id: spendId } });
-    if (!claim || claim.donor_id !== donorId) throw httpError(404, 'Claim not found');
-    for (const id of (await readRewardFundingTx(tx, claim)).donation_ids)
-      await assertSpendSourceTx(tx, id);
-    if (claim.reversed_at || claim.status === 'REVERSED')
-      throw httpError(400, 'Claim already reversed');
-    if (claim.status === 'CANCELLING')
-      throw httpError(409, 'Claim has a Payment refund in progress');
-    if (claim.status === 'FULFILLED') {
-      throw httpError(400, 'Cannot reverse fulfilled claim; mark it as PENDING first');
-    }
-
-    await reverse(claim, 'reward', 'Reversed reward claim', () =>
-      reverseClaimRowTx(tx, claim, actor),
-    );
-  } else if (spendType === 'vote') {
-    const vote = await tx.pollVote.findUnique({ where: { id: spendId } });
-    if (!vote || vote.donor_id !== donorId) throw httpError(404, 'Vote not found');
-    await assertSpendSourceTx(tx, vote.donation_id);
-    if (vote.reversed_at) throw httpError(400, 'Vote already reversed');
-    await reverse(vote, 'poll', 'Reversed poll vote', () => reverseVoteRowTx(tx, vote, actor));
-  } else if (spendType === 'contribution') {
-    const contribution = await tx.fundContribution.findUnique({ where: { id: spendId } });
-    if (!contribution || contribution.donor_id !== donorId) {
-      throw httpError(404, 'Contribution not found');
-    }
-    await assertSpendSourceTx(tx, contribution.donation_id);
-    if (contribution.reversed_at) throw httpError(400, 'Contribution already reversed');
-    await reverse(contribution, 'goal', 'Reversed fund contribution', () =>
-      reverseContributionRowTx(tx, contribution, actor),
-    );
-  } else {
-    throw httpError(400, 'Invalid spend_type. Must be claim, vote, or contribution');
-  }
+  const plan = await planSpendReversalTx(tx, donorId, spendType, spendId);
+  await publisher.republishSpend(plan.category, plan.row, async () => {
+    await returnRowFundingTx(tx, plan.row, plan.category, actor, plan.reason);
+    if (plan.kind === 'claim') await reverseClaimRowTx(tx, plan.row, actor);
+    else if (plan.kind === 'vote') await reverseVoteRowTx(tx, plan.row, actor);
+    else await reverseContributionRowTx(tx, plan.row, actor);
+  });
 }
