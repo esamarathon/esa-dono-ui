@@ -6,12 +6,8 @@ import InfoTip from '../InfoTip';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { rewardTypeDefinition } from '../../lib/rewardTypeDefinitions';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
-import {
-  effectiveStock,
-  rewardLineLabel,
-  stepperMax,
-  variantOptionsText,
-} from '../../lib/rewardVariants';
+import { rewardLineLabel, stepperMax, variantOptionsText } from '../../lib/rewardVariants';
+import { effectiveStock, sameVariant, sellableUnits, unitKey } from '@dono/shared';
 import RewardClaimModal from './RewardClaimModal';
 import type { Reward, RewardVariant } from '../../types';
 
@@ -24,8 +20,6 @@ function fmt(cents: number) {
 const fieldsFor = claimFieldsFor;
 
 type LineKey = string;
-const lineKey = (rewardId: string, variantId: string | null): LineKey =>
-  `${rewardId}:${variantId ?? ''}`;
 
 export default function RewardList() {
   const {
@@ -55,17 +49,17 @@ export default function RewardList() {
 
   if (loading) return <LoadingSpinner />;
 
-  // Cart lines are keyed by (reward, variant): distinct variants are distinct
-  // lines and quantities never merge across them (#67).
+  // Draft pledge lines are keyed by (reward, variant): distinct variants are
+  // distinct lines and quantities never merge across them (#67).
   const inCart = (rewardId: string, variantId: string | null) =>
     cart.some(
       (i) =>
-        i.kind === 'REWARD' && i.target_id === rewardId && (i.variant_id ?? null) === variantId,
+        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
     );
   const cartQuantity = (rewardId: string, variantId: string | null) =>
     cart.find(
       (i) =>
-        i.kind === 'REWARD' && i.target_id === rewardId && (i.variant_id ?? null) === variantId,
+        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
     )?.quantity ?? 1;
 
   const commitAdd = (
@@ -73,7 +67,9 @@ export default function RewardList() {
     data: Record<string, string>,
     variant: RewardVariant | null,
   ) => {
-    const key = lineKey(reward.id, variant?.id ?? null);
+    // Never stage past the ceiling: stock, per-donation cap, per-account quota.
+    if (stepperMax(reward, variant) < 1) return;
+    const key = unitKey(reward.id, variant?.id ?? null);
     addToCart({
       kind: 'REWARD',
       target_id: reward.id,
@@ -163,18 +159,22 @@ function RewardCard({
   onIncrement: (variant: RewardVariant | null) => void;
   onDecrement: (variant: RewardVariant | null) => void;
 }) {
-  const variants = (r.variants ?? []).filter((v) => v.is_active !== false);
-  const hasVariants = (r.variants ?? []).length > 0;
+  // One sellable unit per variant row, or the base unit; the picker selects the
+  // unit this card acts on (#67).
+  const allUnits = sellableUnits(r);
+  const units = allUnits.filter((u) => u.variant?.is_active !== false);
+  const variants = units.flatMap((u) => (u.variant ? [u.variant] : []));
+  const hasVariants = allUnits.some((u) => u.variant);
   const [selectedId, setSelectedId] = useState<string | null>(variants[0]?.id ?? null);
-  const selected = variants.find((v) => v.id === selectedId) ?? variants[0] ?? null;
+  const unit = units.find((u) => sameVariant(u.variant?.id, selectedId)) ?? units[0] ?? null;
   // A variant-less reward behaves exactly as before (#67).
-  const unit = hasVariants ? selected : null;
-  const soldOut = stepperMax(r, unit) <= 0;
-  const unavailable = r.is_active === false || (hasVariants && !unit);
-  const left = effectiveStock(r, unit);
-  const quantity = cartQuantity(unit?.id ?? null);
-  const inCartHere = inCart(unit?.id ?? null);
-  const key = lineKey(r.id, unit?.id ?? null);
+  const variant = unit?.variant ?? null;
+  const soldOut = stepperMax(r, variant) <= 0;
+  const unavailable = r.is_active === false || (hasVariants && !variant);
+  const left = effectiveStock(r, variant);
+  const quantity = cartQuantity(variant?.id ?? null);
+  const inCartHere = inCart(variant?.id ?? null);
+  const key = unitKey(r.id, variant?.id ?? null);
   const flash = flashKey === key;
 
   return (
@@ -225,7 +225,7 @@ function RewardCard({
                 <select
                   aria-label={`${r.title} option`}
                   className="w-full px-3 py-2 text-sm mt-1"
-                  value={selected?.id ?? ''}
+                  value={variant?.id ?? ''}
                   onChange={(e) => setSelectedId(e.target.value)}
                 >
                   {variants.map((v) => (
@@ -242,14 +242,16 @@ function RewardCard({
           <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
           <div className="flex items-center justify-end gap-2 mt-2">
             <ShareLinkButton
-              path={`/rewards?reward=${r.id}`}
+              path={`/rewards?reward=${r.id}${
+                variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
+              }`}
               label="Copy a link that starts a donation with this reward selected"
             />
             {inCartHere ? (
               fieldsFor(r).length === 0 ? (
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => onDecrement(unit)}
+                    onClick={() => onDecrement(variant)}
                     aria-label="Decrease quantity"
                     className="btrl-button btrl-button-outline text-sm w-8"
                   >
@@ -257,8 +259,8 @@ function RewardCard({
                   </button>
                   <span className="font-data text-off-white w-4 text-center">{quantity}</span>
                   <button
-                    onClick={() => onIncrement(unit)}
-                    disabled={quantity >= stepperMax(r, unit)}
+                    onClick={() => onIncrement(variant)}
+                    disabled={quantity >= stepperMax(r, variant)}
                     aria-label="Increase quantity"
                     className={`btrl-button text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
                   >
@@ -267,7 +269,7 @@ function RewardCard({
                 </div>
               ) : (
                 <button
-                  onClick={() => onRemove(unit)}
+                  onClick={() => onRemove(variant)}
                   className={`btrl-button btrl-button-outline text-sm ${flash ? 'animate-add-flash' : ''}`}
                 >
                   Remove
@@ -275,7 +277,7 @@ function RewardCard({
               )
             ) : (
               <button
-                onClick={() => onAdd(r, unit)}
+                onClick={() => onAdd(r, variant)}
                 disabled={soldOut || unavailable}
                 className={`btrl-button text-sm ${flash ? 'animate-add-flash' : ''}`}
               >

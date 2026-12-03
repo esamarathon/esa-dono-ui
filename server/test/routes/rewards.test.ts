@@ -243,4 +243,33 @@ describe('Rewards routes', () => {
     await prisma.reward.delete({ where: { id: reward.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });
+
+  it('gives a frozen donor the exact donorAuth treatment on GET / (#67/S8)', async () => {
+    const token = crypto.randomBytes(16).toString('hex');
+    const donor = await prisma.donor.create({
+      data: {
+        email: `frozen-${crypto.randomUUID()}@example.com`,
+        magic_token: token,
+        token_expires_at: new Date(Date.now() + 60_000),
+        is_frozen: true,
+      },
+    });
+
+    const catalog = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', `Bearer ${token}`);
+    const claim = await request(createApp())
+      .post(`/api/rewards/${crypto.randomUUID()}/claim`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    // Same status and body as any other donor route: a frozen donor is never
+    // a usable donor, and no per-account allowance may leak (S8).
+    expect(catalog.status).toBe(403);
+    expect(catalog.body).toEqual({ error: 'Account frozen' });
+    expect(claim.status).toBe(catalog.status);
+    expect(claim.body).toEqual(catalog.body);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
 });

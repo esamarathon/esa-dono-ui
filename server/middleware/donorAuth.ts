@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import type { Donor } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { resolveEffectiveRole } from '../lib/roles.js';
 import { bearerDonorToken } from '../lib/authHeader.js';
@@ -14,27 +15,49 @@ export function resolveDonorToken(req: Request): string | undefined {
   return readSessionCookie(req) ?? bearerDonorToken(req);
 }
 
-export async function donorAuth(req: Request, res: Response, next: NextFunction) {
+export type AuthenticatedDonor = Donor & {
+  role: ReturnType<typeof resolveEffectiveRole>;
+};
+
+/**
+ * The one donor lookup behind `donorAuth`. `null` means no credential was
+ * presented; a `status`/`error` pair is the exact response `donorAuth` would
+ * send (401 invalid/expired token, 403 frozen account). Public read endpoints
+ * that personalize on a donor identity must reuse this table instead of
+ * hand-rolling the lookup (#67/S8): a frozen donor is never a usable donor.
+ */
+export async function authenticateDonor(
+  req: Request,
+): Promise<{ donor: AuthenticatedDonor } | { status: 401 | 403; error: string } | null> {
   const token = resolveDonorToken(req);
-  if (!token) return res.status(401).json({ error: 'Token required' });
+  if (!token) return null;
   const donor = await prisma.donor.findUnique({
     where: { magic_token: token },
   });
-  if (!donor) return res.status(401).json({ error: 'Invalid token' });
+  if (!donor) return { status: 401, error: 'Invalid token' };
   if (donor.token_expires_at && new Date() > donor.token_expires_at) {
-    return res.status(401).json({ error: 'Token expired' });
+    return { status: 401, error: 'Token expired' };
   }
   if (donor.is_frozen) {
-    return res.status(403).json({ error: 'Account frozen' });
+    return { status: 403, error: 'Account frozen' };
   }
   // Effective role is resolved per-request from ADMIN_EMAILS/MODERATOR_EMAILS
   // allowlists (never downgrading below the persisted role), gated on the
   // donor's verified email. Roles are never granted as a side effect of
   // donating — see resolveEffectiveRole() docs.
-  req.donor = {
-    ...donor,
-    role: resolveEffectiveRole(donor.email, donor.role, donor.email_verified),
+  return {
+    donor: {
+      ...donor,
+      role: resolveEffectiveRole(donor.email, donor.role, donor.email_verified),
+    },
   };
-  setDonorOnActiveSpan(donor.id, donor.email);
+}
+
+export async function donorAuth(req: Request, res: Response, next: NextFunction) {
+  const result = await authenticateDonor(req);
+  if (result === null) return res.status(401).json({ error: 'Token required' });
+  if ('status' in result) return res.status(result.status).json({ error: result.error });
+  req.donor = result.donor;
+  setDonorOnActiveSpan(result.donor.id, result.donor.email);
   next();
 }

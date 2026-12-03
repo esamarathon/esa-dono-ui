@@ -7,7 +7,12 @@ import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { sanitizeMoneyInput } from '../../utils/money';
 import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
-import { DEFAULT_MAX_ENTRY_CHARS, planPledge, type PledgeSelection } from '@dono/shared';
+import {
+  DEFAULT_MAX_ENTRY_CHARS,
+  isPollOpen,
+  planPledge,
+  type PledgeSelection,
+} from '@dono/shared';
 import type { Poll, PollOption } from '../../types';
 
 function fmt(cents: number) {
@@ -256,6 +261,7 @@ export default function PollList({
         kind: 'POLL_VOTE',
         target_id: optionId,
         poll_id: poll.id,
+        variant_id: null,
         amount_cents: cents,
         label: option?.label,
       });
@@ -268,6 +274,7 @@ export default function PollList({
           kind: 'POLL_CUSTOM',
           target_id: poll.id,
           poll_id: poll.id,
+          variant_id: null,
           amount_cents: cents,
           label: writeIn.label,
           data: { label: writeIn.label },
@@ -371,9 +378,10 @@ export default function PollList({
       {polls.map((poll) => {
         const s = staging[poll.id];
         const changes = pollChanges(poll);
-        const pollUnavailable =
-          poll.is_active === false ||
-          !!(poll.ends_at && new Date(poll.ends_at).getTime() <= Date.now());
+        const pollUnavailable = !isPollOpen({
+          is_active: poll.is_active !== false,
+          ends_at: poll.ends_at,
+        });
         const committed = committedWriteIn(poll.id);
         const stagedWriteIn = s?.writeIn;
         const shownWriteIn = stagedWriteIn

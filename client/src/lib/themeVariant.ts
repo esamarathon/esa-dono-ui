@@ -8,6 +8,7 @@
 // two — while a live season is applied as `data-season="winter|summer"`.
 
 import { seasonForMonth, type Season } from './season';
+import { readStorage, writeStorage } from './storage';
 
 export type ThemeVariant = 'default' | 'seasonal' | 'colorblind';
 
@@ -32,27 +33,19 @@ export function isThemeVariant(value: unknown): value is ThemeVariant {
 
 /** The stored variant; `default` when unset, invalid, or storage is broken. */
 export function readThemeVariant(): ThemeVariant {
-  try {
-    const stored = localStorage.getItem(THEME_VARIANT_KEY);
-    if (isThemeVariant(stored)) return stored;
-    if (stored === null) {
-      // One-time migration from the #324 season preference.
-      const legacy = localStorage.getItem(LEGACY_SEASON_KEY);
-      if (legacy !== null) return LEGACY_SEASON_VARIANTS[legacy] ?? 'default';
-    }
-    return 'default';
-  } catch {
-    return 'default';
+  const stored = readStorage(THEME_VARIANT_KEY);
+  if (isThemeVariant(stored)) return stored;
+  if (stored === null) {
+    // One-time migration from the #324 season preference.
+    const legacy = readStorage(LEGACY_SEASON_KEY);
+    if (legacy !== null) return LEGACY_SEASON_VARIANTS[legacy] ?? 'default';
   }
+  return 'default';
 }
 
 /** Remember the variant; a broken or blocked store never throws. */
 export function writeThemeVariant(variant: ThemeVariant): void {
-  try {
-    localStorage.setItem(THEME_VARIANT_KEY, variant);
-  } catch {
-    // The choice still holds for this visit; only the persistence is lost.
-  }
+  writeStorage(THEME_VARIANT_KEY, variant);
 }
 
 /** The concrete seasonal overlay for a variant: only `seasonal` can yield one. */

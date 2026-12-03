@@ -1,4 +1,5 @@
 import type { Reward, RewardVariant } from '../types';
+import { effectiveStock } from '@dono/shared';
 
 /** One editable variant row of a reward's replace-set (#67/D6). */
 export interface VariantRow {
@@ -29,39 +30,26 @@ export function optionsKey(options: Record<string, string>): string {
     .join('|');
 }
 
+/** Display text for parsed variant options: "Large / Black" (values, name order). */
+export function optionsText(options: Record<string, string>): string {
+  return Object.keys(options)
+    .sort()
+    .map((name) => options[name])
+    .join(' / ');
+}
+
 /** Display text for a variant's options JSON: "Large / Black" (values, name order). */
 export function variantOptionsText(options: string): string {
   try {
-    const parsed = JSON.parse(options) as Record<string, string>;
-    return Object.keys(parsed)
-      .sort()
-      .map((name) => parsed[name])
-      .join(' / ');
+    return optionsText(JSON.parse(options) as Record<string, string>);
   } catch {
     return options;
   }
 }
 
-/** The cart/label text for a reward line: "T-shirt · Large / Black". */
+/** The label text for a draft pledge line: "T-shirt · Large / Black". */
 export function rewardLineLabel(reward: Pick<Reward, 'title'>, variant?: RewardVariant | null) {
   return variant ? `${reward.title} · ${variantOptionsText(variant.options)}` : reward.title;
-}
-
-/** Effective stock of one sellable unit: the shared pool and the variant sub-cap
- *  both apply (#67/Q1). Infinity = unlimited. */
-export function effectiveStock(
-  reward: Pick<Reward, 'quantity_total' | 'quantity_claimed'>,
-  variant?: RewardVariant | null,
-): number {
-  const shared =
-    reward.quantity_total === null
-      ? Infinity
-      : Math.max(0, reward.quantity_total - reward.quantity_claimed);
-  const own =
-    variant && variant.quantity_total !== null
-      ? Math.max(0, variant.quantity_total - variant.quantity_claimed)
-      : Infinity;
-  return Math.min(shared, own);
 }
 
 /** The quantity-stepper ceiling for one unit: stock, per-donation cap and the

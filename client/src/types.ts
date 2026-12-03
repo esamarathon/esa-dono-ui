@@ -1,4 +1,14 @@
-import type { DonationStatus, PledgePlan } from '@dono/shared';
+import type {
+  AuctionStatus,
+  DonationStatus,
+  PledgePlan,
+  PoolCategory,
+  Role,
+  UnusedCategory,
+  WebhookMessageType,
+} from '@dono/shared';
+
+export type { AuctionStatus, PoolCategory, Role, UnusedCategory, WebhookMessageType };
 
 // Shared client-side domain types. These describe the JSON shapes returned by
 // the server API as consumed by the React pages. Fields are intentionally
@@ -13,8 +23,6 @@ export function apiErrorMessage(e: unknown, fallback: string): string {
   }
   return fallback;
 }
-
-export type Role = 'USER' | 'MODERATOR' | 'ADMIN';
 
 /** True for MODERATOR and ADMIN (admin implies moderator access). */
 export function hasModeratorAccess(role: Role | string | null | undefined): boolean {
@@ -167,11 +175,13 @@ export interface Reward extends IncentiveAllocation {
   event_id: string;
 }
 
-/** One sellable (reward, option combination): its own cart line (#67). */
+/** One sellable (reward, option combination): its own draft pledge line (#67). */
 export interface RewardVariant {
   id: string;
   /** JSON string {"size":"Large","color":"Black"}. */
   options: string;
+  /** Canonical variant identity, sorted "color=Black|size=Large" (#67). */
+  options_key: string;
   sort_order?: number;
   /** Sub-cap layered ON Reward.quantity_total (both enforced); null = shared pool only. */
   quantity_total: number | null;
@@ -261,7 +271,6 @@ export interface Event {
   updated_at: string;
 }
 
-export type UnusedCategory = 'poll' | 'goal';
 export interface UnusedAssignment {
   id: string;
   category: UnusedCategory;
@@ -317,9 +326,6 @@ export interface PublicEvent {
   primary_channel_id: string | null;
   channels: Channel[];
 }
-
-export type AuctionStatus =
-  'OPEN' | 'CLOSED' | 'AWAITING_PAYMENT' | 'SETTLED' | 'UNSOLD' | 'CANCELLED';
 
 export interface Auction {
   id: string;
@@ -417,9 +423,10 @@ export interface DraftSelection {
   target_id: string;
   amount_cents: number;
   poll_id?: string;
-  /** REWARD only: the RewardVariant this line claims (#67); null/absent for a
-   *  variant-less reward. Distinct variants are distinct cart lines. */
-  variant_id?: string | null;
+  /** REWARD only: the RewardVariant this line claims (#67); null for the
+   *  variant-less base unit. Distinct variants are distinct draft pledge lines.
+   *  Always present (never undefined), matching PlannedSelection. */
+  variant_id: string | null;
   label?: string;
   data?: Record<string, string> | { label: string };
   /** REWARD only: number of units this line claims. amount_cents is always
@@ -434,7 +441,7 @@ export interface PledgeItem {
   target_id: string;
   amount_cents: number;
   poll_id?: string | null;
-  variant_id?: string | null;
+  variant_id: string | null;
   data?: string | null;
   quantity?: number;
   source?: 'donor' | 'auto';
@@ -519,7 +526,6 @@ export interface BlockedWord {
   word: string;
 }
 
-export type PoolCategory = 'reward' | 'poll' | 'goal';
 export interface StaffAllocation {
   id: string;
   label: string;
@@ -540,9 +546,11 @@ export interface PoolAccounting {
   unused_cents: number;
   used_cents: number;
 }
+/** The statuses a Wallet refund or a Chargeback moves a donation to. */
+export type DonationReversalStatus = import('@dono/shared').DonationReversalStatus;
 export interface DonationReversalPreview {
   donation_id: string;
-  status: 'REFUNDED' | 'CHARGEBACK';
+  status: DonationReversalStatus;
   accounting: 'POOLED' | 'LEGACY';
   wallet_adjustment_cents: number;
   money_before_cents: number;
@@ -566,7 +574,7 @@ export interface AdminDonationDetail extends AdminDonation {
     payment_refund_id: string;
   })[];
   event: { id: string; name: string; ended_at: string | null } | null;
-  action_disabled_reasons: Record<'REFUNDED' | 'CHARGEBACK', string | null>;
+  action_disabled_reasons: Record<DonationReversalStatus, string | null>;
 }
 export interface AdminDonation {
   id: string;
@@ -669,17 +677,6 @@ export interface AdminDonorWallet {
   fund_contributions?: SpendRecord[];
   balance_adjustments?: BalanceAdjustment[];
 }
-
-export type WebhookMessageType =
-  | 'donation.created'
-  | 'donation.updated'
-  | 'donation.moderated'
-  | 'donation.hidden'
-  | 'donation.unhidden'
-  | 'incentive.created'
-  | 'incentive.enabled'
-  | 'incentive.disabled'
-  | 'incentive.value_changed';
 
 export interface WebhookEndpoint {
   id: string;

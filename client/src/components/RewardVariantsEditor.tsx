@@ -1,7 +1,7 @@
 import {
   optionsKey,
+  optionsText,
   parseValues,
-  variantOptionsText,
   type OptionSetDraft,
   type VariantRow,
 } from '../lib/rewardVariants';
@@ -115,9 +115,7 @@ export default function RewardVariantsEditor({
                 key={row.id ?? optionsKey(row.options)}
                 style={{ borderTop: '1px solid var(--border)' }}
               >
-                <td className="px-2 py-1 font-data text-off-white">
-                  {variantOptionsText(JSON.stringify(row.options))}
-                </td>
+                <td className="px-2 py-1 font-data text-off-white">{optionsText(row.options)}</td>
                 <td className="px-2 py-1">
                   <input
                     type="number"

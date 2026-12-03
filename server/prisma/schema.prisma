@@ -173,8 +173,8 @@ model Reward {
   event            Event         @relation(fields: [event_id], references: [id])
 }
 
-/// One sellable (reward, option combination): its own cart line and stock
-/// sub-cap (#67). `options` is the JSON string {"size":"Large","color":"Black"};
+/// One sellable (reward, option combination): its own draft pledge line and
+/// stock sub-cap (#67). `options` is the JSON string {"size":"Large","color":"Black"};
 /// `options_key` is the canonical sorted "color=Black|size=Large" identity.
 /// quantity_total null = shared pool only; set = a sub-cap layered ON
 /// Reward.quantity_total (both enforced), while Reward.quantity_claimed stays

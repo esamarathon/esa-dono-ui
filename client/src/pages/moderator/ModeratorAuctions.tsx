@@ -4,6 +4,7 @@ import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import AuctionsFlagOffNotice from '../../components/AuctionsFlagOffNotice';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
 import { apiErrorMessage, type Auction, type AuctionBid, type AuctionOffer } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
@@ -215,15 +216,7 @@ export default function ModeratorAuctions() {
         </button>
       </div>
 
-      {!flagsLoading && flags.auctions === false && (
-        <div
-          role="status"
-          className="p-3 rounded-sm text-sm mb-4"
-          style={{ background: 'var(--warn-tint)', borderLeft: '3px solid var(--warn)' }}
-        >
-          Auctions are hidden from donors while the auctions feature flag is off.
-        </div>
-      )}
+      {!flagsLoading && flags.auctions === false && <AuctionsFlagOffNotice />}
 
       <div className="space-y-4">
         {filteredAuctions.map((a) => (

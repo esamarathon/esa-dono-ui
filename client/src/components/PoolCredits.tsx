@@ -8,6 +8,7 @@ import type {
   CreditSelection,
   PoolCategory,
 } from '@dono/shared';
+import { sameVariant, sellableUnits, unitKey } from '@dono/shared';
 import { applyPoolCredits, getPoolCreditEvent, getPoolCredits } from '../api/donor';
 import { apiErrorMessage } from '../types';
 import ProgressBar from './ProgressBar';
@@ -208,7 +209,7 @@ function CreditPlanner({
         (p) =>
           p.kind !== pick.kind ||
           p.target_id !== pick.target_id ||
-          variantOf(p) !== variantOf(pick),
+          !sameVariant(variantOf(p), variantOf(pick)),
       ),
       ...(cost(pick) > 0 ? [pick] : []),
     ]);
@@ -279,7 +280,7 @@ function CreditPlanner({
     );
   const quantity = (id: string, variantId: string | null) => {
     const pick = picks.find(
-      (p) => p.kind === 'REWARD' && p.target_id === id && (p.variant_id ?? null) === variantId,
+      (p) => p.kind === 'REWARD' && p.target_id === id && sameVariant(p.variant_id, variantId),
     );
     return pick?.kind === 'REWARD' ? pick.quantity : 0;
   };
@@ -408,21 +409,24 @@ function CreditPlanner({
               {state.catalog.rewards.map((r) => {
                 // Variant rewards stage per sellable unit (#67): each variant is
                 // its own pick line; a variant-less reward behaves as before.
-                const variants = (r.variants ?? []).filter((v) => v.is_active !== false);
-                const units = variants.length
-                  ? variants.map((v) => ({
-                      variant: v as (typeof variants)[number] | null,
-                      label: variantOptionsText(v.options),
-                      stock: v.remaining,
-                    }))
-                  : [{ variant: null, label: null, stock: r.remaining }];
+                const unitRows = sellableUnits(r)
+                  .filter((u) => u.variant?.is_active !== false)
+                  .map((u) => ({
+                    variant: u.variant,
+                    label: u.variant ? variantOptionsText(u.variant.options) : null,
+                    stock: u.variant ? u.variant.remaining : r.remaining,
+                    // The donor's remaining per-account allowance for the unit (#67).
+                    accountRemaining:
+                      (u.variant ? u.variant.remaining_per_account : r.remaining_per_account) ??
+                      null,
+                  }));
                 return (
                   <article key={r.id} className="btrl-panel p-4 mb-3">
                     <p className="font-data font-bold">
                       {r.title} · {fmt(r.cost_cents)}
                       {tag(r.channel)}
                     </p>
-                    {units.map((unit) => {
+                    {unitRows.map((unit) => {
                       const variantId = unit.variant?.id ?? null;
                       return (
                         <div key={variantId ?? 'base'}>
@@ -456,7 +460,9 @@ function CreditPlanner({
                                   (unit.stock !== null &&
                                     quantity(r.id, variantId) >= unit.stock) ||
                                   (r.max_per_donation != null &&
-                                    quantity(r.id, variantId) >= r.max_per_donation)
+                                    quantity(r.id, variantId) >= r.max_per_donation) ||
+                                  (unit.accountRemaining != null &&
+                                    quantity(r.id, variantId) >= unit.accountRemaining)
                                 }
                                 onClick={() =>
                                   select({
@@ -497,7 +503,8 @@ function CreditPlanner({
                                   aria-label={`Add ${r.title}`}
                                   disabled={
                                     remaining.reward < r.cost_cents ||
-                                    (unit.stock !== null && unit.stock <= 0)
+                                    (unit.stock !== null && unit.stock <= 0) ||
+                                    (unit.accountRemaining != null && unit.accountRemaining < 1)
                                   }
                                   onClick={() => setClaiming({ reward: r, variant: unit.variant })}
                                 >
@@ -552,7 +559,7 @@ function CreditPlanner({
             <>
               <ul aria-label="Reviewed credit picks">
                 {review.selections.map((pick) => (
-                  <li key={`${pick.kind}:${pick.target_id}:${variantOf(pick) ?? ''}`}>
+                  <li key={`${pick.kind}:${unitKey(pick.target_id, variantOf(pick))}`}>
                     {title(pick)} {pick.kind === 'REWARD' ? `× ${pick.quantity}` : ''} ·{' '}
                     {fmt(cost(pick))}
                   </li>

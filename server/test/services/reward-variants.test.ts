@@ -1,16 +1,18 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { planPledge, type PledgeSelection } from '@dono/shared';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
-import { claimRewardTx } from '../../services/spend.js';
+import { claimRewardTx, type WalletSpend } from '../../services/spend.js';
 import { createPledge } from '../../services/pledge.js';
 import { reverseClaimRowTx } from '../../services/reversalPolicy.js';
 import { createReward, updateReward } from '../../services/incentiveLifecycle.js';
 import { DEFAULT_EVENT_ID, createTestChannel, ensureDefaultEvent } from '../helpers/fixtures.js';
 
 const prisma = createDatabaseClient();
+let wallet: WalletSpend;
 
 beforeAll(async () => {
   await ensureDefaultEvent(prisma);
+  wallet = { mode: 'wallet', channel_id: (await createTestChannel(prisma)).id };
 });
 
 afterAll(async () => {
@@ -49,8 +51,9 @@ async function makeReward(
   });
 }
 
-function claim(tx: Parameters<typeof claimRewardTx>[0], donorId: string, rewardId: string) {
-  return claimRewardTx(tx, donorId, rewardId, null, null);
+/** A variant-less claim of one unit, in the transaction spend expects (S3). */
+function claim(donorId: string, rewardId: string) {
+  return prisma.$transaction((tx) => claimRewardTx(tx, donorId, rewardId, null, null, 1, wallet));
 }
 
 describe('reward variants (#67)', () => {
@@ -60,14 +63,18 @@ describe('reward variants (#67)', () => {
       variants: [{ options: { size: 'Large' } }, { options: { size: 'Small' } }],
     });
     const large = reward.variants.find((v) => v.options_key === 'size=Large')!;
-    await expect(claim(prisma, donor.id, reward.id)).rejects.toMatchObject({
+    await expect(claim(donor.id, reward.id)).rejects.toMatchObject({
       status: 400,
       message: 'Reward variant required',
     });
     await expect(
-      claimRewardTx(prisma, donor.id, reward.id, 'not-a-variant', null),
+      prisma.$transaction((tx) =>
+        claimRewardTx(tx, donor.id, reward.id, 'not-a-variant', null, 1, wallet),
+      ),
     ).rejects.toMatchObject({ status: 400, message: 'Reward variant unavailable' });
-    const { claim_ids } = await claimRewardTx(prisma, donor.id, reward.id, large.id, null, 2);
+    const { claim_ids } = await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, large.id, null, 2, wallet),
+    );
     const rows = await prisma.rewardClaim.findMany({ where: { id: { in: claim_ids } } });
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.variant_id === large.id)).toBe(true);
@@ -88,15 +95,24 @@ describe('reward variants (#67)', () => {
     });
     const red = reward.variants.find((v) => v.options_key === 'color=Red')!;
     const blue = reward.variants.find((v) => v.options_key === 'color=Blue')!;
-    await claimRewardTx(prisma, donor.id, reward.id, red.id, null);
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, red.id, null, 1, wallet),
+    );
     // The variant sub-cap blocks Red while the shared pool still has stock.
-    await expect(claimRewardTx(prisma, donor.id, reward.id, red.id, null)).rejects.toMatchObject({
+    await expect(
+      prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, red.id, null, 1, wallet)),
+    ).rejects.toMatchObject({
       status: 400,
       message: 'Reward sold out',
     });
     // Blue draws the shared pool only: 4 more fit, the 5th hits the shared cap.
-    for (let i = 0; i < 4; i++) await claimRewardTx(prisma, donor.id, reward.id, blue.id, null);
-    await expect(claimRewardTx(prisma, donor.id, reward.id, blue.id, null)).rejects.toMatchObject({
+    for (let i = 0; i < 4; i++)
+      await prisma.$transaction((tx) =>
+        claimRewardTx(tx, donor.id, reward.id, blue.id, null, 1, wallet),
+      );
+    await expect(
+      prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, blue.id, null, 1, wallet)),
+    ).rejects.toMatchObject({
       status: 400,
       message: 'Reward sold out',
     });
@@ -145,6 +161,53 @@ describe('quantity caps (#67)', () => {
     ).rejects.toMatchObject({ status: 400, message: 'Reward limit per donation reached' });
   });
 
+  it('hard-400s a createPledge line over the per-account cap, counting every claim row', async () => {
+    const donor = await makeDonor('vplacct');
+    const channel = await createTestChannel(prisma);
+    const reward = await makeReward('vplacct', {
+      max_per_account: 2,
+      variants: [{ options: { size: 'M' } }],
+    });
+    const variant = reward.variants[0]!;
+    // One lifetime unit is already claimed; one reversed row adds another and
+    // still counts — the cap is the donor's existing rows, not their live ones.
+    const first = await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, variant.id, null, 1, wallet),
+    );
+    const row = await prisma.rewardClaim.findUniqueOrThrow({
+      where: { id: first.claim_ids[0]! },
+    });
+    await prisma.$transaction((tx) => reverseClaimRowTx(tx, row, 'test-admin'));
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, variant.id, null, 1, wallet),
+    );
+    const draft_id = crypto.randomUUID();
+    const selection: PledgeSelection = {
+      kind: 'REWARD',
+      target_id: reward.id,
+      amount_cents: 500,
+      insertion_order: 0,
+      quantity: 1,
+      unit_price_cents: 500,
+      reward_type: 'DIGITAL',
+      variant_id: variant.id,
+    };
+    await expect(
+      createPledge({
+        draft_id,
+        pledge_amount_cents: 500,
+        channel_id: channel.id,
+        walletDonorId: donor.id,
+        items: [{ kind: 'REWARD', target_id: reward.id, variant_id: variant.id, quantity: 1 }],
+        plan: planPledge({
+          pledge_amount_cents: 500,
+          selections: [selection],
+          available_wallet_cents: 0,
+        }),
+      }),
+    ).rejects.toMatchObject({ status: 400, message: 'Reward limit per account reached' });
+  });
+
   it('stages a variant line with variant_id when within the cap', async () => {
     const donor = await makeDonor('vstage');
     const channel = await createTestChannel(prisma);
@@ -186,28 +249,39 @@ describe('quantity caps (#67)', () => {
   it('bounds the claim request by max_per_donation', async () => {
     const donor = await makeDonor('vreqcap');
     const reward = await makeReward('vreqcap', { max_per_donation: 2 });
-    await expect(claimRewardTx(prisma, donor.id, reward.id, null, null, 3)).rejects.toMatchObject({
+    await expect(
+      prisma.$transaction((tx) => claimRewardTx(tx, donor.id, reward.id, null, null, 3, wallet)),
+    ).rejects.toMatchObject({
       status: 400,
       message: 'Reward limit per donation reached',
     });
-    await claimRewardTx(prisma, donor.id, reward.id, null, null, 2);
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, null, null, 2, wallet),
+    );
   });
 
-  it('caps per account across donations on live claims; a reversal frees the cap', async () => {
+  it('caps per account across donations for life; a reversal does NOT free the cap', async () => {
     const donor = await makeDonor('vacct');
     const reward = await makeReward('vacct', { max_per_account: 2 });
-    const first = await claim(prisma, donor.id, reward.id);
-    await claim(prisma, donor.id, reward.id);
-    await expect(claim(prisma, donor.id, reward.id)).rejects.toMatchObject({
+    const first = await claim(donor.id, reward.id);
+    await claim(donor.id, reward.id);
+    await expect(claim(donor.id, reward.id)).rejects.toMatchObject({
       status: 400,
       message: 'Reward limit per account reached',
     });
-    // D7: a reversed claim is an undone entitlement and frees the cap again.
+    // A reversal is an undone entitlement, not undone history: it frees the
+    // stock but never the donor's lifetime quota (#67).
     const row = await prisma.rewardClaim.findUniqueOrThrow({
       where: { id: first.claim_ids[0]! },
     });
     await prisma.$transaction((tx) => reverseClaimRowTx(tx, row, 'test-admin'));
-    await claim(prisma, donor.id, reward.id);
+    expect(
+      (await prisma.reward.findUniqueOrThrow({ where: { id: reward.id } })).quantity_claimed,
+    ).toBe(1);
+    await expect(claim(donor.id, reward.id)).rejects.toMatchObject({
+      status: 400,
+      message: 'Reward limit per account reached',
+    });
   });
 });
 
@@ -219,7 +293,9 @@ describe('variant replace-set (#67/D5/D6)', () => {
     });
     const medium = reward.variants.find((v) => v.options_key === 'size=M')!;
     const xl = reward.variants.find((v) => v.options_key === 'size=XL')!;
-    await claimRewardTx(prisma, donor.id, reward.id, medium.id, null);
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, medium.id, null, 1, wallet),
+    );
     // XL has no claims: omitted rows are removed; Medium is corrected in place.
     const updated = await updateReward(reward.id, {
       variants: [{ id: medium.id, options: { size: 'Medium' }, is_active: false }],
@@ -258,7 +334,7 @@ describe('variant-less rewards (#67 regression)', () => {
   it('keeps claiming without a variant and stamps variant_id null', async () => {
     const donor = await makeDonor('vless');
     const reward = await makeReward('vless', { max_per_account: 2 });
-    const { claim_ids } = await claim(prisma, donor.id, reward.id);
+    const { claim_ids } = await claim(donor.id, reward.id);
     const row = await prisma.rewardClaim.findUniqueOrThrow({ where: { id: claim_ids[0]! } });
     expect(row.variant_id).toBeNull();
   });

@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import {
   claimAnswerError,
+  effectiveStock,
+  remainingQuota,
+  sameVariant,
+  unitKey,
   type CreditAmounts,
   type CreditApplyRequest,
   type CreditApplyResult,
@@ -10,6 +14,7 @@ import {
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
+  claimedUnitsByDonorTx,
   claimRewardTx,
   contributeGoalTx,
   goalRemainingCents,
@@ -50,10 +55,8 @@ async function grantsTx(tx: Tx, donorId: string, eventId: string) {
       a.id.localeCompare(b.id),
   );
 }
-/** Per-unit effective stock: the shared pool and the variant sub-cap both apply. */
-function effectiveRemaining(shared: number | null, own: number | null): number | null {
-  return shared === null ? own : own === null ? shared : Math.min(shared, own);
-}
+/** Wire shape of stock: the effective count, or null when unlimited. */
+const asRemaining = (left: number) => (Number.isFinite(left) ? left : null);
 
 function available(row: Awaited<ReturnType<typeof grantsTx>>[number]) {
   return (
@@ -123,6 +126,7 @@ export async function readPoolCreditEventTx(
         quantity_total: true,
         quantity_claimed: true,
         max_per_donation: true,
+        max_per_account: true,
         variants: {
           orderBy: { sort_order: 'asc' },
           select: {
@@ -188,25 +192,32 @@ export async function readPoolCreditEventTx(
       },
     }),
   ]);
+  // The donor's remaining per-account allowance per sellable unit (#67): the
+  // cap counts every claim row of the unit, reversed ones included.
+  const claimedByUnit = await claimedUnitsByDonorTx(tx, donorId);
+  const remainingPerAccount = (
+    rewardId: string,
+    variantId: string | null,
+    cap: number | null,
+  ): number | null => remainingQuota(cap, claimedByUnit.get(unitKey(rewardId, variantId)) ?? 0);
   const catalog: CreditEvent['catalog'] = {
     rewards: rewards
       .filter((r) => r.quantity_total === null || r.quantity_total > r.quantity_claimed)
       .map(({ quantity_total, quantity_claimed, variants, ...r }) => {
         // Variant stock is a sub-cap layered on the shared pool; the effective
         // per-unit stock applies both (#67/Q1).
-        const shared = quantity_total === null ? null : quantity_total - quantity_claimed;
+        const shared = { quantity_total, quantity_claimed };
         return {
           ...r,
-          remaining: shared,
+          remaining: asRemaining(effectiveStock(shared)),
+          remaining_per_account: remainingPerAccount(r.id, null, r.max_per_account),
           variants: variants.map((v) => ({
             id: v.id,
             options: v.options,
             sort_order: v.sort_order,
             is_active: v.is_active,
-            remaining: effectiveRemaining(
-              shared,
-              v.quantity_total === null ? null : Math.max(0, v.quantity_total - v.quantity_claimed),
-            ),
+            remaining: asRemaining(effectiveStock(shared, v)),
+            remaining_per_account: remainingPerAccount(r.id, v.id, r.max_per_account),
           })),
         };
       }),
@@ -311,17 +322,17 @@ export async function applyPoolCreditTx(
   for (const pick of request.selections) {
     if (!pick || typeof pick.target_id !== 'string')
       throw httpError(400, 'Invalid or duplicate credit selection');
-    // Distinct variants of one reward are distinct cart lines (#67): only the
-    // same (reward, variant) pair is a duplicate.
+    // Distinct variants of one reward are distinct draft pledge lines (#67):
+    // only the same (reward, variant) pair is a duplicate.
     const selectionKey =
       pick.kind === 'REWARD'
-        ? `${pick.kind}:${pick.target_id}:${pick.variant_id ?? ''}`
+        ? `${pick.kind}:${unitKey(pick.target_id, pick.variant_id)}`
         : `${pick.kind}:${pick.target_id}`;
     if (seen.has(selectionKey)) throw httpError(400, 'Invalid or duplicate credit selection');
     seen.add(selectionKey);
     if (pick.kind === 'REWARD') {
       const reward = state.catalog.rewards.find((r) => r.id === pick.target_id);
-      const variant = reward?.variants?.find((v) => v.id === pick.variant_id);
+      const variant = reward?.variants?.find((v) => sameVariant(v.id, pick.variant_id));
       const variantMismatch =
         !!reward &&
         (reward.variants?.length ? !variant || !variant.is_active : pick.variant_id != null);
@@ -378,103 +389,103 @@ export async function applyPoolCreditTx(
         .map((g) => g.donation_id),
     ),
   ];
-  const before = await publisher.snapshot(ids);
-  const batch = await tx.poolCreditBatch.create({
-    data: {
-      donor_id: donorId,
+  return publisher.republish(ids, async () => {
+    const batch = await tx.poolCreditBatch.create({
+      data: {
+        donor_id: donorId,
+        event_id: eventId,
+        idempotency_key: request.idempotency_key,
+        request_data: requestData,
+      },
+    });
+    const result: CreditApplyResult = {
+      batch_id: batch.id,
+      spent_cents: spent,
+      claim_ids: [],
+      vote_ids: [],
+      contribution_ids: [],
+      donation_ids: [],
+    };
+    const draw = (category: PoolCategory, cents: number) => {
+      const funding: CreditSpend['funding'] = [];
+      for (const grant of grants) {
+        if (grant.category !== category || !grant.remaining_cents) continue;
+        const amount = Math.min(cents, grant.remaining_cents);
+        funding.push({ credit_id: grant.id, amount_cents: amount });
+        if (!result.donation_ids.includes(grant.donation_id))
+          result.donation_ids.push(grant.donation_id);
+        grant.remaining_cents -= amount;
+        cents -= amount;
+        if (!cents) break;
+      }
+      return funding;
+    };
+    const mode = (funding: CreditSpend['funding'], donationId: string | null): CreditSpend => ({
+      mode: 'credit',
+      source: 'donor',
+      donation_id: donationId,
+      batch_id: batch.id,
       event_id: eventId,
-      idempotency_key: request.idempotency_key,
-      request_data: requestData,
-    },
-  });
-  const result: CreditApplyResult = {
-    batch_id: batch.id,
-    spent_cents: spent,
-    claim_ids: [],
-    vote_ids: [],
-    contribution_ids: [],
-    donation_ids: [],
-  };
-  const draw = (category: PoolCategory, cents: number) => {
-    const funding: CreditSpend['funding'] = [];
-    for (const grant of grants) {
-      if (grant.category !== category || !grant.remaining_cents) continue;
-      const amount = Math.min(cents, grant.remaining_cents);
-      funding.push({ credit_id: grant.id, amount_cents: amount });
-      if (!result.donation_ids.includes(grant.donation_id))
-        result.donation_ids.push(grant.donation_id);
-      grant.remaining_cents -= amount;
-      cents -= amount;
-      if (!cents) break;
-    }
-    return funding;
-  };
-  const mode = (funding: CreditSpend['funding']): CreditSpend => ({
-    mode: 'credit',
-    source: 'donor',
-    batch_id: batch.id,
-    event_id: eventId,
-    funding,
-  });
-  for (const pick of request.selections) {
-    if (pick.kind === 'REWARD') {
-      for (let unit = 0; unit < pick.quantity; unit++) {
-        const funded = mode(draw('reward', pick.unit_price_cents));
-        const claim = await claimRewardTx(
-          tx,
-          donorId,
-          pick.target_id,
-          pick.variant_id ?? null,
-          pick.claim_data ?? null,
-          1,
-          null,
-          {
-            ...funded,
-            unit_price_cents: pick.unit_price_cents,
-            confirmed_reward_type: pick.reward_type,
-          },
-        );
-        result.claim_ids.push(...claim.claim_ids);
-      }
-    } else {
-      const cents = pick.kind === 'GOAL' ? (goalCents.get(pick.target_id) ?? 0) : pick.amount_cents;
-      // A goal that filled after review takes nothing; its credit stays credit.
-      if (cents <= 0) continue;
-      const funding = draw(pick.kind === 'GOAL' ? 'goal' : 'poll', cents);
-      // Poll/goal rows stay source-linked. Multiple grants of one source can fund one row.
-      for (const id of [
-        ...new Set(funding.map((r) => grants.find((g) => g.id === r.credit_id)!.donation_id)),
-      ]) {
-        const components = funding.filter(
-          (r) => grants.find((g) => g.id === r.credit_id)!.donation_id === id,
-        );
-        const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
-        if (pick.kind === 'GOAL')
-          result.contribution_ids.push(
-            ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, id, mode(components)))
-              .contribution_ids,
+      funding,
+    });
+    for (const pick of request.selections) {
+      if (pick.kind === 'REWARD') {
+        for (let unit = 0; unit < pick.quantity; unit++) {
+          const funded = mode(draw('reward', pick.unit_price_cents), null);
+          const claim = await claimRewardTx(
+            tx,
+            donorId,
+            pick.target_id,
+            pick.variant_id,
+            pick.claim_data ?? null,
+            1,
+            {
+              ...funded,
+              unit_price_cents: pick.unit_price_cents,
+              confirmed_reward_type: pick.reward_type,
+            },
           );
-        else
-          result.vote_ids.push(
-            ...(
-              await votePollTx(
-                tx,
-                donorId,
-                pick.poll_id,
-                pick.target_id,
-                cents,
-                id,
-                mode(components),
-              )
-            ).vote_ids,
+          result.claim_ids.push(...claim.claim_ids);
+        }
+      } else {
+        const cents =
+          pick.kind === 'GOAL' ? (goalCents.get(pick.target_id) ?? 0) : pick.amount_cents;
+        // A goal that filled after review takes nothing; its credit stays credit.
+        if (cents <= 0) continue;
+        const funding = draw(pick.kind === 'GOAL' ? 'goal' : 'poll', cents);
+        // Poll/goal rows stay source-linked. Multiple grants of one source can fund one row.
+        for (const id of [
+          ...new Set(funding.map((r) => grants.find((g) => g.id === r.credit_id)!.donation_id)),
+        ]) {
+          const components = funding.filter(
+            (r) => grants.find((g) => g.id === r.credit_id)!.donation_id === id,
           );
+          const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
+          if (pick.kind === 'GOAL')
+            result.contribution_ids.push(
+              ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, mode(components, id)))
+                .contribution_ids,
+            );
+          else
+            result.vote_ids.push(
+              ...(
+                await votePollTx(
+                  tx,
+                  donorId,
+                  pick.poll_id,
+                  pick.target_id,
+                  cents,
+                  mode(components, id),
+                )
+              ).vote_ids,
+            );
+        }
       }
     }
-  }
-  await publisher.publish(result.donation_ids, before);
-  await tx.poolCreditBatch.update({
-    where: { id: batch.id },
-    data: { result_data: JSON.stringify(result) },
+    await tx.poolCreditBatch.update({
+      where: { id: batch.id },
+      data: { result_data: JSON.stringify(result) },
+    });
+    return result;
   });
-  return result;
 }

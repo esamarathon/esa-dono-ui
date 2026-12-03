@@ -1008,6 +1008,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
           selections: [
             {
               kind: 'REWARD',
+              variant_id: null,
               target_id: f.reward.id,
               quantity: 1,
               unit_price_cents: 300,
@@ -1408,6 +1409,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
           selections: [
             {
               kind: 'REWARD',
+              variant_id: null,
               target_id: digital.id,
               quantity: 1,
               unit_price_cents: 700,

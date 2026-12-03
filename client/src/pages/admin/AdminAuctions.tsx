@@ -5,6 +5,7 @@ import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import AuctionsFlagOffNotice from '../../components/AuctionsFlagOffNotice';
 import {
   apiErrorMessage,
   type Auction,
@@ -220,17 +221,13 @@ export default function AdminAuctions() {
       </div>
 
       {!flagsLoading && flags.auctions === false && (
-        <div
-          role="status"
-          className="p-3 rounded-sm text-sm mb-4"
-          style={{ background: 'var(--warn-tint)', borderLeft: '3px solid var(--warn)' }}
-        >
-          Auctions are hidden from donors while the auctions feature flag is off. Enable it on the{' '}
+        <AuctionsFlagOffNotice>
+          Enable it on the{' '}
           <Link to="/admin/feature-flags" className="underline">
             feature flags page
           </Link>
           .
-        </div>
+        </AuctionsFlagOffNotice>
       )}
 
       <div className="space-y-4">

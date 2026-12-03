@@ -5,11 +5,18 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  effectiveStock,
   planPledge,
+  sameVariant,
+  sellableUnits,
+  unitKey,
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
-  isAvailableOn,
+  goalEligibility,
+  pollEligibility,
+  pollOptionEligibility,
+  rewardEligibility,
 } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
@@ -25,7 +32,8 @@ export interface PledgeItemInput {
   target_id: string;
   amount_cents?: number;
   poll_id?: string | null;
-  variant_id?: string | null;
+  /** Always present (never undefined), matching PlannedSelection (#67). */
+  variant_id: string | null;
   data?: unknown;
   quantity?: number;
   /** Array position is the default; clients may keep order after removing a row. */
@@ -200,8 +208,6 @@ export async function createPledge(input: CreatePledgeInput) {
       const correctedItems: PledgeItemInput[] = [];
       const quantities = new Map<string, number>();
       const variantQuantities = new Map<string, number>();
-      const channelMatches = (row: { channel_id: string | null; event_id: string }) =>
-        isAvailableOn(row, channel);
       for (const [index, item] of input.items.entries()) {
         if (!item || !['REWARD', 'POLL_VOTE', 'GOAL', 'POLL_CUSTOM'].includes(item.kind)) {
           throw httpError(400, 'Invalid item kind');
@@ -221,47 +227,58 @@ export async function createPledge(input: CreatePledgeInput) {
           const requested = item.quantity ?? 1;
           if (!Number.isInteger(requested) || requested < 1)
             throw httpError(400, 'REWARD quantity must be a positive integer');
-          const reward = await tx.reward.findUnique({ where: { id: item.target_id } });
-          if (!reward || !reward.is_active || !channelMatches(reward)) continue;
-          // Variant identity (#67): a reward with variants needs an active one;
-          // an unknown or mismatched variant drops the line like an unknown reward.
-          const variantId = item.variant_id ?? null;
-          const variant = variantId
-            ? await tx.rewardVariant.findUnique({ where: { id: variantId } })
-            : null;
-          if (variantId && (!variant || variant.reward_id !== reward.id || !variant.is_active))
-            continue;
-          if (!variantId && (await tx.rewardVariant.count({ where: { reward_id: reward.id } })) > 0)
-            continue;
-          const unitKey = `${reward.id}:${variantId ?? ''}`;
+          const reward = await tx.reward.findUnique({
+            where: { id: item.target_id },
+            include: { variants: true },
+          });
+          if (!reward) continue;
           const already = quantities.get(reward.id) ?? 0;
-          const alreadyUnit = variantQuantities.get(unitKey) ?? 0;
+          // Active and in scope (#348); stock is clipped per sellable unit below,
+          // after the caps, so a sold-out reward still reports a cap breach.
+          const fundable = rewardEligibility(reward, channel, requested, already);
+          if (!fundable.ok && fundable.reason !== 'sold_out') continue;
+          // Unit identity (#67): the reward sells one unit per variant row and a
+          // variant-less reward only its base unit; an unknown, inactive or
+          // mismatched variant drops the line like an unknown reward.
+          const variantId = item.variant_id ?? null;
+          const unit = sellableUnits(reward).find((u) => sameVariant(u.variant?.id, variantId));
+          const variant = unit?.variant ?? null;
+          if (!unit || (variant && !variant.is_active)) continue;
+          const key = unitKey(reward.id, variantId);
+          const alreadyUnit = variantQuantities.get(key) ?? 0;
           // Per-donation cap: a hard 400 across all lines of one (reward, variant)
           // (#67/#D4) — unlike the stock clip, which corrects the plan.
           if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
             throw httpError(400, 'Reward limit per donation reached');
-          // Stock clip: the shared pool counts every line of the reward; a variant
-          // sub-cap counts its own unit. Both apply.
-          const shared =
-            reward.quantity_total === null
-              ? requested
-              : Math.min(
-                  requested,
-                  Math.max(0, reward.quantity_total - reward.quantity_claimed - already),
-                );
-          const quantity =
-            variant && variant.quantity_total !== null
-              ? Math.min(
-                  shared,
-                  Math.max(0, variant.quantity_total - variant.quantity_claimed - alreadyUnit),
-                )
-              : shared;
+          // Per-account cap (#67): lifetime units of one (reward, variant) for
+          // this donor, counting EVERY claim row (reversals included) plus the
+          // lines staged above. An anonymous pledge is capped at claim time.
+          if (reward.max_per_account != null && donor) {
+            const claimed = await tx.rewardClaim.count({
+              where: { donor_id: donor.id, reward_id: reward.id, variant_id: variantId },
+            });
+            if (claimed + alreadyUnit + requested > reward.max_per_account)
+              throw httpError(400, 'Reward limit per account reached');
+          }
+          // Stock clip: the shared pool and the variant sub-cap both apply, and
+          // lines staged earlier in this request count as already claimed.
+          const left = effectiveStock(
+            {
+              quantity_total: reward.quantity_total,
+              quantity_claimed: reward.quantity_claimed + already,
+            },
+            variant && {
+              quantity_total: variant.quantity_total,
+              quantity_claimed: variant.quantity_claimed + alreadyUnit,
+            },
+          );
+          const quantity = Math.min(requested, left === Infinity ? requested : Math.max(0, left));
           if (quantity === 0) continue;
           // A labeled CUSTOM reward requires its claim answer (#78), at staging.
           const answerError = claimAnswerError(item.data, reward);
           if (answerError) throw httpError(400, answerError);
           quantities.set(reward.id, already + quantity);
-          variantQuantities.set(unitKey, alreadyUnit + quantity);
+          variantQuantities.set(key, alreadyUnit + quantity);
           selection = {
             ...selection,
             quantity,
@@ -273,22 +290,16 @@ export async function createPledge(input: CreatePledgeInput) {
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
         } else if (item.kind === 'GOAL') {
           const goal = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
-          if (!goal || !goal.is_active || goal.is_complete || !channelMatches(goal)) continue;
+          if (!goal || !goalEligibility(goal, channel).ok) continue;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);
           const poll = await tx.poll.findUnique({ where: { id: item.poll_id } });
-          if (
-            !poll ||
-            !poll.is_active ||
-            !channelMatches(poll) ||
-            (poll.ends_at && poll.ends_at <= new Date())
-          )
-            continue;
+          if (!poll || !pollEligibility(poll, channel, new Date()).ok) continue;
           if (item.kind === 'POLL_VOTE') {
             const option = await tx.pollOption.findUnique({ where: { id: item.target_id } });
-            if (!option || option.poll_id !== poll.id || option.status === 'REJECTED') continue;
+            if (!option || !pollOptionEligibility(option, poll.id).ok) continue;
           } else {
-            if (!poll.allow_custom_entries) continue;
+            if (!pollEligibility(poll, channel, new Date(), { customEntry: true }).ok) continue;
             const data =
               typeof item.data === 'object' && item.data ? (item.data as { label?: unknown }) : {};
             const label = await cleanText(
