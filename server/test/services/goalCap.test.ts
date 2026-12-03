@@ -4,7 +4,12 @@ import prisma from '../../lib/prisma.js';
 import { contributeGoalSplitTx, contributeGoalTx } from '../../services/spend.js';
 import { planGoalContinuation, type GoalAsk } from '@dono/shared';
 import { fulfillGoalMoneyTx } from '../../services/goalAllocation.js';
-import { createTestChannel, DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
+import {
+  createTestChannel,
+  createWalletSpend,
+  DEFAULT_EVENT_ID,
+  ensureDefaultEvent,
+} from '../helpers/fixtures.js';
 
 const donors: string[] = [],
   donations: string[] = [],
@@ -134,9 +139,12 @@ it.each([700, 100, 900])(
   'a %i-cent contribution never takes a goal past its target',
   async (cents) => {
     await ensureDefaultEvent(prisma);
+    const wallet = await createWalletSpend(prisma);
     const donor = await walletDonor(1000);
     const row = await goal(1000, 900);
-    const result = await prisma.$transaction((tx) => contributeGoalTx(tx, donor.id, row.id, cents));
+    const result = await prisma.$transaction((tx) =>
+      contributeGoalTx(tx, donor.id, row.id, cents, wallet),
+    );
     const placed = Math.min(cents, 100);
     expect(result.cost).toBe(placed);
     expect(await prisma.fundGoal.findUnique({ where: { id: row.id } })).toMatchObject({
@@ -154,10 +162,11 @@ it.each([700, 100, 900])(
 
 it('drops the automatic part first when a combined write is capped', async () => {
   await ensureDefaultEvent(prisma);
+  const wallet = await createWalletSpend(prisma);
   const donor = await walletDonor(1000);
   const row = await goal(1000, 500);
   const result = await prisma.$transaction((tx) =>
-    contributeGoalSplitTx(tx, donor.id, row.id, { donor: 700, auto: 300 }),
+    contributeGoalSplitTx(tx, donor.id, row.id, { donor: 700, auto: 300 }, wallet),
   );
   expect(result.cost).toBe(500);
   expect(await prisma.fundContribution.findMany({ where: { goal_id: row.id } })).toMatchObject([

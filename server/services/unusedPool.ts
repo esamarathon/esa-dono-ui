@@ -1,4 +1,6 @@
+import type { UnusedCategory } from '@dono/shared';
 import type { Prisma } from '@prisma/client';
+import { isGoalOpen, isPollOpen } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
   assertPaymentRefundFreeze,
@@ -10,7 +12,7 @@ import { reverseSpendTx } from './spendReversal.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
 
 type Tx = Prisma.TransactionClient;
-export type UnusedCategory = 'poll' | 'goal';
+export type { UnusedCategory };
 export function unusedCategory(value: unknown): UnusedCategory {
   if (value !== 'poll' && value !== 'goal') throw httpError(400, 'Category must be poll or goal');
   return value;
@@ -82,10 +84,7 @@ export async function listUnusedTx(
         label: row.poll_option.label,
         amount_cents: row.amount_cents,
         allocated_at: row.allocated_at,
-        can_undo:
-          row.poll_option.status === 'ACTIVE' &&
-          row.poll_option.poll.is_active &&
-          (!row.poll_option.poll.ends_at || row.poll_option.poll.ends_at > new Date()),
+        can_undo: row.poll_option.status === 'ACTIVE' && isPollOpen(row.poll_option.poll),
       })),
       ...goal.map((row) => ({
         id: row.id,
@@ -93,7 +92,7 @@ export async function listUnusedTx(
         label: row.goal.title,
         amount_cents: row.amount_cents,
         allocated_at: row.allocated_at,
-        can_undo: row.goal.is_active && !row.goal.is_complete,
+        can_undo: isGoalOpen(row.goal),
       })),
     ];
     const unused_cents = {
@@ -256,14 +255,9 @@ export async function undoUnusedTx(
     throw httpError(404, 'Moderator assignment not found');
   if ('poll_option' in row) {
     const { poll } = row.poll_option;
-    if (
-      row.poll_option.status !== 'ACTIVE' ||
-      !poll.is_active ||
-      (poll.ends_at && poll.ends_at <= new Date())
-    )
+    if (row.poll_option.status !== 'ACTIVE' || !isPollOpen(poll))
       throw httpError(409, 'Assignment target is closed');
-  } else if (!row.goal.is_active || row.goal.is_complete)
-    throw httpError(409, 'Assignment target is closed');
+  } else if (!isGoalOpen(row.goal)) throw httpError(409, 'Assignment target is closed');
   await reverseSpendTx(
     tx,
     row.donor_id,

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { donorAuth } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
-import { assertWalletSpendScopeTx, votePollTx, proposeCustomEntryTx } from '../services/spend.js';
+import { votePollTx, proposeCustomEntryTx } from '../services/spend.js';
 
 const router = Router();
 
@@ -19,10 +19,12 @@ router.get('/', async (req: Request, res: Response) => {
 router.post('/:id/custom-entry', spendLimit, donorAuth, async (req: Request, res: Response) => {
   try {
     const { label, amount_cents } = req.body;
-    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      await assertWalletSpendScopeTx(tx, req.body.channel_id, 'poll', req.params.id!);
-      return proposeCustomEntryTx(tx, req.donor!.id, req.params.id!, label, Number(amount_cents));
-    });
+    const result = await prisma.$transaction((tx: Prisma.TransactionClient) =>
+      proposeCustomEntryTx(tx, req.donor!.id, req.params.id!, label, Number(amount_cents), {
+        mode: 'wallet',
+        channel_id: req.body.channel_id,
+      }),
+    );
     res.json({
       success: true,
       entry: { id: result.entry.id, label: result.entry.label, status: result.status },
@@ -37,10 +39,12 @@ router.post('/:id/custom-entry', spendLimit, donorAuth, async (req: Request, res
 router.post('/:id/vote', spendLimit, donorAuth, async (req: Request, res: Response) => {
   try {
     const { poll_option_id, amount_cents } = req.body;
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      await assertWalletSpendScopeTx(tx, req.body.channel_id, 'poll', req.params.id!);
-      await votePollTx(tx, req.donor!.id, req.params.id!, poll_option_id, Number(amount_cents));
-    });
+    await prisma.$transaction((tx: Prisma.TransactionClient) =>
+      votePollTx(tx, req.donor!.id, req.params.id!, poll_option_id, Number(amount_cents), {
+        mode: 'wallet',
+        channel_id: req.body.channel_id,
+      }),
+    );
     res.json({ success: true });
   } catch (err) {
     const status = (err as { status?: number }).status || 500;

@@ -44,8 +44,7 @@ export async function fulfillGoalMoneyTx(
       input.donorId,
       placement.goal_id,
       { donor: placement.donor_cents, auto: placement.auto_cents },
-      input.donationId,
-      { mode: 'pool', source: 'donor' },
+      { mode: 'pool', donation_id: input.donationId, source: 'donor' },
     );
     placements.push(placement);
   }
@@ -71,8 +70,7 @@ export async function fulfillGoalMoneyTx(
       input.donorId,
       goalId,
       { donor: 0, auto: take },
-      input.donationId,
-      { mode: 'pool', source: 'auto' },
+      { mode: 'pool', donation_id: input.donationId, source: 'auto' },
     );
     placements.push({ goal_id: goalId, donor_cents: 0, auto_cents: take });
     remaining -= take;

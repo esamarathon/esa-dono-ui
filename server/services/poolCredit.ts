@@ -359,9 +359,10 @@ export async function applyPoolCreditTx(
       }
       return funding;
     };
-    const mode = (funding: CreditSpend['funding']): CreditSpend => ({
+    const mode = (funding: CreditSpend['funding'], donationId: string | null): CreditSpend => ({
       mode: 'credit',
       source: 'donor',
+      donation_id: donationId,
       batch_id: batch.id,
       event_id: eventId,
       funding,
@@ -369,14 +370,13 @@ export async function applyPoolCreditTx(
     for (const pick of request.selections) {
       if (pick.kind === 'REWARD') {
         for (let unit = 0; unit < pick.quantity; unit++) {
-          const funded = mode(draw('reward', pick.unit_price_cents));
+          const funded = mode(draw('reward', pick.unit_price_cents), null);
           const claim = await claimRewardTx(
             tx,
             donorId,
             pick.target_id,
             pick.claim_data ?? null,
             1,
-            null,
             {
               ...funded,
               unit_price_cents: pick.unit_price_cents,
@@ -401,7 +401,7 @@ export async function applyPoolCreditTx(
           const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
           if (pick.kind === 'GOAL')
             result.contribution_ids.push(
-              ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, id, mode(components)))
+              ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, mode(components, id)))
                 .contribution_ids,
             );
           else
@@ -413,8 +413,7 @@ export async function applyPoolCreditTx(
                   pick.poll_id,
                   pick.target_id,
                   cents,
-                  id,
-                  mode(components),
+                  mode(components, id),
                 )
               ).vote_ids,
             );
