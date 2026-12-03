@@ -22,6 +22,11 @@ breaking changes.
 
 ### Fixed
 
+- **Reward variants must match the reward's option sets (#67)**: when a reward has
+  `option_sets`, every variant must name exactly those sets and use one of each set's
+  values, or the save is rejected (400). Changing `option_sets` without resending
+  variants is rejected (409) if existing rows no longer conform. A reward without
+  `option_sets` is unchanged.
 - **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
   reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
   holding the reward without an option was paid for and never fulfilled. Saving the first
