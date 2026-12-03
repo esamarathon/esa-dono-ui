@@ -23,6 +23,15 @@ export function parseValues(values: string): string[] {
     .filter(Boolean);
 }
 
+/** The usable option sets: trimmed name and at least one value. Blank rows drop out. */
+export function usableOptionSets(
+  optionSets: OptionSetDraft[],
+): { name: string; values: string[] }[] {
+  return optionSets
+    .map((s) => ({ name: s.name.trim(), values: parseValues(s.values) }))
+    .filter((s) => s.name && s.values.length);
+}
+
 export function optionsKey(options: Record<string, string>): string {
   return Object.keys(options)
     .sort()

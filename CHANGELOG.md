@@ -22,6 +22,9 @@ breaking changes.
 
 ### Fixed
 
+- **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
+  drops option-set rows with no name or no values from the payload, the same rule
+  "generate combinations" uses, instead of sending them for the server to reject (400).
 - **Applying pool credit validates variant picks against shared stock and the per-account
   allowance (#67)**: picks of different variants of one reward are now summed against the
   reward's shared remaining stock, and each pick is checked against the donor's remaining
