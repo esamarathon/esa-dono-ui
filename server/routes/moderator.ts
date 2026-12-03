@@ -42,12 +42,9 @@ import { upload, processAndStore, publicUrlFor } from '../lib/uploads.js';
 // change pass — if a moderator surface genuinely needs donor identity, use
 // donor_name (already a plain column, no join needed) instead of email.
 //
-// Deliberate, limited exception (#99): the banner routes below return
-// `Broadcast.updated_by`. It is the operator's OWN identity (the acting
-// moderator's email, or the literal "admin"/"moderator" for the key paths),
-// shown to fellow operators so they can tell who set the banner — not a
-// third-party donor leak. It is a plain column on Broadcast, set from the
-// acting credential, not a `donor: { select: { email } }` join.
+// The banner routes (#99, #354) return `Broadcast.updated_by`, which is an
+// opaque operator label ("admin", "moderator", or "moderator:<id prefix>"),
+// never an email. `bannerView` also redacts emails stored by earlier versions.
 const router = Router();
 router.use(moderatorAuth);
 
@@ -57,7 +54,12 @@ function bannerActor(req: Request): string {
   const cred = parseCredential(req);
   if (cred?.kind === 'admin-key') return 'admin';
   if (cred?.kind === 'moderator-key') return 'moderator';
-  return req.donor?.email ?? 'moderator';
+  return req.donor ? `moderator:${req.donor.id.slice(0, 8)}` : 'moderator';
+}
+
+// Response shape for a banner row: never an email, even a legacy stored one (#354).
+function bannerView<T extends { updated_by: string | null }>(row: T): T {
+  return row.updated_by?.includes('@') ? { ...row, updated_by: 'moderator' } : row;
 }
 
 // Site-wide banner (#61/#99): the singleton lives in services/banner.ts. The
@@ -65,14 +67,16 @@ function bannerActor(req: Request): string {
 router.get('/banner', async (req, res) => {
   const broadcast = await getBanner();
   res.json(
-    broadcast || {
-      id: null,
-      message: '',
-      level: null,
-      is_active: false,
-      updated_by: null,
-      updated_at: null,
-    },
+    broadcast
+      ? bannerView(broadcast)
+      : {
+          id: null,
+          message: '',
+          level: null,
+          is_active: false,
+          updated_by: null,
+          updated_at: null,
+        },
   );
 });
 
@@ -82,7 +86,7 @@ router.put('/banner', async (req, res) => {
     return res.status(400).json({ error: 'message must be a string' });
   }
   try {
-    res.json(await setBanner({ message, level }, bannerActor(req)));
+    res.json(bannerView(await setBanner({ message, level }, bannerActor(req))));
   } catch (e) {
     if (e instanceof BannerInputError) {
       return res.status(400).json({ error: e.message });

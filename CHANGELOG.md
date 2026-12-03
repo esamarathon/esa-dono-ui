@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
+  opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
+  versions are redacted on read.
+
 ### Changed
 
 - **One intent-level donation re-publish interface (#351)**: callers now run
