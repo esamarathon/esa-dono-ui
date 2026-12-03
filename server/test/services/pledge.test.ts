@@ -66,7 +66,7 @@ describe('pooled pledge creation on SQLite', () => {
     const retry = await createPledge({
       ...input,
       plan: { ...plan, new_money_cents: 999 },
-      items: [{ kind: 'GOAL', target_id: 'deleted', amount_cents: 100 }],
+      items: [{ kind: 'GOAL', variant_id: null, target_id: 'deleted', amount_cents: 100 }],
     });
     expect(retry).toEqual(first);
     expect(await prisma.pendingPledge.count({ where: { draft_id } })).toBe(1);
@@ -136,7 +136,7 @@ describe('pooled pledge creation on SQLite', () => {
       createPledge({
         draft_id,
         pledge_amount_cents: 1000,
-        items: [{ kind: 'GOAL', target_id: goal.id, amount_cents: 1100 }],
+        items: [{ kind: 'GOAL', variant_id: null, target_id: goal.id, amount_cents: 1100 }],
         channel_id: channel.id,
         plan: planPledge({
           pledge_amount_cents: 1000,
@@ -166,7 +166,7 @@ describe('pooled pledge creation on SQLite', () => {
     const input = {
       draft_id,
       pledge_amount_cents: 1000,
-      items: [{ kind: 'REWARD' as const, target_id: reward.id, quantity: 2 }],
+      items: [{ kind: 'REWARD' as const, variant_id: null, target_id: reward.id, quantity: 2 }],
       channel_id: channel.id,
     };
     const old = planPledge({
@@ -232,8 +232,8 @@ describe('pooled pledge creation on SQLite', () => {
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
     const items = [
-      { kind: 'GOAL' as const, target_id: 'removed', amount_cents: 100 },
-      { kind: 'GOAL' as const, target_id: goal.id, amount_cents: 100 },
+      { kind: 'GOAL' as const, variant_id: null, target_id: 'removed', amount_cents: 100 },
+      { kind: 'GOAL' as const, variant_id: null, target_id: goal.id, amount_cents: 100 },
     ];
     const input = {
       draft_id,
@@ -309,7 +309,7 @@ describe('pooled pledge creation on SQLite', () => {
           channel_id: channel.id,
           comment,
           display_name,
-          items: [{ kind: 'GOAL', target_id: goal.id, amount_cents: amount }],
+          items: [{ kind: 'GOAL', variant_id: null, target_id: goal.id, amount_cents: amount }],
           plan: planPledge({
             pledge_amount_cents: 1000,
             selections: [
@@ -443,7 +443,15 @@ describe('pooled pledge creation on SQLite', () => {
       createPledge({
         draft_id: blankDraft,
         pledge_amount_cents: 1000,
-        items: [{ kind: 'REWARD', target_id: reward.id, quantity: 1, data: { data: '  ' } }],
+        items: [
+          {
+            kind: 'REWARD',
+            variant_id: null,
+            target_id: reward.id,
+            quantity: 1,
+            data: { data: '  ' },
+          },
+        ],
         channel_id: channel.id,
         plan: planned(null),
       }),
@@ -455,7 +463,15 @@ describe('pooled pledge creation on SQLite', () => {
     const answered = await createPledge({
       draft_id: answeredDraft,
       pledge_amount_cents: 1000,
-      items: [{ kind: 'REWARD', target_id: reward.id, quantity: 1, data: { data: 'Outer Wilds' } }],
+      items: [
+        {
+          kind: 'REWARD',
+          variant_id: null,
+          target_id: reward.id,
+          quantity: 1,
+          data: { data: 'Outer Wilds' },
+        },
+      ],
       channel_id: channel.id,
       plan: planned({ data: 'Outer Wilds' }),
     });
@@ -468,7 +484,7 @@ describe('pooled pledge creation on SQLite', () => {
     const optional = await createPledge({
       draft_id: optionalDraft,
       pledge_amount_cents: 1000,
-      items: [{ kind: 'REWARD', target_id: reward.id, quantity: 1 }],
+      items: [{ kind: 'REWARD', variant_id: null, target_id: reward.id, quantity: 1 }],
       channel_id: channel.id,
       plan: planPledge({
         pledge_amount_cents: 1000,
@@ -504,6 +520,7 @@ describe('pooled pledge creation on SQLite', () => {
     const selections = (label: string) => [
       {
         kind: 'POLL_CUSTOM' as const,
+        variant_id: null,
         target_id: poll.id,
         poll_id: poll.id,
         amount_cents: 100,
@@ -520,6 +537,7 @@ describe('pooled pledge creation on SQLite', () => {
     const items = (label: string) => [
       {
         kind: 'POLL_CUSTOM' as const,
+        variant_id: null,
         target_id: poll.id,
         poll_id: poll.id,
         amount_cents: 100,

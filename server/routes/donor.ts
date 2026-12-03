@@ -21,7 +21,7 @@ router.get('/', donorAuth, async (req: Request, res: Response) => {
         orderBy: { created_at: 'desc' },
       },
       reward_claims: {
-        include: { reward: true },
+        include: { reward: true, variant: { select: { options: true } } },
         orderBy: { created_at: 'desc' },
       },
       poll_votes: {

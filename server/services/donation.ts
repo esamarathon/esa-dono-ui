@@ -17,6 +17,7 @@ import {
   planPledge,
   pollEligibility,
   pollOptionEligibility,
+  sameVariant,
   type PledgePlan,
   type PledgeItemKind,
 } from '@dono/shared';
@@ -336,6 +337,7 @@ async function fulfillPooledPledge(
         item.kind === selection.kind &&
         item.target_id === selection.target_id &&
         item.poll_id === selection.poll_id &&
+        sameVariant(item.variant_id, selection.variant_id) &&
         item.amount_cents === selection.amount_cents &&
         (item.data ?? 'null') === JSON.stringify(selection.data),
     );
@@ -355,6 +357,7 @@ async function fulfillPooledPledge(
           tx,
           donorId,
           item.target_id,
+          item.variant_id ?? null,
           item.data ? JSON.parse(item.data) : {},
           item.quantity,
           {
@@ -539,7 +542,15 @@ async function fulfillPledge(
         let result: { cost: number } | undefined;
         if (item.kind === 'REWARD') {
           const data = item.data ? JSON.parse(item.data) : {};
-          result = await claimRewardTx(tx, donorId, item.target_id, data, item.quantity, funding);
+          result = await claimRewardTx(
+            tx,
+            donorId,
+            item.target_id,
+            item.variant_id ?? null,
+            data,
+            item.quantity,
+            funding,
+          );
         } else if (item.kind === 'POLL_VOTE') {
           result = await votePollTx(
             tx,

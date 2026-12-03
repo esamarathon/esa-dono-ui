@@ -3,10 +3,14 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  effectiveStock,
   goalEligibility,
   isAvailableOn,
   pollEligibility,
   pollOptionEligibility,
+  sameVariant,
+  sellableUnits,
+  unitKey,
   type ClaimData,
   type PoolCategory,
 } from '@dono/shared';
@@ -256,10 +260,28 @@ function validateCents(cents: number, pool?: PooledSpend) {
   allocationRows(cents, pool);
 }
 
+/**
+ * The donor's claimed units per sellable unit, keyed by `unitKey`: cap
+ * accounting counts EVERY RewardClaim row of the unit — a reversal frees
+ * stock, never the donor's lifetime quota (#67).
+ */
+export async function claimedUnitsByDonorTx(tx: Tx, donorId: string): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  for (const row of await tx.rewardClaim.groupBy({
+    by: ['reward_id', 'variant_id'],
+    where: { donor_id: donorId },
+    _count: { _all: true },
+  })) {
+    counts.set(unitKey(row.reward_id, row.variant_id), row._count._all);
+  }
+  return counts;
+}
+
 export async function claimRewardTx(
   tx: Tx,
   donorId: string,
   rewardId: string,
+  variantId: string | null,
   claimData: ClaimData | null | undefined,
   quantity: number,
   funding: SpendFunding,
@@ -269,16 +291,43 @@ export async function claimRewardTx(
   const donationId = donationIdOf(funding);
   if (!Number.isInteger(quantity) || quantity < 1)
     throw httpError(400, 'quantity must be a positive integer');
-  const reward = await tx.reward.findUnique({ where: { id: rewardId } });
+  const reward = await tx.reward.findUnique({
+    where: { id: rewardId },
+    include: { variants: true },
+  });
   if (!reward || !reward.is_active) throw httpError(404, 'Reward not found');
+  // Unit identity (#67): the reward sells one unit per variant row; a variant-
+  // less reward sells only its base unit, and a named variant must be one of
+  // this reward's active rows.
+  const unit = sellableUnits(reward).find((u) => sameVariant(u.variant?.id, variantId));
+  const variant = unit?.variant ?? null;
+  if (!unit || (variant && !variant.is_active))
+    throw httpError(400, variantId ? 'Reward variant unavailable' : 'Reward variant required');
   // A labeled CUSTOM reward requires its claim answer (#78). Creation only:
   // historical claims with blank answers are never rewritten.
   const answerError = claimAnswerError(claimData, reward);
   if (answerError) throw httpError(400, answerError);
   if (reward.type === 'PHYSICAL' && !pool)
     throw httpError(400, 'Physical rewards require a cash-funded pledge through Stripe checkout');
-  if (reward.quantity_total !== null && reward.quantity_claimed + quantity > reward.quantity_total)
-    throw httpError(400, 'Reward sold out');
+  // The shared pool and the variant sub-cap both bound the unit (#67/Q1).
+  if (effectiveStock(reward, variant) < quantity) throw httpError(400, 'Reward sold out');
+  // Quantity caps (#67), per sellable unit (reward, variant): lifetime, and
+  // both counts include EVERY claim row of the unit — a reversal frees stock,
+  // never the donor's quota (the issue asks for the donor's existing rows).
+  // All reads run on the tx client.
+  const unitWhere = { reward_id: rewardId, variant_id: variant?.id ?? null };
+  if (reward.max_per_donation != null) {
+    const prior = donationId
+      ? await tx.rewardClaim.count({ where: { donation_id: donationId, ...unitWhere } })
+      : 0;
+    if (prior + quantity > reward.max_per_donation)
+      throw httpError(400, 'Reward limit per donation reached');
+  }
+  if (reward.max_per_account != null) {
+    const claimed = await tx.rewardClaim.count({ where: { donor_id: donorId, ...unitWhere } });
+    if (claimed + quantity > reward.max_per_account)
+      throw httpError(400, 'Reward limit per account reached');
+  }
   const unitPrice = pool ? pool.unit_price_cents : reward.cost_cents;
   if (!Number.isSafeInteger(unitPrice) || unitPrice! < (pool ? 1 : 0))
     throw httpError(400, 'Confirmed reward price required');
@@ -331,6 +380,7 @@ export async function claimRewardTx(
     const claim = await tx.rewardClaim.create({
       data: {
         reward_id: reward.id,
+        variant_id: variant?.id ?? null,
         donor_id: donorId,
         claim_data: JSON.stringify(claimData || {}),
         status: 'PENDING',
@@ -345,6 +395,11 @@ export async function claimRewardTx(
     where: { id: reward.id },
     data: { quantity_claimed: { increment: quantity } },
   });
+  if (variant)
+    await tx.rewardVariant.update({
+      where: { id: variant.id },
+      data: { quantity_claimed: { increment: quantity } },
+    });
   return { cost: totalCost, claim_ids: claimIds };
 }
 

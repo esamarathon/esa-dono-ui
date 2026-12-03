@@ -5,6 +5,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ChannelPill from '../../components/ChannelPill';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
 import type { AdminClaim } from '../../types';
+import { variantOptionsText } from '../../lib/rewardVariants';
 
 function claimField(claim: AdminClaim, key: 'name' | 'message'): string | undefined {
   const data = claim.claim_data as Record<string, unknown> | null | undefined;
@@ -51,6 +52,7 @@ export default function ModeratorClaims() {
                   <div className="flex items-center gap-2">
                     <h3 className="font-data font-bold text-sm text-off-white">
                       {c.reward?.title}
+                      {c.variant ? ` · ${variantOptionsText(c.variant.options)}` : ''}
                     </h3>
                     <ChannelPill label={channelName(c)} />
                   </div>

@@ -77,6 +77,8 @@ export interface RewardClaim {
   claim_data?: unknown;
   created_at?: string;
   reward: RewardSummary;
+  /** The claimed variant's options JSON (#67); null for variant-less rewards. */
+  variant?: { options: string } | null;
   donor?: { email?: string } | null;
 }
 
@@ -154,12 +156,38 @@ export interface Reward extends IncentiveAllocation {
   cost_cents: number;
   quantity_total: number | null;
   quantity_claimed: number;
+  /** JSON string [{name,values}] — the editable variant definition (#67). */
+  option_sets?: string | null;
+  /** Units of one (reward, variant) per donation; null = uncapped (#67). */
+  max_per_donation?: number | null;
+  /** Live units of one (reward, variant) per donor, lifetime; null = uncapped (#67). */
+  max_per_account?: number | null;
+  /** The signed-in donor's remaining per-account allowance for the variant-less
+   *  unit (GET /rewards only; variant rows carry their own) (#67). */
+  remaining_per_account?: number | null;
+  /** Sellable variant rows (#67); empty/absent = variant-less reward. */
+  variants?: RewardVariant[];
   is_active?: boolean;
   custom_type_label?: string | null;
   image_url?: string | null;
   channel_id?: string | null;
   /** Owning Event (ADR-0012); a shared incentive has no Channel. */
   event_id: string;
+}
+
+/** One sellable (reward, option combination): its own draft pledge line (#67). */
+export interface RewardVariant {
+  id: string;
+  /** JSON string {"size":"Large","color":"Black"}. */
+  options: string;
+  /** Canonical variant identity, sorted "color=Black|size=Large" (#67). */
+  options_key: string;
+  sort_order?: number;
+  /** Sub-cap layered ON Reward.quantity_total (both enforced); null = shared pool only. */
+  quantity_total: number | null;
+  quantity_claimed: number;
+  is_active?: boolean;
+  remaining_per_account?: number | null;
 }
 
 export interface PollOption {
@@ -395,6 +423,10 @@ export interface DraftSelection {
   target_id: string;
   amount_cents: number;
   poll_id?: string;
+  /** REWARD only: the RewardVariant this line claims (#67); null for the
+   *  variant-less base unit. Distinct variants are distinct draft pledge lines.
+   *  Always present (never undefined), matching PlannedSelection. */
+  variant_id: string | null;
   label?: string;
   data?: Record<string, string> | { label: string };
   /** REWARD only: number of units this line claims. amount_cents is always
@@ -409,6 +441,7 @@ export interface PledgeItem {
   target_id: string;
   amount_cents: number;
   poll_id?: string | null;
+  variant_id: string | null;
   data?: string | null;
   quantity?: number;
   source?: 'donor' | 'auto';
@@ -589,6 +622,8 @@ export interface AdminClaim {
   // Own donation name first, including null. Only an unlinked claim uses the
   // donor's newest donation name. Never private email.
   donor_name?: string | null;
+  /** The claimed variant's options JSON (#67); null for variant-less rewards. */
+  variant?: { options: string } | null;
   reward?: {
     title?: string;
     type?: string;

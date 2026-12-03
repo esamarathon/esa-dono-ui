@@ -261,6 +261,7 @@ export default function PollList({
         kind: 'POLL_VOTE',
         target_id: optionId,
         poll_id: poll.id,
+        variant_id: null,
         amount_cents: cents,
         label: option?.label,
       });
@@ -273,6 +274,7 @@ export default function PollList({
           kind: 'POLL_CUSTOM',
           target_id: poll.id,
           poll_id: poll.id,
+          variant_id: null,
           amount_cents: cents,
           label: writeIn.label,
           data: { label: writeIn.label },

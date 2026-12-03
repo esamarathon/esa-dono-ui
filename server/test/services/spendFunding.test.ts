@@ -88,7 +88,8 @@ describe('Wallet funding scope', () => {
     const option = s.poll.options[0]!.id;
     try {
       const spends: Array<(tx: Prisma.TransactionClient) => Promise<unknown>> = [
-        (tx: Prisma.TransactionClient) => claimRewardTx(tx, s.donor.id, s.reward.id, {}, 1, wallet),
+        (tx: Prisma.TransactionClient) =>
+          claimRewardTx(tx, s.donor.id, s.reward.id, null, {}, 1, wallet),
         (tx: Prisma.TransactionClient) =>
           votePollTx(tx, s.donor.id, s.poll.id, option, 100, wallet),
         (tx: Prisma.TransactionClient) =>
@@ -130,7 +131,7 @@ describe('Wallet funding scope', () => {
     try {
       const channelWallet = { mode: 'wallet' as const, channel_id: s.reward.channel_id };
       await prisma.$transaction(async (tx) => {
-        await claimRewardTx(tx, s.donor.id, s.reward.id, {}, 1, channelWallet);
+        await claimRewardTx(tx, s.donor.id, s.reward.id, null, {}, 1, channelWallet);
         await contributeGoalTx(tx, s.donor.id, s.goal.id, 100, channelWallet);
       });
       expect(await prisma.donor.findUnique({ where: { id: s.donor.id } })).toMatchObject({

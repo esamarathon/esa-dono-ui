@@ -95,6 +95,7 @@ async function pooledWriteIn({ pledge, directed }: Readonly<{ pledge: number; di
   const selections = [
     {
       kind: 'POLL_CUSTOM' as const,
+      variant_id: null,
       target_id: poll.id,
       poll_id: poll.id,
       amount_cents: directed,

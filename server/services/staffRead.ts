@@ -186,6 +186,7 @@ export async function readStaffClaimsTx(tx: Tx, liveOnly = false) {
     where: liveOnly ? liveClaimWhere() : {},
     include: {
       reward: true,
+      variant: { select: { options: true } },
       donation: { select: { donor_name: true } },
       donor: { select: LATEST_DONOR_NAME_SELECT },
     },

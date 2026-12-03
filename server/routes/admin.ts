@@ -474,7 +474,11 @@ router.get('/donors/:id', async (req, res) => {
       created_at: true,
       updated_at: true,
       donations: { orderBy: { created_at: 'desc' }, take: 50 },
-      reward_claims: { orderBy: { created_at: 'desc' }, take: 50, include: { reward: true } },
+      reward_claims: {
+        orderBy: { created_at: 'desc' },
+        take: 50,
+        include: { reward: true, variant: { select: { options: true } } },
+      },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
       fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },

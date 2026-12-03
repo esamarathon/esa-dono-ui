@@ -70,10 +70,10 @@ describe('database transaction serialization', () => {
     try {
       const results = await Promise.allSettled([
         first.$transaction((tx) =>
-          claimRewardTx(tx, donors[0]!.id, reward.id, undefined, 1, wallet),
+          claimRewardTx(tx, donors[0]!.id, reward.id, null, undefined, 1, wallet),
         ),
         second.$transaction((tx) =>
-          claimRewardTx(tx, donors[1]!.id, reward.id, undefined, 1, wallet),
+          claimRewardTx(tx, donors[1]!.id, reward.id, null, undefined, 1, wallet),
         ),
       ]);
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);

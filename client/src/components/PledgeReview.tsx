@@ -54,7 +54,10 @@ export default function PledgeReview({
             const auto =
               plan.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0;
             const label = selections.find(
-              (i) => i.kind === s.kind && i.target_id === s.target_id,
+              (i) =>
+                i.kind === s.kind &&
+                i.target_id === s.target_id &&
+                (i.variant_id ?? null) === (s.variant_id ?? null),
             )?.label;
             return (
               <div key={index} className="mb-2 font-data text-sm">

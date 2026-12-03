@@ -669,6 +669,10 @@ paths:
                   minimum: 1
                   default: 1
                   description: Number of units of this reward to claim in one call. Decrements quantity_total by this amount and creates one RewardClaim row per unit (claim_data is shared across all of them).
+                variant_id:
+                  type: string
+                  nullable: true
+                  description: The RewardVariant to claim (#67); required when the reward has variants, null for variant-less rewards.
       responses:
         '200':
           description: Claim created
@@ -1461,6 +1465,10 @@ paths:
                       poll_id:
                         type: string
                         description: Required for POLL_VOTE and POLL_CUSTOM
+                      variant_id:
+                        type: string
+                        nullable: true
+                        description: REWARD only — the RewardVariant selected (#67). Required when the reward has variants; null for variant-less rewards.
                       quantity:
                         type: integer
                         minimum: 1
@@ -2369,7 +2377,7 @@ paths:
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: All rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: All rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
     post:
       tags: [Admin]
       summary: Create a reward
@@ -2379,25 +2387,8 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              allOf: [{ $ref: '#/components/schemas/RewardWrite' }]
               required: [title, type, cost_cents]
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type:
-                  type: string
-                  enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM]
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                is_active: { type: boolean, default: true }
-                custom_type_label: { type: string }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: |
-                    Owning Event (ADR-0012). With channel_id it must be that Channel's Event.
-                    Without channel_id (a shared incentive) it defaults to the only Event;
-                    when two or more Events exist it is required.
       responses:
         '200':
           description: Reward created
@@ -2415,20 +2406,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                is_active: { type: boolean }
-                custom_type_label: { type: string }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+            schema: { $ref: '#/components/schemas/RewardWrite' }
       responses:
         '200':
           description: Reward updated
@@ -4305,7 +4283,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: Rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
     post:
       tags: [Moderator]
       summary: Create a reward
@@ -4315,24 +4293,8 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              allOf: [{ $ref: '#/components/schemas/RewardWrite' }]
               required: [title, type, cost_cents]
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                is_active: { type: boolean, default: true }
-                custom_type_label: { type: string }
-                image_url: { type: string, nullable: true }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: |
-                    Owning Event (ADR-0012). With channel_id it must be that Channel's Event.
-                    Without channel_id (a shared incentive) it defaults to the only Event;
-                    when two or more Events exist it is required.
       responses:
         '200':
           description: Reward created
@@ -4350,21 +4312,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                title: { type: string }
-                description: { type: string }
-                type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
-                cost_cents: { type: integer }
-                quantity_total: { type: integer, nullable: true }
-                is_active: { type: boolean }
-                custom_type_label: { type: string }
-                image_url: { type: string, nullable: true }
-                channel_id: { type: string, nullable: true }
-                event_id:
-                  type: string
-                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+            schema: { $ref: '#/components/schemas/RewardWrite' }
       responses:
         '200':
           description: Reward updated
@@ -5354,6 +5302,21 @@ components:
                             description: >-
                               The CUSTOM answer field's label; when set, the claim
                               answer is required (maximum 200 characters).
+                          max_per_donation: { type: integer, nullable: true, minimum: 1 }
+                          variants:
+                            type: array
+                            description: >-
+                              Active sellable variant rows (#67); `remaining` applies the
+                              shared pool and the variant sub-cap.
+                            items:
+                              type: object
+                              required: [id, options, sort_order, remaining, is_active]
+                              properties:
+                                id: { type: string }
+                                options: { type: string }
+                                sort_order: { type: integer }
+                                remaining: { type: integer, nullable: true }
+                                is_active: { type: boolean }
                 polls:
                   type: array
                   items:
@@ -5456,6 +5419,10 @@ components:
             quantity: { type: integer, minimum: 1, maximum: 1000 }
             unit_price_cents: { type: integer, minimum: 1 }
             reward_type: { type: string, enum: [DIGITAL, SHOUTOUT, CUSTOM] }
+            variant_id:
+              type: string
+              nullable: true
+              description: The RewardVariant selected (#67); omit for variant-less rewards.
             claim_data:
               description: >-
                 The claim answer for this pick, required when the reward's Custom Label
@@ -5527,6 +5494,7 @@ components:
           quantity,
           unit_price_cents,
           reward_type,
+          variant_id,
           data,
         ]
       properties:
@@ -5539,6 +5507,12 @@ components:
         unit_price_cents: { type: integer, minimum: 1, nullable: true }
         reward_type:
           { type: string, nullable: true, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM, null] }
+        variant_id:
+          {
+            type: string,
+            nullable: true,
+            description: 'Always present on the plan (null for variant-less): the client and server plans are compared exactly (#67)',
+          }
         data:
           {
             nullable: true,
@@ -5640,6 +5614,12 @@ components:
               kind: { type: string, enum: [REWARD, POLL_VOTE, POLL_CUSTOM, GOAL] }
               target_id: { type: string }
               poll_id: { type: string, nullable: true }
+              variant_id:
+                {
+                  type: string,
+                  nullable: true,
+                  description: 'REWARD only — the RewardVariant claimed (#67)',
+                }
               amount_cents: { type: integer }
               quantity: { type: integer }
               source: { type: string, enum: [donor, auto] }
@@ -5684,7 +5664,7 @@ components:
       items: { type: string }
     Reward:
       type: object
-      description: A reward row. Staff lists add allocation summary fields.
+      description: A reward row. Staff lists add allocation summary fields and all `variants` rows.
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -5693,6 +5673,24 @@ components:
         cost_cents: { type: integer }
         quantity_total: { type: integer, nullable: true, description: Null means unlimited stock }
         quantity_claimed: { type: integer }
+        option_sets:
+          {
+            type: string,
+            nullable: true,
+            description: 'JSON string [{name,values}] — the editable variant definition (#67)',
+          }
+        max_per_donation:
+          {
+            type: integer,
+            nullable: true,
+            description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
+          }
+        max_per_account:
+          {
+            type: integer,
+            nullable: true,
+            description: 'Live units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
+          }
         is_active: { type: boolean }
         custom_type_label: { type: string, nullable: true }
         image_url: { type: string, nullable: true }
@@ -5707,6 +5705,18 @@ components:
           description: The owning Event (ADR-0012). Never null.
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        remaining_per_account:
+          {
+            type: integer,
+            nullable: true,
+            description: "The donor's remaining per-account allowance for the variant-less unit; only on GET /rewards with a donor session (#67)",
+          }
+        variants:
+          type: array
+          description: >-
+            Sellable variant rows (#67). GET /rewards embeds active rows with their
+            `remaining_per_account`; staff lists carry all rows.
+          items: { $ref: '#/components/schemas/RewardVariant' }
       example:
         id: aaaaaaaa-0000-4000-8000-000000000001
         title: Signed poster
@@ -5715,6 +5725,9 @@ components:
         cost_cents: 1000
         quantity_total: null
         quantity_claimed: 1
+        option_sets: null
+        max_per_donation: null
+        max_per_account: null
         is_active: true
         custom_type_label: null
         image_url: null
@@ -5722,6 +5735,118 @@ components:
         event_id: eeeeeeee-0000-4000-8000-000000000001
         created_at: '2026-01-24T18:30:00.000Z'
         updated_at: '2026-01-24T18:30:00.000Z'
+        remaining_per_account: null
+        variants: []
+    RewardVariant:
+      type: object
+      description: >-
+        One sellable (reward, option combination): its own draft pledge line and
+        stock sub-cap (#67). Public list rows carry the fields below; staff list
+        rows add `reward_id` and timestamps.
+      properties:
+        id: { type: string, format: uuid }
+        options: { type: string, description: 'JSON string {"size":"Large","color":"Black"}' }
+        options_key:
+          {
+            type: string,
+            description: 'Sorted "color=Black|size=Large"; carried as &variant= on share links (#67)',
+          }
+        sort_order: { type: integer }
+        quantity_total:
+          {
+            type: integer,
+            nullable: true,
+            description: Sub-cap layered ON Reward.quantity_total (both enforced); null = shared pool only,
+          }
+        quantity_claimed: { type: integer }
+        is_active: { type: boolean }
+        remaining_per_account:
+          { type: integer, nullable: true, description: Only on GET /rewards with a donor session }
+      example:
+        id: aaaaaaaa-0000-4000-8000-000000000002
+        options: '{"color":"Black","size":"Large"}'
+        options_key: 'color=Black|size=Large'
+        sort_order: 0
+        quantity_total: 20
+        quantity_claimed: 2
+        is_active: true
+        remaining_per_account: null
+    RewardWrite:
+      type: object
+      description: |
+        Reward create/update body (admin and moderator). `event_id` is the owning
+        Event (ADR-0012): on create, with channel_id it must be that Channel's
+        Event, and without channel_id (a shared incentive) it defaults to the only
+        Event (required when two or more exist); on update it must be the current
+        Event — an incentive never moves to another Event. Create requires
+        `title`, `type` and `cost_cents`.
+      properties:
+        title: { type: string }
+        description: { type: string }
+        type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
+        cost_cents: { type: integer }
+        quantity_total: { type: integer, nullable: true }
+        option_sets:
+          {
+            type: array,
+            nullable: true,
+            description: 'Option sets for reward variants (#67), e.g. [{name:"size",values:["Large","Medium"]}]; stored as a JSON string',
+            items:
+              {
+                type: object,
+                required: [name, values],
+                properties:
+                  {
+                    name: { type: string },
+                    values: { type: array, minItems: 1, items: { type: string } },
+                  },
+              },
+          }
+        max_per_donation:
+          {
+            type: integer,
+            nullable: true,
+            minimum: 1,
+            description: 'Units of one (reward, variant) per donation or claim request (#67); null = uncapped',
+          }
+        max_per_account:
+          {
+            type: integer,
+            nullable: true,
+            minimum: 1,
+            description: 'Units of one (reward, variant) per donor, lifetime (#67); null = uncapped',
+          }
+        variants:
+          {
+            type: array,
+            description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
+            items: { $ref: '#/components/schemas/RewardVariantInput' },
+          }
+        is_active: { type: boolean, default: true }
+        custom_type_label: { type: string }
+        image_url: { type: string, nullable: true }
+        channel_id: { type: string, nullable: true }
+        event_id: { type: string }
+    RewardVariantInput:
+      type: object
+      required: [options]
+      description: One row of a reward's variant replace-set (admin/moderator create/update, #67).
+      properties:
+        id:
+          {
+            type: string,
+            format: uuid,
+            description: Existing row to correct in place (label corrections propagate to claims); omit to create. Existing rows omitted from the set are deleted — 409 when they have claims or a pending pledge.,
+          }
+        options:
+          {
+            type: object,
+            additionalProperties: { type: string },
+            description: 'e.g. {"size":"Large","color":"Black"}',
+          }
+        sort_order: { type: integer, minimum: 0 }
+        quantity_total: { type: integer, nullable: true, minimum: 0 }
+        is_active: { type: boolean, default: true }
     PollOption:
       type: object
       properties:

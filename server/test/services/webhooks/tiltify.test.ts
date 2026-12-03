@@ -240,6 +240,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     const items = [
       {
         kind: 'REWARD' as const,
+        variant_id: null,
         target_id: reward.id,
         unit_price_cents: 1000,
         reward_type: 'DIGITAL',
@@ -248,12 +249,19 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       },
       {
         kind: 'POLL_VOTE' as const,
+        variant_id: null,
         target_id: poll.options[0]!.id,
         poll_id: poll.id,
         amount_cents: 100,
         insertion_order: 1,
       },
-      { kind: 'GOAL' as const, target_id: goal.id, amount_cents: 100, insertion_order: 2 },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: goal.id,
+        amount_cents: 100,
+        insertion_order: 2,
+      },
     ];
     const pledge = await createPooledPledge({
       draft_id: crypto.randomUUID(),

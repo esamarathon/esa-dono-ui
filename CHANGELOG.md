@@ -7,6 +7,19 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Reward variants and quantity caps (#67)**: a reward can define option sets (size,
+  color, …) whose combinations are distinct draft pledge lines — each with its own
+  quantity, never merged across combinations. Staff manage option sets and per-variant
+  stock sub-caps in the reward editor; the donor storefront picks a variant before
+  adding it to the draft pledge, and fulfilment stamps the claimed variant on every
+  claim row. Two new reward limits cap units per sellable unit: `max_per_donation`
+  (per donation or claim request) and `max_per_account` (per donor, lifetime — every
+  claim row counts, even reversed ones). Variant-less rewards and existing rows are
+  unchanged: both limits default to uncapped and variant stock layers on the shared
+  pool.
+
 ### Fixed
 
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an

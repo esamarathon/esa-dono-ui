@@ -71,6 +71,7 @@ export default function GoalList() {
     addToCart({
       kind: 'GOAL',
       target_id: goal.id,
+      variant_id: null,
       amount_cents: cents,
       label: goal.title,
     });
@@ -85,6 +86,7 @@ export default function GoalList() {
       addToCart({
         kind: 'GOAL',
         target_id: goal.id,
+        variant_id: null,
         amount_cents: cents,
         label: goal.title,
       });

@@ -9,17 +9,21 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  effectiveStock,
   goalEligibility,
   isAvailableOn,
   planPledge,
   pollEligibility,
   pollOptionEligibility,
   rewardEligibility,
-  rewardStock,
+  sameVariant,
+  sellableUnits,
+  unitKey,
   type PledgePlan,
   type PledgeSelection,
 } from '@dono/shared';
 import { getRewards } from '../api/rewards';
+import { rewardLineLabel, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getGoals } from '../api/goals';
 import { getChannels } from '../api/channels';
@@ -119,7 +123,9 @@ function parseDraft(raw: string | null): DraftPledge | null {
           i.amount_cents < 100 ||
           !Number.isSafeInteger(i.insertion_order) ||
           i.insertion_order! < 0 ||
-          (i.quantity !== undefined && (!Number.isSafeInteger(i.quantity) || i.quantity < 1)),
+          (i.quantity !== undefined && (!Number.isSafeInteger(i.quantity) || i.quantity < 1)) ||
+          // Old drafts predate variant_id; absent and null are the base unit.
+          (i.variant_id !== undefined && i.variant_id !== null && typeof i.variant_id !== 'string'),
       )
     )
       return null;
@@ -172,9 +178,9 @@ interface DraftContextValue {
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
   addSelection: (item: DraftSelection) => void;
-  removeSelection: (kind: DraftSelection['kind'], id: string) => void;
-  incrementRewardQuantity: (id: string) => void;
-  decrementRewardQuantity: (id: string) => void;
+  removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => void;
+  incrementRewardQuantity: (id: string, variantId?: string | null) => void;
+  decrementRewardQuantity: (id: string, variantId?: string | null) => void;
   email: string;
   setEmail: (email: string) => void;
   setComment: (comment: string) => void;
@@ -568,12 +574,18 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (item.channel_id && item.channel_id !== channel?.id) reason = 'Channel item removed';
       else if (item.kind === 'REWARD') {
         const r = fresh.r.find((r) => r.id === item.target_id);
+        const v = item.variant_id ? r?.variants?.find((v) => v.id === item.variant_id) : null;
         const fundable = r && rewardEligibility(asReward(r), scope, item.quantity ?? 1);
         if (!r || !fundable || (!fundable.ok && fundable.reason !== 'sold_out'))
           reason = 'No longer available';
+        else if (item.variant_id && (!v || v.is_active === false)) reason = 'No longer available';
         else {
-          const quantity = fundable.ok ? fundable.quantity : 0;
-          if (quantity === 0) reason = 'Sold out';
+          // The stepper ceiling: stock, the per-donation cap and the donor's
+          // remaining per-account allowance (#67).
+          const ceiling = stepperMax(r, v);
+          const quantity = Math.min(item.quantity ?? 1, ceiling);
+          if (quantity === 0)
+            reason = effectiveStock(r, v) <= 0 ? 'Sold out' : 'Reward limit reached';
           else {
             if (quantity !== (item.quantity ?? 1))
               changes.push(`${item.label ?? item.target_id}: quantity reduced to ${quantity}`);
@@ -585,7 +597,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
               unit_price_cents: r.cost_cents,
               reward_type: r.type,
               amount_cents: r.cost_cents * quantity,
-              label: r.title,
+              label: rewardLineLabel(r, v),
               channel_id: r.channel_id ?? null,
             };
             if (next.amount_cents < 100) reason = 'Below the $1 selection minimum';
@@ -834,7 +846,11 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (!availableOn(row, d.channelId)) return;
       const scope = row?.channel_id;
       const old = d.selections.find(
-        (i) => i.kind === item.kind && i.target_id === item.target_id && i.poll_id === item.poll_id,
+        (i) =>
+          i.kind === item.kind &&
+          i.target_id === item.target_id &&
+          i.poll_id === item.poll_id &&
+          sameVariant(i.variant_id, item.variant_id),
       );
       const next = {
         ...item,
@@ -858,26 +874,37 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [allRewards, catalogRow, availableOn, edit],
   );
   const removeSelection = useCallback(
-    (kind: DraftSelection['kind'], id: string) =>
+    (kind: DraftSelection['kind'], id: string, variantId?: string | null) =>
       edit({
         selections:
-          current.current?.selections.filter((i) => i.kind !== kind || i.target_id !== id) ?? [],
+          current.current?.selections.filter(
+            (i) => i.kind !== kind || i.target_id !== id || !sameVariant(i.variant_id, variantId),
+          ) ?? [],
       }),
     [edit],
   );
   const changeQuantity = useCallback(
-    (id: string, delta: number) => {
+    (id: string, delta: number, variantId?: string | null) => {
       const item = current.current?.selections.find(
-        (i) => i.kind === 'REWARD' && i.target_id === id,
+        (i) => i.kind === 'REWARD' && i.target_id === id && sameVariant(i.variant_id, variantId),
       );
       const reward = allRewards.find((r) => r.id === id);
       if (!item || !reward) return;
       const quantity = (item.quantity ?? 1) + delta;
       if (quantity === 0) {
-        removeSelection('REWARD', id);
+        removeSelection('REWARD', id, variantId);
         return;
       }
-      if (quantity > rewardStock(reward)) return;
+      // The stepper ceiling: stock, per-donation cap and the donor's remaining
+      // per-account allowance (#67).
+      if (
+        quantity >
+        stepperMax(
+          reward,
+          item.variant_id ? reward.variants?.find((v) => v.id === item.variant_id) : null,
+        )
+      )
+        return;
       addSelection({ ...item, quantity });
     },
     [allRewards, removeSelection, addSelection],
@@ -894,11 +921,23 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (params.has('reward')) {
         if (!r || !rewardEligibility(asReward(r), undefined).ok)
           return 'That reward is no longer available.';
+        // Unit identity (#67): a share link names the variant by its options_key.
+        // A variant reward without a matching variant never creates a
+        // variant-less line — the donor picks the option on the reward card.
+        const variant = params.get('variant')
+          ? (r.variants?.find((v) => v.options_key === params.get('variant')) ?? null)
+          : null;
+        if (sellableUnits(r).some((u) => u.variant) && !variant)
+          return 'Choose an option for that reward, then add it.';
+        // Cap check (#67): stock, per-donation cap and per-account quota.
+        if (effectiveStock(r, variant) <= 0) return 'That reward is no longer available.';
+        if (stepperMax(r, variant) < 1) return 'You have reached the limit for that reward.';
         item = {
           kind: 'REWARD',
           target_id: r.id,
+          variant_id: variant?.id ?? null,
           amount_cents: r.cost_cents,
-          label: r.title,
+          label: rewardLineLabel(r, variant),
           channel_id: r.channel_id,
         };
       } else if (params.has('poll') && params.has('option')) {
@@ -913,6 +952,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           kind: 'POLL_VOTE',
           target_id: o.id,
           poll_id: p.id,
+          variant_id: null,
           amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_VOTE_AMOUNT) * 100),
           label: o.label,
           channel_id: p.channel_id,
@@ -923,6 +963,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         item = {
           kind: 'GOAL',
           target_id: g.id,
+          variant_id: null,
           amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_GOAL_AMOUNT) * 100),
           label: g.title,
           channel_id: g.channel_id,
@@ -936,7 +977,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           selectChannel(item.channel_id);
         return null;
       }
-      const key = `${item.kind}:${item.target_id}`;
+      const key = `${item.kind}:${unitKey(item.target_id, item.variant_id ?? null)}`;
       if (consumedLinks.current.has(key)) return null;
       if (item.channel_id && item.channel_id !== d.channelId) {
         selectChannel(item.channel_id);
@@ -987,6 +1028,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           quantity: i.quantity,
           insertion_order: i.insertion_order,
           poll_id: i.poll_id,
+          variant_id: i.variant_id ?? null,
           data: i.data,
         })),
       });
@@ -1075,8 +1117,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setTab: (tab) => edit({ tab }),
     addSelection,
     removeSelection,
-    incrementRewardQuantity: (id) => changeQuantity(id, 1),
-    decrementRewardQuantity: (id) => changeQuantity(id, -1),
+    incrementRewardQuantity: (id, variantId) => changeQuantity(id, 1, variantId),
+    decrementRewardQuantity: (id, variantId) => changeQuantity(id, -1, variantId),
     email,
     setEmail,
     setComment: (comment) => edit({ comment }),

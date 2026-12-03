@@ -8,6 +8,9 @@ export type CreditSelection =
       quantity: number;
       unit_price_cents: number;
       reward_type: string;
+      /** The RewardVariant selected (#67); null for the variant-less base unit.
+       * Always present (never undefined), matching PlannedSelection. */
+      variant_id: string | null;
       /** The claim answer, carried per claim (#78); shared across whole units. */
       claim_data?: ClaimData;
     }
@@ -45,6 +48,25 @@ export interface CreditEvent extends CreditEventSummary {
       remaining: number | null;
       /** The CUSTOM answer field's label (#78); its presence makes the answer required. */
       custom_type_label?: string | null;
+      /** Units of one (reward, variant) per spend request; null = uncapped (#67). */
+      max_per_donation?: number | null;
+      /** Units of one (reward, variant) per donor, lifetime; null = uncapped (#67).
+       *  Every claim row counts, even reversed ones. */
+      max_per_account?: number | null;
+      /** The signed-in donor's remaining per-account allowance for the variant-
+       *  less base unit; null = uncapped or anonymous (#67). */
+      remaining_per_account?: number | null;
+      /** Sellable variants (#67); absent/empty = variant-less reward. `remaining`
+       * is the effective stock (shared pool and variant sub-cap both applied). */
+      variants?: {
+        id: string;
+        options: string;
+        sort_order: number;
+        remaining: number | null;
+        is_active: boolean;
+        /** The signed-in donor's remaining per-account allowance for this unit. */
+        remaining_per_account?: number | null;
+      }[];
     })[];
     polls: (CreditCatalogTarget & {
       options: { id: string; label: string; votes_cents: number }[];

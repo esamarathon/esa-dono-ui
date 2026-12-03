@@ -12,6 +12,25 @@ import { DEFAULT_EVENT_ID } from '../helpers/fixtures.js';
 const server = fileURLToPath(new URL('../../', import.meta.url));
 const cli = createRequire(import.meta.url).resolve('prisma/build/index.js');
 const PREVIOUS = '20261014000000_payment_refund_effective_funding';
+// The anchor schema predates RewardClaim.variant_id (#67). Pin the historical
+// column shape so these comparisons read only columns that exist on both sides.
+const claimSelect = {
+  id: true,
+  reward_id: true,
+  donor_id: true,
+  status: true,
+  amount_cents: true,
+  claim_data: true,
+  donation_id: true,
+  reversed_at: true,
+  reversed_by: true,
+  created_at: true,
+  updated_at: true,
+  chargeback_flagged_at: true,
+  chargeback_acknowledged_at: true,
+  chargeback_acknowledged_by: true,
+  chargeback_acknowledgement_note: true,
+} as const;
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!();
@@ -80,7 +99,7 @@ describe('shared incentive Event migration', () => {
       await tx.$executeRaw`INSERT INTO PoolCreditRedemption (id,credit_id,batch_id,amount_cents,contribution_id) VALUES ('redemption','credit','batch',50,'spent')`;
       await tx.$executeRaw`INSERT INTO Auction (id,title,type,starting_price_cents,min_increment_cents,ends_at,channel_id,updated_at) VALUES ('auction-channel','Auction','DIGITAL',100,10,1000,'channel-b',1000)`;
     });
-    const claims = await db.rewardClaim.findMany({ orderBy: { id: 'asc' } });
+    const claims = await db.rewardClaim.findMany({ orderBy: { id: 'asc' }, select: claimSelect });
     await db.$disconnect();
 
     migrate();
@@ -93,7 +112,9 @@ describe('shared incentive Event migration', () => {
       { id: 'reward-channel', event_id: 'event-b' },
       { id: 'reward-shared', event_id: 'event-a' },
     ]);
-    expect(await after.rewardClaim.findMany({ orderBy: { id: 'asc' } })).toEqual(claims);
+    expect(
+      await after.rewardClaim.findMany({ orderBy: { id: 'asc' }, select: claimSelect }),
+    ).toEqual(claims);
     expect(await after.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
     expect(
       await after.$queryRawUnsafe(
