@@ -22,6 +22,15 @@ breaking changes.
 
 ### Fixed
 
+- **Swapping reward variant labels in one save no longer fails (#67)**: updating kept
+  variant rows one at a time let the first row take an `options_key` another kept row still
+  held, so a swap or rotation hit the unique index and answered 500. Changed keys now move
+  to temporary keys first, then to their final values; row ids and claims stay attached.
+- **Reward variant removal is blocked while a pledge can still be fulfilled (#67)**:
+  removing a variant only checked OPEN and PAYMENT_REVIEW pledges, so a POOLED pledge
+  already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
+  `variant_id` to `SetNull` and the paid reward line was skipped. Removal now answers
+  409 for any pledge that can still be fulfilled; deactivate the variant instead.
 - **Public reward catalog ignores a stale or expired credential**: `GET /api/rewards` served
   a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
   page failed to load for such donors. It now answers 200 with the catalog and no
@@ -31,6 +40,11 @@ breaking changes.
   variant-less and could be added, then failed with 400 (wallet claim) or was dropped from
   the pledge (409). It now returns every variant row with `is_active`; the donor catalog
   shows the reward as unavailable and a share link to an inactive variant is refused.
+- **Staff account menu no longer offers "login"**: the admin and moderator location bar
+  rendered the profile menu without a donor, so a signed-in operator saw a `login` link that
+  left the dashboard for `/wallet`. The menu now takes an explicit `variant`: staff surfaces
+  show the theme settings only, and the site navbar always passes the donor together with a
+  working logout handler.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.
