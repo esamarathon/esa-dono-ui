@@ -12,6 +12,7 @@ import {
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
+  assertNoRequestedPaymentRefundTx,
   categoryBudgetRemainingCents,
   liveClaimWhere,
   readDonationAccountingTx,
@@ -21,9 +22,30 @@ import { textWordTokens } from './blockedWords.js';
 
 type Tx = Prisma.TransactionClient;
 
+/**
+ * A direct Wallet spend by the donor. It targets one active Channel and may fund
+ * only an incentive available on it (ADR-0012); the module checks that scope
+ * before any write, so a caller cannot skip it.
+ */
+export interface WalletSpend {
+  mode: 'wallet';
+  /** Unvalidated request value; the scope check rejects anything but an active Channel id. */
+  channel_id: unknown;
+}
+
+/**
+ * Legacy pledge fulfillment (no pledge amount, ADR-0011): debits the Wallet and
+ * links the rows to the new donation. The Channel was fixed when the pledge was made.
+ */
+export interface LegacyPledgeSpend {
+  mode: 'legacy_pledge';
+  donation_id: string;
+}
+
 /** Pool fulfillment draws from this donation, never from the available Wallet. */
 export interface PoolSpend {
   mode: 'pool';
+  donation_id: string;
   source: 'donor' | 'auto';
   /** Portion of a donor-directed line that came from automatic redistribution. */
   auto_cents?: number;
@@ -35,6 +57,8 @@ export interface PoolSpend {
 export interface CreditSpend {
   mode: 'credit';
   source: 'donor';
+  /** The source donation of a poll/goal row; null for a whole reward entitlement. */
+  donation_id: string | null;
   event_id: string;
   batch_id: string;
   funding: { credit_id: string; amount_cents: number }[];
@@ -42,10 +66,21 @@ export interface CreditSpend {
   unit_price_cents?: number;
   confirmed_reward_type?: string;
 }
-type SpendFunding = PoolSpend | CreditSpend;
+type PooledSpend = PoolSpend | CreditSpend;
+/** Every spend names where its money comes from: Wallet, a donation's own Pool, or Pool credit. */
+export type SpendFunding = WalletSpend | LegacyPledgeSpend | PoolSpend | CreditSpend;
+
+function pooledOf(funding: SpendFunding): PooledSpend | undefined {
+  return funding.mode === 'pool' || funding.mode === 'credit' ? funding : undefined;
+}
+
+function donationIdOf(funding: SpendFunding): string | null {
+  return funding.mode === 'wallet' ? null : funding.donation_id;
+}
+
 async function linkCreditTx(
   tx: Tx,
-  pool: SpendFunding | undefined,
+  pool: PooledSpend | undefined,
   target: { claim_id?: string; vote_id?: string; contribution_id?: string },
 ) {
   if (pool?.mode === 'credit')
@@ -54,7 +89,7 @@ async function linkCreditTx(
     });
 }
 
-function allocationRows(cents: number, pool?: SpendFunding) {
+function allocationRows(cents: number, pool?: PooledSpend) {
   const auto = pool?.auto_cents ?? 0;
   if (!Number.isInteger(auto) || auto < 0 || auto > cents)
     throw httpError(400, 'Invalid auto allocation');
@@ -71,7 +106,7 @@ async function fundSpend(
   category: PoolCategory,
   cents: number,
   incentive: { channel_id: string | null; event_id: string },
-  pool?: SpendFunding,
+  pool?: PooledSpend,
 ) {
   if (pool?.mode === 'credit') {
     const batch = await tx.poolCreditBatch.findUnique({ where: { id: pool.batch_id } });
@@ -146,6 +181,8 @@ async function fundSpend(
     return;
   }
   if (!donationId) throw httpError(400, 'Pool spend requires a source donation');
+  // ADR-0011 §5: a REQUESTED Payment refund freezes the donation's money.
+  await assertNoRequestedPaymentRefundTx(tx, donationId);
   const donation = await tx.donation.findUnique({ where: { id: donationId } });
   if (
     !donation ||
@@ -178,10 +215,10 @@ const WALLET_SPEND_TARGET = { reward: 'Reward', poll: 'Poll', goal: 'Goal' } as 
 
 /**
  * A direct Wallet spend targets one active Channel and may fund only an
- * incentive available on it, like a pledge (ADR-0012). Call it in the spend's
- * transaction before any write. A missing incentive is left to the spend's 404.
+ * incentive available on it, like a pledge (ADR-0012). Every spend function runs
+ * it first for `mode: 'wallet'`. A missing incentive is left to the spend's 404.
  */
-export async function assertWalletSpendScopeTx(
+async function assertWalletSpendScopeTx(
   tx: Tx,
   channelId: unknown,
   kind: keyof typeof WALLET_SPEND_TARGET,
@@ -201,7 +238,18 @@ export async function assertWalletSpendScopeTx(
     throw httpError(400, `${WALLET_SPEND_TARGET[kind]} is not available on this Channel`);
 }
 
-function validateCents(cents: number, pool?: SpendFunding) {
+/** Entry check shared by every spend: the Wallet scope applies before any read or write. */
+async function beginSpendTx(
+  tx: Tx,
+  funding: SpendFunding,
+  kind: keyof typeof WALLET_SPEND_TARGET,
+  incentiveId: string,
+) {
+  if (funding.mode === 'wallet')
+    await assertWalletSpendScopeTx(tx, funding.channel_id, kind, incentiveId);
+}
+
+function validateCents(cents: number, pool?: PooledSpend) {
   const minimum = pool ? 1 : MIN_SPEND_CENTS;
   if (!Number.isSafeInteger(cents) || cents < minimum)
     throw httpError(400, `amount_cents (min ${minimum}) required`);
@@ -212,11 +260,13 @@ export async function claimRewardTx(
   tx: Tx,
   donorId: string,
   rewardId: string,
-  claimData?: ClaimData | null,
-  quantity = 1,
-  donationId: string | null = null,
-  pool?: SpendFunding,
+  claimData: ClaimData | null | undefined,
+  quantity: number,
+  funding: SpendFunding,
 ) {
+  await beginSpendTx(tx, funding, 'reward', rewardId);
+  const pool = pooledOf(funding);
+  const donationId = donationIdOf(funding);
   if (!Number.isInteger(quantity) || quantity < 1)
     throw httpError(400, 'quantity must be a positive integer');
   const reward = await tx.reward.findUnique({ where: { id: rewardId } });
@@ -304,9 +354,11 @@ export async function votePollTx(
   pollId: string,
   pollOptionId: string,
   cents: number,
-  donationId: string | null = null,
-  pool?: SpendFunding,
+  funding: SpendFunding,
 ) {
+  await beginSpendTx(tx, funding, 'poll', pollId);
+  const pool = pooledOf(funding);
+  const donationId = donationIdOf(funding);
   validateCents(cents, pool);
   const poll = await tx.poll.findUnique({ where: { id: pollId } });
   const open = poll && pollEligibility(poll, undefined);
@@ -370,9 +422,11 @@ export async function proposeCustomEntryTx(
   pollId: string,
   label: string,
   cents: number,
-  donationId: string | null = null,
-  pool?: PoolSpend,
+  funding: SpendFunding,
 ) {
+  await beginSpendTx(tx, funding, 'poll', pollId);
+  const pool = pooledOf(funding);
+  const donationId = donationIdOf(funding);
   validateCents(cents, pool);
   const trimmed = (label || '').trim();
   if (!trimmed) throw httpError(400, 'label is required');
@@ -443,9 +497,11 @@ export async function contributeGoalSplitTx(
   donorId: string,
   goalId: string,
   split: GoalSplit,
-  donationId: string | null = null,
-  pool?: SpendFunding,
+  funding: SpendFunding,
 ) {
+  await beginSpendTx(tx, funding, 'goal', goalId);
+  const pool = pooledOf(funding);
+  const donationId = donationIdOf(funding);
   const cents = split.donor + split.auto;
   if (
     !Number.isSafeInteger(split.donor) ||
@@ -470,18 +526,18 @@ export async function contributeGoalSplitTx(
   // Donor-chosen money is placed before automatic money; the dropped auto money
   // is returned to the pool, where the chain decides where it continues.
   const auto = Math.max(0, placed - Math.min(split.donor, placed));
-  const funding: SpendFunding | undefined =
+  const placedPool: PooledSpend | undefined =
     pool?.mode === 'credit'
       ? { ...pool, funding: truncateFunding(pool.funding, placed) }
       : pool && { ...pool, auto_cents: auto };
-  await fundSpend(tx, donorId, donationId, 'goal', placed, goal, funding);
+  await fundSpend(tx, donorId, donationId, 'goal', placed, goal, placedPool);
   const contributionIds: string[] = [];
-  for (const row of allocationRows(placed, funding)) {
+  for (const row of allocationRows(placed, placedPool)) {
     const contribution = await tx.fundContribution.create({
       data: { ...row, goal_id: goal.id, donor_id: donorId, donation_id: donationId },
     });
     contributionIds.push(contribution.id);
-    await linkCreditTx(tx, funding, { contribution_id: contribution.id });
+    await linkCreditTx(tx, placedPool, { contribution_id: contribution.id });
   }
   await tx.fundGoal.update({
     where: { id: goal.id },
@@ -512,16 +568,8 @@ export async function contributeGoalTx(
   donorId: string,
   goalId: string,
   cents: number,
-  donationId: string | null = null,
-  pool?: SpendFunding,
+  funding: SpendFunding,
 ) {
-  const auto = pool?.auto_cents ?? 0;
-  return contributeGoalSplitTx(
-    tx,
-    donorId,
-    goalId,
-    { donor: cents - auto, auto },
-    donationId,
-    pool,
-  );
+  const auto = pooledOf(funding)?.auto_cents ?? 0;
+  return contributeGoalSplitTx(tx, donorId, goalId, { donor: cents - auto, auto }, funding);
 }
