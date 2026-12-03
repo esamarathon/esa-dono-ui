@@ -15,6 +15,9 @@ breaking changes.
 
 ### Changed
 
+- **One source for balance-adjustment types (#360)**: `@dono/shared` now holds the
+  `BalanceAdjustment.type` values, the types the admin adjust-balance route accepts, and
+  a typed `Record` from reversal status to adjustment type. No behaviour change.
 - **Banner level and donation status use the shared unions** (no behavior change):
   `setBanner` takes a `BroadcastLevel`, checked at the route by the new
   `isBroadcastLevel` guard; `countsTowardTotals` drops its `DonationStatus` cast; the

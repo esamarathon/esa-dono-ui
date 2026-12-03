@@ -10,5 +10,6 @@ export * from './incentiveEligibility.js';
 export * from './feedback.js';
 export * from './donationStatus.js';
 export * from './broadcastLevel.js';
+export * from './balanceAdjustment.js';
 export * from './domainUnions.js';
 export * from './featureFlagNames.js';

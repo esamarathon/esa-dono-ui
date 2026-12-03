@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { REVERSAL_ADJUSTMENT_TYPES } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import { countsTowardTotals } from '../lib/donationTotals.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
@@ -171,7 +172,7 @@ export async function setDonationStatusTx(
         tx,
         donation.donor_id,
         preview.wallet_adjustment_cents,
-        status === 'REFUNDED' ? 'WALLET_REFUND' : 'CHARGEBACK',
+        REVERSAL_ADJUSTMENT_TYPES[status],
         reason || `Donation ${status.toLowerCase()}`,
         actor,
         donation.id,

@@ -2,7 +2,12 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { pledgePaymentState } from '../services/pledge.js';
 import crypto from 'crypto';
-import { MIN_SPEND_CENTS, DONATION_STATUSES, type DonationStatus } from '@dono/shared';
+import {
+  MIN_SPEND_CENTS,
+  DONATION_STATUSES,
+  ADMIN_ADJUSTMENT_TYPES,
+  type DonationStatus,
+} from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
 import {
@@ -535,7 +540,7 @@ router.post('/donors/:id/adjust-balance', async (req, res) => {
   if (!Number.isInteger(cents) || cents === 0) {
     return res.status(400).json({ error: 'amount_cents must be a non-zero integer' });
   }
-  if (!['REFUND', 'FREEZE_ZERO', 'MANUAL', 'CHARGEBACK'].includes(type)) {
+  if (!ADMIN_ADJUSTMENT_TYPES.includes(type)) {
     return res.status(400).json({ error: 'Invalid adjustment type' });
   }
   try {
