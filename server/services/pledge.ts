@@ -13,7 +13,10 @@ import {
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
-  isAvailableOn,
+  goalEligibility,
+  pollEligibility,
+  pollOptionEligibility,
+  rewardEligibility,
 } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
@@ -205,8 +208,6 @@ export async function createPledge(input: CreatePledgeInput) {
       const correctedItems: PledgeItemInput[] = [];
       const quantities = new Map<string, number>();
       const variantQuantities = new Map<string, number>();
-      const channelMatches = (row: { channel_id: string | null; event_id: string }) =>
-        isAvailableOn(row, channel);
       for (const [index, item] of input.items.entries()) {
         if (!item || !['REWARD', 'POLL_VOTE', 'GOAL', 'POLL_CUSTOM'].includes(item.kind)) {
           throw httpError(400, 'Invalid item kind');
@@ -230,7 +231,12 @@ export async function createPledge(input: CreatePledgeInput) {
             where: { id: item.target_id },
             include: { variants: true },
           });
-          if (!reward || !reward.is_active || !channelMatches(reward)) continue;
+          if (!reward) continue;
+          const already = quantities.get(reward.id) ?? 0;
+          // Active and in scope (#348); stock is clipped per sellable unit below,
+          // after the caps, so a sold-out reward still reports a cap breach.
+          const fundable = rewardEligibility(reward, channel, requested, already);
+          if (!fundable.ok && fundable.reason !== 'sold_out') continue;
           // Unit identity (#67): the reward sells one unit per variant row and a
           // variant-less reward only its base unit; an unknown, inactive or
           // mismatched variant drops the line like an unknown reward.
@@ -239,7 +245,6 @@ export async function createPledge(input: CreatePledgeInput) {
           const variant = unit?.variant ?? null;
           if (!unit || (variant && !variant.is_active)) continue;
           const key = unitKey(reward.id, variantId);
-          const already = quantities.get(reward.id) ?? 0;
           const alreadyUnit = variantQuantities.get(key) ?? 0;
           // Per-donation cap: a hard 400 across all lines of one (reward, variant)
           // (#67/#D4) — unlike the stock clip, which corrects the plan.
@@ -285,22 +290,16 @@ export async function createPledge(input: CreatePledgeInput) {
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
         } else if (item.kind === 'GOAL') {
           const goal = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
-          if (!goal || !goal.is_active || goal.is_complete || !channelMatches(goal)) continue;
+          if (!goal || !goalEligibility(goal, channel).ok) continue;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);
           const poll = await tx.poll.findUnique({ where: { id: item.poll_id } });
-          if (
-            !poll ||
-            !poll.is_active ||
-            !channelMatches(poll) ||
-            (poll.ends_at && poll.ends_at <= new Date())
-          )
-            continue;
+          if (!poll || !pollEligibility(poll, channel, new Date()).ok) continue;
           if (item.kind === 'POLL_VOTE') {
             const option = await tx.pollOption.findUnique({ where: { id: item.target_id } });
-            if (!option || option.poll_id !== poll.id || option.status === 'REJECTED') continue;
+            if (!option || !pollOptionEligibility(option, poll.id).ok) continue;
           } else {
-            if (!poll.allow_custom_entries) continue;
+            if (!pollEligibility(poll, channel, new Date(), { customEntry: true }).ok) continue;
             const data =
               typeof item.data === 'object' && item.data ? (item.data as { label?: unknown }) : {};
             const label = await cleanText(

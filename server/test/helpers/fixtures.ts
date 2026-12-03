@@ -83,3 +83,15 @@ export async function createTestChannel(
     },
   });
 }
+
+/**
+ * A direct Wallet funding source scoped to a fresh active Channel of the Event
+ * (ADR-0012), for tests that spend Wallet money without caring about the Channel.
+ */
+export async function createWalletSpend(
+  prisma: PrismaClient,
+  eventId?: string,
+): Promise<{ mode: 'wallet'; channel_id: string }> {
+  const channel = await createTestChannel(prisma, eventId ? { event_id: eventId } : {});
+  return { mode: 'wallet', channel_id: channel.id };
+}

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import { claimRewardTx, contributeGoalTx } from '../../services/spend.js';
+import { createWalletSpend } from '../helpers/fixtures.js';
 
 // Separate clients matter: a process-local queue cannot protect PostgreSQL's
 // connection pool or another backend's financial transaction.
@@ -14,6 +15,7 @@ afterAll(async () => {
 describe('database transaction serialization', () => {
   it('allows only one of two independent clients to spend the same Wallet money', async () => {
     const event = await first.event.create({ data: { name: 'Wallet race', slug: randomUUID() } });
+    const wallet = await createWalletSpend(first, event.id);
     const donor = await first.donor.create({
       data: { email: `${randomUUID()}@example.com`, balance_remaining: 1000 },
     });
@@ -22,8 +24,8 @@ describe('database transaction serialization', () => {
     });
     try {
       const results = await Promise.allSettled([
-        first.$transaction((tx) => contributeGoalTx(tx, donor.id, goal.id, 700)),
-        second.$transaction((tx) => contributeGoalTx(tx, donor.id, goal.id, 700)),
+        first.$transaction((tx) => contributeGoalTx(tx, donor.id, goal.id, 700, wallet)),
+        second.$transaction((tx) => contributeGoalTx(tx, donor.id, goal.id, 700, wallet)),
       ]);
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const rejected = results.find((r) => r.status === 'rejected');
@@ -41,12 +43,14 @@ describe('database transaction serialization', () => {
       await first.fundContribution.deleteMany({ where: { goal_id: goal.id } });
       await first.fundGoal.delete({ where: { id: goal.id } });
       await first.donor.delete({ where: { id: donor.id } });
+      await first.channel.deleteMany({ where: { event_id: event.id } });
       await first.event.delete({ where: { id: event.id } });
     }
   });
 
   it('does not oversell the last reward across independent clients', async () => {
     const event = await first.event.create({ data: { name: 'Stock race', slug: randomUUID() } });
+    const wallet = await createWalletSpend(first, event.id);
     const donors = await Promise.all(
       [0, 1].map(() =>
         first.donor.create({
@@ -65,8 +69,12 @@ describe('database transaction serialization', () => {
     });
     try {
       const results = await Promise.allSettled([
-        first.$transaction((tx) => claimRewardTx(tx, donors[0]!.id, reward.id, null)),
-        second.$transaction((tx) => claimRewardTx(tx, donors[1]!.id, reward.id, null)),
+        first.$transaction((tx) =>
+          claimRewardTx(tx, donors[0]!.id, reward.id, null, undefined, 1, wallet),
+        ),
+        second.$transaction((tx) =>
+          claimRewardTx(tx, donors[1]!.id, reward.id, null, undefined, 1, wallet),
+        ),
       ]);
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const rejected = results.find((r) => r.status === 'rejected');
@@ -83,12 +91,14 @@ describe('database transaction serialization', () => {
       await first.rewardClaim.deleteMany({ where: { reward_id: reward.id } });
       await first.reward.delete({ where: { id: reward.id } });
       await first.donor.deleteMany({ where: { id: { in: donors.map((d) => d.id) } } });
+      await first.channel.deleteMany({ where: { event_id: event.id } });
       await first.event.delete({ where: { id: event.id } });
     }
   });
 
   it('never lets two clients overfill a goal target', async () => {
     const event = await first.event.create({ data: { name: 'Goal cap', slug: randomUUID() } });
+    const wallet = await createWalletSpend(first, event.id);
     const donors = await Promise.all(
       [0, 1].map(() =>
         first.donor.create({
@@ -101,8 +111,8 @@ describe('database transaction serialization', () => {
     });
     try {
       const results = await Promise.allSettled([
-        first.$transaction((tx) => contributeGoalTx(tx, donors[0]!.id, goal.id, 700)),
-        second.$transaction((tx) => contributeGoalTx(tx, donors[1]!.id, goal.id, 700)),
+        first.$transaction((tx) => contributeGoalTx(tx, donors[0]!.id, goal.id, 700, wallet)),
+        second.$transaction((tx) => contributeGoalTx(tx, donors[1]!.id, goal.id, 700, wallet)),
       ]);
       // The serialized read caps the first at the last $1.00; the second then
       // sees a complete goal and places nothing.
@@ -133,6 +143,7 @@ describe('database transaction serialization', () => {
       await first.fundContribution.deleteMany({ where: { goal_id: goal.id } });
       await first.fundGoal.delete({ where: { id: goal.id } });
       await first.donor.deleteMany({ where: { id: { in: donors.map((d) => d.id) } } });
+      await first.channel.deleteMany({ where: { event_id: event.id } });
       await first.event.delete({ where: { id: event.id } });
     }
   });

@@ -10,8 +10,12 @@ import {
 } from 'react';
 import {
   effectiveStock,
+  goalEligibility,
   isAvailableOn,
   planPledge,
+  pollEligibility,
+  pollOptionEligibility,
+  rewardEligibility,
   sameVariant,
   sellableUnits,
   unitKey,
@@ -43,6 +47,26 @@ import {
   type Channel,
   type Pledge,
 } from '../types';
+
+// API rows omit unset flags; the shared eligibility rule wants them explicit.
+const asReward = (r: Reward) => ({
+  ...r,
+  channel_id: r.channel_id ?? null,
+  is_active: r.is_active !== false,
+});
+const asGoal = (g: Goal) => ({
+  ...g,
+  channel_id: g.channel_id ?? null,
+  is_active: g.is_active !== false,
+  is_complete: !!g.is_complete,
+});
+const asPoll = (p: Poll) => ({
+  ...p,
+  channel_id: p.channel_id ?? null,
+  is_active: p.is_active !== false,
+  ends_at: p.ends_at ?? null,
+  allow_custom_entries: !!p.allow_custom_entries,
+});
 
 export type DraftStep = 'amount' | 'browse' | 'review';
 export type IncentiveCategory = 'rewards' | 'polls' | 'goals';
@@ -540,11 +564,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       changes.push(
         'Channel is no longer available. Choose a Channel; shared selections and your amount are kept.',
       );
-    // ADR-0012: the Channel's own items, or shared items of its Event.
-    const matches = (row: { channel_id?: string | null; event_id: string }) =>
-      channel
-        ? isAvailableOn({ channel_id: row.channel_id ?? null, event_id: row.event_id }, channel)
-        : !row.channel_id;
+    // ADR-0012: the Channel's own items, or shared items of its Event (null: shared only).
+    const scope = channel ?? null;
+    const now = Date.now();
     const selections: DraftSelection[] = [];
     for (const item of d.selections) {
       let next = { ...item };
@@ -553,7 +575,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       else if (item.kind === 'REWARD') {
         const r = fresh.r.find((r) => r.id === item.target_id);
         const v = item.variant_id ? r?.variants?.find((v) => v.id === item.variant_id) : null;
-        if (!r || r.is_active === false || !matches(r)) reason = 'No longer available';
+        const fundable = r && rewardEligibility(asReward(r), scope, item.quantity ?? 1);
+        if (!r || !fundable || (!fundable.ok && fundable.reason !== 'sold_out'))
+          reason = 'No longer available';
         else if (item.variant_id && (!v || v.is_active === false)) reason = 'No longer available';
         else {
           // The stepper ceiling: stock, the per-donation cap and the donor's
@@ -581,23 +605,18 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         }
       } else if (item.kind === 'GOAL') {
         const g = fresh.g.find((g) => g.id === item.target_id);
-        if (!g || g.is_active === false || g.is_complete || !matches(g))
-          reason = 'Goal closed or deleted';
+        if (!g || !goalEligibility(asGoal(g), scope).ok) reason = 'Goal closed or deleted';
         else next = { ...next, label: g.title, channel_id: g.channel_id ?? null };
       } else {
         const p = fresh.p.find((p) => p.id === item.poll_id);
-        if (
-          !p ||
-          p.is_active === false ||
-          !matches(p) ||
-          (p.ends_at && new Date(p.ends_at).getTime() <= Date.now())
-        )
-          reason = 'Poll closed or deleted';
+        if (!p || !pollEligibility(asPoll(p), scope, now).ok) reason = 'Poll closed or deleted';
         else if (item.kind === 'POLL_VOTE') {
           const o = p.options.find((o) => o.id === item.target_id);
-          if (!o || o.status === 'REJECTED') reason = 'Option rejected or deleted';
+          if (!o || !pollOptionEligibility({ poll_id: p.id, status: o.status ?? '' }, p.id).ok)
+            reason = 'Option rejected or deleted';
           else next = { ...next, label: o.label, channel_id: p.channel_id ?? null };
-        } else if (!p.allow_custom_entries) reason = 'Write-ins closed';
+        } else if (!pollEligibility(asPoll(p), scope, now, { customEntry: true }).ok)
+          reason = 'Write-ins closed';
         else next.channel_id = p.channel_id ?? null;
       }
       if (reason) changes.push(`${item.label ?? item.target_id}: ${reason}`);
@@ -900,11 +919,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       const p = allPolls.find((p) => p.id === params.get('poll'));
       const g = allGoals.find((g) => g.id === params.get('goal'));
       if (params.has('reward')) {
-        if (
-          !r ||
-          r.is_active === false ||
-          (r.quantity_total !== null && r.quantity_claimed >= r.quantity_total)
-        )
+        if (!r || !rewardEligibility(asReward(r), undefined).ok)
           return 'That reward is no longer available.';
         // Unit identity (#67): a share link names the variant by its options_key.
         // A variant reward without a matching variant never creates a
@@ -926,13 +941,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           channel_id: r.channel_id,
         };
       } else if (params.has('poll') && params.has('option')) {
-        const o = p?.options.find((o) => o.id === params.get('option') && o.status !== 'REJECTED');
-        if (
-          !p ||
-          !o ||
-          p.is_active === false ||
-          (p.ends_at && new Date(p.ends_at).getTime() <= Date.now())
-        )
+        const o = p?.options.find(
+          (o) =>
+            o.id === params.get('option') &&
+            pollOptionEligibility({ poll_id: p.id, status: o.status ?? '' }, p.id).ok,
+        );
+        if (!p || !o || !pollEligibility(asPoll(p), undefined).ok)
           return 'That poll option is no longer available.';
         item = {
           kind: 'POLL_VOTE',
@@ -944,7 +958,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           channel_id: p.channel_id,
         };
       } else if (params.has('goal')) {
-        if (!g || g.is_active === false || g.is_complete)
+        if (!g || !goalEligibility(asGoal(g), undefined).ok)
           return 'That fund goal is no longer available.';
         item = {
           kind: 'GOAL',

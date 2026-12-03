@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma.js';
-import { BROADCAST_LEVELS } from '@dono/shared';
+import { BANNER_MESSAGE_MAX, type BroadcastLevel } from '@dono/shared';
 
 /**
  * The site-wide broadcast banner singleton (#61, #98): at most one row, shared
@@ -7,9 +7,6 @@ import { BROADCAST_LEVELS } from '@dono/shared';
  * (`is_active: false`) that keeps the row, so the last message can be
  * re-posted without re-typing it.
  */
-
-/** Mirrors the admin banner form's maxLength (#98). */
-const BANNER_MESSAGE_MAX = 500;
 
 /** Invalid input to `setBanner`; routes map this to HTTP 400. */
 export class BannerInputError extends Error {}
@@ -27,11 +24,11 @@ export async function getActiveBanner() {
 
 /**
  * Upsert the singleton banner and activate it. Validates: a non-empty trimmed
- * message, at most BANNER_MESSAGE_MAX characters, and a level in
- * INFO/WARNING/CRITICAL or null. `updatedBy` is the acting operator (#99).
+ * message of at most BANNER_MESSAGE_MAX characters. Callers narrow an untrusted
+ * level with `isBroadcastLevel`. `updatedBy` is the acting operator (#99).
  */
 export async function setBanner(
-  input: { message: string; level?: string | null },
+  input: { message: string; level?: BroadcastLevel | null },
   updatedBy: string,
 ) {
   const trimmed = input.message.trim();
@@ -42,9 +39,6 @@ export async function setBanner(
     throw new BannerInputError(`message must be at most ${BANNER_MESSAGE_MAX} characters`);
   }
   const level = input.level ?? null;
-  if (level !== null && !BROADCAST_LEVELS.some((l) => l === level)) {
-    throw new BannerInputError('level must be one of INFO, WARNING, CRITICAL, or null');
-  }
   const existing = await prisma.broadcast.findFirst();
   return prisma.broadcast.upsert({
     where: { id: existing?.id || 'default' },

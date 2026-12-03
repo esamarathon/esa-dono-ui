@@ -1,4 +1,14 @@
-import type { DonationStatus, PledgePlan } from '@dono/shared';
+import type {
+  AuctionStatus,
+  DonationStatus,
+  PledgePlan,
+  PoolCategory,
+  Role,
+  UnusedCategory,
+  WebhookMessageType,
+} from '@dono/shared';
+
+export type { AuctionStatus, PoolCategory, Role, UnusedCategory, WebhookMessageType };
 
 // Shared client-side domain types. These describe the JSON shapes returned by
 // the server API as consumed by the React pages. Fields are intentionally
@@ -13,8 +23,6 @@ export function apiErrorMessage(e: unknown, fallback: string): string {
   }
   return fallback;
 }
-
-export type Role = 'USER' | 'MODERATOR' | 'ADMIN';
 
 /** True for MODERATOR and ADMIN (admin implies moderator access). */
 export function hasModeratorAccess(role: Role | string | null | undefined): boolean {
@@ -263,7 +271,6 @@ export interface Event {
   updated_at: string;
 }
 
-export type UnusedCategory = 'poll' | 'goal';
 export interface UnusedAssignment {
   id: string;
   category: UnusedCategory;
@@ -319,9 +326,6 @@ export interface PublicEvent {
   primary_channel_id: string | null;
   channels: Channel[];
 }
-
-export type AuctionStatus =
-  'OPEN' | 'CLOSED' | 'AWAITING_PAYMENT' | 'SETTLED' | 'UNSOLD' | 'CANCELLED';
 
 export interface Auction {
   id: string;
@@ -522,7 +526,6 @@ export interface BlockedWord {
   word: string;
 }
 
-export type PoolCategory = 'reward' | 'poll' | 'goal';
 export interface StaffAllocation {
   id: string;
   label: string;
@@ -543,9 +546,11 @@ export interface PoolAccounting {
   unused_cents: number;
   used_cents: number;
 }
+/** The statuses a Wallet refund or a Chargeback moves a donation to. */
+export type DonationReversalStatus = import('@dono/shared').DonationReversalStatus;
 export interface DonationReversalPreview {
   donation_id: string;
-  status: 'REFUNDED' | 'CHARGEBACK';
+  status: DonationReversalStatus;
   accounting: 'POOLED' | 'LEGACY';
   wallet_adjustment_cents: number;
   money_before_cents: number;
@@ -569,7 +574,7 @@ export interface AdminDonationDetail extends AdminDonation {
     payment_refund_id: string;
   })[];
   event: { id: string; name: string; ended_at: string | null } | null;
-  action_disabled_reasons: Record<'REFUNDED' | 'CHARGEBACK', string | null>;
+  action_disabled_reasons: Record<DonationReversalStatus, string | null>;
 }
 export interface AdminDonation {
   id: string;
@@ -672,17 +677,6 @@ export interface AdminDonorWallet {
   fund_contributions?: SpendRecord[];
   balance_adjustments?: BalanceAdjustment[];
 }
-
-export type WebhookMessageType =
-  | 'donation.created'
-  | 'donation.updated'
-  | 'donation.moderated'
-  | 'donation.hidden'
-  | 'donation.unhidden'
-  | 'incentive.created'
-  | 'incentive.enabled'
-  | 'incentive.disabled'
-  | 'incentive.value_changed';
 
 export interface WebhookEndpoint {
   id: string;

@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import type { FeatureFlagName } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 
 /**
@@ -9,7 +10,7 @@ import prisma from '../lib/prisma.js';
  * `isFeatureFlagEnabled()` call sites.
  */
 export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
-  name: string;
+  name: FeatureFlagName;
   description: string;
 }> = [
   {

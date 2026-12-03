@@ -4,11 +4,7 @@ import { remainingQuota, unitKey } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { authenticateDonor, donorAuth } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
-import {
-  assertWalletSpendScopeTx,
-  claimedUnitsByDonorTx,
-  claimRewardTx,
-} from '../services/spend.js';
+import { claimedUnitsByDonorTx, claimRewardTx } from '../services/spend.js';
 
 const router = Router();
 
@@ -60,17 +56,12 @@ router.post('/:id/claim', spendLimit, donorAuth, async (req: Request, res: Respo
     const quantity =
       Number.isInteger(req.body.quantity) && req.body.quantity > 0 ? req.body.quantity : 1;
     const variantId = typeof req.body.variant_id === 'string' ? req.body.variant_id : null;
-    await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      await assertWalletSpendScopeTx(tx, req.body.channel_id, 'reward', req.params.id!);
-      await claimRewardTx(
-        tx,
-        req.donor!.id,
-        req.params.id!,
-        variantId,
-        req.body.claim_data,
-        quantity,
-      );
-    });
+    await prisma.$transaction((tx: Prisma.TransactionClient) =>
+      claimRewardTx(tx, req.donor!.id, req.params.id!, variantId, req.body.claim_data, quantity, {
+        mode: 'wallet',
+        channel_id: req.body.channel_id,
+      }),
+    );
     res.json({ success: true });
   } catch (err) {
     const status = (err as { status?: number }).status || 500;

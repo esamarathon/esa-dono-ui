@@ -1,10 +1,12 @@
 import type { Prisma } from '@prisma/client';
+import type { BalanceAdjustmentType } from '@dono/shared';
 import { LATEST_DONOR_NAME_SELECT, latestDonorName } from '../lib/donorDisplayName.js';
 import { httpError } from '../lib/httpError.js';
 
 type Tx = Prisma.TransactionClient;
 
-export type AdjustmentType = 'REFUND' | 'FREEZE_ZERO' | 'MANUAL' | 'CHARGEBACK' | 'WALLET_REFUND';
+/** Every type except FAILED_PAYMENT_REFUND, which paymentRefund.ts writes directly. */
+export type AdjustmentType = Exclude<BalanceAdjustmentType, 'FAILED_PAYMENT_REFUND'>;
 
 /** Balance and audit row must use the same transaction, including the balance-after snapshot. */
 export async function adjustWalletTx(
