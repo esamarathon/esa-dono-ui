@@ -217,7 +217,13 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
         break;
       case 'CLAIM_REWARD': {
         const rewardRef = choose(catalog.pledgeableRewards, (ref) => ref);
-        targetRef = { rewardRef, channelRef: spendChannel(rewardRef) };
+        // A reward with variants claims one picked variant per line (#67).
+        const variants = catalog.rewardVariants[rewardRef] ?? [];
+        targetRef = {
+          rewardRef,
+          channelRef: spendChannel(rewardRef),
+          ...(variants.length ? { variantRef: pick(s.incentivePick, variants) } : {}),
+        };
         params = { quantity: rewardQuantity(s.quantity) };
         break;
       }
@@ -256,9 +262,11 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
           const kind = weighted(s.cart, availablePledgeItemKinds(pool));
           if (kind === 'REWARD') {
             const rewardRef = pick(s.incentivePick, pool.pledgeableRewards);
+            const variants = catalog.rewardVariants[rewardRef] ?? [];
             return {
               kind,
               rewardRef,
+              ...(variants.length ? { variantRef: pick(s.incentivePick, variants) } : {}),
               amountCents: catalog.rewardCostCents[rewardRef]!,
               quantity: rewardQuantity(s.quantity),
             };

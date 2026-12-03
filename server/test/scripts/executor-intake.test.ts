@@ -6,6 +6,7 @@ import donorRouter from '../../routes/donor.js';
 import pledgeRouter from '../../routes/pledge.js';
 import { Executor } from '../../scripts/simulator/executor.js';
 import type { Catalog } from '../../scripts/simulator/types.js';
+import rewardsRouter from '../../routes/rewards.js';
 import { createTestChannel, DEFAULT_EVENT_ID } from '../helpers/fixtures.js';
 
 vi.mock('../../services/email.js', () => ({ sendMagicLink: vi.fn().mockResolvedValue(undefined) }));
@@ -37,6 +38,7 @@ it('pays a pledge that needs new money through the real admin intake', async () 
     rewardCostCents: {},
     rewardType: {},
     rewardCustomLabel: {},
+    rewardVariants: {},
     polls: [],
     goals: ['g'],
     auctions: [],
@@ -92,6 +94,106 @@ it('pays a pledge that needs new money through the real admin intake', async () 
     await prisma.donation.deleteMany({ where: { donor_id: { in: donorIds } } });
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
     await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.channel.delete({ where: { id: channel.id } });
+  }
+});
+
+it('carries a picked variant through CLAIM_REWARD and PLEDGE_CHECKOUT (#67)', async () => {
+  const channel = await createTestChannel(prisma);
+  const reward = await prisma.reward.create({
+    data: {
+      event_id: DEFAULT_EVENT_ID,
+      title: 'Variant badge',
+      type: 'DIGITAL',
+      cost_cents: 500,
+    },
+  });
+  const variant = await prisma.rewardVariant.create({
+    data: { reward_id: reward.id, options: '{"finish":"Gold"}', options_key: 'finish=Gold' },
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin', adminRouter);
+  app.use('/api/donor', donorRouter);
+  app.use('/api/pledge', pledgeRouter);
+  app.use('/api/rewards', rewardsRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  const catalog: Catalog = {
+    channels: ['c'],
+    rewards: ['r1'],
+    pledgeableRewards: ['r1'],
+    rewardCostCents: { r1: 500 },
+    rewardType: { r1: 'DIGITAL' },
+    rewardCustomLabel: { r1: null },
+    rewardVariants: { r1: ['r1v1'] },
+    polls: [],
+    goals: [],
+    auctions: [],
+    channelOf: { r1: 'c' },
+    resolve: { c: channel.id, r1: reward.id, r1v1: variant.id },
+  };
+  const executor = new Executor({
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    adminKey: 'test-admin-key',
+    runId: `variant-${variant.id}`,
+    catalog,
+  });
+  try {
+    const funded = await executor.execute({
+      seq: 0,
+      delayMs: 0,
+      actor: { donorRef: 'd1' },
+      action: 'DONATE',
+      params: { amountCents: 1000, channelRef: 'c' },
+    });
+    expect(funded.accepted).toBe(true);
+
+    // A direct claim names its variant; the claim row records it (#67).
+    const claimed = await executor.execute({
+      seq: 1,
+      delayMs: 0,
+      actor: { donorRef: 'd1' },
+      action: 'CLAIM_REWARD',
+      params: { quantity: 1 },
+      targetRef: { rewardRef: 'r1', variantRef: 'r1v1', channelRef: 'c' },
+    });
+    expect(claimed).toMatchObject({ accepted: true });
+    const direct = await prisma.rewardClaim.findFirstOrThrow({ where: { reward_id: reward.id } });
+    expect(direct.variant_id).toBe(variant.id);
+
+    // A pledge line carries the same variant into its staged item (#67).
+    const pledged = await executor.execute({
+      seq: 2,
+      delayMs: 0,
+      actor: { donorRef: 'd1' },
+      action: 'PLEDGE_CHECKOUT',
+      params: { pledgeAmountCents: 1000 },
+      targetRef: { channelRef: 'c' },
+      items: [
+        { kind: 'REWARD', rewardRef: 'r1', variantRef: 'r1v1', amountCents: 500, quantity: 2 },
+      ],
+    });
+    expect(pledged).toMatchObject({ accepted: true });
+    const item = await prisma.pledgeItem.findFirstOrThrow({
+      where: { kind: 'REWARD', pledge: { channel_id: channel.id } },
+    });
+    expect(item.variant_id).toBe(variant.id);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    const donors = await prisma.donor.findMany({
+      where: { email: { contains: `variant-${variant.id}` } },
+      select: { id: true },
+    });
+    const donorIds = donors.map((d) => d.id);
+    await prisma.rewardClaim.deleteMany({ where: { donor_id: { in: donorIds } } });
+    await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: donorIds } } });
+    await prisma.pendingPledge.deleteMany({ where: { channel_id: channel.id } });
+    await prisma.donation.deleteMany({ where: { donor_id: { in: donorIds } } });
+    await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
+    await prisma.reward.delete({ where: { id: reward.id } });
     await prisma.channel.delete({ where: { id: channel.id } });
   }
 });

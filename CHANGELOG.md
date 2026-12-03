@@ -85,6 +85,13 @@ be claim, vote, or contribution` (was 404); the preview also checks the donor ex
   donation with a `REQUESTED` Payment refund like the other modes (defensive: no live path
   reached it). No HTTP change.
 
+- **Simulator and dev seed cover reward variants (#67)**: the seeded platform
+  simulator picks one variant per reward claim line and sends it on direct claims
+  and pledge items, so runs exercise variants and hit the quantity caps naturally.
+  `seed-dev.sh` creates a "Commemorative Badge" reward with three finishes (one
+  with its own stock sub-cap) and both caps, plus one variant claim for the donor
+  and staff claim views.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed
