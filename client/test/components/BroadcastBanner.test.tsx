@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
-import { CAMPAIGN_POLL_MS } from '../../src/config';
+import { BANNER_POLL_MS } from '../../src/config';
 
 const client = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -105,7 +105,7 @@ describe('BroadcastBanner', () => {
     expect(screen.getByText('first')).toBeInTheDocument();
 
     await act(async () => {
-      vi.advanceTimersByTime(CAMPAIGN_POLL_MS);
+      vi.advanceTimersByTime(BANNER_POLL_MS);
     });
 
     expect(screen.getByText('second')).toBeInTheDocument();

@@ -20,6 +20,9 @@ breaking changes.
   localStorage reads and writes go through one defensive helper, both auctions pages
   share the flag-off notice, and `GET /api/banner` uses the shared route error helpers
   (an unexpected failure now answers `Internal server error`, still a 500).
+- **`CAMPAIGN_POLL_MS` is renamed to `BANNER_POLL_MS` (#355)**: the client constant
+  only sets how often `BroadcastBanner` re-reads `GET /api/banner`, and "campaign" is
+  not the glossary term for it. Same 15 s interval; no behaviour change.
 - **One source for balance-adjustment types (#360)**: `@dono/shared` now holds the
   `BalanceAdjustment.type` values, the types the admin adjust-balance route accepts, and
   a typed `Record` from reversal status to adjustment type. No behaviour change.
