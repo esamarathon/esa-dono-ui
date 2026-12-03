@@ -23,7 +23,7 @@ import {
   type PledgeSelection,
 } from '@dono/shared';
 import { getRewards } from '../api/rewards';
-import { rewardLineLabel, stepperMax } from '../lib/rewardVariants';
+import { rewardLineLabel, siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getGoals } from '../api/goals';
 import { getChannels } from '../api/channels';
@@ -584,7 +584,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         else {
           // The stepper ceiling: stock, the per-donation cap and the donor's
           // remaining per-account allowance (#67).
-          const ceiling = stepperMax(r, v);
+          const ceiling = stepperMax(r, v, siblingQuantity(selections, r.id, item.variant_id));
           const quantity = Math.min(item.quantity ?? 1, ceiling);
           if (quantity === 0)
             reason = effectiveStock(r, v) <= 0 ? 'Sold out' : 'Reward limit reached';
@@ -904,6 +904,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         stepperMax(
           reward,
           item.variant_id ? reward.variants?.find((v) => v.id === item.variant_id) : null,
+          siblingQuantity(current.current?.selections ?? [], id, item.variant_id),
         )
       )
         return;

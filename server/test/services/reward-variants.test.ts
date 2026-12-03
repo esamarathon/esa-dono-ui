@@ -555,3 +555,76 @@ describe('adding the first variants vs pending base-unit pledges (#67)', () => {
     expect(await prisma.rewardVariant.count({ where: { reward_id: reward.id } })).toBe(1);
   });
 });
+
+describe('variants must match option_sets (#67)', () => {
+  const sizeSets = [{ name: 'size', values: ['S', 'M'] }] as never;
+  const base = {
+    type: 'DIGITAL' as const,
+    cost_cents: 500,
+    quantity_total: null,
+    event_id: DEFAULT_EVENT_ID,
+  };
+
+  it('rejects unknown option names and values on update and create', async () => {
+    const reward = await createReward({ ...base, title: 'OS upd', option_sets: sizeSets });
+    await expect(
+      updateReward(reward.id, { variants: [{ options: { colour: 'Red' } }] }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      updateReward(reward.id, { variants: [{ options: { size: 'XL' } }] }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      updateReward(reward.id, { variants: [{ options: { size: 'S', colour: 'Red' } }] }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      createReward({
+        ...base,
+        title: 'OS new',
+        option_sets: sizeSets,
+        variants: [{ options: { colour: 'Red' } }],
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    const ok = await updateReward(reward.id, { variants: [{ options: { size: 'M' } }] });
+    expect(ok.variants).toHaveLength(1);
+  });
+
+  it('validates submitted variants against option_sets sent in the same save', async () => {
+    const reward = await createReward({ ...base, title: 'OS same' });
+    await expect(
+      updateReward(reward.id, {
+        option_sets: sizeSets,
+        variants: [{ options: { colour: 'Red' } }],
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    const stored = await prisma.reward.findUnique({ where: { id: reward.id } });
+    expect(stored!.option_sets).toBeNull();
+  });
+
+  it('rejects an option_sets change existing rows do not fit, and rolls back', async () => {
+    const reward = await createReward({
+      ...base,
+      title: 'OS strand',
+      variants: [{ options: { colour: 'Red' } }],
+    });
+    await expect(updateReward(reward.id, { option_sets: sizeSets })).rejects.toMatchObject({
+      status: 409,
+    });
+    const stored = await prisma.reward.findUnique({ where: { id: reward.id } });
+    expect(stored!.option_sets).toBeNull();
+    const ok = await updateReward(reward.id, {
+      option_sets: sizeSets,
+      variants: [{ options: { size: 'S' } }],
+    });
+    expect(ok.variants).toHaveLength(1);
+  });
+
+  it('keeps the old behaviour when option_sets is null', async () => {
+    const reward = await createReward({
+      ...base,
+      title: 'OS null',
+      variants: [{ options: { anything: 'goes' } }],
+    });
+    expect(reward.variants).toHaveLength(1);
+    await expect(updateReward(reward.id, { option_sets: null })).resolves.toBeTruthy();
+  });
+});

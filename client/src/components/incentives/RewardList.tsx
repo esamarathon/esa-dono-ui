@@ -6,7 +6,12 @@ import InfoTip from '../InfoTip';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { rewardTypeDefinition } from '../../lib/rewardTypeDefinitions';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
-import { rewardLineLabel, stepperMax, variantOptionsText } from '../../lib/rewardVariants';
+import {
+  rewardLineLabel,
+  siblingQuantity,
+  stepperMax,
+  variantOptionsText,
+} from '../../lib/rewardVariants';
 import { effectiveStock, sameVariant, sellableUnits, unitKey } from '@dono/shared';
 import RewardClaimModal from './RewardClaimModal';
 import type { Reward, RewardVariant } from '../../types';
@@ -68,7 +73,7 @@ export default function RewardList() {
     variant: RewardVariant | null,
   ) => {
     // Never stage past the ceiling: stock, per-donation cap, per-account quota.
-    if (stepperMax(reward, variant) < 1) return;
+    if (stepperMax(reward, variant, siblingQuantity(cart, reward.id, variant?.id)) < 1) return;
     const key = unitKey(reward.id, variant?.id ?? null);
     addToCart({
       kind: 'REWARD',
@@ -105,6 +110,7 @@ export default function RewardList() {
             reward={r}
             inCart={(variantId) => inCart(r.id, variantId)}
             cartQuantity={(variantId) => cartQuantity(r.id, variantId)}
+            siblings={(variantId) => siblingQuantity(cart, r.id, variantId)}
             flashKey={flashKey}
             onAdd={handleAddClick}
             onRemove={(variant) => removeFromCart('REWARD', r.id, variant?.id ?? null)}
@@ -144,6 +150,7 @@ function RewardCard({
   reward: r,
   inCart,
   cartQuantity,
+  siblings,
   flashKey,
   onAdd,
   onRemove,
@@ -153,6 +160,8 @@ function RewardCard({
   reward: Reward;
   inCart: (variantId: string | null) => boolean;
   cartQuantity: (variantId: string | null) => number;
+  /** Units the reward's other variant lines already take from the shared pool. */
+  siblings: (variantId: string | null) => number;
   flashKey: LineKey | null;
   onAdd: (reward: Reward, variant: RewardVariant | null) => void;
   onRemove: (variant: RewardVariant | null) => void;
@@ -169,7 +178,8 @@ function RewardCard({
   const unit = units.find((u) => sameVariant(u.variant?.id, selectedId)) ?? units[0] ?? null;
   // A variant-less reward behaves exactly as before (#67).
   const variant = unit?.variant ?? null;
-  const soldOut = stepperMax(r, variant) <= 0;
+  const taken = siblings(variant?.id ?? null);
+  const soldOut = stepperMax(r, variant, taken) <= 0;
   const unavailable = r.is_active === false || (hasVariants && !variant);
   const left = effectiveStock(r, variant);
   const quantity = cartQuantity(variant?.id ?? null);
@@ -260,7 +270,7 @@ function RewardCard({
                   <span className="font-data text-off-white w-4 text-center">{quantity}</span>
                   <button
                     onClick={() => onIncrement(variant)}
-                    disabled={quantity >= stepperMax(r, variant)}
+                    disabled={quantity >= stepperMax(r, variant, taken)}
                     aria-label="Increase quantity"
                     className={`btrl-button text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
                   >
