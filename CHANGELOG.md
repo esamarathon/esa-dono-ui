@@ -25,6 +25,20 @@ breaking changes.
 - **OpenAPI documents the unified spend-reversal refusals (#350)**: admin reverse-spend and
   its preview, and moderator unused-pool-money undo, now list the 409 (already reversed, claim
   not pending, chargeback, REQUESTED refund), 404 and 400 responses they return. Docs only.
+- Docs point at `ProfileMenu.tsx` instead of the removed `UserMenu.tsx`.
+- **Reward variants must match the reward's option sets (#67)**: when a reward has
+  `option_sets`, every variant must name exactly those sets and use one of each set's
+  values, or the save is rejected (400). Changing `option_sets` without resending
+  variants is rejected (409) if existing rows no longer conform. A reward without
+  `option_sets` is unchanged.
+- **The quantity stepper counts sibling variants against shared stock (#67)**: the draft
+  stepper, the Add button and the review repair now subtract the units a reward's other
+  variant lines already take from the shared pool, so the draft total no longer exceeds
+  stock and gets silently clipped at staging. Per-donation and per-account caps stay per
+  variant.
+- **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
+  drops option-set rows with no name or no values from the payload, the same rule
+  "generate combinations" uses, instead of sending them for the server to reject (400).
 - **Applying pool credit validates variant picks against shared stock and the per-account
   allowance (#67)**: picks of different variants of one reward are now summed against the
   reward's shared remaining stock, and each pick is checked against the donor's remaining

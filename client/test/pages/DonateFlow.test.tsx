@@ -1484,6 +1484,34 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('clamps sibling variant lines to the shared stock, not each line alone (#67)', async () => {
+    const line = (variant_id: string, label: string, order: number) => ({
+      kind: 'REWARD' as const,
+      target_id: 'rv',
+      variant_id,
+      label,
+      amount_cents: 2000,
+      quantity: 4,
+      insertion_order: order,
+      unit_price_cents: 500,
+      reward_type: 'DIGITAL',
+    });
+    save(
+      saved({
+        selections: [line('v-large', 'T-shirt · Large', 0), line('v-small', 'T-shirt · Small', 1)],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([
+      { ...variantReward, quantity_total: 5, quantity_claimed: 0 },
+    ]);
+    renderAt();
+    expect(await screen.findByText('T-shirt · Small: quantity reduced to 1')).toBeInTheDocument();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections.map((i: { quantity: number }) => i.quantity)).toEqual([4, 1]);
+    });
+  });
+
   it('blocks payment when authenticated Wallet availability cannot be refreshed, and permits it after a successful retry', async () => {
     localStorage.setItem('donor_session_active', '1');
     save(saved({ amountCents: 1000 }));

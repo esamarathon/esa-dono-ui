@@ -30,8 +30,8 @@ allowlists (gated on `email_verified`) without ever downgrading the persisted
 role. `hasModeratorAccess()` / `hasAdminAccess()` encode the permission mapping.
 
 The symptom that prompted this: an `ADMIN`-role donor follows the "admin" link in
-the user menu (`client/src/components/UserMenu.tsx`, shown when
-`hasAdminAccess(role)`) to `/admin`, but `AdminLayout` only checks
+the user menu (`client/src/components/UserMenu.tsx`, since replaced by
+`ProfileMenu.tsx` in #344; shown when `hasAdminAccess(role)`) to `/admin`, but `AdminLayout` only checks
 `localStorage.admin_key`, so it prompts for an API key despite the donor being an
 admin.
 

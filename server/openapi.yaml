@@ -5842,7 +5842,7 @@ components:
         variants:
           {
             type: array,
-            description: 'Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge)',
+            description: "Variant replace-set (#67): rows with `id` update in place, rows without create, omitted rows delete (409 with claims or a pending pledge). When the reward has option_sets, each row must name exactly those sets with one of each set's values (400); changing option_sets without resending variants is 409 if existing rows no longer conform",
             items: { $ref: '#/components/schemas/RewardVariantInput' },
           }
         is_active: { type: boolean, default: true }

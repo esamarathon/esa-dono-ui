@@ -487,8 +487,53 @@ const STILL_FULFILLABLE_PLEDGE: Prisma.PendingPledgeWhereInput = {
   OR: [{ format: 'POOLED' }, { status: { in: ['OPEN', 'PAYMENT_REVIEW'] } }],
 };
 
-async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantInput[] | undefined) {
-  if (inputs === undefined) return;
+/** Parsed stored option_sets (normalizeOptionSets wrote them), or null when the reward has none. */
+function parseOptionSets(stored: string | null): { name: string; values: string[] }[] | null {
+  return stored ? (JSON.parse(stored) as { name: string; values: string[] }[]) : null;
+}
+
+/**
+ * A variant row must name exactly the option sets' names, each with one of that set's values
+ * (#67), so the stored definition and the sellable rows cannot drift apart.
+ */
+function variantMatchesSets(
+  options: Record<string, string>,
+  sets: { name: string; values: string[] }[],
+): boolean {
+  const names = Object.keys(options);
+  return (
+    names.length === sets.length &&
+    sets.every((set) => names.includes(set.name) && set.values.includes(options[set.name]!))
+  );
+}
+
+const VARIANT_SETS_MESSAGE =
+  'Variant options must use exactly the reward option sets and one of each set’s values';
+
+/**
+ * `optionSets` is the reward's stored definition after this save. Without resent variants, an
+ * option_sets change is accepted only if every existing row still conforms (409): rejecting
+ * keeps live rows, claims and pledge lines untouched, where auto-pruning would hit history.
+ */
+async function applyVariantsTx(
+  tx: Tx,
+  rewardId: string,
+  inputs: RewardVariantInput[] | undefined,
+  optionSets: string | null,
+  setsChanged = false,
+) {
+  const sets = parseOptionSets(optionSets);
+  if (inputs === undefined) {
+    if (sets && setsChanged) {
+      const rows = await tx.rewardVariant.findMany({ where: { reward_id: rewardId } });
+      if (rows.some((row) => !variantMatchesSets(JSON.parse(row.options), sets)))
+        throw httpError(
+          409,
+          'Existing variants do not match the new option sets. Send updated variants with the change.',
+        );
+    }
+    return;
+  }
   if (!Array.isArray(inputs)) throw httpError(400, 'variants must be an array');
   const prior = await tx.rewardVariant.findMany({
     where: { reward_id: rewardId },
@@ -503,10 +548,13 @@ async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantIn
     if (input?.sort_order !== undefined) integer(input.sort_order, 'sort_order', 0);
     if (input?.is_active !== undefined && typeof input.is_active !== 'boolean')
       throw httpError(400, 'is_active must be a boolean');
+    const identity = variantIdentity(input?.options);
+    if (sets && !variantMatchesSets(JSON.parse(identity.options), sets))
+      throw httpError(400, VARIANT_SETS_MESSAGE);
     return {
       row,
       index,
-      identity: variantIdentity(input?.options),
+      identity,
       data: {
         sort_order: input?.sort_order ?? index,
         quantity_total: quantityTotal,
@@ -590,7 +638,13 @@ export async function updateReward(
     )
       await protectMove(tx, 'REWARD', id);
     const updated = await tx.reward.update({ where: { id }, data: fields });
-    await applyVariantsTx(tx, id, variantInputs);
+    await applyVariantsTx(
+      tx,
+      id,
+      variantInputs,
+      updated.option_sets,
+      data.option_sets !== undefined,
+    );
     await publishActivation(emit, 'REWARD', prior, updated);
     if (prior.cost_cents !== updated.cost_cents) {
       await emit('incentive.value_changed', () =>
@@ -624,7 +678,7 @@ export async function createReward(
     const event_id = await createIdentity(tx, data);
     validateReward(data, true);
     const created = await tx.reward.create({ data: { ...data, event_id } });
-    await applyVariantsTx(tx, created.id, variantInputs);
+    await applyVariantsTx(tx, created.id, variantInputs, created.option_sets);
     await emit('incentive.created', () =>
       buildIncentiveCreatedPayload({
         ...identity('REWARD', created),
