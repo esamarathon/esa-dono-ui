@@ -535,6 +535,18 @@ async function applyVariantsTx(tx: Tx, rewardId: string, inputs: RewardVariantIn
       throw httpError(409, 'This is in a pending pledge. Deactivate it instead.');
     await tx.rewardVariant.delete({ where: { id: row.id } });
   }
+  // Phase 1: park every kept row whose key changes on a unique temporary key, so a swap or
+  // rotation of labels never collides with a row that has not been updated yet (the
+  // @@unique([reward_id, options_key]) is checked per statement). Row ids are unique, so the
+  // temporary key cannot clash with another row or a real key.
+  for (const plan of plans) {
+    if (plan.row && plan.row.options_key !== plan.identity.options_key)
+      await tx.rewardVariant.update({
+        where: { id: plan.row.id },
+        data: { options_key: `__relabel:${plan.row.id}` },
+      });
+  }
+  // Phase 2: final keys and the remaining fields.
   for (const plan of plans) {
     const fields = { ...plan.identity, ...plan.data };
     if (plan.row) await tx.rewardVariant.update({ where: { id: plan.row.id }, data: fields });

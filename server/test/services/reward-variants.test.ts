@@ -317,6 +317,53 @@ describe('variant replace-set (#67/D5/D6)', () => {
     });
   });
 
+  it('swaps labels between kept rows in one save, keeping ids and claims', async () => {
+    const donor = await makeDonor('vswap');
+    const reward = await makeReward('vswap', {
+      variants: [{ options: { size: 'S' } }, { options: { size: 'M' } }],
+    });
+    const x = reward.variants.find((v) => v.options_key === 'size=S')!;
+    const y = reward.variants.find((v) => v.options_key === 'size=M')!;
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, x.id, null, 1, wallet),
+    );
+    await updateReward(reward.id, {
+      variants: [
+        { id: x.id, options: { size: 'M' } },
+        { id: y.id, options: { size: 'S' } },
+      ],
+    });
+    const rows = await prisma.rewardVariant.findMany({ where: { reward_id: reward.id } });
+    expect(rows.find((r) => r.id === x.id)!.options_key).toBe('size=M');
+    expect(rows.find((r) => r.id === y.id)!.options_key).toBe('size=S');
+    expect(
+      (await prisma.rewardClaim.findFirstOrThrow({ where: { reward_id: reward.id } })).variant_id,
+    ).toBe(x.id);
+  });
+
+  it('rotates labels across three kept rows in one save', async () => {
+    const reward = await makeReward('vrot', {
+      variants: [
+        { options: { size: 'S' } },
+        { options: { size: 'M' } },
+        { options: { size: 'L' } },
+      ],
+    });
+    const [a, b, c] = ['S', 'M', 'L'].map((s) =>
+      reward.variants.find((v) => v.options_key === `size=${s}`)!,
+    );
+    await updateReward(reward.id, {
+      variants: [
+        { id: a!.id, options: { size: 'M' } },
+        { id: b!.id, options: { size: 'L' } },
+        { id: c!.id, options: { size: 'S' } },
+      ],
+    });
+    const rows = await prisma.rewardVariant.findMany({ where: { reward_id: reward.id } });
+    const key = (id: string) => rows.find((r) => r.id === id)!.options_key;
+    expect([key(a!.id), key(b!.id), key(c!.id)]).toEqual(['size=M', 'size=L', 'size=S']);
+  });
+
   it('rejects duplicate option combinations', async () => {
     const reward = await makeReward('vdup');
     await expect(
