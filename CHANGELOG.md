@@ -26,6 +26,11 @@ breaking changes.
   a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
   page failed to load for such donors. It now answers 200 with the catalog and no
   per-account allowances; a frozen account is still refused (403).
+- **A reward with only inactive variants is not offered as a plain reward (#67)**:
+  `GET /api/rewards` returned only active variant rows, so such a reward looked
+  variant-less and could be added, then failed with 400 (wallet claim) or was dropped from
+  the pledge (409). It now returns every variant row with `is_active`; the donor catalog
+  shows the reward as unavailable and a share link to an inactive variant is refused.
 - **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
   opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
   versions are redacted on read.

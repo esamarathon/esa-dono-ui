@@ -5714,8 +5714,9 @@ components:
         variants:
           type: array
           description: >-
-            Sellable variant rows (#67). GET /rewards embeds active rows with their
-            `remaining_per_account`; staff lists carry all rows.
+            Sellable variant rows (#67). GET /rewards embeds every row (check `is_active`)
+            with its `remaining_per_account`; a reward whose rows are all inactive has
+            no sellable unit. Staff lists carry all rows.
           items: { $ref: '#/components/schemas/RewardVariant' }
       example:
         id: aaaaaaaa-0000-4000-8000-000000000001

@@ -23,7 +23,10 @@ router.get('/', async (req: Request, res: Response) => {
   const rewards = await prisma.reward.findMany({
     where: { is_active: true },
     orderBy: { cost_cents: 'asc' },
-    include: { variants: { where: { is_active: true }, orderBy: { sort_order: 'asc' } } },
+    // Every variant row, with is_active: a reward whose variants are all
+    // inactive must not look variant-less, because the server has no base unit
+    // for it (#67). Clients filter on is_active, as for the pool-credit catalog.
+    include: { variants: { orderBy: { sort_order: 'asc' } } },
   });
   const claimedByUnit = donor
     ? await claimedUnitsByDonorTx(prisma, donor.id)
