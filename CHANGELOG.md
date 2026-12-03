@@ -9,6 +9,10 @@ breaking changes.
 
 ### Changed
 
+- **Banner level and donation status use the shared unions** (no behavior change):
+  `setBanner` takes a `BroadcastLevel`, checked at the route by the new
+  `isBroadcastLevel` guard; `countsTowardTotals` drops its `DonationStatus` cast; the
+  client derives its Wallet refund / Chargeback status type from `DonationStatus` (#356).
 - **One intent-level donation re-publish interface (#351)**: callers now run
   `publisher.republish(ids, change)` or `publisher.republishSpend(category, rows, change)`
   instead of hand-writing the snapshot, mutate, publish bracket. `republishSpend` derives the
