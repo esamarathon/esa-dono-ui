@@ -208,6 +208,70 @@ describe('quantity caps (#67)', () => {
     ).rejects.toMatchObject({ status: 400, message: 'Reward limit per account reached' });
   });
 
+  /** A guest pledge (email, no wallet session) of `quantity` units of one variant. */
+  function guestPledge(
+    email: string,
+    channelId: string,
+    reward: { id: string },
+    variantId: string,
+    quantity = 1,
+  ) {
+    const selection: PledgeSelection = {
+      kind: 'REWARD',
+      target_id: reward.id,
+      amount_cents: 500 * quantity,
+      insertion_order: 0,
+      quantity,
+      unit_price_cents: 500,
+      reward_type: 'DIGITAL',
+      variant_id: variantId,
+    };
+    return createPledge({
+      email,
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 500 * quantity,
+      channel_id: channelId,
+      items: [{ kind: 'REWARD', target_id: reward.id, variant_id: variantId, quantity }],
+      plan: planPledge({
+        pledge_amount_cents: 500 * quantity,
+        selections: [selection],
+        available_wallet_cents: null,
+      }),
+    });
+  }
+
+  it('caps a guest pledge by the email donor’s existing claims at staging', async () => {
+    const donor = await makeDonor('vguestcap');
+    const channel = await createTestChannel(prisma);
+    const reward = await makeReward('vguestcap', {
+      max_per_account: 1,
+      variants: [{ options: { size: 'M' } }],
+    });
+    const variant = reward.variants[0]!;
+    await prisma.$transaction((tx) =>
+      claimRewardTx(tx, donor.id, reward.id, variant.id, null, 1, wallet),
+    );
+    // Intake lower-cases and trims the payment email; staging resolves it alike.
+    await expect(
+      guestPledge(` ${donor.email.toUpperCase()} `, channel.id, reward, variant.id),
+    ).rejects.toMatchObject({ status: 400, message: 'Reward limit per account reached' });
+  });
+
+  it('counts the donor’s other open pledges against the per-account cap at staging', async () => {
+    const donor = await makeDonor('vopencap');
+    const channel = await createTestChannel(prisma);
+    const reward = await makeReward('vopencap', {
+      max_per_account: 1,
+      variants: [{ options: { size: 'M' } }],
+    });
+    const variant = reward.variants[0]!;
+    await guestPledge(donor.email, channel.id, reward, variant.id);
+    await expect(guestPledge(donor.email, channel.id, reward, variant.id)).rejects.toMatchObject({
+      status: 400,
+      message: 'Reward limit per account reached',
+    });
+  });
+
   it('stages a variant line with variant_id when within the cap', async () => {
     const donor = await makeDonor('vstage');
     const channel = await createTestChannel(prisma);
