@@ -22,6 +22,9 @@ breaking changes.
 
 ### Fixed
 
+- **OpenAPI documents the unified spend-reversal refusals (#350)**: admin reverse-spend and
+  its preview, and moderator unused-pool-money undo, now list the 409 (already reversed, claim
+  not pending, chargeback, REQUESTED refund), 404 and 400 responses they return. Docs only.
 - Docs point at `ProfileMenu.tsx` instead of the removed `UserMenu.tsx`.
 - **Reward variants must match the reward's option sets (#67)**: when a reward has
   `option_sets`, every variant must name exactly those sets and use one of each set's
