@@ -217,6 +217,21 @@ describe('amount-first donate through the routed flow', () => {
     expect(sessionStorage.getItem('donation_cart_v1')).toBeNull();
   });
 
+  it('highlights the preset amount button matching the current amount', async () => {
+    renderAt();
+    const ten = await screen.findByRole('button', { name: '$10' });
+    expect(ten).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '$25' }));
+    expect(screen.getByRole('button', { name: '$25' })).toHaveAttribute('aria-pressed', 'true');
+    expect(ten).toHaveAttribute('aria-pressed', 'false');
+    const input = screen.getByRole('spinbutton', { name: 'Donation amount ($)' });
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(ten).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '$25' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.change(input, { target: { value: '50.00' } });
+    expect(screen.getByRole('button', { name: '$50' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it.each(['', '   ', 'not-an-email'])(
     'requires a valid email before checkout when the address is %j',
     async (address) => {
