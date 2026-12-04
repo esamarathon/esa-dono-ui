@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.22.1] — 2026-12-03
+
 ### Fixed
 
 - **Donate flow highlights the selected preset amount (#390)**: in the "How much?"
