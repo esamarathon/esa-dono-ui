@@ -385,15 +385,19 @@ export default function DonateFlow() {
             Your donation counts in full toward rewards, and polls, and fund goals.
           </p>
           <div className="flex gap-2 mb-4">
-            {[5, 10, 25, 50].map((value) => (
-              <button
-                key={value}
-                className="btrl-button btrl-button-outline"
-                onClick={() => setAmount(String(value))}
-              >
-                ${value}
-              </button>
-            ))}
+            {[5, 10, 25, 50].map((value) => {
+              const selected = validAmount && cents === value * 100;
+              return (
+                <button
+                  key={value}
+                  aria-pressed={selected}
+                  className={`btrl-button btrl-button-outline${selected ? ' btrl-button-accent' : ''}`}
+                  onClick={() => setAmount(String(value))}
+                >
+                  ${value}
+                </button>
+              );
+            })}
           </div>
           <label className="font-data text-sm">
             Donation amount ($)

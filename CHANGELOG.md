@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Donate flow highlights the selected preset amount (#390)**: in the "How much?"
+  step, the $5/$10/$25/$50 preset buttons now show which one is selected (matched by
+  value, so a typed "10.00" highlights $10) and clear the highlight for custom amounts.
+
 ## [0.22.0] — 2026-12-03
 
 ### Added
