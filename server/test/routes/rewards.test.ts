@@ -45,6 +45,33 @@ describe('Rewards routes', () => {
     await prisma.$disconnect();
   });
 
+  it('GET / returns every variant row with is_active, so an all-inactive reward is not a plain reward (#67)', async () => {
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'All Inactive Variants',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+        variants: {
+          create: [
+            { options: '[]', options_key: 'a', sort_order: 0, is_active: false },
+            { options: '[]', options_key: 'b', sort_order: 1, is_active: false },
+          ],
+        },
+      },
+    });
+
+    const res = await request(createApp()).get('/api/rewards');
+
+    expect(res.status).toBe(200);
+    const row = res.body.find((r: any) => r.id === reward.id);
+    expect(row.variants).toHaveLength(2);
+    expect(row.variants.every((v: any) => v.is_active === false)).toBe(true);
+
+    await prisma.reward.delete({ where: { id: reward.id } });
+  });
+
   it('GET / returns only active rewards', async () => {
     const active = await prisma.reward.create({
       data: {
@@ -240,6 +267,87 @@ describe('Rewards routes', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Reward sold out');
 
+    await prisma.reward.delete({ where: { id: reward.id } });
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
+  it('gives a frozen donor the exact donorAuth treatment on GET / (#67/S8)', async () => {
+    const token = crypto.randomBytes(16).toString('hex');
+    const donor = await prisma.donor.create({
+      data: {
+        email: `frozen-${crypto.randomUUID()}@example.com`,
+        magic_token: token,
+        token_expires_at: new Date(Date.now() + 60_000),
+        is_frozen: true,
+      },
+    });
+
+    const catalog = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', `Bearer ${token}`);
+    const claim = await request(createApp())
+      .post(`/api/rewards/${crypto.randomUUID()}/claim`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    // Same status and body as any other donor route: a frozen donor is never
+    // a usable donor, and no per-account allowance may leak (S8).
+    expect(catalog.status).toBe(403);
+    expect(catalog.body).toEqual({ error: 'Account frozen' });
+    expect(claim.status).toBe(catalog.status);
+    expect(claim.body).toEqual(catalog.body);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
+  it('serves the anonymous catalog for an unknown token or stale session cookie', async () => {
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Stale Credential Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+        max_per_account: 2,
+      },
+    });
+    const bearer = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', 'Bearer not-a-real-token');
+    const cookie = await request(createApp())
+      .get('/api/rewards')
+      .set('Cookie', 'dono_session=rotated-away-token');
+
+    for (const res of [bearer, cookie]) {
+      expect(res.status).toBe(200);
+      const row = res.body.find((r: { id: string }) => r.id === reward.id);
+      expect(row.remaining_per_account).toBe(2);
+    }
+    await prisma.reward.delete({ where: { id: reward.id } });
+  });
+
+  it('serves the anonymous catalog for an expired token', async () => {
+    const { donor, token } = await makeDonor(0);
+    await prisma.donor.update({
+      where: { id: donor.id },
+      data: { token_expires_at: new Date(Date.now() - 60_000) },
+    });
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Expired Token Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+      },
+    });
+
+    const res = await request(createApp())
+      .get('/api/rewards')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.some((r: { id: string }) => r.id === reward.id)).toBe(true);
     await prisma.reward.delete({ where: { id: reward.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });

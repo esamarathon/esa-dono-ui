@@ -153,6 +153,13 @@ model Reward {
   cost_cents       Int
   quantity_total   Int?
   quantity_claimed Int           @default(0)
+  /// JSON string of option sets, e.g. [{"name":"size","values":["Large","Medium"]}].
+  /// Rows exist on RewardVariant; option_sets is the editable definition (#67).
+  option_sets      String?
+  /// Units of one (reward, variant) per donation / claim request. null = uncapped.
+  max_per_donation Int?
+  /// Live units of one (reward, variant) per donor, lifetime. null = uncapped.
+  max_per_account  Int?
   is_active        Boolean       @default(true)
   custom_type_label String?
   image_url        String?       // served at /api/uploads/<uuid>.webp
@@ -161,8 +168,33 @@ model Reward {
   created_at       DateTime      @default(now())
   updated_at       DateTime      @updatedAt
   claims           RewardClaim[]
+  variants         RewardVariant[]
   channel          Channel?      @relation(fields: [channel_id], references: [id])
   event            Event         @relation(fields: [event_id], references: [id])
+}
+
+/// One sellable (reward, option combination): its own draft pledge line and
+/// stock sub-cap (#67). `options` is the JSON string {"size":"Large","color":"Black"};
+/// `options_key` is the canonical sorted "color=Black|size=Large" identity.
+/// quantity_total null = shared pool only; set = a sub-cap layered ON
+/// Reward.quantity_total (both enforced), while Reward.quantity_claimed stays
+/// the sum over variants and variant-less claims.
+model RewardVariant {
+  id               String        @id @default(uuid())
+  reward_id        String
+  options          String
+  options_key      String
+  sort_order       Int           @default(0)
+  quantity_total   Int?
+  quantity_claimed Int           @default(0)
+  is_active        Boolean       @default(true)
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
+  reward           Reward        @relation(fields: [reward_id], references: [id], onDelete: Cascade)
+  claims           RewardClaim[]
+  pledge_items     PledgeItem[]
+
+  @@unique([reward_id, options_key])
 }
 
 model RewardClaim {
@@ -174,6 +206,10 @@ model RewardClaim {
   /// The default only preserves old callers until pooled fulfillment supplies the price.
   amount_cents Int    @default(0)
   claim_data String?  // JSON string
+  /// The RewardVariant claimed (null = variant-less reward). A real column, not
+  /// claim_data: the per-account cap query counts it (#67). Deleting a variant
+  /// with claims is blocked (RESTRICT) — history is never rewritten.
+  variant_id String?
   /// The donation whose pledge created this claim (null for a direct wallet claim).
   /// Lets the Tiltify donation message list the claims it paid for (PRD-0002 §T4).
   donation_id String?
@@ -182,6 +218,7 @@ model RewardClaim {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
   reward     Reward   @relation(fields: [reward_id], references: [id])
+  variant    RewardVariant? @relation(fields: [variant_id], references: [id], onDelete: Restrict)
   donation   Donation? @relation(fields: [donation_id], references: [id], onDelete: SetNull)
   donor      Donor    @relation(fields: [donor_id], references: [id])
   payment_refunds PaymentRefund[]
@@ -192,6 +229,8 @@ model RewardClaim {
   chargeback_acknowledged_at DateTime?
   chargeback_acknowledged_by String?
   chargeback_acknowledgement_note String?
+
+  @@index([donor_id, reward_id, variant_id])
 }
 
 model Poll {
@@ -388,9 +427,14 @@ model PledgeItem {
   confirmed_reward_type String?
   source      String       @default("donor") // donor | auto; retains proportional top-up provenance
   quantity    Int          @default(1) // REWARD only — how many units of the reward this line claims; amount_cents is already the line total (cost_cents * quantity), not the unit price. Always 1 for other kinds.
+  /// REWARD only — the RewardVariant this line claims (null = variant-less
+  /// reward). SetNull: staging rows never block variant removal; live pledges
+  /// referencing a variant do (#67).
+  variant_id  String?
   data        String?      // JSON string for claim_data (shoutout message, custom reward fields, etc.)
   created_at  DateTime     @default(now())
   pledge      PendingPledge @relation(fields: [pledge_id], references: [id], onDelete: Cascade)
+  variant     RewardVariant? @relation(fields: [variant_id], references: [id], onDelete: SetNull)
 }
 
 /// Category-bound credit, issued once per reversed row. Event-end effects are

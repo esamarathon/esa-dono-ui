@@ -114,6 +114,6 @@ describe('GET /api/banner', () => {
     const res = await request(createApp()).get('/api/banner');
 
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('Failed to fetch banner');
+    expect(res.body.error).toBe('Internal server error');
   });
 });

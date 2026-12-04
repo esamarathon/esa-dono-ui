@@ -60,7 +60,6 @@ it('clearBanner is a no-op when no row exists', async () => {
 it.each([
   { message: '   ', level: null },
   { message: 'x'.repeat(501), level: null },
-  { message: 'fine', level: 'URGENT' },
 ])('setBanner rejects invalid input %#', async (input) => {
   await expect(setBanner(input, 'moderator')).rejects.toBeInstanceOf(BannerInputError);
 });

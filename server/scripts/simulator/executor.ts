@@ -17,6 +17,8 @@ type CheckoutItem = {
   amount_cents: number;
   poll_id?: string;
   quantity?: number;
+  /** The picked reward variant (#67); omitted for a variant-less reward. */
+  variant_id?: string | null;
   /** The claim answer for a labeled CUSTOM reward (#78); omitted otherwise. */
   data?: Record<string, string>;
 };
@@ -121,10 +123,12 @@ export class Executor {
 
       case 'CLAIM_REWARD': {
         const rewardRef = entry.targetRef!.rewardRef!;
+        const variantRef = entry.targetRef!.variantRef;
         return this.spend(donorRef, `/api/rewards/${this.ref(rewardRef)}/claim`, {
           channel_id: this.spendChannelId(entry),
           claim_data: this.claimAnswer(rewardRef) ?? {},
           quantity: p.quantity ?? 1,
+          ...(variantRef ? { variant_id: this.ref(variantRef) } : {}),
         });
       }
 
@@ -168,6 +172,7 @@ export class Executor {
                 return {
                   kind: item.kind,
                   target_id: this.ref(item.rewardRef),
+                  ...(item.variantRef ? { variant_id: this.ref(item.variantRef) } : {}),
                   amount_cents: item.amountCents,
                   quantity: item.quantity,
                   data: this.claimAnswer(item.rewardRef),
@@ -194,9 +199,11 @@ export class Executor {
         const itemKind = p.itemKind as 'REWARD' | 'POLL_VOTE' | 'GOAL';
         let item: CheckoutItem;
         if (itemKind === 'REWARD') {
+          const variantRef = entry.targetRef!.variantRef;
           item = {
             kind: 'REWARD',
             target_id: this.ref(entry.targetRef!.rewardRef!),
+            ...(variantRef ? { variant_id: this.ref(variantRef) } : {}),
             amount_cents: p.amountCents as number,
             data: this.claimAnswer(entry.targetRef!.rewardRef!),
           };

@@ -13,6 +13,8 @@ export interface PledgeSelection {
   quantity?: number;
   unit_price_cents?: number | null;
   reward_type?: string | null;
+  /** REWARD only — the RewardVariant selected (#67); null for variant-less rewards. */
+  variant_id?: string | null;
   /** Opaque selection data is carried through unchanged; text validation is live. */
   data?: unknown;
 }
@@ -22,6 +24,7 @@ export interface PlannedSelection extends PledgeSelection {
   quantity: number;
   unit_price_cents: number | null;
   reward_type: string | null;
+  variant_id: string | null;
   data: unknown;
 }
 
@@ -91,6 +94,9 @@ export function planPledge(input: {
       quantity,
       unit_price_cents: price ?? null,
       reward_type: reward ? (selection.reward_type ?? null) : null,
+      // Always present (never undefined): the client and server plans are
+      // compared with isDeepStrictEqual, which is key-set sensitive (#67).
+      variant_id: reward ? (selection.variant_id ?? null) : null,
       data: selection.data ?? null,
     };
   });

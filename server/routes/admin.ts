@@ -2,7 +2,12 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { pledgePaymentState } from '../services/pledge.js';
 import crypto from 'crypto';
-import { MIN_SPEND_CENTS, DONATION_STATUSES, type DonationStatus } from '@dono/shared';
+import {
+  MIN_SPEND_CENTS,
+  DONATION_STATUSES,
+  ADMIN_ADJUSTMENT_TYPES,
+  type DonationStatus,
+} from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
 import {
@@ -15,6 +20,7 @@ import {
 import { readPoolCreditSummaryTx } from '../services/poolCredit.js';
 import { readRewardFundingTx } from '../services/poolAccounting.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
+import { mountIncentiveRoutes } from './incentiveRoutes.js';
 import { assignDonationChannel } from '../services/routing.js';
 import { handle, sendError } from '../lib/httpError.js';
 import { previewEventEndTx, endEventTx, undoEventEndTx } from '../services/eventEnd.js';
@@ -31,20 +37,7 @@ import {
   resolvePaymentRefundItem,
   resolvePaymentRefundShipping,
 } from '../services/paymentRefund.js';
-import {
-  createReward,
-  updateReward,
-  createPoll,
-  updatePoll,
-  createPollOption,
-  updatePollOption,
-  createGoal,
-  updateGoal,
-  removeIncentive,
-  reverseAndDeactivate,
-  incentiveEventId,
-  keepEvent,
-} from '../services/incentiveLifecycle.js';
+import { updatePollOption, reverseAndDeactivate } from '../services/incentiveLifecycle.js';
 import { setDonationStatusTx, previewDonationReversalTx } from '../services/reversal.js';
 import {
   acknowledgeChargebackClaimTx,
@@ -58,13 +51,6 @@ import {
   refundPollOptionVotes,
 } from '../services/incentiveReversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../services/walletAdjust.js';
-import {
-  closeAuctionTx,
-  cancelAuctionTx,
-  reopenAuctionTx,
-  skipCurrentOfferTx,
-  resendCurrentOfferTx,
-} from '../services/auction.js';
 import { invalidateFlagCache } from '../services/featureFlags.js';
 import {
   applyFeedbackUpdate,
@@ -101,6 +87,9 @@ router.get('/stats', async (_req, res) => {
 
 // Channels and Events (routes/identityRoutes.ts)
 mountIdentityRoutes(router);
+
+// Rewards, polls, goals and auctions shared with moderators (routes/incentiveRoutes.ts)
+mountIncentiveRoutes(router, 'admin');
 
 // Admin-only: deliberately outside the shared identity mount.
 router.get(
@@ -347,84 +336,6 @@ router.post(
 );
 
 // Rewards CRUD
-router.get('/rewards', async (req, res) => {
-  res.json(
-    await prisma.$transaction(async (tx) =>
-      Promise.all(
-        (await tx.reward.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
-          ...row,
-          ...(await incentiveAllocationTx(tx, 'reward', row.id)),
-        })),
-      ),
-    ),
-  );
-});
-
-router.post('/rewards', async (req, res) => {
-  const {
-    title,
-    description,
-    type,
-    cost_cents,
-    quantity_total,
-    is_active,
-    custom_type_label,
-    image_url,
-    channel_id,
-    event_id,
-  } = req.body;
-  const reward = await createReward({
-    title,
-    description,
-    type,
-    cost_cents,
-    quantity_total: quantity_total ?? null,
-    is_active: is_active ?? true,
-    custom_type_label,
-    image_url: image_url || null,
-    channel_id: channel_id ?? null,
-    event_id,
-  });
-  res.json(reward);
-});
-
-router.put('/rewards/:id', async (req, res) => {
-  const {
-    title,
-    description,
-    type,
-    cost_cents,
-    quantity_total,
-    is_active,
-    custom_type_label,
-    image_url,
-    channel_id,
-    event_id,
-  } = req.body;
-  const reward = await updateReward(req.params.id, {
-    title,
-    description,
-    type,
-    cost_cents,
-    quantity_total: quantity_total ?? null,
-    is_active,
-    custom_type_label,
-    image_url: image_url || null,
-    channel_id,
-    event_id,
-  });
-  res.json(reward);
-});
-
-router.delete('/rewards/:id', async (req, res) => {
-  try {
-    await removeIncentive('REWARD', req.params.id);
-    res.json({ success: true });
-  } catch (err) {
-    sendError(res, err, '[admin/rewards]');
-  }
-});
-
 // Add donation (manual entry for real donations received externally, e.g.
 // HEKATHON — #62; also doubles as the dev/test "simulate donation" tool).
 router.post('/simulate-donation', async (req, res) => {
@@ -563,7 +474,11 @@ router.get('/donors/:id', async (req, res) => {
       created_at: true,
       updated_at: true,
       donations: { orderBy: { created_at: 'desc' }, take: 50 },
-      reward_claims: { orderBy: { created_at: 'desc' }, take: 50, include: { reward: true } },
+      reward_claims: {
+        orderBy: { created_at: 'desc' },
+        take: 50,
+        include: { reward: true, variant: { select: { options: true } } },
+      },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
       fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },
@@ -629,7 +544,7 @@ router.post('/donors/:id/adjust-balance', async (req, res) => {
   if (!Number.isInteger(cents) || cents === 0) {
     return res.status(400).json({ error: 'amount_cents must be a non-zero integer' });
   }
-  if (!['REFUND', 'FREEZE_ZERO', 'MANUAL', 'CHARGEBACK'].includes(type)) {
+  if (!ADMIN_ADJUSTMENT_TYPES.includes(type)) {
     return res.status(400).json({ error: 'Invalid adjustment type' });
   }
   try {
@@ -752,77 +667,6 @@ router.get('/polls', async (req, res) => {
       ),
     ),
   );
-});
-
-router.post('/polls', async (req, res) => {
-  const {
-    title,
-    description,
-    is_active,
-    ends_at,
-    options,
-    allow_custom_entries,
-    max_entry_chars,
-    auto_approve,
-    channel_id,
-    event_id,
-  } = req.body;
-  const poll = await createPoll({
-    title,
-    description,
-    is_active: is_active ?? true,
-    ends_at: ends_at ? new Date(ends_at) : null,
-    allow_custom_entries: allow_custom_entries ?? false,
-    max_entry_chars: max_entry_chars ?? null,
-    auto_approve: auto_approve ?? true,
-    channel_id: channel_id ?? null,
-    event_id,
-    options: options?.length
-      ? { create: options.map((o: { label: string }) => ({ label: o.label })) }
-      : undefined,
-  });
-  res.json(poll);
-});
-
-router.put('/polls/:id', async (req, res) => {
-  const {
-    title,
-    description,
-    is_active,
-    ends_at,
-    allow_custom_entries,
-    max_entry_chars,
-    auto_approve,
-    channel_id,
-    event_id,
-  } = req.body;
-
-  const poll = await updatePoll(req.params.id, {
-    title,
-    description,
-    is_active,
-    ends_at: ends_at ? new Date(ends_at) : null,
-    allow_custom_entries: allow_custom_entries ?? false,
-    max_entry_chars: max_entry_chars ?? null,
-    auto_approve: auto_approve ?? true,
-    channel_id,
-    event_id,
-  });
-  res.json(poll);
-});
-
-router.delete('/polls/:id', async (req, res) => {
-  try {
-    await removeIncentive('POLL', req.params.id);
-    res.json({ success: true });
-  } catch (err) {
-    sendError(res, err, '[admin/polls]');
-  }
-});
-
-router.post('/polls/:id/options', async (req, res) => {
-  const option = await createPollOption(req.params.id, req.body.label);
-  res.json(option);
 });
 
 router.patch('/polls/options/:id', async (req, res) => {
@@ -1005,50 +849,6 @@ router.delete('/blocked-words/:id', async (req, res) => {
 });
 
 // Goals CRUD
-router.get('/goals', async (req, res) => {
-  res.json(
-    await prisma.$transaction(async (tx) =>
-      Promise.all(
-        (await tx.fundGoal.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
-          ...row,
-          ...(await incentiveAllocationTx(tx, 'goal', row.id)),
-        })),
-      ),
-    ),
-  );
-});
-
-router.post('/goals', async (req, res) => {
-  const { title, description, target_cents, is_active, channel_id, event_id, is_complete } =
-    req.body;
-  const goal = await createGoal({
-    is_complete,
-    title,
-    description,
-    target_cents,
-    is_active: is_active ?? true,
-    channel_id: channel_id ?? null,
-    event_id,
-  });
-  res.json(goal);
-});
-
-router.put('/goals/:id', async (req, res) => {
-  const { title, description, target_cents, is_active, is_complete, channel_id, event_id } =
-    req.body;
-
-  const goal = await updateGoal(req.params.id, {
-    title,
-    description,
-    target_cents,
-    is_active,
-    is_complete,
-    channel_id,
-    event_id,
-  });
-  res.json(goal);
-});
-
 router.delete('/goals/:id', async (req, res) => {
   try {
     const result = await reverseAndDeactivate('GOAL', req.params.id, 'admin');
@@ -1073,98 +873,6 @@ router.post('/goals/:id/refund', async (req, res) => {
 });
 
 // Auctions CRUD
-router.get('/auctions', async (req, res) => {
-  res.json(
-    await prisma.auction.findMany({
-      orderBy: { created_at: 'desc' },
-      include: { current_offer: true },
-    }),
-  );
-});
-
-router.post('/auctions', async (req, res) => {
-  const {
-    title,
-    description,
-    type,
-    custom_type_label,
-    image_url,
-    starting_price_cents,
-    min_increment_cents,
-    ends_at,
-    is_active,
-    channel_id,
-    event_id,
-  } = req.body;
-  if (!title || !type || !starting_price_cents || !min_increment_cents || !ends_at) {
-    return res.status(400).json({
-      error: 'title, type, starting_price_cents, min_increment_cents, and ends_at are required',
-    });
-  }
-  const auction = await prisma.auction.create({
-    data: {
-      title,
-      description,
-      type,
-      custom_type_label,
-      image_url: image_url || null,
-      starting_price_cents,
-      min_increment_cents,
-      ends_at: new Date(ends_at),
-      is_active: is_active ?? true,
-      channel_id: channel_id || null,
-      event_id: await incentiveEventId(prisma, { channel_id: channel_id || null, event_id }),
-    },
-  });
-  res.json(auction);
-});
-
-router.put('/auctions/:id', async (req, res) => {
-  const {
-    title,
-    description,
-    type,
-    custom_type_label,
-    image_url,
-    starting_price_cents,
-    min_increment_cents,
-    ends_at,
-    is_active,
-    channel_id,
-    event_id,
-  } = req.body;
-  const existing = await prisma.auction.findUnique({
-    where: { id: req.params.id },
-    select: { image_url: true, status: true, event_id: true },
-  });
-  if (!existing) return res.status(404).json({ error: 'Auction not found' });
-  await keepEvent(prisma, { channel_id: channel_id || null, event_id }, existing);
-  if (existing.image_url !== (image_url || null)) {
-    await deleteUploadByUrl(existing.image_url);
-  }
-  const auction = await prisma.auction.update({
-    where: { id: req.params.id },
-    data: {
-      title,
-      description,
-      type,
-      custom_type_label,
-      image_url: image_url || null,
-      // Pricing/deadline are only safe to change while bidding is still open.
-      ...(existing.status === 'OPEN'
-        ? {
-            starting_price_cents,
-            min_increment_cents,
-            ends_at: ends_at ? new Date(ends_at) : undefined,
-          }
-        : {}),
-      is_active,
-      channel_id: channel_id || null,
-    },
-  });
-  res.json(auction);
-});
-
 router.delete('/auctions/:id', async (req, res) => {
   try {
     const bidCount = await prisma.bid.count({ where: { auction_id: req.params.id } });
@@ -1208,56 +916,6 @@ router.get('/auctions/:id/bids', async (req, res) => {
     orderBy: { created_at: 'desc' },
   });
   res.json(bids);
-});
-
-router.post('/auctions/:id/reopen', async (req, res) => {
-  try {
-    const result = await prisma.$transaction((tx) => reopenAuctionTx(tx, req.params.id));
-    res.json({ success: true, ...result });
-  } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
-  }
-});
-
-router.post('/auctions/:id/close', async (req, res) => {
-  try {
-    const result = await prisma.$transaction((tx) => closeAuctionTx(tx, req.params.id));
-    res.json({ success: true, ...result });
-  } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
-  }
-});
-
-router.post('/auctions/:id/cancel', async (req, res) => {
-  try {
-    const result = await prisma.$transaction((tx) => cancelAuctionTx(tx, req.params.id));
-    res.json({ success: true, ...result });
-  } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
-  }
-});
-
-router.post('/auctions/:id/skip-offer', async (req, res) => {
-  try {
-    const result = await prisma.$transaction((tx) => skipCurrentOfferTx(tx, req.params.id));
-    res.json({ success: true, ...result });
-  } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
-  }
-});
-
-router.post('/auctions/:id/resend-offer', async (req, res) => {
-  try {
-    const result = await prisma.$transaction((tx) => resendCurrentOfferTx(tx, req.params.id));
-    res.json({ success: true, ...result });
-  } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
-  }
 });
 
 router.get('/auction-wins', async (req, res) => {

@@ -1,42 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import adminClient, { uploadRewardImage } from '../../api/admin';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
+import RewardForm, { type RewardWritePayload } from '../../components/RewardForm';
 import { apiErrorMessage, type Reward, type Channel } from '../../types';
-import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
-import { defaultOwner, ownerLabel, ownerPayload, useStaffEvents } from '../../utils/incentiveOwner';
+import { ownerLabel, useStaffEvents } from '../../utils/incentiveOwner';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
-
-interface RewardForm {
-  id?: string;
-  title: string;
-  description: string;
-  type: string;
-  cost_dollars: number | string;
-  quantity_total: number | string | null;
-  is_active: boolean;
-  custom_type_label: string;
-  image_url: string | null;
-  channel_id: string | null;
-  event_id: string | null;
-}
-
-const EMPTY: RewardForm = {
-  title: '',
-  description: '',
-  type: 'DIGITAL',
-  cost_dollars: '1.00',
-  quantity_total: '',
-  is_active: true,
-  custom_type_label: '',
-  image_url: null,
-  channel_id: null,
-  event_id: null,
-};
 
 type RewardModal = 'create' | Reward | null;
 
@@ -46,11 +19,6 @@ export default function AdminRewards() {
   const events = useStaffEvents(adminClient);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<RewardModal>(null);
-  const [form, setForm] = useState<RewardForm>(EMPTY);
-  const [error, setError] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = () => adminClient.get('/rewards').then((r) => setRewards(r.data));
   useEffect(() => {
@@ -59,64 +27,11 @@ export default function AdminRewards() {
     );
   }, []);
 
-  const openCreate = () => {
-    setForm({ ...EMPTY, ...defaultOwner(events) });
-    setModal('create');
-    setError('');
-    setUploadError('');
-  };
-  const openEdit = (r: Reward) => {
-    setForm({
-      ...r,
-      cost_dollars: (r.cost_cents / 100).toFixed(2),
-      quantity_total: r.quantity_total ?? '',
-      image_url: r.image_url ?? null,
-      channel_id: r.channel_id ?? null,
-      event_id: r.event_id,
-    } as RewardForm);
-    setModal(r);
-    setError('');
-    setUploadError('');
-  };
-
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError('');
-    try {
-      const url = await uploadRewardImage(file);
-      setForm((d) => ({ ...d, image_url: url }));
-    } catch (e) {
-      setUploadError(apiErrorMessage(e, 'Upload failed'));
-    } finally {
-      setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
-  const handleSave = async () => {
-    setError('');
-    const data = {
-      ...form,
-      ...ownerPayload(form),
-      cost_cents: Math.round(parseFloat(String(form.cost_dollars)) * 100),
-      quantity_total:
-        form.quantity_total === '' || form.quantity_total === null
-          ? null
-          : Number(form.quantity_total),
-    };
-    try {
-      if (modal === 'create') {
-        await adminClient.post('/rewards', data);
-      } else if (modal) {
-        await adminClient.put(`/rewards/${modal.id}`, data);
-      }
-      await reload();
-      setModal(null);
-    } catch (e) {
-      setError(apiErrorMessage(e, 'Save failed'));
-    }
+  const save = async (data: RewardWritePayload) => {
+    if (modal === 'create') await adminClient.post('/rewards', data);
+    else if (modal) await adminClient.put(`/rewards/${modal.id}`, data);
+    await reload();
+    setModal(null);
   };
 
   const handleDelete = async (id: string) => {
@@ -135,7 +50,7 @@ export default function AdminRewards() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="font-display text-4xl uppercase">rewards</h1>
-        <button onClick={openCreate} className="btrl-button">
+        <button onClick={() => setModal('create')} className="btrl-button">
           + new reward
         </button>
       </div>
@@ -197,7 +112,7 @@ export default function AdminRewards() {
                 </td>
                 <td className="px-4 py-2 flex gap-2">
                   <button
-                    onClick={() => openEdit(r)}
+                    onClick={() => setModal(r)}
                     className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
                   >
                     edit
@@ -221,111 +136,15 @@ export default function AdminRewards() {
           title={modal === 'create' ? 'new reward' : 'edit reward'}
           onClose={() => setModal(null)}
         >
-          {(
-            [
-              { key: 'title', label: 'Title', type: 'text' },
-              { key: 'description', label: 'Description', type: 'text' },
-              { key: 'cost_dollars', label: 'Cost (dollars)', type: 'number', step: '0.01' },
-              { key: 'quantity_total', label: 'Quantity (blank=unlimited)', type: 'number' },
-              { key: 'custom_type_label', label: 'Custom Label (CUSTOM type)', type: 'text' },
-            ] as { key: keyof RewardForm; label: string; type: string; step?: string }[]
-          ).map((f) => (
-            <div key={f.key} className="mb-3">
-              <label className="block font-data font-bold text-sm mb-1 text-off-white">
-                {f.label}
-              </label>
-              <input
-                type={f.type}
-                step={f.step}
-                className="w-full px-3 py-2 text-sm"
-                value={(form[f.key] as string | number | undefined) ?? ''}
-                onChange={(e) => setForm((d) => ({ ...d, [f.key]: e.target.value }))}
-              />
-            </div>
-          ))}
-          <div className="mb-3">
-            <label className="block font-data font-bold text-sm mb-1 text-off-white">type</label>
-            <select
-              className="w-full px-3 py-2 text-sm"
-              value={form.type}
-              onChange={(e) => setForm((d) => ({ ...d, type: e.target.value }))}
-            >
-              {['DIGITAL', 'PHYSICAL', 'SHOUTOUT', 'CUSTOM'].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-          {/* Image upload */}
-          <div className="mb-3">
-            <label className="block font-data font-bold text-sm mb-1 text-off-white">
-              image{' '}
-              <span className="text-off-white/40 font-normal">
-                (optional · jpeg/png/webp/gif, max 8 MB)
-              </span>
-            </label>
-            {form.image_url && (
-              <div className="flex items-center gap-3 mb-2">
-                <img
-                  src={form.image_url}
-                  alt="preview"
-                  className="w-20 h-20 object-cover rounded-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => setForm((d) => ({ ...d, image_url: null }))}
-                  className="font-mono text-xs hover:underline"
-                  style={{ color: 'var(--danger-text)' }}
-                >
-                  remove
-                </button>
-              </div>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="w-full text-sm text-off-white/70"
-              disabled={uploading}
-              onChange={handleImageChange}
-            />
-            {uploading && <p className="font-data text-xs text-off-white/55 mt-1">Uploading…</p>}
-            {uploadError && (
-              <p className="font-data text-xs mt-1" style={{ color: 'var(--danger-text)' }}>
-                {uploadError}
-              </p>
-            )}
-          </div>
-          <IncentiveOwnerSelect
+          <RewardForm
+            key={modal === 'create' ? 'create' : modal.id}
+            reward={modal === 'create' ? null : modal}
             channels={channels}
             events={events}
-            owner={form}
-            fixedEventId={modal && modal !== 'create' ? modal.event_id : undefined}
-            onChange={(owner) => setForm((d) => ({ ...d, ...owner }))}
+            upload={uploadRewardImage}
+            onSave={save}
+            onCancel={() => setModal(null)}
           />
-          <div className="mb-3 flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="is_active"
-              checked={form.is_active}
-              onChange={(e) => setForm((d) => ({ ...d, is_active: e.target.checked }))}
-            />
-            <label htmlFor="is_active" className="font-data text-sm text-off-white">
-              active
-            </label>
-          </div>
-          {error && (
-            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setModal(null)} className="btrl-button btrl-button-outline">
-              cancel
-            </button>
-            <button onClick={handleSave} disabled={uploading} className="btrl-button">
-              save
-            </button>
-          </div>
         </Modal>
       )}
     </div>

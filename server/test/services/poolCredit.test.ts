@@ -176,6 +176,7 @@ async function fixture({
     selections: [
       {
         kind: 'REWARD',
+        variant_id: null,
         target_id: reward.id,
         quantity,
         unit_price_cents: rewardPrice,
@@ -1063,4 +1064,55 @@ it('stores the claim answer on every whole unit of a labeled CUSTOM credit pick 
     where: { donor_id: f.donor.id, status: 'PENDING' },
   });
   expect(claims.map((c) => c.claim_data)).toEqual(['{"data":"Celeste"}', '{"data":"Celeste"}']);
+});
+
+it('rejects picks of different variants that together exceed the shared stock with 409 (#67)', async () => {
+  const f = await fixture({
+    sourceGrants: [4000],
+    rewardPrice: 1000,
+    stock: 2,
+    availableWallet: 0,
+    reviewedRewardCents: 4000,
+  });
+  const [small, medium] = await Promise.all(
+    ['S', 'M'].map((size, index) =>
+      prisma.rewardVariant.create({
+        data: {
+          reward_id: f.reward.id,
+          options: JSON.stringify({ size }),
+          options_key: `size=${size}`,
+          sort_order: index,
+        },
+      }),
+    ),
+  );
+  const [base] = f.request.selections;
+  f.request.selections = [
+    { ...base!, variant_id: small!.id, quantity: 2 },
+    { ...base!, variant_id: medium!.id, quantity: 2 },
+  ];
+  await expect(f.apply()).rejects.toMatchObject({
+    status: 409,
+    message: 'Reward price, type or stock changed; refresh and review',
+  });
+  expect(
+    await prisma.rewardClaim.count({ where: { donor_id: f.donor.id, status: 'PENDING' } }),
+  ).toBe(0);
+});
+
+it('rejects a pick above the donor per-account allowance before any draw (#67)', async () => {
+  const f = await fixture({
+    sourceGrants: [4000],
+    rewardPrice: 1000,
+    stock: 5,
+    availableWallet: 0,
+    reviewedRewardCents: 4000,
+    quantity: 2,
+  });
+  await prisma.reward.update({ where: { id: f.reward.id }, data: { max_per_account: 1 } });
+  await expect(f.apply()).rejects.toMatchObject({
+    status: 400,
+    message: 'Reward limit per account reached',
+  });
+  expect(await f.read()).toMatchObject({ available_cents: { reward: 4000 } });
 });

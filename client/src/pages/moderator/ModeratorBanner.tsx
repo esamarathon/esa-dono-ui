@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { BroadcastLevel } from '@dono/shared';
+import { BANNER_MESSAGE_MAX, type BroadcastLevel } from '@dono/shared';
 import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { bannerLevelStyle } from '../../lib/bannerLevelStyle';
 import { apiErrorMessage } from '../../types';
 
 interface Banner {
@@ -20,32 +21,6 @@ const LEVEL_OPTIONS: { value: BroadcastLevel | null; label: string }[] = [
   { value: 'WARNING', label: 'warning' },
   { value: 'CRITICAL', label: 'critical' },
 ];
-
-const LEVEL_PREVIEW_STYLE: Record<
-  BroadcastLevel | 'default',
-  { background: string; borderLeft: string; color: string }
-> = {
-  default: {
-    background: 'var(--banner-notice-tint)',
-    borderLeft: '3px solid var(--accent)',
-    color: 'var(--text)',
-  },
-  INFO: {
-    background: 'var(--info-tint)',
-    borderLeft: '3px solid var(--info)',
-    color: 'var(--text)',
-  },
-  WARNING: {
-    background: 'var(--warn-tint)',
-    borderLeft: '3px solid var(--warn)',
-    color: 'var(--text)',
-  },
-  CRITICAL: {
-    background: 'var(--danger-tint)',
-    borderLeft: '3px solid var(--danger)',
-    color: 'var(--text)',
-  },
-};
 
 // Moderator-tier banner management (#61/#99). Clearing is a soft clear: the
 // row keeps its message so it can be re-posted without re-typing.
@@ -129,9 +104,11 @@ export default function ModeratorBanner() {
               placeholder="Enter announcement message..."
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              maxLength={500}
+              maxLength={BANNER_MESSAGE_MAX}
             />
-            <div className="text-xs text-off-white/40 mt-1">{message.length}/500 characters</div>
+            <div className="text-xs text-off-white/40 mt-1">
+              {message.length}/{BANNER_MESSAGE_MAX} characters
+            </div>
           </div>
 
           <div>
@@ -193,7 +170,7 @@ export default function ModeratorBanner() {
           <h2 className="font-display text-lg uppercase mb-3">Preview</h2>
           <div
             className="px-4 py-3 text-sm rounded-sm whitespace-pre-line"
-            style={LEVEL_PREVIEW_STYLE[banner.level ?? 'default']}
+            style={bannerLevelStyle(banner.level)}
           >
             {banner.message}
           </div>

@@ -15,7 +15,14 @@ export type TrafficPhase = 'quiet' | 'normal' | 'busy';
 
 /** V2 cart lines retain synthetic refs so logs can replay against a reset DB. */
 export type PledgeDecisionItem =
-  | { kind: 'REWARD'; rewardRef: string; amountCents: number; quantity: number }
+  | {
+      kind: 'REWARD';
+      rewardRef: string;
+      /** The picked reward variant (#67); absent for a variant-less reward. */
+      variantRef?: string;
+      amountCents: number;
+      quantity: number;
+    }
   | { kind: 'POLL_VOTE'; pollRef: string; optionRef: string; amountCents: number }
   | { kind: 'GOAL'; goalRef: string; amountCents: number };
 
@@ -92,4 +99,10 @@ export interface Catalog {
    */
   rewardType: Record<string, string>;
   rewardCustomLabel: Record<string, string | null>;
+  /**
+   * rewardRef -> its sellable variant refs (#67), empty for a variant-less
+   * reward. Variant refs resolve through `resolve` like every other ref;
+   * CLAIM_REWARD and PLEDGE_CHECKOUT pick one per claim line.
+   */
+  rewardVariants: Record<string, string[]>;
 }

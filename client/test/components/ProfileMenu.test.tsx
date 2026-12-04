@@ -17,7 +17,7 @@ const donor: DonorWallet = {
   custom_entries: [],
 };
 
-function renderMenu(props: Parameters<typeof ProfileMenu>[0] = {}) {
+function renderMenu(props: Parameters<typeof ProfileMenu>[0] = { donor: null, onLogout: vi.fn() }) {
   return render(
     <MemoryRouter>
       <ProfileMenu {...props} />
@@ -49,6 +49,16 @@ describe('ProfileMenu', () => {
 
     expect(screen.getByRole('link', { name: 'login' })).toHaveAttribute('href', '/wallet');
     expect(screen.queryByText('Logged in as')).toBeNull();
+  });
+
+  it('shows theme settings only on staff surfaces, never the login entry', () => {
+    renderMenu({ variant: 'staff' });
+    fireEvent.click(trigger());
+
+    expect(screen.getByRole('combobox', { name: 'color mode' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'login' })).toBeNull();
+    expect(screen.queryByText('Logged in as')).toBeNull();
+    expect(screen.queryByText('Logout')).toBeNull();
   });
 
   it('toggles the dropdown open and closed', () => {

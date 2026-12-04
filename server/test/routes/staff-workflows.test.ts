@@ -531,6 +531,7 @@ it('keeps one multisource claim, source-local allocations, original-grant previe
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: target.id,
             quantity: 1,
             unit_price_cents: 1000,

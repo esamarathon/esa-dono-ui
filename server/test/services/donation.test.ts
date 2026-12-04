@@ -391,6 +391,7 @@ describe('Donation intake on SQLite', () => {
       const selections = [
         {
           kind: 'POLL_CUSTOM' as const,
+          variant_id: null,
           target_id: custom.id,
           poll_id: custom.id,
           amount_cents: 100,
@@ -401,6 +402,7 @@ describe('Donation intake on SQLite', () => {
           ? [
               {
                 kind: 'POLL_VOTE' as const,
+                variant_id: null,
                 target_id: active.options[0]!.id,
                 poll_id: active.id,
                 amount_cents: 200,
@@ -525,6 +527,7 @@ describe('Donation intake on SQLite', () => {
     const selections = [
       {
         kind: 'POLL_CUSTOM' as const,
+        variant_id: null,
         target_id: custom.id,
         poll_id: custom.id,
         amount_cents: 100,
@@ -533,6 +536,7 @@ describe('Donation intake on SQLite', () => {
       },
       {
         kind: 'POLL_VOTE' as const,
+        variant_id: null,
         target_id: active.options[0]!.id,
         poll_id: active.id,
         amount_cents: 200,
@@ -540,14 +544,33 @@ describe('Donation intake on SQLite', () => {
       },
       {
         kind: 'POLL_VOTE' as const,
+        variant_id: null,
         target_id: ended.options[0]!.id,
         poll_id: ended.id,
         amount_cents: 300,
         insertion_order: 2,
       },
-      { kind: 'GOAL' as const, target_id: a.id, amount_cents: 100, insertion_order: 3 },
-      { kind: 'GOAL' as const, target_id: b.id, amount_cents: 200, insertion_order: 4 },
-      { kind: 'GOAL' as const, target_id: c.id, amount_cents: 300, insertion_order: 5 },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: a.id,
+        amount_cents: 100,
+        insertion_order: 3,
+      },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: b.id,
+        amount_cents: 200,
+        insertion_order: 4,
+      },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: c.id,
+        amount_cents: 300,
+        insertion_order: 5,
+      },
     ];
     const { pledge_token } = await createPooledPledge({
       draft_id: crypto.randomUUID(),
@@ -626,8 +649,20 @@ describe('Donation intake on SQLite', () => {
     });
     goals.push(large.id);
     const selections = [
-      { kind: 'GOAL' as const, target_id: small.id, amount_cents: 600, insertion_order: 0 },
-      { kind: 'GOAL' as const, target_id: large.id, amount_cents: 400, insertion_order: 1 },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: small.id,
+        amount_cents: 600,
+        insertion_order: 0,
+      },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: large.id,
+        amount_cents: 400,
+        insertion_order: 1,
+      },
     ];
     const { pledge_token } = await createPooledPledge({
       draft_id: crypto.randomUUID(),
@@ -704,7 +739,13 @@ describe('Donation intake on SQLite', () => {
     });
     goals.push(next.id);
     const selections = [
-      { kind: 'GOAL' as const, target_id: reviewed.id, amount_cents: 1000, insertion_order: 0 },
+      {
+        kind: 'GOAL' as const,
+        variant_id: null,
+        target_id: reviewed.id,
+        amount_cents: 1000,
+        insertion_order: 0,
+      },
     ];
     const { pledge_token } = await createPooledPledge({
       draft_id: crypto.randomUUID(),
@@ -902,6 +943,7 @@ describe('Donation intake on SQLite', () => {
       const selections = [
         {
           kind: 'REWARD' as const,
+          variant_id: null,
           target_id: reward.id,
           amount_cents: 500,
           unit_price_cents: 500,
@@ -910,6 +952,7 @@ describe('Donation intake on SQLite', () => {
         },
         {
           kind: 'POLL_VOTE' as const,
+          variant_id: null,
           target_id: poll.options[0]!.id,
           poll_id: poll.id,
           amount_cents: 100,
@@ -1006,6 +1049,7 @@ describe('Donation intake on SQLite', () => {
       const selections = [
         {
           kind: 'REWARD' as const,
+          variant_id: null,
           target_id: reward.id,
           amount_cents: 600,
           unit_price_cents: 600,
@@ -1067,6 +1111,7 @@ describe('Donation intake on SQLite', () => {
     const items = [
       {
         kind: 'GOAL' as const,
+        variant_id: null,
         target_id: goal.id,
         amount_cents: 100,
         insertion_order: 0,
@@ -1122,6 +1167,7 @@ describe('Donation intake on SQLite', () => {
     const selections = [
       {
         kind: 'REWARD' as const,
+        variant_id: null,
         target_id: reward.id,
         amount_cents: 1000,
         unit_price_cents: 1000,

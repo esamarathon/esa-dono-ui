@@ -5,6 +5,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import PaymentRefunds from './PaymentRefunds';
 import { NotMoneyNote } from '../../components/StaffAmounts';
 import { apiErrorMessage, type AdminDonation, type AdminClaim, type Channel } from '../../types';
+import { variantOptionsText } from '../../lib/rewardVariants';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
@@ -274,6 +275,7 @@ export default function AdminDonations() {
                   <td className="px-4 py-2 font-data text-off-white">{c.donor?.email ?? '-'}</td>
                   <td className="px-4 py-2 font-data text-off-white">
                     {c.reward?.title ?? '-'}
+                    {c.variant ? ` · ${variantOptionsText(c.variant.options)}` : ''}
                     <p>
                       {fmt(c.amount_cents)} recorded (price now {fmt(c.reward?.cost_cents ?? 0)})
                     </p>

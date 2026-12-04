@@ -6,8 +6,15 @@ import InfoTip from '../InfoTip';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { rewardTypeDefinition } from '../../lib/rewardTypeDefinitions';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
+import {
+  rewardLineLabel,
+  siblingQuantity,
+  stepperMax,
+  variantOptionsText,
+} from '../../lib/rewardVariants';
+import { effectiveStock, sameVariant, sellableUnits, unitKey } from '@dono/shared';
 import RewardClaimModal from './RewardClaimModal';
-import type { Reward } from '../../types';
+import type { Reward, RewardVariant } from '../../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
@@ -16,6 +23,8 @@ function fmt(cents: number) {
 // Field-carrying rewards stay quantity-1 from this donor UI: they show a plain
 // "remove" button in the cart, never the quantity stepper (#50/#78).
 const fieldsFor = claimFieldsFor;
+
+type LineKey = string;
 
 export default function RewardList() {
   const {
@@ -27,8 +36,11 @@ export default function RewardList() {
     incrementRewardQuantity,
     decrementRewardQuantity,
   } = useDraftPledge();
-  const [claiming, setClaiming] = useState<Reward | null>(null);
-  const [flashId, setFlashId] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<{
+    reward: Reward;
+    variant: RewardVariant | null;
+  } | null>(null);
+  const [flashKey, setFlashKey] = useState<LineKey | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Clear a pending flash highlight on unmount: it would otherwise set state
@@ -42,30 +54,47 @@ export default function RewardList() {
 
   if (loading) return <LoadingSpinner />;
 
-  const inCart = (id: string) => cart.some((i) => i.kind === 'REWARD' && i.target_id === id);
-  const cartQuantity = (id: string) =>
-    cart.find((i) => i.kind === 'REWARD' && i.target_id === id)?.quantity ?? 1;
+  // Draft pledge lines are keyed by (reward, variant): distinct variants are
+  // distinct lines and quantities never merge across them (#67).
+  const inCart = (rewardId: string, variantId: string | null) =>
+    cart.some(
+      (i) =>
+        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
+    );
+  const cartQuantity = (rewardId: string, variantId: string | null) =>
+    cart.find(
+      (i) =>
+        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
+    )?.quantity ?? 1;
 
-  const commitAdd = (reward: Reward, data: Record<string, string>) => {
+  const commitAdd = (
+    reward: Reward,
+    data: Record<string, string>,
+    variant: RewardVariant | null,
+  ) => {
+    // Never stage past the ceiling: stock, per-donation cap, per-account quota.
+    if (stepperMax(reward, variant, siblingQuantity(cart, reward.id, variant?.id)) < 1) return;
+    const key = unitKey(reward.id, variant?.id ?? null);
     addToCart({
       kind: 'REWARD',
       target_id: reward.id,
+      variant_id: variant?.id ?? null,
       amount_cents: reward.cost_cents,
-      label: reward.title,
+      label: rewardLineLabel(reward, variant),
       data,
     });
-    setFlashId(reward.id);
+    setFlashKey(key);
     if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlashId((id) => (id === reward.id ? null : id)), 300);
+    flashTimer.current = setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 300);
   };
 
-  const handleAddClick = (reward: Reward) => {
+  const handleAddClick = (reward: Reward, variant: RewardVariant | null) => {
     const fields = fieldsFor(reward);
     if (fields.length === 0) {
-      commitAdd(reward, {});
+      commitAdd(reward, {}, variant);
       return;
     }
-    setClaiming(reward);
+    setClaiming({ reward, variant });
   };
 
   return (
@@ -75,108 +104,20 @@ export default function RewardList() {
         Choose rewards from your reward Pool. Each reward costs a fixed amount.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {rewards.map((r) => {
-          const soldOut = r.quantity_total !== null && r.quantity_claimed >= r.quantity_total;
-          const unavailable = r.is_active === false;
-          return (
-            <Card key={r.id} className={soldOut || unavailable ? 'opacity-50' : ''}>
-              {r.image_url && (
-                <img
-                  src={r.image_url}
-                  alt={r.title}
-                  loading="lazy"
-                  className="w-full h-40 object-cover rounded-sm mb-3"
-                />
-              )}
-              <div className="flex justify-between items-start">
-                <div className="flex-1">
-                  <h3 className="font-data font-bold text-lg text-off-white">{r.title}</h3>
-                  {r.description && (
-                    <p className="font-body text-sm text-off-white/55 mt-1">{r.description}</p>
-                  )}
-                  {unavailable && (
-                    <span
-                      className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                      style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
-                    >
-                      No longer available
-                    </span>
-                  )}
-                  <span
-                    className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                    style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
-                  >
-                    {r.type}
-                  </span>
-                  {rewardTypeDefinition(r.type) && (
-                    <span className="inline-flex align-middle ml-1">
-                      <InfoTip
-                        text={rewardTypeDefinition(r.type)!}
-                        link={{ href: '/help#reward-types', label: 'More in Help' }}
-                      />
-                    </span>
-                  )}
-                  {r.quantity_total !== null && (
-                    <span className="font-mono text-sm text-off-white/55 ml-2">
-                      {r.quantity_total - r.quantity_claimed} left
-                    </span>
-                  )}
-                </div>
-                <div className="text-right ml-4">
-                  <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
-                  <div className="flex items-center justify-end gap-2 mt-2">
-                    <ShareLinkButton
-                      path={`/rewards?reward=${r.id}`}
-                      label="Copy a link that starts a donation with this reward selected"
-                    />
-                    {inCart(r.id) ? (
-                      fieldsFor(r).length === 0 ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => decrementRewardQuantity(r.id)}
-                            aria-label="Decrease quantity"
-                            className="btrl-button btrl-button-outline text-sm w-8"
-                          >
-                            -
-                          </button>
-                          <span className="font-data text-off-white w-4 text-center">
-                            {cartQuantity(r.id)}
-                          </span>
-                          <button
-                            onClick={() => incrementRewardQuantity(r.id)}
-                            disabled={
-                              r.quantity_total !== null &&
-                              cartQuantity(r.id) >= r.quantity_total - r.quantity_claimed
-                            }
-                            aria-label="Increase quantity"
-                            className={`btrl-button text-sm w-8 ${flashId === r.id ? 'animate-add-flash' : ''}`}
-                          >
-                            +
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => removeFromCart('REWARD', r.id)}
-                          className={`btrl-button btrl-button-outline text-sm ${flashId === r.id ? 'animate-add-flash' : ''}`}
-                        >
-                          Remove
-                        </button>
-                      )
-                    ) : (
-                      <button
-                        onClick={() => handleAddClick(r)}
-                        disabled={soldOut || unavailable}
-                        className="btrl-button text-sm"
-                      >
-                        {soldOut ? 'Sold out' : 'Add'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </Card>
-          );
-        })}
+        {rewards.map((r) => (
+          <RewardCard
+            key={r.id}
+            reward={r}
+            inCart={(variantId) => inCart(r.id, variantId)}
+            cartQuantity={(variantId) => cartQuantity(r.id, variantId)}
+            siblings={(variantId) => siblingQuantity(cart, r.id, variantId)}
+            flashKey={flashKey}
+            onAdd={handleAddClick}
+            onRemove={(variant) => removeFromCart('REWARD', r.id, variant?.id ?? null)}
+            onIncrement={(variant) => incrementRewardQuantity(r.id, variant?.id ?? null)}
+            onDecrement={(variant) => decrementRewardQuantity(r.id, variant?.id ?? null)}
+          />
+        ))}
         {rewards.length === 0 && (
           <p className="font-body text-sm text-off-white/55 col-span-2">No rewards available.</p>
         )}
@@ -184,21 +125,178 @@ export default function RewardList() {
 
       {claiming && (
         <RewardClaimModal
-          reward={claiming}
+          reward={claiming.reward}
           intro={
             <p className="font-body text-sm text-off-white/55 mb-3">
+              {claiming.variant ? `${rewardLineLabel(claiming.reward, claiming.variant)} — ` : null}
               This will use your reward Pool for{' '}
-              <strong className="text-d-yellow">{fmt(claiming.cost_cents)}</strong>.
+              <strong className="text-d-yellow">{fmt(claiming.reward.cost_cents)}</strong>.
             </p>
           }
           submitLabel="Add reward"
           onSubmit={(data) => {
-            commitAdd(claiming, data);
+            commitAdd(claiming.reward, data, claiming.variant);
             setClaiming(null);
           }}
           onClose={() => setClaiming(null)}
         />
       )}
     </div>
+  );
+}
+
+/** One reward card: variant picker when the reward has variant rows (#67). */
+function RewardCard({
+  reward: r,
+  inCart,
+  cartQuantity,
+  siblings,
+  flashKey,
+  onAdd,
+  onRemove,
+  onIncrement,
+  onDecrement,
+}: {
+  reward: Reward;
+  inCart: (variantId: string | null) => boolean;
+  cartQuantity: (variantId: string | null) => number;
+  /** Units the reward's other variant lines already take from the shared pool. */
+  siblings: (variantId: string | null) => number;
+  flashKey: LineKey | null;
+  onAdd: (reward: Reward, variant: RewardVariant | null) => void;
+  onRemove: (variant: RewardVariant | null) => void;
+  onIncrement: (variant: RewardVariant | null) => void;
+  onDecrement: (variant: RewardVariant | null) => void;
+}) {
+  // One sellable unit per variant row, or the base unit; the picker selects the
+  // unit this card acts on (#67).
+  const allUnits = sellableUnits(r);
+  const units = allUnits.filter((u) => u.variant?.is_active !== false);
+  const variants = units.flatMap((u) => (u.variant ? [u.variant] : []));
+  const hasVariants = allUnits.some((u) => u.variant);
+  const [selectedId, setSelectedId] = useState<string | null>(variants[0]?.id ?? null);
+  const unit = units.find((u) => sameVariant(u.variant?.id, selectedId)) ?? units[0] ?? null;
+  // A variant-less reward behaves exactly as before (#67).
+  const variant = unit?.variant ?? null;
+  const taken = siblings(variant?.id ?? null);
+  const soldOut = stepperMax(r, variant, taken) <= 0;
+  const unavailable = r.is_active === false || (hasVariants && !variant);
+  const left = effectiveStock(r, variant);
+  const quantity = cartQuantity(variant?.id ?? null);
+  const inCartHere = inCart(variant?.id ?? null);
+  const key = unitKey(r.id, variant?.id ?? null);
+  const flash = flashKey === key;
+
+  return (
+    <Card className={soldOut || unavailable ? 'opacity-50' : ''}>
+      {r.image_url && (
+        <img
+          src={r.image_url}
+          alt={r.title}
+          loading="lazy"
+          className="w-full h-40 object-cover rounded-sm mb-3"
+        />
+      )}
+      <div className="flex justify-between items-start">
+        <div className="flex-1">
+          <h3 className="font-data font-bold text-lg text-off-white">{r.title}</h3>
+          {r.description && (
+            <p className="font-body text-sm text-off-white/55 mt-1">{r.description}</p>
+          )}
+          {r.is_active === false && (
+            <span
+              className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
+              style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+            >
+              No longer available
+            </span>
+          )}
+          <span
+            className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
+            style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
+          >
+            {r.type}
+          </span>
+          {rewardTypeDefinition(r.type) && (
+            <span className="inline-flex align-middle ml-1">
+              <InfoTip
+                text={rewardTypeDefinition(r.type)!}
+                link={{ href: '/help#reward-types', label: 'More in Help' }}
+              />
+            </span>
+          )}
+          {left !== Infinity && (
+            <span className="font-mono text-sm text-off-white/55 ml-2">{left} left</span>
+          )}
+          {hasVariants && (
+            <div className="mt-2">
+              <label className="font-body text-sm text-off-white/55 block mb-1">
+                Choose an option
+                <select
+                  aria-label={`${r.title} option`}
+                  className="w-full px-3 py-2 text-sm mt-1"
+                  value={variant?.id ?? ''}
+                  onChange={(e) => setSelectedId(e.target.value)}
+                >
+                  {variants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {variantOptionsText(v.options)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </div>
+        <div className="text-right ml-4">
+          <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
+          <div className="flex items-center justify-end gap-2 mt-2">
+            <ShareLinkButton
+              path={`/rewards?reward=${r.id}${
+                variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
+              }`}
+              label="Copy a link that starts a donation with this reward selected"
+            />
+            {inCartHere ? (
+              fieldsFor(r).length === 0 ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => onDecrement(variant)}
+                    aria-label="Decrease quantity"
+                    className="btrl-button btrl-button-outline text-sm w-8"
+                  >
+                    -
+                  </button>
+                  <span className="font-data text-off-white w-4 text-center">{quantity}</span>
+                  <button
+                    onClick={() => onIncrement(variant)}
+                    disabled={quantity >= stepperMax(r, variant, taken)}
+                    aria-label="Increase quantity"
+                    className={`btrl-button text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
+                  >
+                    +
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => onRemove(variant)}
+                  className={`btrl-button btrl-button-outline text-sm ${flash ? 'animate-add-flash' : ''}`}
+                >
+                  Remove
+                </button>
+              )
+            ) : (
+              <button
+                onClick={() => onAdd(r, variant)}
+                disabled={soldOut || unavailable}
+                className={`btrl-button text-sm ${flash ? 'animate-add-flash' : ''}`}
+              >
+                {soldOut ? 'Sold out' : 'Add'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }

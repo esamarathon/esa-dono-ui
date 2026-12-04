@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { Channel } from '../types';
 import moderatorClient from '../api/moderator';
+import { readStorage, writeStorage } from '../lib/storage';
 
 const STORAGE_KEY = 'moderator_channel_filter';
 
@@ -25,12 +26,8 @@ export function useModeratorChannelFilter() {
 export function ModeratorChannelFilterProvider({ children }: { children: ReactNode }) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw === '' || raw === 'null' || raw === null ? null : raw;
-    } catch {
-      return null;
-    }
+    const raw = readStorage(STORAGE_KEY);
+    return raw === '' || raw === 'null' || raw === null ? null : raw;
   });
 
   useEffect(() => {
@@ -39,15 +36,7 @@ export function ModeratorChannelFilterProvider({ children }: { children: ReactNo
 
   const persist = (id: string | null) => {
     setSelectedChannelId(id);
-    try {
-      if (id === null) {
-        localStorage.setItem(STORAGE_KEY, 'null');
-      } else {
-        localStorage.setItem(STORAGE_KEY, id);
-      }
-    } catch {
-      /* ignore */
-    }
+    writeStorage(STORAGE_KEY, id ?? 'null');
   };
 
   return (

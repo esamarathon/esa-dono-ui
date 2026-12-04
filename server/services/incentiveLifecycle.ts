@@ -99,6 +99,47 @@ function validateReward(data: Partial<RewardData>, required = false) {
   if (required || data.cost_cents !== undefined) integer(data.cost_cents, 'cost_cents', 1);
   if (data.quantity_total !== undefined && data.quantity_total !== null)
     integer(data.quantity_total, 'quantity_total', 0);
+  if (data.option_sets !== undefined) data.option_sets = normalizeOptionSets(data.option_sets);
+  // Quantity caps (#67): nullable means uncapped; a cap is at least one unit.
+  if (data.max_per_donation !== undefined && data.max_per_donation !== null)
+    integer(data.max_per_donation, 'max_per_donation', 1);
+  if (data.max_per_account !== undefined && data.max_per_account !== null)
+    integer(data.max_per_account, 'max_per_account', 1);
+}
+
+/**
+ * Option sets arrive as [{ name, values }] (a JSON string is tolerated) and are
+ * stored as the JSON string — SQLite has no JSON column (#67).
+ */
+function normalizeOptionSets(value: unknown): string | null {
+  if (value == null) return null;
+  let sets = value;
+  if (typeof sets === 'string') {
+    try {
+      sets = JSON.parse(sets);
+    } catch {
+      throw httpError(400, 'option_sets must be an array of option sets');
+    }
+  }
+  if (!Array.isArray(sets) || !sets.length)
+    throw httpError(400, 'option_sets must be an array of option sets');
+  const seen = new Set<string>();
+  const normalized = sets.map((set: { name?: unknown; values?: unknown }) => {
+    const name = set?.name;
+    const values = set?.values;
+    if (
+      typeof name !== 'string' ||
+      !name ||
+      seen.has(name) ||
+      !Array.isArray(values) ||
+      !values.length ||
+      values.some((v) => typeof v !== 'string' || !v)
+    )
+      throw httpError(400, 'Each option set needs a unique name and non-empty values');
+    seen.add(name);
+    return { name, values: values as string[] };
+  });
+  return JSON.stringify(normalized);
 }
 function noManualCompletion(data: { is_complete?: unknown }) {
   if (data.is_complete !== undefined)
@@ -395,13 +436,199 @@ type RewardData = Pick<
   | 'image_url'
   | 'channel_id'
   | 'event_id'
+  | 'option_sets'
+  | 'max_per_donation'
+  | 'max_per_account'
 >;
 
-export async function updateReward(id: string, data: Partial<RewardData>) {
-  const { reward, replacedImage } = await withWebhooks(async (tx, emit) => {
+/** One sellable variant row of a reward's replace-set update (#67). */
+export interface RewardVariantInput {
+  id?: string;
+  options: Record<string, string>;
+  sort_order?: number;
+  quantity_total?: number | null;
+  is_active?: boolean;
+}
+
+/** Canonical variant identity: sorted "color=Black|size=Large", JSON options. */
+function variantIdentity(options: unknown): { options: string; options_key: string } {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw httpError(400, 'Variant options must be a non-empty object of strings');
+  const entries = Object.entries(options as Record<string, unknown>).sort(([a], [b]) =>
+    a < b ? -1 : 1,
+  );
+  if (
+    !entries.length ||
+    entries.some(([name, value]) => !name || typeof value !== 'string' || !value)
+  )
+    throw httpError(400, 'Variant options must be a non-empty object of strings');
+  return {
+    options: JSON.stringify(Object.fromEntries(entries)),
+    options_key: entries.map(([name, value]) => `${name}=${value as string}`).join('|'),
+  };
+}
+
+/**
+ * Replace-set variant update (#67/D6): submitted rows are created or corrected
+ * in place (label corrections propagate to claims), omitted rows are removed.
+ * Removal is blocked by allocation history (D5) — claims are history even when
+ * reversed (removeIncentive precedent) — or by a pending pledge still using the
+ * row, since fulfillment re-reads PledgeItem.variant_id.
+ */
+/**
+ * Pledges whose lines can still be fulfilled and so still need their variant_id
+ * (PledgeItem.variant_id is SetNull). A POOLED pledge is fulfilled by a late
+ * payment in ANY status short of linked fulfillment (resolvePledge returns it by
+ * token even when EXPIRED or CANCELLED). A LEGACY pledge is fulfilled only while
+ * OPEN; a late LEGACY receipt is cash-only. PAYMENT_REVIEW stays protected.
+ */
+const STILL_FULFILLABLE_PLEDGE: Prisma.PendingPledgeWhereInput = {
+  fulfilled_by_donation_id: null,
+  OR: [{ format: 'POOLED' }, { status: { in: ['OPEN', 'PAYMENT_REVIEW'] } }],
+};
+
+/** Parsed stored option_sets (normalizeOptionSets wrote them), or null when the reward has none. */
+function parseOptionSets(stored: string | null): { name: string; values: string[] }[] | null {
+  return stored ? (JSON.parse(stored) as { name: string; values: string[] }[]) : null;
+}
+
+/**
+ * A variant row must name exactly the option sets' names, each with one of that set's values
+ * (#67), so the stored definition and the sellable rows cannot drift apart.
+ */
+function variantMatchesSets(
+  options: Record<string, string>,
+  sets: { name: string; values: string[] }[],
+): boolean {
+  const names = Object.keys(options);
+  return (
+    names.length === sets.length &&
+    sets.every((set) => names.includes(set.name) && set.values.includes(options[set.name]!))
+  );
+}
+
+const VARIANT_SETS_MESSAGE =
+  'Variant options must use exactly the reward option sets and one of each set’s values';
+
+/**
+ * `optionSets` is the reward's stored definition after this save. Without resent variants, an
+ * option_sets change is accepted only if every existing row still conforms (409): rejecting
+ * keeps live rows, claims and pledge lines untouched, where auto-pruning would hit history.
+ */
+async function applyVariantsTx(
+  tx: Tx,
+  rewardId: string,
+  inputs: RewardVariantInput[] | undefined,
+  optionSets: string | null,
+  setsChanged = false,
+) {
+  const sets = parseOptionSets(optionSets);
+  if (inputs === undefined) {
+    if (sets && setsChanged) {
+      const rows = await tx.rewardVariant.findMany({ where: { reward_id: rewardId } });
+      if (rows.some((row) => !variantMatchesSets(JSON.parse(row.options), sets)))
+        throw httpError(
+          409,
+          'Existing variants do not match the new option sets. Send updated variants with the change.',
+        );
+    }
+    return;
+  }
+  if (!Array.isArray(inputs)) throw httpError(400, 'variants must be an array');
+  const prior = await tx.rewardVariant.findMany({
+    where: { reward_id: rewardId },
+    orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+  });
+  const priorById = new Map(prior.map((row) => [row.id, row]));
+  const plans = inputs.map((input, index) => {
+    const row = input?.id ? priorById.get(input.id) : undefined;
+    if (input?.id && !row) throw httpError(400, 'Unknown reward variant');
+    const quantityTotal = input?.quantity_total ?? null;
+    if (quantityTotal !== null) integer(quantityTotal, 'quantity_total', 0);
+    if (input?.sort_order !== undefined) integer(input.sort_order, 'sort_order', 0);
+    if (input?.is_active !== undefined && typeof input.is_active !== 'boolean')
+      throw httpError(400, 'is_active must be a boolean');
+    const identity = variantIdentity(input?.options);
+    if (sets && !variantMatchesSets(JSON.parse(identity.options), sets))
+      throw httpError(400, VARIANT_SETS_MESSAGE);
+    return {
+      row,
+      index,
+      identity,
+      data: {
+        sort_order: input?.sort_order ?? index,
+        quantity_total: quantityTotal,
+        is_active: input?.is_active ?? true,
+      },
+    };
+  });
+  // A reward with variant rows has no variant-less base unit, so a pending line that holds
+  // the reward without an option could no longer be fulfilled (the donor would pay for nothing).
+  if (
+    !prior.length &&
+    plans.length &&
+    (await tx.pledgeItem.count({
+      where: {
+        kind: 'REWARD',
+        target_id: rewardId,
+        variant_id: null,
+        pledge: STILL_FULFILLABLE_PLEDGE,
+      },
+    })) > 0
+  )
+    throw httpError(
+      409,
+      'Pending pledges hold this reward without an option. Wait for them to resolve before adding options.',
+    );
+  const kept = new Set<string>();
+  const keys = new Set<string>();
+  for (const plan of plans) {
+    if (plan.row) {
+      if (kept.has(plan.row.id)) throw httpError(400, 'Duplicate reward variant');
+      kept.add(plan.row.id);
+    }
+    if (keys.has(plan.identity.options_key)) throw httpError(400, 'Duplicate reward variant');
+    keys.add(plan.identity.options_key);
+  }
+  for (const row of prior) {
+    if (kept.has(row.id)) continue;
+    protectHistory(await tx.rewardClaim.count({ where: { variant_id: row.id } }));
+    if (
+      (await tx.pledgeItem.count({
+        where: { variant_id: row.id, pledge: STILL_FULFILLABLE_PLEDGE },
+      })) > 0
+    )
+      throw httpError(409, 'This is in a pending pledge. Deactivate it instead.');
+    await tx.rewardVariant.delete({ where: { id: row.id } });
+  }
+  // Phase 1: park every kept row whose key changes on a unique temporary key, so a swap or
+  // rotation of labels never collides with a row that has not been updated yet (the
+  // @@unique([reward_id, options_key]) is checked per statement). Row ids are unique, so the
+  // temporary key cannot clash with another row or a real key.
+  for (const plan of plans) {
+    if (plan.row && plan.row.options_key !== plan.identity.options_key)
+      await tx.rewardVariant.update({
+        where: { id: plan.row.id },
+        data: { options_key: `__relabel:${plan.row.id}` },
+      });
+  }
+  // Phase 2: final keys and the remaining fields.
+  for (const plan of plans) {
+    const fields = { ...plan.identity, ...plan.data };
+    if (plan.row) await tx.rewardVariant.update({ where: { id: plan.row.id }, data: fields });
+    else await tx.rewardVariant.create({ data: { ...fields, reward_id: rewardId } });
+  }
+}
+
+export async function updateReward(
+  id: string,
+  data: Partial<RewardData> & { variants?: RewardVariantInput[] },
+) {
+  const { reward, replacedImage, variants } = await withWebhooks(async (tx, emit) => {
     data = { ...data };
     await validateIdentity(tx, data);
     validateReward(data);
+    const { variants: variantInputs, ...fields } = data;
     const prior = await tx.reward.findUnique({ where: { id } });
     if (!prior) throw httpError(404, 'Reward not found');
     await keepEvent(tx, data, prior);
@@ -410,7 +637,14 @@ export async function updateReward(id: string, data: Partial<RewardData>) {
       (data.type !== undefined && data.type !== prior.type)
     )
       await protectMove(tx, 'REWARD', id);
-    const updated = await tx.reward.update({ where: { id }, data });
+    const updated = await tx.reward.update({ where: { id }, data: fields });
+    await applyVariantsTx(
+      tx,
+      id,
+      variantInputs,
+      updated.option_sets,
+      data.option_sets !== undefined,
+    );
     await publishActivation(emit, 'REWARD', prior, updated);
     if (prior.cost_cents !== updated.cost_cents) {
       await emit('incentive.value_changed', () =>
@@ -425,19 +659,26 @@ export async function updateReward(id: string, data: Partial<RewardData>) {
     return {
       reward: updated,
       replacedImage: prior.image_url !== updated.image_url ? prior.image_url : null,
+      variants: await tx.rewardVariant.findMany({
+        where: { reward_id: id },
+        orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+      }),
     };
   });
   // Filesystem changes cannot roll back with SQLite. Clean up only after commit.
   await deleteUploadByUrl(replacedImage);
-  return reward;
+  return { ...reward, variants };
 }
 
-export async function createReward(input: CreateInput<RewardData>) {
+export async function createReward(
+  input: CreateInput<RewardData> & { variants?: RewardVariantInput[] },
+) {
   return withWebhooks(async (tx, emit) => {
-    const data = { ...input };
+    const { variants: variantInputs, ...data } = { ...input };
     const event_id = await createIdentity(tx, data);
     validateReward(data, true);
     const created = await tx.reward.create({ data: { ...data, event_id } });
+    await applyVariantsTx(tx, created.id, variantInputs, created.option_sets);
     await emit('incentive.created', () =>
       buildIncentiveCreatedPayload({
         ...identity('REWARD', created),
@@ -445,6 +686,12 @@ export async function createReward(input: CreateInput<RewardData>) {
         costCents: created.cost_cents,
       }),
     );
-    return created;
+    return {
+      ...created,
+      variants: await tx.rewardVariant.findMany({
+        where: { reward_id: created.id },
+        orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+      }),
+    };
   });
 }

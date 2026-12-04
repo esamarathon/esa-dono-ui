@@ -51,8 +51,8 @@ describe('shared incentive Event scope', () => {
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
     const items = [
-      { kind: 'GOAL' as const, target_id: f.sharedThere.id, amount_cents: 300 },
-      { kind: 'GOAL' as const, target_id: f.sharedHere.id, amount_cents: 200 },
+      { kind: 'GOAL' as const, variant_id: null, target_id: f.sharedThere.id, amount_cents: 300 },
+      { kind: 'GOAL' as const, variant_id: null, target_id: f.sharedHere.id, amount_cents: 200 },
     ];
     const input = {
       draft_id,

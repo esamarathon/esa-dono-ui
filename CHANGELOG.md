@@ -7,6 +7,147 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-03
+
+### Added
+
+- **Reward variants and quantity caps (#67)**: a reward can define option sets (size,
+  color, …) whose combinations are distinct draft pledge lines — each with its own
+  quantity, never merged across combinations. Staff manage option sets and per-variant
+  stock sub-caps in the reward editor; the donor storefront picks a variant before
+  adding it to the draft pledge, and fulfilment stamps the claimed variant on every
+  claim row. Two new reward limits cap units per sellable unit: `max_per_donation`
+  (per donation or claim request) and `max_per_account` (per donor, lifetime — every
+  claim row counts, even reversed ones). Variant-less rewards and existing rows are
+  unchanged: both limits default to uncapped and variant stock layers on the shared
+  pool.
+
+### Fixed
+
+- **OpenAPI documents the unified spend-reversal refusals (#350)**: admin reverse-spend and
+  its preview, and moderator unused-pool-money undo, now list the 409 (already reversed, claim
+  not pending, chargeback, REQUESTED refund), 404 and 400 responses they return. Docs only.
+- Docs point at `ProfileMenu.tsx` instead of the removed `UserMenu.tsx`.
+- **Reward variants must match the reward's option sets (#67)**: when a reward has
+  `option_sets`, every variant must name exactly those sets and use one of each set's
+  values, or the save is rejected (400). Changing `option_sets` without resending
+  variants is rejected (409) if existing rows no longer conform. A reward without
+  `option_sets` is unchanged.
+- **The quantity stepper counts sibling variants against shared stock (#67)**: the draft
+  stepper, the Add button and the review repair now subtract the units a reward's other
+  variant lines already take from the shared pool, so the draft total no longer exceeds
+  stock and gets silently clipped at staging. Per-donation and per-account caps stay per
+  variant.
+- **A blank option-set row no longer blocks saving a reward (#67)**: the reward editor now
+  drops option-set rows with no name or no values from the payload, the same rule
+  "generate combinations" uses, instead of sending them for the server to reject (400).
+- **Applying pool credit validates variant picks against shared stock and the per-account
+  allowance (#67)**: picks of different variants of one reward are now summed against the
+  reward's shared remaining stock, and each pick is checked against the donor's remaining
+  per-account allowance, before any draw. An over-stock batch answers 409 "refresh and
+  review" instead of a misleading 400 "Reward sold out" from mid-batch.
+- **Adding the first variants to a reward can no longer strand pending pledges (#67)**: a
+  reward with variant rows has no variant-less base unit, so a still-fulfillable pledge line
+  holding the reward without an option was paid for and never fulfilled. Saving the first
+  variants now answers 409 while such a pledge exists, and a saved draft line without an
+  option for a reward that now has variants is dropped with "Choose an option".
+- **Swapping reward variant labels in one save no longer fails (#67)**: updating kept
+  variant rows one at a time let the first row take an `options_key` another kept row still
+  held, so a swap or rotation hit the unique index and answered 500. Changed keys now move
+  to temporary keys first, then to their final values; row ids and claims stay attached.
+- **Reward variant removal is blocked while a pledge can still be fulfilled (#67)**:
+  removing a variant only checked OPEN and PAYMENT_REVIEW pledges, so a POOLED pledge
+  already EXPIRED or CANCELLED (which a late Stripe payment still fulfills) lost its
+  `variant_id` to `SetNull` and the paid reward line was skipped. Removal now answers
+  409 for any pledge that can still be fulfilled; deactivate the variant instead.
+- **Public reward catalog ignores a stale or expired credential**: `GET /api/rewards` served
+  a 401 for an unknown, rotated, revoked or expired `dono_session`/token, so the donate
+  page failed to load for such donors. It now answers 200 with the catalog and no
+  per-account allowances; a frozen account is still refused (403).
+- **A reward with only inactive variants is not offered as a plain reward (#67)**:
+  `GET /api/rewards` returned only active variant rows, so such a reward looked
+  variant-less and could be added, then failed with 400 (wallet claim) or was dropped from
+  the pledge (409). It now returns every variant row with `is_active`; the donor catalog
+  shows the reward as unavailable and a share link to an inactive variant is refused.
+- **Staff account menu no longer offers "login"**: the admin and moderator location bar
+  rendered the profile menu without a donor, so a signed-in operator saw a `login` link that
+  left the dashboard for `/wallet`. The menu now takes an explicit `variant`: staff surfaces
+  show the theme settings only, and the site navbar always passes the donor together with a
+  working logout handler.
+- **Moderator banner route no longer returns donor email (#354)**: `updated_by` is now an
+  opaque label (`admin`, `moderator`, or `moderator:<id prefix>`); emails stored by earlier
+  versions are redacted on read.
+- **Per-account reward cap enforced at staging (#67)**: a guest pledge is checked against
+  the claims of the donor its email maps to (as intake resolves it), and units on that
+  donor's other unfulfilled pledges now count, so a donor can no longer pay for units
+  that fulfillment would skip. Reversed claims still count.
+
+### Changed
+
+- **Banner code has one source per shape (#358)**: the 500-character banner limit is
+  shared from `@dono/shared`, the moderator preview uses the real banner's level styles,
+  localStorage reads and writes go through one defensive helper, both auctions pages
+  share the flag-off notice, and `GET /api/banner` uses the shared route error helpers
+  (an unexpected failure now answers `Internal server error`, still a 500).
+- **`CAMPAIGN_POLL_MS` is renamed to `BANNER_POLL_MS` (#355)**: the client constant
+  only sets how often `BroadcastBanner` re-reads `GET /api/banner`, and "campaign" is
+  not the glossary term for it. Same 15 s interval; no behaviour change.
+- **One source for balance-adjustment types (#360)**: `@dono/shared` now holds the
+  `BalanceAdjustment.type` values, the types the admin adjust-balance route accepts, and
+  a typed `Record` from reversal status to adjustment type. No behaviour change.
+- **Banner level and donation status use the shared unions** (no behavior change):
+  `setBanner` takes a `BroadcastLevel`, checked at the route by the new
+  `isBroadcastLevel` guard; `countsTowardTotals` drops its `DonationStatus` cast; the
+  client derives its Wallet refund / Chargeback status type from `DonationStatus` (#356).
+- **One intent-level donation re-publish interface (#351)**: callers now run
+  `publisher.republish(ids, change)` or `publisher.republishSpend(category, rows, change)`
+  instead of hand-writing the snapshot, mutate, publish bracket. `republishSpend` derives the
+  donation ids from the spend rows (a claim includes its Pool-credit funding donations)
+  through `spendFundingDonationIdsTx`, the one derivation. No behaviour change: identical
+  messages are still suppressed and forced re-publishes stay where they were.
+- **Shared domain unions and feature-flag names (#353)**: `Role`, `UnusedCategory`,
+  `WebhookMessageType` (with `WEBHOOK_MESSAGE_TYPES`) and the feature-flag name catalog
+  (name plus public/private) are defined once in `@dono/shared`; server and client import
+  them instead of keeping copies. Internal refactor, no behaviour change.
+- **Incentive routes are mounted once for admin and moderator (#349)**: the reward,
+  poll, goal and auction routes that were duplicated in `admin.ts` and `moderator.ts`
+  now live in `server/routes/incentiveRoutes.ts`, as Channels and Events do in
+  `identityRoutes.ts`. Internal refactor; paths, status codes and response shapes
+  are unchanged.
+- **One row-reversal plan for spend-reversal preview and commit (#350)**: the admin
+  reverse-spend preview and `reverse-spend` now share `planSpendReversalTx`, which loads the
+  row, resolves its funding donations once and applies every guard, so the preview can no
+  longer offer what the commit refuses. Refusals are unified (no client code depended on the
+  old values; the claim tooltip in `AdminDonors` already matches):
+  already-reversed claim, vote or contribution is now 409 `Claim|Vote|Contribution already
+reversed` (reverse was 400 `... already reversed`, preview 409 `Already reversed`);
+  a fulfilled claim is now 409 `Only pending claims can be reversed; mark fulfilled claims
+pending first` (reverse was 400 `Cannot reverse fulfilled claim; mark it as PENDING first`);
+  a missing row is now 404 `Claim|Vote|Contribution not found` on preview too (was `Spend
+record not found`); an invalid `spend_type` on preview is now 400 `Invalid spend_type. Must
+be claim, vote, or contribution` (was 404); the preview also checks the donor exists
+  (404 `Donor not found`); claims in any other non-PENDING status are refused 409 on both.
+- **One Incentive eligibility rule for client and server (#348)**: whether a reward, goal,
+  poll, option or write-in is still fundable now lives in `@dono/shared`
+  (`incentiveEligibility.ts`). The donor draft repair, pledge staging, pooled fulfilment,
+  spends and the unused-pool and pool-credit checks all ask it instead of keeping their own
+  copies. A poll is ended when `now >= ends_at`, everywhere; the previous copies already agreed
+  on this boundary, so behaviour and error messages are unchanged.
+- **Spend functions name their funding source (#352)**: `claimRewardTx`, `votePollTx`,
+  `proposeCustomEntryTx` and `contributeGoalTx` take one explicit `SpendFunding` (`wallet`,
+  `legacy_pledge`, the donation's own `pool`, or Pool `credit`) instead of an optional `pool`
+  where "absent" meant Wallet. A Wallet spend now checks the ADR-0012 Channel scope inside the
+  module, so the routes no longer call `assertWalletSpendScopeTx`. Pool mode also rejects a
+  donation with a `REQUESTED` Payment refund like the other modes (defensive: no live path
+  reached it). No HTTP change.
+
+- **Simulator and dev seed cover reward variants (#67)**: the seeded platform
+  simulator picks one variant per reward claim line and sends it on direct claims
+  and pledge items, so runs exercise variants and hit the quantity caps naturally.
+  `seed-dev.sh` creates a "Commemorative Badge" reward with three finishes (one
+  with its own stock sub-cap) and both caps, plus one variant claim for the donor
+  and staff claim views.
+
 ## [0.21.1] — 2026-12-01
 
 ### Fixed

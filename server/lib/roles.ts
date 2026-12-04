@@ -1,10 +1,12 @@
+import type { Role } from '@dono/shared';
+
 export const ROLE = {
   USER: 'USER',
   MODERATOR: 'MODERATOR',
   ADMIN: 'ADMIN',
-} as const;
+} as const satisfies Record<Role, Role>;
 
-export type Role = (typeof ROLE)[keyof typeof ROLE];
+export type { Role };
 
 const ROLE_RANK: Record<Role, number> = {
   [ROLE.USER]: 0,

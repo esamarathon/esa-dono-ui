@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
-import { assertNoRequestedPaymentRefundTx, liveRowWhere } from './poolAccounting.js';
+import {
+  assertNoRequestedPaymentRefundTx,
+  liveRowWhere,
+  readRewardFundingTx,
+} from './poolAccounting.js';
 import { adjustWalletTx } from './walletAdjust.js';
 
 type Tx = Prisma.TransactionClient;
@@ -80,14 +84,22 @@ export async function reverseClaimRowTx(
   claim: { id: string; reward_id: string },
   actor: string,
 ) {
-  await tx.rewardClaim.update({
+  // Read variant_id back from the update: freeing per-variant stock must not
+  // depend on what a caller happened to select (#67).
+  const row = await tx.rewardClaim.update({
     where: { id: claim.id },
     data: { status: 'REVERSED', reversed_at: new Date(), reversed_by: actor },
+    select: { variant_id: true },
   });
   await tx.reward.update({
     where: { id: claim.reward_id },
     data: { quantity_claimed: { decrement: 1 } },
   });
+  if (row.variant_id)
+    await tx.rewardVariant.update({
+      where: { id: row.variant_id },
+      data: { quantity_claimed: { decrement: 1 } },
+    });
 }
 
 export async function reverseVoteRowTx(
@@ -262,4 +274,19 @@ export async function assertSpendSourceTx(tx: Tx, donationId: string | null) {
     (await tx.donation.findUniqueOrThrow({ where: { id: donationId } })).status === 'CHARGEBACK'
   )
     throw httpError(409, 'Cannot reverse spending from a charged-back donation');
+}
+
+/** Donations funding a spend row: a claim's redemptions, else a vote/contribution's own donation. */
+export async function spendFundingDonationIdsTx(
+  tx: Tx,
+  category: 'reward' | 'poll' | 'goal',
+  row: { id: string; donation_id: string | null; amount_cents: number },
+): Promise<string[]> {
+  if (category === 'reward') return (await readRewardFundingTx(tx, row)).donation_ids;
+  return row.donation_id ? [row.donation_id] : [];
+}
+
+/** Asserts every funding source is free of a payment-refund freeze and not charged back. */
+export async function assertSpendSourcesTx(tx: Tx, donationIds: readonly string[]) {
+  for (const id of donationIds) await assertSpendSourceTx(tx, id);
 }

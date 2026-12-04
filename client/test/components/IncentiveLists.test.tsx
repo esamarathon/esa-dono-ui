@@ -702,6 +702,33 @@ describe('RewardList', () => {
     expect(screen.getByText('1')).toBeInTheDocument();
   });
 
+  it('disables Add for a reward whose variants are all inactive (#67)', async () => {
+    mocks.getRewards.mockResolvedValue([
+      {
+        ...reward,
+        variants: [
+          {
+            id: 'v1',
+            options: '[]',
+            options_key: 'a',
+            sort_order: 0,
+            quantity_total: null,
+            quantity_claimed: 0,
+            is_active: false,
+          },
+        ],
+      },
+    ]);
+    render(
+      <Wrapper>
+        <RewardList />
+      </Wrapper>,
+    );
+
+    expect(await screen.findByText('T-shirt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+  });
+
   it('labels the share link per reward card (#80 D3)', async () => {
     render(
       <Wrapper>

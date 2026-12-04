@@ -76,6 +76,29 @@ const reward: Reward = {
   image_url: '/reward.png',
 };
 const channel = { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true };
+const variantReward: Reward = {
+  ...reward,
+  id: 'rv',
+  title: 'T-shirt',
+  variants: [
+    {
+      id: 'v-large',
+      options: '{"size":"Large"}',
+      options_key: 'size=Large',
+      quantity_total: null,
+      quantity_claimed: 0,
+      is_active: true,
+    },
+    {
+      id: 'v-small',
+      options: '{"size":"Small"}',
+      options_key: 'size=Small',
+      quantity_total: null,
+      quantity_claimed: 0,
+      is_active: true,
+    },
+  ],
+};
 const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Fund goals' } as const;
 function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
   return {
@@ -291,6 +314,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 200,
@@ -350,6 +374,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             label: 'Runner',
@@ -394,6 +419,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 1000,
@@ -469,6 +495,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             amount_cents: 500,
             label: 'Digital Reward',
@@ -499,6 +526,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             label: 'Runner',
@@ -507,6 +535,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
             amount_cents: 200,
@@ -542,6 +571,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'o1',
             poll_id: 'p1',
             amount_cents: 500,
@@ -549,6 +579,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_CUSTOM',
+            variant_id: null,
             target_id: 'p1',
             poll_id: 'p1',
             amount_cents: 500,
@@ -1080,6 +1111,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             label: 'Digital Reward',
             amount_cents: 1500,
@@ -1091,6 +1123,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'sold',
             label: 'Sold reward',
             amount_cents: 500,
@@ -1100,6 +1133,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'deleted',
             label: 'Deleted reward',
             amount_cents: 500,
@@ -1109,6 +1143,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'reject',
             poll_id: 'p1',
             label: 'Rejected option',
@@ -1117,6 +1152,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_VOTE',
+            variant_id: null,
             target_id: 'missing',
             poll_id: 'p1',
             label: 'Deleted option',
@@ -1125,6 +1161,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'POLL_CUSTOM',
+            variant_id: null,
             target_id: 'closed',
             poll_id: 'closed',
             label: 'Ended poll',
@@ -1133,6 +1170,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'g1',
             label: 'Completed goal',
             amount_cents: 500,
@@ -1140,6 +1178,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'GOAL',
+            variant_id: null,
             target_id: 'missing',
             label: 'Deleted goal',
             amount_cents: 500,
@@ -1205,6 +1244,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'own',
             label: 'Own item',
             channel_id: 'c1',
@@ -1215,6 +1255,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             label: 'Digital Reward',
             channel_id: null,
@@ -1256,6 +1297,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'own',
             channel_id: 'c1',
             label: 'Own item',
@@ -1266,6 +1308,7 @@ describe('amount-first donate through the routed flow', () => {
           },
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             channel_id: null,
             label: 'Digital Reward',
@@ -1307,6 +1350,7 @@ describe('amount-first donate through the routed flow', () => {
         selections: [
           {
             kind: 'REWARD',
+            variant_id: null,
             target_id: 'r1',
             channel_id: null,
             label: 'Digital Reward',
@@ -1350,6 +1394,122 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('region', { name: 'Fund goals review' })).not.toHaveTextContent(
       'Glitch run',
     );
+  });
+
+  it('prefills a share link variant as its own draft pledge line (#67)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt('/donate?channel=c1&reward=rv&variant=size%3DLarge');
+    await choose();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toMatchObject([
+        { kind: 'REWARD', target_id: 'rv', variant_id: 'v-large', label: 'T-shirt · Large' },
+      ]);
+    });
+  });
+
+  it('never prefills a variant reward without a variant; the option picker is opened instead (#67)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt('/donate?channel=c1&reward=rv');
+    await choose();
+    expect(
+      await screen.findByText('Choose an option for that reward, then add it.'),
+    ).toBeInTheDocument();
+    // The picker is on the reward card; no variant-less line is created.
+    expect(await screen.findByLabelText('T-shirt option')).toBeInTheDocument();
+    const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+    expect(draft.selections).toEqual([]);
+  });
+
+  it('drops a saved variant-less line once its reward has variants, asking for an option (#67)', async () => {
+    save(
+      saved({
+        selections: [
+          {
+            kind: 'REWARD',
+            target_id: 'rv',
+            variant_id: null,
+            label: 'T-shirt',
+            amount_cents: 3000,
+            quantity: 1,
+            insertion_order: 0,
+            unit_price_cents: 3000,
+            reward_type: 'DIGITAL',
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([variantReward]);
+    renderAt();
+    expect(await screen.findByText('T-shirt: Choose an option')).toBeInTheDocument();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toEqual([]);
+    });
+  });
+
+  it("clamps a draft line to the donor's remaining per-account allowance (#67)", async () => {
+    save(
+      saved({
+        selections: [
+          {
+            kind: 'REWARD',
+            target_id: 'r1',
+            variant_id: null,
+            label: 'Digital Reward',
+            amount_cents: 3000,
+            quantity: 3,
+            insertion_order: 0,
+            unit_price_cents: 1000,
+            reward_type: 'DIGITAL',
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([
+      {
+        ...reward,
+        cost_cents: 1000,
+        quantity_total: null,
+        quantity_claimed: 0,
+        max_per_account: 2,
+        remaining_per_account: 1,
+      },
+    ]);
+    renderAt();
+    // Stock is unlimited; the clamp comes from the per-account allowance.
+    expect(await screen.findByText('Digital Reward: quantity reduced to 1')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
+      'Digital Reward$10.00',
+    );
+  });
+
+  it('clamps sibling variant lines to the shared stock, not each line alone (#67)', async () => {
+    const line = (variant_id: string, label: string, order: number) => ({
+      kind: 'REWARD' as const,
+      target_id: 'rv',
+      variant_id,
+      label,
+      amount_cents: 2000,
+      quantity: 4,
+      insertion_order: order,
+      unit_price_cents: 500,
+      reward_type: 'DIGITAL',
+    });
+    save(
+      saved({
+        selections: [line('v-large', 'T-shirt · Large', 0), line('v-small', 'T-shirt · Small', 1)],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([
+      { ...variantReward, quantity_total: 5, quantity_claimed: 0 },
+    ]);
+    renderAt();
+    expect(await screen.findByText('T-shirt · Small: quantity reduced to 1')).toBeInTheDocument();
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections.map((i: { quantity: number }) => i.quantity)).toEqual([4, 1]);
+    });
   });
 
   it('blocks payment when authenticated Wallet availability cannot be refreshed, and permits it after a successful retry', async () => {

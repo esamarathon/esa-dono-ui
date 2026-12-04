@@ -42,6 +42,9 @@ function creditScenario({
   rewardType = 'DIGITAL',
   customTypeLabel = null,
   rewardTitle = 'Digital reward',
+  maxPerAccount = null,
+  remainingPerAccount = null,
+  rewardVariants = undefined,
 }: Readonly<{
   walletCents: number;
   outstandingCents: CreditAmounts;
@@ -52,6 +55,16 @@ function creditScenario({
   rewardType?: string;
   customTypeLabel?: string | null;
   rewardTitle?: string;
+  maxPerAccount?: number | null;
+  remainingPerAccount?: number | null;
+  rewardVariants?: {
+    id: string;
+    options: string;
+    sort_order: number;
+    remaining: number | null;
+    is_active: boolean;
+    remaining_per_account?: number | null;
+  }[];
 }>) {
   const event: CreditEvent = {
     event: { id: 'e1', name: 'ESA Summer', slug: 'summer', ended_at: null },
@@ -67,6 +80,9 @@ function creditScenario({
           type: rewardType,
           remaining: rewardStock,
           custom_type_label: customTypeLabel,
+          max_per_account: maxPerAccount,
+          remaining_per_account: remainingPerAccount,
+          variants: rewardVariants,
           channel: null,
         },
       ],
@@ -373,6 +389,7 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
       {
         kind: 'REWARD',
         target_id: 'r1',
+        variant_id: null,
         quantity: 1,
         unit_price_cents: 1000,
         reward_type: 'DIGITAL',
@@ -426,10 +443,65 @@ it('collects the claim answer for a labeled CUSTOM reward and carries it per cla
     {
       kind: 'REWARD',
       target_id: 'r1',
+      variant_id: null,
       quantity: 1,
       unit_price_cents: 1000,
       reward_type: 'CUSTOM',
       claim_data: { data: 'Celeste' },
     },
   ]);
+});
+
+it("caps the spend stepper by the donor's remaining per-account allowance (#67)", async () => {
+  creditScenario({
+    walletCents: 0,
+    outstandingCents: { reward: 5000, poll: 0, goal: 0 },
+    availableCents: { reward: 5000, poll: 0, goal: 0 },
+    rewardPriceCents: 1000,
+    rewardStock: 10,
+    pollHistoryCents: 0,
+    maxPerAccount: 2,
+    remainingPerAccount: 1,
+  });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add Digital reward' }));
+  // One unit of allowance: the stepper stops there, whatever the stock says.
+  expect(screen.getByRole('button', { name: 'Add Digital reward' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove Digital reward' })).toBeEnabled();
+});
+
+it('applies the per-account allowance per variant unit, not across them (#67)', async () => {
+  creditScenario({
+    walletCents: 0,
+    outstandingCents: { reward: 5000, poll: 0, goal: 0 },
+    availableCents: { reward: 5000, poll: 0, goal: 0 },
+    rewardPriceCents: 1000,
+    rewardStock: 10,
+    pollHistoryCents: 0,
+    maxPerAccount: 5,
+    rewardVariants: [
+      {
+        id: 'v-capped',
+        options: '{"size":"Large"}',
+        sort_order: 0,
+        remaining: 10,
+        is_active: true,
+        remaining_per_account: 1,
+      },
+      {
+        id: 'v-open',
+        options: '{"size":"Small"}',
+        sort_order: 1,
+        remaining: 10,
+        is_active: true,
+        remaining_per_account: null,
+      },
+    ],
+  });
+  renderPage();
+  const adds = await screen.findAllByRole('button', { name: 'Add Digital reward' });
+  fireEvent.click(adds[0]!);
+  const after = screen.getAllByRole('button', { name: 'Add Digital reward' });
+  expect(after[0]).toBeDisabled();
+  expect(after[1]).toBeEnabled();
 });

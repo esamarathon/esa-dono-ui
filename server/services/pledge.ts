@@ -5,11 +5,18 @@ import {
   DEFAULT_MAX_ENTRY_CHARS,
   MIN_SPEND_CENTS,
   claimAnswerError,
+  effectiveStock,
   planPledge,
+  sameVariant,
+  sellableUnits,
+  unitKey,
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
-  isAvailableOn,
+  goalEligibility,
+  pollEligibility,
+  pollOptionEligibility,
+  rewardEligibility,
 } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
@@ -25,6 +32,8 @@ export interface PledgeItemInput {
   target_id: string;
   amount_cents?: number;
   poll_id?: string | null;
+  /** Always present (never undefined), matching PlannedSelection (#67). */
+  variant_id: string | null;
   data?: unknown;
   quantity?: number;
   /** Array position is the default; clients may keep order after removing a row. */
@@ -97,6 +106,7 @@ export function pledgeResponse(pledge: StoredPledge) {
       kind: item.kind,
       target_id: item.target_id,
       poll_id: item.poll_id,
+      variant_id: item.variant_id,
       amount_cents: item.amount_cents,
       quantity: item.quantity,
       data: item.data,
@@ -137,6 +147,48 @@ async function cleanText(tx: Prisma.TransactionClient, value: unknown, label: st
     }
   }
   return text || null;
+}
+
+/** Same normalization intake applies before looking up or creating the Donor. */
+function normalizedEmail(email: string | null | undefined): string | null {
+  return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+}
+
+/**
+ * Units of one (reward, variant) on the account's other pledges that can still
+ * be fulfilled: unexpired OPEN, or PAYMENT_REVIEW. Matched by Wallet donor or
+ * by pledge email, the keys fulfillment resolves the Donor from.
+ */
+async function pendingUnits(
+  tx: Prisma.TransactionClient,
+  donorId: string | null,
+  email: string | null,
+  rewardId: string,
+  variantId: string | null,
+): Promise<number> {
+  const owner = [
+    ...(donorId ? [{ wallet_donor_id: donorId }] : []),
+    ...(email ? [{ donor_email: email }] : []),
+  ];
+  if (owner.length === 0) return 0;
+  const sum = await tx.pledgeItem.aggregate({
+    _sum: { quantity: true },
+    where: {
+      kind: 'REWARD',
+      target_id: rewardId,
+      variant_id: variantId,
+      pledge: {
+        format: 'POOLED',
+        OR: owner,
+        AND: [
+          {
+            OR: [{ status: 'OPEN', expires_at: { gt: new Date() } }, { status: 'PAYMENT_REVIEW' }],
+          },
+        ],
+      },
+    },
+  });
+  return sum._sum.quantity ?? 0;
 }
 
 /**
@@ -192,18 +244,24 @@ export async function createPledge(input: CreatePledgeInput) {
         : null;
       if (input.walletDonorId && (!donor || donor.is_frozen))
         throw httpError(403, 'Donor unavailable');
+      // The account the claims will land on: the wallet donor, else the Donor
+      // intake upserts for the payment email (trimmed, lower-cased).
+      const capEmail = donor?.email ?? normalizedEmail(input.email);
+      const capDonor =
+        donor ?? (capEmail ? await tx.donor.findUnique({ where: { email: capEmail } }) : null);
       const comment = await cleanText(tx, input.comment, 'Comment', 500);
       const displayName = await cleanText(tx, input.display_name, 'Display name', 60);
       const selections: PledgeSelection[] = [];
       const correctedItems: PledgeItemInput[] = [];
       const quantities = new Map<string, number>();
-      const channelMatches = (row: { channel_id: string | null; event_id: string }) =>
-        isAvailableOn(row, channel);
+      const variantQuantities = new Map<string, number>();
       for (const [index, item] of input.items.entries()) {
         if (!item || !['REWARD', 'POLL_VOTE', 'GOAL', 'POLL_CUSTOM'].includes(item.kind)) {
           throw httpError(400, 'Invalid item kind');
         }
         if (typeof item.target_id !== 'string') throw httpError(400, 'target_id is required');
+        if (item.variant_id != null && typeof item.variant_id !== 'string')
+          throw httpError(400, 'variant_id must be a string');
         let selection: PledgeSelection = {
           kind: item.kind,
           target_id: item.target_id,
@@ -216,47 +274,89 @@ export async function createPledge(input: CreatePledgeInput) {
           const requested = item.quantity ?? 1;
           if (!Number.isInteger(requested) || requested < 1)
             throw httpError(400, 'REWARD quantity must be a positive integer');
-          const reward = await tx.reward.findUnique({ where: { id: item.target_id } });
-          if (!reward || !reward.is_active || !channelMatches(reward)) continue;
+          const reward = await tx.reward.findUnique({
+            where: { id: item.target_id },
+            include: { variants: true },
+          });
+          if (!reward) continue;
           const already = quantities.get(reward.id) ?? 0;
-          const quantity =
-            reward.quantity_total === null
-              ? requested
-              : Math.min(
-                  requested,
-                  Math.max(0, reward.quantity_total - reward.quantity_claimed - already),
-                );
+          // Active and in scope (#348); stock is clipped per sellable unit below,
+          // after the caps, so a sold-out reward still reports a cap breach.
+          const fundable = rewardEligibility(reward, channel, requested, already);
+          if (!fundable.ok && fundable.reason !== 'sold_out') continue;
+          // Unit identity (#67): the reward sells one unit per variant row and a
+          // variant-less reward only its base unit; an unknown, inactive or
+          // mismatched variant drops the line like an unknown reward.
+          const variantId = item.variant_id ?? null;
+          const unit = sellableUnits(reward).find((u) => sameVariant(u.variant?.id, variantId));
+          const variant = unit?.variant ?? null;
+          if (!unit || (variant && !variant.is_active)) continue;
+          const key = unitKey(reward.id, variantId);
+          const alreadyUnit = variantQuantities.get(key) ?? 0;
+          // Per-donation cap: a hard 400 across all lines of one (reward, variant)
+          // (#67/#D4) — unlike the stock clip, which corrects the plan.
+          if (reward.max_per_donation != null && alreadyUnit + requested > reward.max_per_donation)
+            throw httpError(400, 'Reward limit per donation reached');
+          // Per-account cap (#67): lifetime units of one (reward, variant) for the
+          // account the claims will land on, counting EVERY claim row (reversals
+          // included), units on its other pledges that can still be fulfilled,
+          // and the lines staged above. Claim time rechecks as a backstop.
+          if (reward.max_per_account != null) {
+            const claimed = capDonor
+              ? await tx.rewardClaim.count({
+                  where: { donor_id: capDonor.id, reward_id: reward.id, variant_id: variantId },
+                })
+              : 0;
+            const pending = await pendingUnits(
+              tx,
+              capDonor?.id ?? null,
+              capEmail,
+              reward.id,
+              variantId,
+            );
+            if (claimed + pending + alreadyUnit + requested > reward.max_per_account)
+              throw httpError(400, 'Reward limit per account reached');
+          }
+          // Stock clip: the shared pool and the variant sub-cap both apply, and
+          // lines staged earlier in this request count as already claimed.
+          const left = effectiveStock(
+            {
+              quantity_total: reward.quantity_total,
+              quantity_claimed: reward.quantity_claimed + already,
+            },
+            variant && {
+              quantity_total: variant.quantity_total,
+              quantity_claimed: variant.quantity_claimed + alreadyUnit,
+            },
+          );
+          const quantity = Math.min(requested, left === Infinity ? requested : Math.max(0, left));
           if (quantity === 0) continue;
           // A labeled CUSTOM reward requires its claim answer (#78), at staging.
           const answerError = claimAnswerError(item.data, reward);
           if (answerError) throw httpError(400, answerError);
           quantities.set(reward.id, already + quantity);
+          variantQuantities.set(key, alreadyUnit + quantity);
           selection = {
             ...selection,
             quantity,
             unit_price_cents: reward.cost_cents,
             reward_type: reward.type,
+            variant_id: variantId,
             amount_cents: reward.cost_cents * quantity,
           };
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
         } else if (item.kind === 'GOAL') {
           const goal = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
-          if (!goal || !goal.is_active || goal.is_complete || !channelMatches(goal)) continue;
+          if (!goal || !goalEligibility(goal, channel).ok) continue;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);
           const poll = await tx.poll.findUnique({ where: { id: item.poll_id } });
-          if (
-            !poll ||
-            !poll.is_active ||
-            !channelMatches(poll) ||
-            (poll.ends_at && poll.ends_at <= new Date())
-          )
-            continue;
+          if (!poll || !pollEligibility(poll, channel, new Date()).ok) continue;
           if (item.kind === 'POLL_VOTE') {
             const option = await tx.pollOption.findUnique({ where: { id: item.target_id } });
-            if (!option || option.poll_id !== poll.id || option.status === 'REJECTED') continue;
+            if (!option || !pollOptionEligibility(option, poll.id).ok) continue;
           } else {
-            if (!poll.allow_custom_entries) continue;
+            if (!pollEligibility(poll, channel, new Date(), { customEntry: true }).ok) continue;
             const data =
               typeof item.data === 'object' && item.data ? (item.data as { label?: unknown }) : {};
             const label = await cleanText(
@@ -308,6 +408,7 @@ export async function createPledge(input: CreatePledgeInput) {
         kind: selection.kind,
         target_id: selection.target_id,
         poll_id: selection.poll_id,
+        variant_id: selection.variant_id,
         amount_cents: selection.amount_cents,
         quantity: selection.quantity,
         unit_price_cents: selection.unit_price_cents,
@@ -326,7 +427,7 @@ export async function createPledge(input: CreatePledgeInput) {
           held_wallet_cents: plan.wallet_applied_cents,
           wallet_donor_id: donor?.id ?? null,
           wallet_hold_status: plan.wallet_applied_cents > 0 ? 'HELD' : 'NONE',
-          donor_email: donor?.email ?? input.email ?? null,
+          donor_email: capEmail,
           comment,
           display_name: displayName,
           requires_shipping: plan.requires_shipping,
