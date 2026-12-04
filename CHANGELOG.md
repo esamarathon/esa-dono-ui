@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-03
+
 ### Added
 
 - **Reward variants and quantity caps (#67)**: a reward can define option sets (size,
