@@ -317,6 +317,9 @@ export interface EventEndPreview {
   }[];
 }
 
+/** Seasonal Event theme (#394): 'winter' or 'summer'; null = none (calendar fallback). */
+export type EventTheme = 'winter' | 'summer';
+
 /** Public view of an active Event with its active Channels (#115). Used by the
  *  /donate/<event>[/<channel>] link tree; internal fields are omitted. */
 export interface PublicEvent {
@@ -324,8 +327,8 @@ export interface PublicEvent {
   name: string;
   slug: string;
   primary_channel_id: string | null;
-  /** Admin-set seasonal theme override ('winter' | 'summer'); null = none (#394). */
-  theme: string | null;
+  /** Admin-set seasonal theme override (#394); null = none. */
+  theme: EventTheme | null;
   channels: Channel[];
 }
 

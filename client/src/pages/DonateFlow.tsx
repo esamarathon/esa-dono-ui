@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useDraftPledge, type IncentiveCategory } from '../context/DraftPledgeContext';
-import { getPublicEvent } from '../api/events';
+import { getPublicEvent, getPublicEvents } from '../api/events';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
@@ -27,6 +27,10 @@ const POOL_LABELS = {
   poll: 'Polls Pool',
   goal: 'Fund goals Pool',
 } as const;
+/** Session-sticky Event binding chosen on the /donate entry screen (#399). */
+const EVENT_KEY = 'donation_event_v1';
+/** Minimal theme display on the Event selection card; applying the theme is #402. */
+const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
 export function LegacyIncentiveRedirect({ tab }: { tab: IncentiveCategory }) {
   const location = useLocation();
   const search = new URLSearchParams(location.search);
@@ -62,6 +66,9 @@ export default function DonateFlow() {
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
+  /** Active Events for the /donate entry states: selection, direct bind, closed (#399). */
+  const [entryEvents, setEntryEvents] = useState<PublicEvent[] | null>(null);
+  const [pickedEventId, setPickedEventId] = useState<string | null>(null);
   const consumedSelection = useRef('');
   const consumedTab = useRef('');
   const amountCents = draft?.amountCents;
@@ -74,6 +81,36 @@ export default function DonateFlow() {
   const hasDraft = draft !== null;
   const lastStep = draft?.lastStep;
   const selectedTab = draft?.tab;
+  /** The one Event this flow is bound to for its whole life in the session (#399). */
+  const boundEvent = useMemo(() => {
+    if (eventSlug) return slugEvent;
+    if (!entryEvents) return null;
+    const draftSlug = draft?.eventSlug ?? null;
+    const draftChannel = draft?.channelId ?? null;
+    const byDraft =
+      (draftSlug ? entryEvents.find((e) => e.slug === draftSlug) : undefined) ??
+      (draftChannel
+        ? entryEvents.find((e) => e.channels.some((c) => c.id === draftChannel))
+        : undefined);
+    const picked = pickedEventId ? entryEvents.find((e) => e.id === pickedEventId) : undefined;
+    const stickyId = sessionStorage.getItem(EVENT_KEY);
+    const sticky = stickyId ? entryEvents.find((e) => e.id === stickyId) : undefined;
+    return (
+      byDraft ?? picked ?? sticky ?? (entryEvents.length === 1 ? entryEvents[0] : null) ?? null
+    );
+  }, [eventSlug, slugEvent, entryEvents, draft?.eventSlug, draft?.channelId, pickedEventId]);
+  /** The bound Event's Channels only, in Event order (#399); donor labels are ordinals. */
+  const eventChannels = useMemo(() => {
+    if (!boundEvent) return [];
+    const order = new Map(boundEvent.channels.map((c, i) => [c.id, i]));
+    return channels
+      .filter((c) => c.event_id === boundEvent.id)
+      .sort(
+        (a, b) =>
+          (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+  }, [channels, boundEvent]);
 
   useEffect(() => {
     if (success && !success.acknowledged && !loading && !linkError && !pendingToken) {
@@ -111,8 +148,24 @@ export default function DonateFlow() {
       active = false;
     };
   }, [eventSlug, pendingToken, hasDraft, draftChannelId]);
+  // /donate entry (#399): the active Events pick the selection screen, a direct
+  // binding or the closed state. An unreadable list reads as closed.
   useEffect(() => {
-    if (draft?.pendingToken || busy || loading) return;
+    if (eventSlug || pendingToken) return;
+    let active = true;
+    getPublicEvents()
+      .then((events) => {
+        if (active) setEntryEvents(events);
+      })
+      .catch(() => {
+        if (active) setEntryEvents([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventSlug, pendingToken]);
+  useEffect(() => {
+    if (draft?.pendingToken || busy || loading || !boundEvent) return;
     const params = new URLSearchParams(location.search);
     const key = `${location.pathname}${location.search}`;
     if (consumedSelection.current !== key) {
@@ -132,7 +185,7 @@ export default function DonateFlow() {
           return;
         }
       } else if (params.has('channel')) {
-        target = channels.find((c) => c.id === params.get('channel'))?.id;
+        target = eventChannels.find((c) => c.id === params.get('channel'))?.id;
         if (!target) setLinkWarning('That channel is no longer available.');
       } else {
         target =
@@ -170,7 +223,8 @@ export default function DonateFlow() {
     eventSlug,
     channelSlug,
     slugEvent,
-    channels,
+    eventChannels,
+    boundEvent,
     loading,
     busy,
     draft,
@@ -286,6 +340,42 @@ export default function DonateFlow() {
       </div>
     );
 
+  if (!eventSlug && !boundEvent) {
+    if (entryEvents === null) return <LoadingSpinner />;
+    if (entryEvents.length === 0)
+      return (
+        <div className="max-w-3xl mx-auto p-8">
+          <p className="font-body">No event is open for donations right now.</p>
+        </div>
+      );
+    return (
+      <div className="max-w-3xl mx-auto p-8">
+        <h2 className="font-display text-2xl mb-4">Choose an event to donate to</h2>
+        <div className="flex flex-col gap-4">
+          {entryEvents.map((e) => (
+            <button
+              key={e.id}
+              data-season={e.theme ?? undefined}
+              className="btrl-panel p-4 text-left"
+              onClick={() => {
+                setPickedEventId(e.id);
+                sessionStorage.setItem(EVENT_KEY, e.id);
+              }}
+            >
+              <span className="font-display text-xl block mb-1">{e.name}</span>
+              {e.theme && THEME_WORDS[e.theme] && (
+                <span className="font-data text-sm block mb-1">{THEME_WORDS[e.theme]}</span>
+              )}
+              <span className="font-body text-sm block">
+                {e.channels.length} {e.channels.length === 1 ? 'stream' : 'streams'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   const cents = Math.round(Number(amount) * 100);
   const validAmount =
     !!amount && Number.isSafeInteger(cents) && cents >= 100 && cents <= 2147483647;
@@ -295,6 +385,7 @@ export default function DonateFlow() {
   const confirm = (next: 'browse' | 'review') => flow.confirmAmount(cents, next);
   return (
     <div className="max-w-3xl mx-auto p-8">
+      {boundEvent && <h2 className="font-display text-2xl mb-4">{boundEvent.name}</h2>}
       {confirmation && confirmation === success?.receipt && (
         <p role="status" className="font-data text-d-yellow mb-4">
           Your {fmt(confirmation.amountCents)} donation went through.
@@ -308,29 +399,33 @@ export default function DonateFlow() {
       {errors}
       <div className="btrl-panel p-4 mb-6">
         <p className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">Channel</p>
-        {channels.length === 0 ? (
+        {eventChannels.length === 0 ? (
           <p>No channels are open right now.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {channels.map((c) => (
-              <div key={c.id} className="flex items-center gap-1">
-                <button
-                  disabled={busy}
-                  onClick={() => flow.selectChannel(c.id)}
-                  className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                  style={{
-                    background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                    color: selectedChannelId === c.id ? 'black' : undefined,
-                  }}
-                >
-                  {c.name}
-                </button>
-                <ShareLinkButton
-                  path={`/donate?channel=${c.id}`}
-                  label={`Copy a link to donate to ${c.name}`}
-                />
-              </div>
-            ))}
+            {eventChannels.map((c, index) => {
+              // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
+              const label = `Stream ${index + 1}`;
+              return (
+                <div key={c.id} className="flex items-center gap-1">
+                  <button
+                    disabled={busy}
+                    onClick={() => flow.selectChannel(c.id)}
+                    className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
+                    style={{
+                      background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
+                      color: selectedChannelId === c.id ? 'black' : undefined,
+                    }}
+                  >
+                    {label}
+                  </button>
+                  <ShareLinkButton
+                    path={`/donate?channel=${c.id}`}
+                    label={`Copy a link to donate to ${label}`}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
         {!selectedChannelId && (
