@@ -499,6 +499,22 @@ export interface PledgeResult extends PooledPledge {
 
 // ─── Admin/moderator shapes ───
 
+// ─── Staff stats `event_totals` (#404) ───
+
+/** One Channel row of the staff stats `event_totals` (lifetime money only). */
+export interface EventTotalChannel {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  money_cents: number;
+  donations: number;
+}
+/** One Event row of the staff stats `event_totals`, with its Channels beneath. */
+export interface EventTotal extends EventTotalChannel {
+  channels: EventTotalChannel[];
+}
+
 export interface AdminStats {
   total_raised_cents: number;
   donors: number;
@@ -520,6 +536,7 @@ export interface AdminStats {
     unused_pool_cents: { poll: number; goal: number };
     pool_credit_cents: { reward: number; poll: number; goal: number };
   }[];
+  event_totals?: EventTotal[];
   shared: { allocated_cents: { reward: number; poll: number; goal: number } };
 }
 
@@ -881,6 +898,7 @@ export interface ModeratorStats {
   active_polls: number;
   total_rewards: number;
   total_goals: number;
+  event_totals?: EventTotal[];
   unused_pool: {
     with_comment: { donations: number; cents: { poll: number; goal: number } };
     all: { donations: number; cents: { poll: number; goal: number } };

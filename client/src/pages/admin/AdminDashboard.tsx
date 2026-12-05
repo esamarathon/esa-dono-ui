@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import adminClient from '../../api/admin';
 import Card from '../../components/Card';
+import EventTotals from '../../components/EventTotals';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { NotMoneyNote } from '../../components/StaffAmounts';
 import { fmt } from '../../utils/money';
@@ -71,6 +72,7 @@ export default function AdminDashboard() {
         </a>{' '}
         also lists resolved items with unresolved failed shipping.
       </p>
+      <EventTotals totals={stats.event_totals ?? []} />
       <section>
         <h2 className="font-display text-2xl uppercase mb-3">Money by Channel</h2>
         <div className="overflow-x-auto">
