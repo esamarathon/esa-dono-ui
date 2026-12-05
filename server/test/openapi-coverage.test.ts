@@ -319,6 +319,7 @@ describe('OpenAPI route coverage', () => {
     const { default: goalsRouter } = await import('../routes/goals.js');
     const { default: channelsRouter } = await import('../routes/channels.js');
     const { default: eventsRouter } = await import('../routes/events.js');
+    const { default: lookupRouter } = await import('../routes/lookup.js');
     const { default: pledgeRouter } = await import('../routes/pledge.js');
     const { default: authRouter } = await import('../routes/auth.js');
     const { default: adminRouter } = await import('../routes/admin.js');
@@ -340,6 +341,7 @@ describe('OpenAPI route coverage', () => {
     app.use('/api/goals', goalsRouter);
     app.use('/api/channels', channelsRouter);
     app.use('/api/events', eventsRouter);
+    app.use('/api/lookup', lookupRouter);
     app.use('/api/pledge', pledgeRouter);
     app.use('/api/auth', authRouter);
     app.use('/api/admin', adminRouter);
