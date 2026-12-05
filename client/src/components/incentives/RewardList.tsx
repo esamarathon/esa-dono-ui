@@ -26,7 +26,7 @@ const fieldsFor = claimFieldsFor;
 
 type LineKey = string;
 
-export default function RewardList() {
+export default function RewardList({ eventSlug }: { eventSlug: string }) {
   const {
     rewards,
     loading,
@@ -107,6 +107,7 @@ export default function RewardList() {
         {rewards.map((r) => (
           <RewardCard
             key={r.id}
+            eventSlug={eventSlug}
             reward={r}
             inCart={(variantId) => inCart(r.id, variantId)}
             cartQuantity={(variantId) => cartQuantity(r.id, variantId)}
@@ -147,6 +148,7 @@ export default function RewardList() {
 
 /** One reward card: variant picker when the reward has variant rows (#67). */
 function RewardCard({
+  eventSlug,
   reward: r,
   inCart,
   cartQuantity,
@@ -157,6 +159,7 @@ function RewardCard({
   onIncrement,
   onDecrement,
 }: {
+  eventSlug: string;
   reward: Reward;
   inCart: (variantId: string | null) => boolean;
   cartQuantity: (variantId: string | null) => number;
@@ -252,7 +255,7 @@ function RewardCard({
           <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
           <div className="flex items-center justify-end gap-2 mt-2">
             <ShareLinkButton
-              path={`/rewards?reward=${r.id}${
+              path={`/donate/${eventSlug}?reward=${r.id}${
                 variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
               }`}
               label="Copy a link that starts a donation with this reward selected"

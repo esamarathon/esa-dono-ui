@@ -140,48 +140,53 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       </p>
 
       <div className="space-y-3">
-        {channels.map((s) => (
-          <Card key={s.id}>
-            <div className="flex justify-between items-center">
-              <div>
-                <h2 className="font-data font-bold text-lg text-off-white">{s.name}</h2>
-                <p className="font-mono text-xs text-off-white/55 mt-1">
-                  slug: {s.slug} &middot; event: {eventName(s.event_id)}
-                </p>
-                <div className="mt-2">
-                  <StatusBadge active={s.is_active} />
-                  {s.has_eligible_default === false && (
-                    <span className="font-mono text-xs ml-2">no eligible default goal</span>
-                  )}
-                  <p className="font-body text-sm text-off-white/55">
-                    Current goal-Pool recipient: {s.default_goal?.title ?? 'none'}
+        {channels.map((s) => {
+          const eventSlug = events.find((e) => e.id === s.event_id)?.slug;
+          return (
+            <Card key={s.id}>
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="font-data font-bold text-lg text-off-white">{s.name}</h2>
+                  <p className="font-mono text-xs text-off-white/55 mt-1">
+                    slug: {s.slug} &middot; event: {eventName(s.event_id)}
                   </p>
+                  <div className="mt-2">
+                    <StatusBadge active={s.is_active} />
+                    {s.has_eligible_default === false && (
+                      <span className="font-mono text-xs ml-2">no eligible default goal</span>
+                    )}
+                    <p className="font-body text-sm text-off-white/55">
+                      Current goal-Pool recipient: {s.default_goal?.title ?? 'none'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {eventSlug && (
+                    <ShareLinkButton
+                      path={`/donate/${eventSlug}/${s.slug}`}
+                      label={`Copy a link to donate to ${s.name}`}
+                    />
+                  )}
+                  <button
+                    onClick={() => openEdit(s)}
+                    className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
+                  >
+                    edit
+                  </button>
+                  {s.is_active && (
+                    <button
+                      onClick={() => handleDeactivate(s.id)}
+                      className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      deactivate
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <ShareLinkButton
-                  path={`/donate?channel=${s.id}`}
-                  label={`Copy a link to donate to ${s.name}`}
-                />
-                <button
-                  onClick={() => openEdit(s)}
-                  className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
-                >
-                  edit
-                </button>
-                {s.is_active && (
-                  <button
-                    onClick={() => handleDeactivate(s.id)}
-                    className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
-                    style={{ color: 'var(--danger-text)' }}
-                  >
-                    deactivate
-                  </button>
-                )}
-              </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
         {channels.length === 0 && (
           <p className="font-body text-sm text-off-white/55">No channels yet.</p>
         )}

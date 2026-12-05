@@ -109,7 +109,7 @@ describe('ModeratorChannels', () => {
     expect(screen.getByText(/Changing a slug breaks overlay bindings/)).toBeInTheDocument();
   });
 
-  it('copies a /donate?channel=<id> deep link for a channel (#49)', async () => {
+  it('copies a pinned /donate/<event-slug>/<channel-slug> link for a channel (#400)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     Object.defineProperty(window, 'location', {
@@ -117,14 +117,14 @@ describe('ModeratorChannels', () => {
       writable: true,
     });
 
-    mockGet([channel]);
+    mockGet([channel], [{ id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true }]);
 
     render(<ModeratorChannels />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Copy a link to donate to Main' }));
 
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith('https://example.com/donate?channel=c1'),
+      expect(writeText).toHaveBeenCalledWith('https://example.com/donate/marathon/main'),
     );
   });
 });
