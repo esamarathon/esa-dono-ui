@@ -360,6 +360,7 @@ export default function DonateFlow() {
               onClick={() => {
                 setPickedEventId(e.id);
                 sessionStorage.setItem(EVENT_KEY, e.id);
+                window.dispatchEvent(new Event('dono:bound-event'));
               }}
             >
               <span className="font-display text-xl block mb-1">{e.name}</span>

@@ -1,8 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from '../../src/pages/Home';
 import { ThemeProvider } from '../../src/context/ThemeContext';
+
+vi.mock('../../src/api/events', () => ({
+  getPublicEvent: vi.fn(),
+  getPublicEvents: vi.fn().mockResolvedValue([]),
+}));
 
 function renderHome() {
   return render(

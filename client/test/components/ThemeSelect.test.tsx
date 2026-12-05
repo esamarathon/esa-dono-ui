@@ -4,6 +4,11 @@ import { ThemeProvider } from '../../src/context/ThemeContext';
 import ThemeSelect from '../../src/components/ThemeSelect';
 import { THEME_MODE_KEY } from '../../src/lib/theme';
 
+vi.mock('../../src/api/events', () => ({
+  getPublicEvent: vi.fn(),
+  getPublicEvents: vi.fn().mockResolvedValue([]),
+}));
+
 describe('ThemeSelect', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());

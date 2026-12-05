@@ -1,52 +1,39 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import { ThemeProvider } from '../../src/context/ThemeContext';
 import ThemeVariantSelect from '../../src/components/ThemeVariantSelect';
 import { THEME_VARIANT_KEY } from '../../src/lib/themeVariant';
 import { seasonForMonth } from '../../src/lib/season';
-import { getFeatureFlags } from '../../src/api/featureFlags';
+import { getPublicEvents } from '../../src/api/events';
 
-vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
-
-function renderWithFlags(seasonalThemes: boolean) {
-  vi.mocked(getFeatureFlags).mockResolvedValue({
-    auctions: false,
-    feedback: false,
-    'seasonal-themes': seasonalThemes,
-  });
-  return render(
-    <FeatureFlagsProvider>
-      <ThemeProvider>
-        <ThemeVariantSelect />
-      </ThemeProvider>
-    </FeatureFlagsProvider>,
-  );
-}
+vi.mock('../../src/api/events', () => ({
+  getPublicEvent: vi.fn(),
+  getPublicEvents: vi.fn().mockResolvedValue([]),
+}));
 
 describe('ThemeVariantSelect', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('offers exactly default, seasonal and colorblind', async () => {
-    renderWithFlags(true);
+  it('offers exactly default, seasonal and colorblind, none disabled (#402)', async () => {
+    render(
+      <ThemeProvider>
+        <ThemeVariantSelect />
+      </ThemeProvider>,
+    );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
-    expect(Array.from(select.querySelectorAll('option')).map((o) => o.value)).toEqual([
-      'default',
-      'seasonal',
-      'colorblind',
-    ]);
-  });
-
-  it('disables seasonal while the site-wide flag is off', async () => {
-    renderWithFlags(false);
-    const select = await screen.findByRole('combobox', { name: 'theme variant' });
-    const seasonal = select.querySelector('option[value="seasonal"]') as HTMLOptionElement;
-    expect(seasonal.disabled).toBe(true);
+    const options = Array.from(select.querySelectorAll('option'));
+    expect(options.map((o) => o.value)).toEqual(['default', 'seasonal', 'colorblind']);
+    // the seasonal-themes flag is retired: nothing is gated off anymore
+    expect(options.every((o) => !o.disabled)).toBe(true);
   });
 
   it('applies and persists the colourblind variant', async () => {
-    renderWithFlags(false);
+    render(
+      <ThemeProvider>
+        <ThemeVariantSelect />
+      </ThemeProvider>,
+    );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     fireEvent.change(select, { target: { value: 'colorblind' } });
     expect(localStorage.getItem(THEME_VARIANT_KEY)).toBe('colorblind');
@@ -55,7 +42,11 @@ describe('ThemeVariantSelect', () => {
   });
 
   it('applies the calendar season for the seasonal variant', async () => {
-    renderWithFlags(true);
+    render(
+      <ThemeProvider>
+        <ThemeVariantSelect />
+      </ThemeProvider>,
+    );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     fireEvent.change(select, { target: { value: 'seasonal' } });
     const expected = seasonForMonth(new Date().getMonth());
@@ -66,11 +57,15 @@ describe('ThemeVariantSelect', () => {
     expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
-  it('falls back to default when a stored seasonal choice meets a disabled flag', async () => {
+  it('keeps a stored seasonal choice applied (no flag gating anymore)', async () => {
     localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
-    renderWithFlags(false);
-    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
-    expect(document.documentElement.dataset.season).toBeUndefined();
-    expect(document.documentElement.dataset.variant).toBeUndefined();
+    render(
+      <ThemeProvider>
+        <ThemeVariantSelect />
+      </ThemeProvider>,
+    );
+    const select = await screen.findByRole('combobox', { name: 'theme variant' });
+    expect((select as HTMLSelectElement).value).toBe('seasonal');
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
   });
 });

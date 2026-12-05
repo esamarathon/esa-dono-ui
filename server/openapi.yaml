@@ -283,7 +283,7 @@ paths:
     get:
       tags: [FeatureFlags]
       summary: Public feature flags (fixed shape)
-      description: Hand-picked public flags only; a new flag is private until deliberately added here.
+      description: Hand-picked public flags only; a new flag is private until deliberately added here. A retired flag is no longer listed (its seeded row stays as migration history).
       responses:
         '200':
           description: Fixed public flag shape
@@ -291,7 +291,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback, seasonal-themes]
+                required: [auctions, feedback]
                 properties:
                   auctions:
                     type: boolean
@@ -299,9 +299,6 @@ paths:
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
-                  seasonal-themes:
-                    type: boolean
-                    description: Site-wide Winter/Summer seasonal theme overlay is enabled (#324)
 
   # ─── Donor ───
   /donor:

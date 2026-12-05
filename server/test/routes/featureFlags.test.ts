@@ -50,7 +50,10 @@ it('returns only the fixed public shape and never other flag rows', async () => 
 
   const res = await request(createApp()).get('/api/feature-flags');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({ auctions: true, feedback: false, 'seasonal-themes': true });
+  expect(res.body).toEqual({ auctions: true, feedback: false });
+  // the retired seasonal-themes row (#402) may survive as migration history,
+  // but it is no longer served
+  expect(res.body).not.toHaveProperty('seasonal-themes');
   expect(res.body).not.toHaveProperty(SECRET);
 });
 
@@ -62,5 +65,5 @@ it('always answers with every public key as a boolean, false when the rows are m
 
   const res = await request(createApp()).get('/api/feature-flags');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({ auctions: false, feedback: false, 'seasonal-themes': false });
+  expect(res.body).toEqual({ auctions: false, feedback: false });
 });
