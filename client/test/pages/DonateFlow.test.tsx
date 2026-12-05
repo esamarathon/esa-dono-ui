@@ -807,6 +807,7 @@ describe('amount-first donate through the routed flow', () => {
       name: 'Marathon',
       slug: 'marathon',
       primary_channel_id: 'c1',
+      theme: null,
       channels: [channel],
     });
     renderAt('/');
@@ -1291,6 +1292,7 @@ describe('amount-first donate through the routed flow', () => {
       name: 'Marathon',
       slug: 'marathon',
       primary_channel_id: 'c2',
+      theme: null,
       channels: [{ ...channel, id: 'c2', slug: 'side' }],
     });
     renderAt('/donate/marathon/main');

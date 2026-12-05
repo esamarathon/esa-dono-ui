@@ -10,6 +10,7 @@ const publicEvent = {
   name: true,
   slug: true,
   primary_channel_id: true,
+  theme: true,
   channels: {
     where: { is_active: true },
     orderBy: { created_at: 'asc' as const },

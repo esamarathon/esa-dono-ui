@@ -1,7 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
-import { assertCanActivateEvent } from '../../services/events.js';
+import { assertCanActivateEvent, createEvent, updateEvent } from '../../services/events.js';
 import { createTestChannel } from '../helpers/fixtures.js';
 
 const prisma = createDatabaseClient();
@@ -87,5 +87,46 @@ describe('assertCanActivateEvent', () => {
     await setPrimary(event.id, (await makeChannel(event.id)).id);
 
     await expect(assertCanActivateEvent(prisma, event.id)).resolves.toBeUndefined();
+  });
+});
+
+describe('Event theme', () => {
+  const createdEventIds: string[] = [];
+
+  async function makeEvent(name: string, input: Record<string, unknown> = {}) {
+    const event = await createEvent({ name: `${name} ${rand()}`, ...input });
+    createdEventIds.push(event.id);
+    return event;
+  }
+
+  afterAll(async () => {
+    await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
+    await prisma.$disconnect();
+  });
+
+  it('creates an event with a theme', async () => {
+    const event = await makeEvent('Themed', { theme: 'winter' });
+    expect(event.theme).toBe('winter');
+  });
+
+  it('rejects an unknown theme on create with 400', async () => {
+    await expect(makeEvent('Bad Theme', { theme: 'autumn' })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('sets and clears the theme on update', async () => {
+    const event = await makeEvent('Theme Toggle');
+    expect((await updateEvent(event.id, { theme: 'summer' })).theme).toBe('summer');
+    expect((await updateEvent(event.id, { theme: 'none' })).theme).toBeNull();
+    expect((await updateEvent(event.id, { theme: 'winter' })).theme).toBe('winter');
+    expect((await updateEvent(event.id, { theme: null })).theme).toBeNull();
+  });
+
+  it('rejects an unknown theme on update with 400 and keeps the stored value', async () => {
+    const event = await makeEvent('Theme Keep', { theme: 'winter' });
+    await expect(updateEvent(event.id, { theme: 'frost' })).rejects.toMatchObject({ status: 400 });
+    const row = await prisma.event.findUnique({ where: { id: event.id } });
+    expect(row!.theme).toBe('winter');
   });
 });

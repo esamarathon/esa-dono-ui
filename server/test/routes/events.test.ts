@@ -147,6 +147,24 @@ describe('Events', () => {
         .set(AUTH);
       expect(res.status).toBe(400);
     });
+
+    it('creates an event with a theme', async () => {
+      const res = await request(createApp())
+        .post('/api/admin/events')
+        .send({ name: `Theme ${rand()}`, theme: 'winter' })
+        .set(AUTH);
+      expect(res.status).toBe(200);
+      expect(res.body.theme).toBe('winter');
+      createdEventIds.push(res.body.id);
+    });
+
+    it('rejects an unknown theme with 400', async () => {
+      const res = await request(createApp())
+        .post('/api/admin/events')
+        .send({ name: `Bad Theme ${rand()}`, theme: 'autumn' })
+        .set(AUTH);
+      expect(res.status).toBe(400);
+    });
   });
 
   describe('Admin update', () => {
@@ -247,6 +265,32 @@ describe('Events', () => {
         .set(AUTH);
       expect(res.status).toBe(404);
     });
+
+    it('sets and clears the theme', async () => {
+      const event = await makeEvent(`Theme Set ${rand()}`);
+      let res = await request(createApp())
+        .put(`/api/admin/events/${event.id}`)
+        .send({ theme: 'summer' })
+        .set(AUTH);
+      expect(res.status).toBe(200);
+      expect(res.body.theme).toBe('summer');
+
+      res = await request(createApp())
+        .put(`/api/admin/events/${event.id}`)
+        .send({ theme: 'none' })
+        .set(AUTH);
+      expect(res.status).toBe(200);
+      expect(res.body.theme).toBeNull();
+    });
+
+    it('rejects an unknown theme with 400', async () => {
+      const event = await makeEvent(`Theme Bad ${rand()}`);
+      const res = await request(createApp())
+        .put(`/api/admin/events/${event.id}`)
+        .send({ theme: 'frost' })
+        .set(AUTH);
+      expect(res.status).toBe(400);
+    });
   });
 
   describe('Admin delete', () => {
@@ -346,6 +390,18 @@ describe('Events', () => {
     it('returns 404 for an unknown event slug', async () => {
       const res = await request(createApp()).get(`/api/events/nope-${rand()}`);
       expect(res.status).toBe(404);
+    });
+
+    it('carries the event theme on the public payload', async () => {
+      const { event } = await makeActiveEvent(`Theme Public ${rand()}`);
+      await request(createApp())
+        .put(`/api/admin/events/${event.id}`)
+        .send({ theme: 'winter' })
+        .set(AUTH);
+
+      const res = await request(createApp()).get(`/api/events/${event.slug}`);
+      expect(res.status).toBe(200);
+      expect(res.body.theme).toBe('winter');
     });
   });
 });
