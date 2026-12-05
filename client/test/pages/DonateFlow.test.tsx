@@ -589,6 +589,16 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Shipping (separate)').parentElement).toHaveTextContent('No shipping');
   });
 
+  it('names the bound Event and Stream above the amount-only pay button (#401)', async () => {
+    save(saved({ amountCents: 2500 }));
+    renderAt();
+    const pay = await screen.findByRole('button', { name: 'Confirm & pay $25.00' });
+    const line = screen.getByText(/You are donating to/);
+    expect(line).toHaveTextContent('You are donating to Marathon — Stream 1');
+    expect(pay.previousElementSibling).toBe(line);
+    expect(pay).not.toHaveTextContent('Marathon');
+  });
+
   it('keeps confirmed physical cost in new money and shows separate shipping', async () => {
     localStorage.setItem('donor_session_active', '1');
     vi.mocked(getDonor).mockResolvedValue({

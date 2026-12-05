@@ -512,12 +512,21 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
     // immutable two-hour deadline to make a delayed first checkout possible.
     if (stored.expires_at.getTime() < Date.now() + 30 * 60 * 1000)
       throw httpError(409, 'Checkout deadline is too close. Cancel this pledge before editing.');
+    // The frozen request carries the receipt line item, so the Event name is
+    // resolved here, once, with it (#401).
+    const channel = stored.channel_id
+      ? await tx.channel.findUnique({
+          where: { id: stored.channel_id },
+          select: { event: { select: { name: true } } },
+        })
+      : null;
     const request = pledgeCheckoutRequest({
       pledgeToken,
       amountCents: stored.new_money_cents!,
       email: stored.donor_email,
       requiresShipping: stored.requires_shipping,
       expiresAt: stored.expires_at,
+      eventName: channel?.event.name ?? null,
     });
     return tx.pendingPledge.update({
       where: { id: stored.id },
