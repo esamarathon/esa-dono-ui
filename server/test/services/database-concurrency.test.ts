@@ -14,7 +14,9 @@ afterAll(async () => {
 
 describe('database transaction serialization', () => {
   it('allows only one of two independent clients to spend the same Wallet money', async () => {
-    const event = await first.event.create({ data: { name: 'Wallet race', slug: randomUUID() } });
+    const event = await first.event.create({
+      data: { name: 'Wallet race', slug: randomUUID(), is_active: true },
+    });
     const wallet = await createWalletSpend(first, event.id);
     const donor = await first.donor.create({
       data: { email: `${randomUUID()}@example.com`, balance_remaining: 1000 },
@@ -49,7 +51,9 @@ describe('database transaction serialization', () => {
   });
 
   it('does not oversell the last reward across independent clients', async () => {
-    const event = await first.event.create({ data: { name: 'Stock race', slug: randomUUID() } });
+    const event = await first.event.create({
+      data: { name: 'Stock race', slug: randomUUID(), is_active: true },
+    });
     const wallet = await createWalletSpend(first, event.id);
     const donors = await Promise.all(
       [0, 1].map(() =>
@@ -97,7 +101,9 @@ describe('database transaction serialization', () => {
   });
 
   it('never lets two clients overfill a goal target', async () => {
-    const event = await first.event.create({ data: { name: 'Goal cap', slug: randomUUID() } });
+    const event = await first.event.create({
+      data: { name: 'Goal cap', slug: randomUUID(), is_active: true },
+    });
     const wallet = await createWalletSpend(first, event.id);
     const donors = await Promise.all(
       [0, 1].map(() =>

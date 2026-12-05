@@ -24,6 +24,7 @@ import { httpError } from '../lib/httpError.js';
 import { isStripeConfigured, createCheckoutSession, pledgeCheckoutRequest } from './stripe.js';
 import type Stripe from 'stripe';
 import { intakeDonation } from './donation.js';
+import { assertEventAcceptsSpend } from './events.js';
 import { PLEDGE_TTL_MS } from '../config.js';
 import { textWordTokens } from './blockedWords.js';
 
@@ -239,6 +240,8 @@ export async function createPledge(input: CreatePledgeInput) {
         throw httpError(400, 'channel_id is required');
       const channel = await tx.channel.findUnique({ where: { id: input.channel_id } });
       if (!channel || !channel.is_active) throw httpError(404, 'Channel not found or inactive');
+      // A new pledge needs an active Event (#396); pending pledges are immutable.
+      await assertEventAcceptsSpend(tx, channel.event_id);
       const donor = input.walletDonorId
         ? await tx.donor.findUnique({ where: { id: input.walletDonorId } })
         : null;

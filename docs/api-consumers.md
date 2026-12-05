@@ -24,6 +24,13 @@ Paths below are relative to `/api`.
   `/goals`, `/rewards`), and the planned esamarathon.com integration
   (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
   All of them run against active-Event fixtures, so no caller change is required.
+- **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
+  and `event_id`, the donation routes to the sole active Event's primary Channel only
+  when exactly one Event is active; with 0 or 2+ active Events the intake now returns
+  400 instead of recording an unassigned donation. All known callers pass `channel_id`
+  (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
+  `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
+  against a non-active Event return 409 (pool-credit apply is exempt until Event end).
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.

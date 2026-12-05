@@ -241,7 +241,7 @@ describe('Donation intake on SQLite', () => {
       const email = `${crypto.randomUUID()}@example.com`;
       emails.push(email);
       const event = await prisma.event.create({
-        data: { name: 'Fallback', slug: `fallback-${crypto.randomUUID()}` },
+        data: { name: 'Fallback', slug: `fallback-${crypto.randomUUID()}`, is_active: true },
       });
       events.push(event.id);
       const channel = await createTestChannel(prisma, { event_id: event.id });

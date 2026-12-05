@@ -58,7 +58,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
 
   beforeAll(async () => {
     const event = await prisma.event.create({
-      data: { name: 'Tiltify Contract', slug: `tiltify-event-${rand()}` },
+      data: { name: 'Tiltify Contract', slug: `tiltify-event-${rand()}`, is_active: true },
     });
     eventId = event.id;
     eventSlug = event.slug;
