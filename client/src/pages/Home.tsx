@@ -13,7 +13,8 @@ const CAMPAIGN_DESCRIPTION =
   'A charity speedrunning channel raising money for a great cause. Watch runners tackle games at incredible speeds while supporting charity!';
 
 export default function Home() {
-  const { resolved } = useTheme();
+  const { resolved, season } = useTheme();
+
   return (
     <div className="max-w-3xl mx-auto p-8">
       <div className="text-center mb-8">
@@ -23,9 +24,11 @@ export default function Home() {
         <h1 className="font-display text-5xl uppercase text-off-white mb-2">{CAMPAIGN_NAME}</h1>
       </div>
       <p className="text-off-white/55 mb-6 text-center font-body text-sm">{CAMPAIGN_DESCRIPTION}</p>
-      {/* Sized to the column, and matched to the background like the navbar's (#198). */}
+      {/* Sized to the column, and matched to the background like the navbar's
+          (#198); a live season swaps in that season's kit mark (#324). Outside
+          the provider it falls back to the dark emblem. */}
       <img
-        src={emblemSrcFor(resolved)}
+        src={emblemSrcFor(resolved, season)}
         alt="ESA emblem"
         className="w-full max-w-sm mb-6 rounded-sm mx-auto"
       />

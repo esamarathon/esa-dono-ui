@@ -115,6 +115,36 @@ describe('Navbar', () => {
     );
   });
 
+  it('shows the season kit emblem while a seasonal theme is live (#324)', async () => {
+    // January puts the calendar on the winter theme; the seasonal variant needs
+    // the site-wide flag, which the provider reads from the mocked API.
+    const month = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0);
+    localStorage.setItem('dono_theme_variant', 'seasonal');
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': true,
+    });
+
+    render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <ThemeProvider>
+            <CartProvider>
+              <Navbar />
+            </CartProvider>
+          </ThemeProvider>
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('img', { name: 'ESA' })).toHaveAttribute(
+      'src',
+      '/brand/cube-winter-dark.svg',
+    );
+    month.mockRestore();
+  });
+
   it('hides the login entry under the account menu when no donor token is present', async () => {
     renderNavbar();
     // nothing theme- or login-related sits inline in the navbar (#344)
