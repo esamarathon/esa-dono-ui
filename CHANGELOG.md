@@ -7,6 +7,13 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Home page emblem fills its column and follows the theme**: the emblem scales to the
+  column (up to 384px instead of a fixed 192px), shows the light-background emblem in
+  light mode as the navbar does (#198), and both emblem SVGs crop their empty margin so
+  the mark fills its box.
+
 ## [0.22.1] — 2026-12-03
 
 ### Fixed
