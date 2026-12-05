@@ -143,7 +143,7 @@ describe('PollList', () => {
   it('renders option rows as empty money inputs with no spinner and no add/remove buttons (#76)', async () => {
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -176,7 +176,7 @@ describe('PollList', () => {
     ]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Best Runner');
@@ -187,7 +187,7 @@ describe('PollList', () => {
   it('renders no image for options without one (#220)', async () => {
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Best Runner');
@@ -200,7 +200,7 @@ describe('PollList', () => {
     const setSpy = vi.spyOn(globalThis, 'setTimeout');
     const { unmount } = render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Best Runner');
@@ -223,7 +223,7 @@ describe('PollList', () => {
     mocks.getPolls.mockResolvedValue([]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText(/No active polls/)).toBeInTheDocument();
@@ -232,18 +232,30 @@ describe('PollList', () => {
   it('labels the share link per poll card (#80 D3)', async () => {
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Best Runner');
     expect(screen.getByRole('button', { name: 'Copy a link to this poll' })).toBeInTheDocument();
   });
 
+  it('copies a pinned donate link for the poll (#400)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy a link to this poll' }));
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?poll=p1');
+  });
+
   it('shows a validation error for an empty write-in label', async () => {
     mocks.getPolls.mockResolvedValue([{ ...poll, allow_custom_entries: true }]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -256,7 +268,7 @@ describe('PollList', () => {
     mocks.getPolls.mockResolvedValue([{ ...poll, allow_custom_entries: true }]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -274,7 +286,7 @@ describe('PollList', () => {
     mocks.getPolls.mockResolvedValue([{ ...poll, allow_custom_entries: true }]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -289,7 +301,7 @@ describe('PollList', () => {
     mocks.getPolls.mockResolvedValue([{ ...poll, allow_custom_entries: true, auto_approve: true }]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -338,7 +350,7 @@ describe('PollList', () => {
           ],
         }}
       >
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -381,7 +393,7 @@ describe('PollList', () => {
           ],
         }}
       >
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -429,7 +441,7 @@ describe('PollList', () => {
           ],
         }}
       >
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -465,7 +477,7 @@ describe('PollList', () => {
     ]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -481,7 +493,7 @@ describe('PollList', () => {
     mocks.getPolls.mockResolvedValue([{ ...poll, allow_custom_entries: true }]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -498,7 +510,7 @@ describe('PollList', () => {
     ]);
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
@@ -510,7 +522,7 @@ describe('PollList', () => {
   it('stages a typed amount without touching the cart (#76)', async () => {
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -526,7 +538,7 @@ describe('PollList', () => {
   it('shows a below-minimum inline error and stages nothing (#76)', async () => {
     render(
       <Wrapper>
-        <PollList />
+        <PollList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -552,7 +564,7 @@ describe('GoalList', () => {
   it('renders goals with progress and adds a contribution', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -567,7 +579,7 @@ describe('GoalList', () => {
   it('labels the share link per goal card (#80 D3)', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Race entry');
@@ -578,10 +590,26 @@ describe('GoalList', () => {
     ).toBeInTheDocument();
   });
 
+  it('copies a pinned donate link for the goal (#400)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(
+      <Wrapper>
+        <GoalList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Copy a link that starts a donation with this goal selected',
+      }),
+    );
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?goal=g1');
+  });
+
   it('renders the AddRemoveButton label at text-sm, never text-xs (#80 D2)', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
     const button = await screen.findByRole('button', { name: 'Add' });
@@ -590,13 +618,13 @@ describe('GoalList', () => {
   });
 
   it('clears the contribution flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<GoalList />, 'Race entry');
+    await expectFlashTimerClearedOnUnmount(<GoalList eventSlug="marathon" />, 'Race entry');
   });
 
   it('removes a goal contribution from the cart', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -609,7 +637,7 @@ describe('GoalList', () => {
   it('renders a donation-impact preview once the contribution is in the cart (#52)', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -625,7 +653,7 @@ describe('GoalList', () => {
   it('allows changing the contribution amount before adding', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -641,7 +669,7 @@ describe('GoalList', () => {
     mocks.getGoals.mockResolvedValue([{ ...goal, is_complete: true }]);
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
@@ -651,7 +679,7 @@ describe('GoalList', () => {
   it('updates the amount for an in-cart contribution', async () => {
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -669,7 +697,7 @@ describe('GoalList', () => {
     mocks.getGoals.mockResolvedValue([]);
     render(
       <Wrapper>
-        <GoalList />
+        <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
@@ -690,7 +718,7 @@ describe('RewardList', () => {
   it('renders rewards and adds one to the cart', async () => {
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -721,7 +749,7 @@ describe('RewardList', () => {
     ]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -732,7 +760,7 @@ describe('RewardList', () => {
   it('labels the share link per reward card (#80 D3)', async () => {
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('T-shirt');
@@ -743,14 +771,30 @@ describe('RewardList', () => {
     ).toBeInTheDocument();
   });
 
+  it('copies a pinned donate link for the reward (#400)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(
+      <Wrapper>
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Copy a link that starts a donation with this reward selected',
+      }),
+    );
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?reward=r1');
+  });
+
   it('clears the reward flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<RewardList />, 'T-shirt');
+    await expectFlashTimerClearedOnUnmount(<RewardList eventSlug="marathon" />, 'T-shirt');
   });
 
   it("increases and decreases a fieldless reward's quantity, removing it at zero (#50)", async () => {
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -769,7 +813,7 @@ describe('RewardList', () => {
     mocks.getRewards.mockResolvedValue([]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText(/No rewards available/)).toBeInTheDocument();
@@ -779,7 +823,7 @@ describe('RewardList', () => {
     mocks.getRewards.mockResolvedValue([{ ...reward, quantity_total: 5, quantity_claimed: 5 }]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     const soldOutBtn = await screen.findByRole('button', { name: 'Sold out' });
@@ -791,7 +835,7 @@ describe('RewardList', () => {
     mocks.getRewards.mockResolvedValue([{ ...reward, type: 'SHOUTOUT', title: 'Shoutout' }]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
@@ -815,7 +859,7 @@ describe('RewardList', () => {
     ]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
@@ -844,7 +888,7 @@ describe('RewardList', () => {
     ]);
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
@@ -858,7 +902,7 @@ describe('RewardList', () => {
   it('shows the reward type definition with a more-in-Help link on the badge (#78)', async () => {
     render(
       <Wrapper>
-        <RewardList />
+        <RewardList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText('T-shirt')).toBeInTheDocument();

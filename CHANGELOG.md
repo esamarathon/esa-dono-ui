@@ -9,6 +9,17 @@ breaking changes.
 
 ### Added
 
+- **Pinned donate URLs, legacy-link redirects and pinned share links (#400)**: the
+  canonical donor URLs are `/donate/<event-slug>` and
+  `/donate/<event-slug>/<channel-slug>`, and every share button emits them. Legacy
+  links (`/donate?channel=`, `?reward=`, `?poll=`, `?goal=`, `?tab=`, and the
+  `/rewards`, `/polls`, `/goals` page links) resolve to their Event and redirect
+  (replace) to the pinned URL. A link whose target belongs to a non-active Event
+  names that Event (via the public resolver) and offers the active one instead of
+  a generic "no longer available". An event-level link shows the Stream 1 / Stream
+  2 choice rather than guessing, and a pinned URL binds the flow to its Event for
+  the session.
+
 - **Donate entry binds the flow to one Event (#399)**: `/donate` opens on an Event
   selection screen (name, theme and stream count per card) when 2+ Events are active,
   enters the flow directly when exactly one is, and shows one closed state with no

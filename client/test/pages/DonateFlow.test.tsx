@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { planPledge } from '@dono/shared';
 import type { DraftPledge } from '../../src/context/DraftPledgeContext';
-import type { Pledge, PledgeResult, PublicEvent, Reward } from '../../src/types';
+import type { LookupResult, Pledge, PledgeResult, PublicEvent, Reward } from '../../src/types';
 import Navbar from '../../src/components/Navbar';
 import PledgeReturn from '../../src/pages/PledgeReturn';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import DonateFlow, { LegacyIncentiveRedirect } from '../../src/pages/DonateFlow';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import DonateFlow, { DonateEntry } from '../../src/pages/DonateFlow';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn() }));
@@ -14,6 +14,7 @@ vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn() }));
 vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn() }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn() }));
 vi.mock('../../src/api/events', () => ({ getPublicEvent: vi.fn(), getPublicEvents: vi.fn() }));
+vi.mock('../../src/api/lookup', () => ({ lookupOwningEvent: vi.fn() }));
 vi.mock('../../src/api/pledge', () => ({
   createPledge: vi.fn(),
   getPledge: vi.fn(),
@@ -41,22 +42,30 @@ import {
 } from '../../src/api/pledge';
 import { getDonor } from '../../src/api/donor';
 import { getPublicEvent, getPublicEvents } from '../../src/api/events';
+import { lookupOwningEvent } from '../../src/api/lookup';
+
+/** Renders the current URL so tests can assert redirects (#400). */
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+}
 
 function renderAt(path = '/donate?channel=c1') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <CartProvider>
         <Navbar />
+        <LocationProbe />
         <Routes>
           <Route path="/" element={<div>Home page</div>} />
-          <Route path="/donate" element={<DonateFlow />} />
+          <Route path="/donate" element={<DonateEntry />} />
           <Route path="/donate/:eventSlug" element={<DonateFlow />} />
           <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
           <Route path="/pledge/:token" element={<PledgeReturn />} />
           <Route path="/wallet" element={<div>Wallet page</div>} />
-          <Route path="/rewards" element={<LegacyIncentiveRedirect tab="rewards" />} />
-          <Route path="/polls" element={<LegacyIncentiveRedirect tab="polls" />} />
-          <Route path="/goals" element={<LegacyIncentiveRedirect tab="goals" />} />
+          <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
+          <Route path="/polls" element={<DonateEntry tab="polls" />} />
+          <Route path="/goals" element={<DonateEntry tab="goals" />} />
         </Routes>
       </CartProvider>
     </MemoryRouter>,
@@ -92,6 +101,14 @@ const winterEvent: PublicEvent = {
   theme: 'winter',
   channels: [{ ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' }],
 };
+/** Owning-Event answers of the stale-link resolver, by target id (#400). */
+const owningEvents: Record<string, LookupResult['event']> = {
+  c1: { id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true },
+  r1: { id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true },
+  rv: { id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true },
+  p1: { id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true },
+  g1: { id: 'e1', name: 'Marathon', slug: 'marathon', is_active: true },
+};
 const variantReward: Reward = {
   ...reward,
   id: 'rv',
@@ -123,8 +140,8 @@ function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
     amountCents: 1000,
     selections: [],
     channelId: 'c1',
-    path: '/donate',
-    eventSlug: null,
+    path: '/donate/marathon/main',
+    eventSlug: 'marathon',
     comment: '',
     displayName: '',
     lastStep: 'review',
@@ -203,6 +220,11 @@ describe('amount-first donate through the routed flow', () => {
       { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
     ]);
     vi.mocked(getPublicEvents).mockResolvedValue([publicEvent]);
+    vi.mocked(getPublicEvent).mockResolvedValue(publicEvent);
+    vi.mocked(lookupOwningEvent).mockImplementation((kind, id) => {
+      const event = owningEvents[id];
+      return event ? Promise.resolve({ kind, id, event }) : Promise.reject(new Error('Not found'));
+    });
     vi.mocked(getDefaultGoalPreview).mockResolvedValue({ goal: null, chain: [] });
     vi.mocked(reconcilePledge).mockReset();
     vi.mocked(cancelPledge).mockReset();
@@ -978,7 +1000,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(cancelPledge).mockRejectedValueOnce({
       response: { status: 409, data: { error: 'Still open', pledge: payment() } },
     });
-    renderAt();
+    renderAt('/donate/marathon/main');
     fireEvent.click(await screen.findByRole('button', { name: /edit — cancel/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Still open');
     expect(screen.queryByRole('button', { name: /confirm & pay/i })).not.toBeInTheDocument();
@@ -1679,5 +1701,123 @@ describe('amount-first donate through the routed flow', () => {
     expect(localStorage.getItem('donation_draft_v1')).toContain('5000');
     externalDraft(null);
     expect(await screen.findByRole('button', { name: /choose incentives/i })).toBeInTheDocument();
+  });
+
+  it('redirects a legacy channel link to its pinned Channel URL (#400)', async () => {
+    renderAt('/donate?channel=c1');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/donate/marathon/main'),
+    );
+    // The pinned URL preselects the Channel: no Channel choice is asked.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /choose incentives/i })).toBeEnabled(),
+    );
+    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+  });
+
+  it('redirects a legacy reward link to its pinned Event URL with its selection (#400)', async () => {
+    renderAt('/donate?reward=rv&variant=size%3DLarge');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/donate/marathon?reward=rv&variant=size%3DLarge',
+      ),
+    );
+  });
+
+  it('redirects legacy /polls and /goals page links to their pinned Event URL (#400)', async () => {
+    const polls = renderAt('/polls?poll=p1');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/donate/marathon?poll=p1&tab=polls',
+      ),
+    );
+    polls.unmount();
+    renderAt('/goals?goal=g1&amount=3');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/donate/marathon?goal=g1&amount=3&tab=goals',
+      ),
+    );
+  });
+
+  it('pins a target-less legacy link to the session-bound Event (#400)', async () => {
+    sessionStorage.setItem('donation_event_v1', 'e1');
+    renderAt('/donate?tab=rewards');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/donate/marathon?tab=rewards'),
+    );
+  });
+
+  it('names the dead Event of a stale link and offers the active one (#400)', async () => {
+    vi.mocked(lookupOwningEvent).mockResolvedValue({
+      kind: 'reward',
+      id: 'stale',
+      event: { id: 'e9', name: 'Winter 2025', slug: 'winter-2025', is_active: false },
+    });
+    renderAt('/donate?reward=stale');
+    expect(
+      await screen.findByText(
+        'That reward belongs to Winter 2025, which is not open for donations.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Donate to Marathon' })).toHaveAttribute(
+      'href',
+      '/donate/marathon',
+    );
+    expect(screen.getByRole('link', { name: 'Back to donations' })).toHaveAttribute(
+      'href',
+      '/donate',
+    );
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+  });
+
+  it('keeps the not-open error for an unknown event slug (#400)', async () => {
+    vi.mocked(getPublicEvent).mockRejectedValue(new Error('Not found'));
+    renderAt('/donate/nope');
+    expect(await screen.findByText("That event isn't open for donations.")).toBeInTheDocument();
+  });
+
+  it('shows the Stream choice on an event-level link instead of guessing (#400)', async () => {
+    const twoChannels = [
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+      { ...channel, id: 'c4', name: 'Bonus', slug: 'bonus', event_id: 'e2' },
+    ];
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...winterEvent, channels: twoChannels });
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    renderAt('/donate/winter-blast');
+    expect(await screen.findByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
+    expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+  });
+
+  it('preselects the channel on a pinned channel URL (#400)', async () => {
+    const twoChannels = [
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+      { ...channel, id: 'c4', name: 'Bonus', slug: 'bonus', event_id: 'e2' },
+    ];
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...winterEvent, channels: twoChannels });
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    renderAt('/donate/winter-blast/bonus');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /choose incentives/i })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /choose incentives/i }));
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.channelId).toBe('c4');
+    });
+  });
+
+  it('emits a pinned share link from the channel picker (#400)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    renderAt('/donate/marathon/main');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Copy a link to donate to Stream 1' }),
+    );
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon/main'),
+    );
   });
 });

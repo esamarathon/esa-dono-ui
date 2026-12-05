@@ -18,7 +18,7 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-export default function GoalList() {
+export default function GoalList({ eventSlug }: { eventSlug: string }) {
   const {
     goals,
     loading,
@@ -165,7 +165,7 @@ export default function GoalList() {
                     flash={flashId === g.id}
                   />
                   <ShareLinkButton
-                    path={`/goals?goal=${g.id}`}
+                    path={`/donate/${eventSlug}?goal=${g.id}`}
                     label="Copy a link that starts a donation with this goal selected"
                   />
                 </div>

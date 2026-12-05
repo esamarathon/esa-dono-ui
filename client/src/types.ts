@@ -332,6 +332,20 @@ export interface PublicEvent {
   channels: Channel[];
 }
 
+/** Stale-link resolver response (#398): a link target's owning Event identity. */
+export type LookupKind = 'reward' | 'poll' | 'goal' | 'auction' | 'channel';
+
+export interface LookupResult {
+  kind: LookupKind;
+  id: string;
+  event: {
+    id: string;
+    name: string;
+    slug: string;
+    is_active: boolean;
+  };
+}
+
 export interface Auction {
   id: string;
   title: string;
