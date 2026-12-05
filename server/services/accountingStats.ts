@@ -51,7 +51,10 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
         comment: true,
       },
     }),
-    tx.event.findMany({ select: { id: true, slug: true, ended_at: true, is_active: true } }),
+    tx.event.findMany({
+      orderBy: { created_at: 'asc' },
+      select: { id: true, name: true, slug: true, ended_at: true, is_active: true },
+    }),
     tx.channel.findMany({
       orderBy: { created_at: 'asc' },
       select: { id: true, name: true, slug: true, event_id: true, is_active: true },
@@ -204,10 +207,32 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
   >();
   let raised = 0,
     pledged = 0;
+  // #397: lifetime money totals and counted donation counts per Event and its
+  // Channels, from the same snapshot (no per-Channel queries). An unassigned
+  // donation counts toward nothing.
+  const eventTotalsById = new Map<string, { money_cents: number; donations: number }>();
+  const channelTotalsById = new Map<string, { money_cents: number; donations: number }>();
   for (const donation of donations) {
     const counted = countsTowardTotals(donation.status);
     const money = counted ? donation.amount_cents : 0;
     const pledge = counted ? (donation.pledge_amount_cents ?? 0) : 0;
+    if (counted) {
+      if (donation.event_id) {
+        const total = eventTotalsById.get(donation.event_id) ?? { money_cents: 0, donations: 0 };
+        total.money_cents += donation.amount_cents;
+        total.donations += 1;
+        eventTotalsById.set(donation.event_id, total);
+      }
+      if (donation.channel_id) {
+        const total = channelTotalsById.get(donation.channel_id) ?? {
+          money_cents: 0,
+          donations: 0,
+        };
+        total.money_cents += donation.amount_cents;
+        total.donations += 1;
+        channelTotalsById.set(donation.channel_id, total);
+      }
+    }
     raised += money;
     pledged += pledge;
     const pools = computePoolAccounting({
@@ -268,6 +293,30 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
   for (const row of refundGroups)
     paymentRefunds[row.status.toLowerCase() as keyof typeof paymentRefunds] = row._count;
   const oldestRequested = refundGroups.find((row) => row.status === 'REQUESTED')?._min.created_at;
+  const event_totals = events.map((e) => {
+    const total = eventTotalsById.get(e.id) ?? { money_cents: 0, donations: 0 };
+    return {
+      id: e.id,
+      name: e.name,
+      slug: e.slug,
+      is_active: e.is_active,
+      money_cents: total.money_cents,
+      donations: total.donations,
+      channels: channels
+        .filter((c) => c.event_id === e.id)
+        .map((c) => {
+          const t = channelTotalsById.get(c.id) ?? { money_cents: 0, donations: 0 };
+          return {
+            id: c.id,
+            name: c.name,
+            slug: c.slug,
+            is_active: c.is_active,
+            money_cents: t.money_cents,
+            donations: t.donations,
+          };
+        }),
+    };
+  });
   return {
     donation_channels: [...donationScopes.values()],
     claim_channels: countByChannel(
@@ -292,6 +341,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       active_polls: polls.filter((p) => p.is_active).length,
       total_rewards: activeRewards,
       total_goals: goals.filter((g) => g.is_active).length,
+      event_totals,
       unused_pool: unusedPool,
     },
     admin: {
@@ -307,6 +357,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
         held: donors._sum.balance_held_cents ?? 0,
       },
       channels: perChannel,
+      event_totals,
       shared: { allocated_cents: allocatedByChannel.get(null) ?? amounts() },
     },
     allocations: [...allocationTotals.values()],

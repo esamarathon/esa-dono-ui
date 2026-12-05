@@ -9,6 +9,12 @@ breaking changes.
 
 ### Added
 
+- **Staff money totals per Event and Channel (#397)**: `GET /api/admin/stats` and
+  `GET /api/moderator/stats` gain `event_totals` — for every Event its name, slug,
+  active state, lifetime money total and donation count, with the same for each of
+  its Channels beneath. Money and counts cover COMPLETED + REFUNDED donations only
+  (PENDING and CHARGEBACK do not count; an unassigned donation counts toward
+  nothing), aggregated from the same stats snapshot with no per-Channel queries.
 - **Event theme (#394)**: an Event now carries an admin-set seasonal theme — `winter`,
   `summer` or none — accepted and validated on staff create/update (`none` or null
   clears it, an unknown value is a 400) and included in staff and public Event
