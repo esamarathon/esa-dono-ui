@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Home from '../../src/pages/Home';
+import { ThemeProvider } from '../../src/context/ThemeContext';
 
 function renderHome() {
   return render(
@@ -24,6 +25,23 @@ describe('Home page', () => {
       '/brand/emblem-dark.svg',
     );
     expect(screen.getByRole('link', { name: 'Donate now' })).toHaveAttribute('href', '/donate');
+  });
+
+  it('shows the light-background emblem in light mode (#198)', () => {
+    localStorage.setItem('dono_theme_mode', 'light');
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <Home />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('img', { name: 'ESA emblem' })).toHaveAttribute(
+      'src',
+      '/brand/emblem-light.svg',
+    );
+    localStorage.removeItem('dono_theme_mode');
   });
 
   it('shows no raised amount, progress bar or "% of goal" (#148)', () => {
