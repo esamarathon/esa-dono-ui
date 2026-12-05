@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FEATURE_FLAG_NAMES } from '@dono/shared';
 import adminClient from '../../api/admin';
 import Card from '../../components/Card';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -13,14 +14,22 @@ export interface FeatureFlag {
   updated_at: string;
 }
 
-// Toggles only (#97): flags are created by migrations, so the page lists them
-// with a read-only description and an on/off toggle.
+// Toggles only (#97): flags are created by migrations and the seed, so the page
+// lists them with a read-only description and an on/off toggle. Only catalogued
+// flags are listed; a retired flag's row (kept as migration history) is hidden
+// (#402).
 export default function AdminFeatureFlags() {
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const reload = () => adminClient.get('/feature-flags').then((r) => setFlags(r.data));
+  const reload = () =>
+    adminClient.get('/feature-flags').then((r) => {
+      const rows = r.data as FeatureFlag[];
+      setFlags(
+        rows.filter((flag) => (FEATURE_FLAG_NAMES as readonly string[]).includes(flag.name)),
+      );
+    });
 
   useEffect(() => {
     reload().finally(() => setLoading(false));

@@ -48,7 +48,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: false,
-      'seasonal-themes': false,
     });
     renderButton();
     await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
@@ -59,7 +58,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     renderButton();
     expect(await screen.findByRole('button', { name: 'Send feedback' })).toBeInTheDocument();
@@ -69,7 +67,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
@@ -91,7 +88,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
@@ -107,7 +103,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     vi.mocked(sendFeedback).mockRejectedValue({
       response: { data: { error: 'Feedback is not enabled' } },
@@ -130,7 +125,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     renderButton();
     fireEvent.click(await screen.findByRole('button', { name: 'Send feedback' }));
@@ -146,7 +140,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     vi.mocked(sendFeedback).mockResolvedValue({ success: true });
 
@@ -183,7 +176,6 @@ describe('FeedbackButton', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: true,
-      'seasonal-themes': false,
     });
     vi.mocked(sendFeedback).mockResolvedValue({ success: true });
 

@@ -56,6 +56,14 @@ breaking changes.
   outline ink and neon-ring accent, and while a season is live the homepage emblem and the
   navbar mark swap to the same kit's — the Emblem on the homepage, the Cube in the 40 px
   navbar slot, since the kits set an 80 px minimum for the Emblem.
+- **Event theme site-wide; `seasonal-themes` flag retired (#402)**: the bound Event's
+  admin-set theme (`winter`/`summer`/none) now sets `data-season` site-wide and
+  overrides the calendar season — with no bound Event the single active Event's
+  theme applies, and none falls back to the calendar (`seasonal` variant, as
+  before). `default`-variant donors now see the Event theme too; `colorblind` never
+  takes a seasonal swap. The `seasonal-themes` feature flag is retired: it is no
+  longer served, seeded or listed (its seeded row stays as migration history) — an
+  Event without a theme is the escape hatch.
 
 ### Fixed
 

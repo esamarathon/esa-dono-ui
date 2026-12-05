@@ -1,5 +1,4 @@
 import { useTheme } from '../context/ThemeContext';
-import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import type { ThemeVariant } from '../lib/themeVariant';
 
 const VARIANT_OPTIONS: ReadonlyArray<{ value: ThemeVariant; label: string }> = [
@@ -10,14 +9,12 @@ const VARIANT_OPTIONS: ReadonlyArray<{ value: ThemeVariant; label: string }> = [
 
 /**
  * The user's theme variant choice (#330): default, seasonal or colorblind.
- * `seasonal` is disabled while the site-wide `seasonal-themes` flag is off —
- * the flag is the admin-level switch and outranks the preference — and
- * resolves to the default variant in that state.
+ * `seasonal` follows the calendar unless an Event theme overrides it (#402);
+ * `colorblind` never takes a seasonal swap. The Event theme applies to the
+ * `default` variant too (#402).
  */
 export default function ThemeVariantSelect() {
-  const { flags } = useFeatureFlags();
   const { variant, setVariant, season } = useTheme();
-  const seasonalEnabled = flags['seasonal-themes'];
   const title =
     variant === 'seasonal'
       ? season
@@ -37,11 +34,7 @@ export default function ThemeVariantSelect() {
         className="font-mono text-xs uppercase tracking-widest px-2 py-1 rounded-sm"
       >
         {VARIANT_OPTIONS.map((o) => (
-          <option
-            key={o.value}
-            value={o.value}
-            disabled={o.value === 'seasonal' && !seasonalEnabled}
-          >
+          <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}

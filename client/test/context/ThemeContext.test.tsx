@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
-import { THEME_VARIANT_KEY } from '../../src/lib/themeVariant';
-import { seasonForMonth } from '../../src/lib/season';
-import { THEME_MODE_KEY } from '../../src/lib/theme';
-import { getFeatureFlags } from '../../src/api/featureFlags';
+import { THEME_VARIANT_KEY, type ThemeVariant } from '../../src/lib/themeVariant';
+import { BOUND_EVENT_CHANGE, BOUND_EVENT_KEY, THEME_MODE_KEY } from '../../src/lib/theme';
+import { getPublicEvents } from '../../src/api/events';
+import type { PublicEvent } from '../../src/types';
 
-vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
+vi.mock('../../src/api/events', () => ({ getPublicEvents: vi.fn(), getPublicEvent: vi.fn() }));
 
 function Probe() {
   const { mode, setMode, resolved } = useTheme();
@@ -40,7 +39,10 @@ function mockMatchMedia(matches: boolean) {
 }
 
 describe('ThemeContext', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    vi.mocked(getPublicEvents).mockResolvedValue([]);
+  });
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -97,65 +99,107 @@ function SeasonProbe() {
   );
 }
 
-function renderWithFlags(seasonalThemes: boolean) {
-  vi.mocked(getFeatureFlags).mockResolvedValue({
-    auctions: false,
-    feedback: false,
-    'seasonal-themes': seasonalThemes,
-  });
+function pubEvent(id: string, theme: 'winter' | 'summer' | null): PublicEvent {
+  return { id, name: id, slug: id, primary_channel_id: null, theme, channels: [] };
+}
+
+function renderSeason(variant: ThemeVariant, events: PublicEvent[], boundId: string | null) {
+  vi.mocked(getPublicEvents).mockResolvedValue(events);
+  localStorage.setItem(THEME_VARIANT_KEY, variant);
+  if (boundId) sessionStorage.setItem(BOUND_EVENT_KEY, boundId);
   return render(
-    <FeatureFlagsProvider>
-      <ThemeProvider>
-        <SeasonProbe />
-      </ThemeProvider>
-    </FeatureFlagsProvider>,
+    <ThemeProvider>
+      <SeasonProbe />
+    </ThemeProvider>,
   );
 }
 
-describe('ThemeContext seasonal and colourblind variants (#324, #330)', () => {
-  beforeEach(() => localStorage.clear());
+describe('ThemeContext Event theme (#402): Event winter/summer/none x default/colorblind x 0/1/2+', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('applies the calendar season for the seasonal variant alongside the mode', async () => {
-    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
-    localStorage.setItem(THEME_MODE_KEY, 'light');
-    renderWithFlags(true);
-    const expected = seasonForMonth(new Date().getMonth());
-    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
-    expect(document.documentElement.dataset.theme).toBe('light');
-    if (expected) {
-      await waitFor(() => expect(document.documentElement.dataset.season).toBe(expected));
-    } else {
-      expect(document.documentElement.dataset.season).toBeUndefined();
-    }
+  it('applies the bound Event theme site-wide for the default variant', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(6); // calendar summer
+    renderSeason('default', [pubEvent('e1', 'winter'), pubEvent('e2', 'summer')], 'e1');
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
     expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
-  it('lets the site-wide flag disable seasonal theming over a stored choice', async () => {
-    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
-    renderWithFlags(false);
-    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
-    expect(screen.getByTestId('season')).toHaveTextContent('none');
+  it('lets the Event theme override the calendar season (Event overrides calendar)', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    renderSeason('seasonal', [pubEvent('e1', 'winter'), pubEvent('e2', 'summer')], 'e2');
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('summer'));
+  });
+
+  it('themes the site with the single active Event even without a selection', async () => {
+    renderSeason('default', [pubEvent('e1', 'summer')], null);
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('summer'));
+  });
+
+  it('has no Event branding with 2+ active Events and no selection', async () => {
+    renderSeason('default', [pubEvent('e1', 'winter'), pubEvent('e2', 'summer')], null);
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
     expect(document.documentElement.dataset.season).toBeUndefined();
+    expect(screen.getByTestId('season')).toHaveTextContent('none');
+  });
+
+  it('has no Event branding with no active Event', async () => {
+    renderSeason('default', [], null);
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('falls back to the calendar for a themeless bound Event (seasonal variant)', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    renderSeason('seasonal', [pubEvent('e1', null), pubEvent('e2', 'winter')], 'e1');
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
+  });
+
+  it('keeps the default variant on the base theme without an Event theme', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    renderSeason('default', [pubEvent('e1', null)], null);
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('never swaps the colorblind variant, even with a bound Event theme', async () => {
+    renderSeason('colorblind', [pubEvent('e1', 'winter')], 'e1');
+    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
+    expect(document.documentElement.dataset.season).toBeUndefined();
+  });
+
+  it('follows the binding live on the bound-event notification', async () => {
+    renderSeason('default', [pubEvent('e1', 'winter'), pubEvent('e2', 'summer')], null);
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
+    expect(document.documentElement.dataset.season).toBeUndefined();
+    act(() => {
+      sessionStorage.setItem(BOUND_EVENT_KEY, 'e1');
+      window.dispatchEvent(new Event(BOUND_EVENT_CHANGE));
+    });
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
+  });
+
+  it('applies the calendar season for the seasonal variant alongside the mode', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    localStorage.setItem(THEME_MODE_KEY, 'light');
+    renderSeason('seasonal', [], null);
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
   it('marks the colourblind variant on the root in either mode', async () => {
-    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
     localStorage.setItem(THEME_MODE_KEY, 'dark');
-    renderWithFlags(false);
+    renderSeason('colorblind', [pubEvent('e1', 'winter')], null);
     await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.dataset.season).toBeUndefined();
-  });
-
-  it('keeps the colourblind variant available when the seasonal flag is off', async () => {
-    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
-    renderWithFlags(false);
-    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
     expect(screen.getByTestId('variant')).toHaveTextContent('colorblind');
-    expect(document.documentElement.dataset.variant).toBe('colorblind');
   });
 });

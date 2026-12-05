@@ -64,7 +64,6 @@ describe('AdminAuctions', () => {
     mocks.getFeatureFlags.mockResolvedValue({
       auctions: true,
       feedback: false,
-      'seasonal-themes': false,
     });
   });
 
@@ -177,7 +176,6 @@ describe('AdminAuctions', () => {
     mocks.getFeatureFlags.mockResolvedValue({
       auctions: false,
       feedback: false,
-      'seasonal-themes': false,
     });
     mockGet();
     renderPage();

@@ -1,13 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  BOUND_EVENT_KEY,
   THEME_MODE_KEY,
   applyTheme,
   emblemSrcFor,
   isThemeMode,
   navMarkSrcFor,
+  readBoundEventId,
   readThemeMode,
+  resolveSeason,
   resolveTheme,
+  siteEventTheme,
   writeThemeMode,
+  type ThemedEvent,
 } from '../../src/lib/theme';
 
 describe('theme mode preference', () => {
@@ -104,5 +109,83 @@ describe('applyTheme', () => {
     expect(root.dataset.theme).toBe('light');
     applyTheme('dark', root);
     expect(root.dataset.theme).toBe('dark');
+  });
+});
+
+const themed = (id: string, theme: 'winter' | 'summer' | null): ThemedEvent => ({ id, theme });
+
+describe('bound Event binding (#402)', () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads the bound Event id the donate flow persists', () => {
+    expect(readBoundEventId()).toBeNull();
+    sessionStorage.setItem(BOUND_EVENT_KEY, 'e1');
+    expect(readBoundEventId()).toBe('e1');
+  });
+
+  it('never throws when session storage is broken', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(readBoundEventId()).toBeNull();
+  });
+});
+
+describe('siteEventTheme (#402): Event winter/summer/none x 0/1/2+ active Events', () => {
+  it('has no Event branding with no active Event', () => {
+    expect(siteEventTheme([], null)).toBeNull();
+    expect(siteEventTheme([], 'stale')).toBeNull();
+  });
+
+  it('brands the site with the single active Event theme (winter, summer, none)', () => {
+    expect(siteEventTheme([themed('e1', 'winter')], null)).toBe('winter');
+    expect(siteEventTheme([themed('e1', 'summer')], null)).toBe('summer');
+    expect(siteEventTheme([themed('e1', null)], null)).toBeNull();
+  });
+
+  it('has no Event branding with 2+ active Events and no selection', () => {
+    expect(siteEventTheme([themed('e1', 'winter'), themed('e2', 'summer')], null)).toBeNull();
+    expect(siteEventTheme([themed('e1', 'winter'), themed('e2', 'summer')], 'stale')).toBeNull();
+  });
+
+  it('uses the bound Event theme while 2+ are active (winter, summer, none)', () => {
+    const active = [themed('e1', 'winter'), themed('e2', 'summer'), themed('e3', null)];
+    expect(siteEventTheme(active, 'e1')).toBe('winter');
+    expect(siteEventTheme(active, 'e2')).toBe('summer');
+    // a bound Event without a theme beats the other active Events' themes
+    expect(siteEventTheme(active, 'e3')).toBeNull();
+  });
+
+  it('ignores a stale binding: the single active Event still brands the site', () => {
+    expect(siteEventTheme([themed('e1', 'summer')], 'stale')).toBe('summer');
+  });
+});
+
+describe('resolveSeason (#402): Event theme x default/colorblind, Event overrides calendar', () => {
+  it('applies the Event theme for the default variant, overriding the calendar', () => {
+    // June is calendar summer; December is calendar winter
+    expect(resolveSeason('default', 'winter', 6)).toBe('winter');
+    expect(resolveSeason('default', 'summer', 0)).toBe('summer');
+  });
+
+  it('lets the Event theme override the calendar for the seasonal variant too', () => {
+    expect(resolveSeason('seasonal', 'winter', 6)).toBe('winter');
+    expect(resolveSeason('seasonal', 'summer', 0)).toBe('summer');
+  });
+
+  it('never swaps the colorblind variant, even with an Event theme', () => {
+    expect(resolveSeason('colorblind', 'winter', 0)).toBeNull();
+    expect(resolveSeason('colorblind', 'summer', 6)).toBeNull();
+    expect(resolveSeason('colorblind', null, 0)).toBeNull();
+  });
+
+  it('falls back to the calendar with no Event theme (seasonal variant only)', () => {
+    expect(resolveSeason('seasonal', null, 0)).toBe('winter');
+    expect(resolveSeason('seasonal', null, 6)).toBe('summer');
+    expect(resolveSeason('seasonal', null, 3)).toBeNull();
+    // the default variant keeps its no-overlay look without an Event theme
+    expect(resolveSeason('default', null, 0)).toBeNull();
+    expect(resolveSeason('default', null, 6)).toBeNull();
   });
 });

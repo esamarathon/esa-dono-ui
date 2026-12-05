@@ -9,22 +9,26 @@ import {
 } from 'react';
 import {
   applyTheme,
+  readBoundEventId,
   readThemeMode,
+  resolveSeason,
   resolveTheme,
+  siteEventTheme,
   systemPrefersLight,
   writeThemeMode,
+  BOUND_EVENT_CHANGE,
   type ResolvedTheme,
   type ThemeMode,
+  type ThemedEvent,
 } from '../lib/theme';
 import { applySeason, type Season } from '../lib/season';
 import {
   applyVariant,
   readThemeVariant,
-  variantSeason,
   writeThemeVariant,
   type ThemeVariant,
 } from '../lib/themeVariant';
-import { useFeatureFlags } from './FeatureFlagsContext';
+import { getPublicEvents } from '../api/events';
 
 interface ThemeContextValue {
   /** Stored preference: `system` follows the OS until the user overrides it. */
@@ -35,7 +39,7 @@ interface ThemeContextValue {
   /** Stored variant: the only user-facing theme choice (#330). */
   variant: ThemeVariant;
   setVariant: (variant: ThemeVariant) => void;
-  /** Seasonal overlay currently applied; `null` when none (not `seasonal`, flag off, off-season). */
+  /** Seasonal overlay currently applied; `null` when none (off-season, `default` without an Event theme, `colorblind`). */
   season: Season | null;
 }
 
@@ -51,10 +55,11 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const { flags } = useFeatureFlags();
   const [mode, setModeState] = useState<ThemeMode>(readThemeMode);
   const [systemLight, setSystemLight] = useState<boolean>(systemPrefersLight);
   const [variant, setVariantState] = useState<ThemeVariant>(readThemeVariant);
+  const [activeEvents, setActiveEvents] = useState<ReadonlyArray<ThemedEvent>>([]);
+  const [boundEventId, setBoundEventId] = useState<string | null>(readBoundEventId);
 
   // Follow the OS while the mode is `system`.
   useEffect(() => {
@@ -67,25 +72,41 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const resolved = resolveTheme(mode, systemLight);
 
-  // The `seasonal-themes` feature flag is the admin-level switch (#324): its
-  // off state wins over the `seasonal` variant. `colorblind` needs no flag.
-  const season = flags['seasonal-themes'] ? variantSeason(variant, new Date().getMonth()) : null;
+  // The Event theme (#402): the bound Event's `theme` overrides the calendar
+  // season site-wide; unbound, the single active Event brands the site. With
+  // 2+ active and no selection there is no Event branding and the calendar
+  // decides as before. `colorblind` never takes a seasonal swap.
+  useEffect(() => {
+    getPublicEvents()
+      .then((events) => setActiveEvents(events))
+      .catch(() => setActiveEvents([]));
+  }, []);
+
+  // The donate flow persists its Event binding at BOUND_EVENT_KEY and the
+  // writers announce each write with BOUND_EVENT_CHANGE (#402).
+  useEffect(() => {
+    const onBoundEventChange = () => setBoundEventId(readBoundEventId());
+    window.addEventListener(BOUND_EVENT_CHANGE, onBoundEventChange);
+    return () => window.removeEventListener(BOUND_EVENT_CHANGE, onBoundEventChange);
+  }, []);
+
+  const season = resolveSeason(
+    variant,
+    siteEventTheme(activeEvents, boundEventId),
+    new Date().getMonth(),
+  );
 
   useEffect(() => {
     applyTheme(resolved);
   }, [resolved]);
-
-  // An admin-disabled seasonal flag falls back to the default variant (#330).
-  const effectiveVariant: ThemeVariant =
-    variant === 'seasonal' && !flags['seasonal-themes'] ? 'default' : variant;
 
   useEffect(() => {
     applySeason(season);
   }, [season]);
 
   useEffect(() => {
-    applyVariant(effectiveVariant);
-  }, [effectiveVariant]);
+    applyVariant(variant);
+  }, [variant]);
 
   const setMode = useCallback((next: ThemeMode) => {
     writeThemeMode(next);

@@ -56,7 +56,6 @@ describe('ModeratorAuctions', () => {
     getFeatureFlags.mockResolvedValue({
       auctions: true,
       feedback: false,
-      'seasonal-themes': false,
     });
   });
 
@@ -197,7 +196,6 @@ describe('ModeratorAuctions', () => {
     getFeatureFlags.mockResolvedValue({
       auctions: false,
       feedback: false,
-      'seasonal-themes': false,
     });
     mockGet();
     renderPage();

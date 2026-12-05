@@ -7,6 +7,7 @@
 
 import { readStorage, writeStorage } from './storage';
 import type { Season } from './season';
+import { variantSeason, type ThemeVariant } from './themeVariant';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
@@ -74,4 +75,61 @@ export function applyTheme(
   root: HTMLElement = document.documentElement,
 ): void {
   root.dataset.theme = theme;
+}
+
+// ─── Event theme (#402) ───
+// The Event the donate flow is bound to (#399) carries the site's seasonal
+// theme: its admin-set `theme` overrides the calendar season site-wide. The
+// donate flow persists the bound Event id at BOUND_EVENT_KEY and the writers
+// dispatch BOUND_EVENT_CHANGE right after setting it, so the theme follows
+// live when the binding changes.
+
+/** Session-storage key of the bound Event id (set by the donate flow, #399). */
+export const BOUND_EVENT_KEY = 'donation_event_v1';
+
+/** Window event announcing a BOUND_EVENT_CHANGE write (the writers dispatch it). */
+export const BOUND_EVENT_CHANGE = 'dono:bound-event';
+
+/** The bound Event id; null when unbound or session storage is broken. */
+export function readBoundEventId(): string | null {
+  try {
+    return sessionStorage.getItem(BOUND_EVENT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** The theme-bearing part of a public Event (#402). */
+export interface ThemedEvent {
+  id: string;
+  theme: Season | null;
+}
+
+/**
+ * The Event theme that brands the site (#402): the bound Event's theme while
+ * one is bound, else the single active Event's theme. With 2+ active Events
+ * and no selection (or none active) there is no Event branding.
+ */
+export function siteEventTheme(
+  activeEvents: ReadonlyArray<ThemedEvent>,
+  boundEventId: string | null,
+): Season | null {
+  const bound = boundEventId ? activeEvents.find((event) => event.id === boundEventId) : undefined;
+  if (bound) return bound.theme;
+  return activeEvents.length === 1 ? (activeEvents[0]?.theme ?? null) : null;
+}
+
+/**
+ * The seasonal overlay for the site (#402): an Event theme overrides the
+ * calendar season; with no Event theme the calendar decides as before (only
+ * the `seasonal` variant yields a calendar season). The `colorblind` variant
+ * never takes a seasonal swap.
+ */
+export function resolveSeason(
+  variant: ThemeVariant,
+  eventTheme: Season | null,
+  month: number,
+): Season | null {
+  if (variant === 'colorblind') return null;
+  return eventTheme ?? variantSeason(variant, month);
 }
