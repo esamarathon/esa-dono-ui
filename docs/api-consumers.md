@@ -15,6 +15,14 @@ Paths below are relative to `/api`.
 
 ## Message and read-API consumers
 
+- **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
+  that resolves a reward, poll, goal, auction or channel id to its owning Event —
+  `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and ended
+  Events, so a dead deep link can name the Event it belonged to. Shared incentives resolve
+  to their Event (ADR-0012). Unknown kinds and ids return 404. It exposes nothing else:
+  no donor data, no staff data, no amounts. No sibling consumer exists yet; the donate
+  page's stale-link naming (a later issue) will be its first caller.
+
 - **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/goals`, `/auctions`)
   (#395): these lists now return only rows of an **active Event** — rows of an inactive
   Event are absent. Staff (admin/moderator) lists are unchanged and still see every

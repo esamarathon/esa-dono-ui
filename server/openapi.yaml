@@ -977,6 +977,36 @@ paths:
         '404':
           description: No active Event with that slug
 
+  # ─── Stale-link Event resolver (#398) ───
+  /lookup/{kind}/{id}:
+    get:
+      tags: [Events]
+      summary: Resolve a reward, poll, goal, auction or channel id to its owning Event
+      description: |
+        Public read for stale deep links: names the Event a row belonged to, so
+        the donate page can explain a dead link and offer the current Event.
+        Inactive and ended Events resolve; shared incentives resolve to their
+        Event (ADR-0012). Returns nothing else — no donor data, no staff data,
+        no amounts. Unknown kinds and ids return 404.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [reward, poll, goal, auction, channel] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The owning Event of that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipLookup'
+        '404':
+          description: Unknown kind or id
+
   # ─── Tiltify-compatible read API (PRD-0002 §R, ADR-0010) ───
   /tiltify/campaigns/{id}:
     get:
@@ -6258,6 +6288,23 @@ components:
           }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    OwnershipLookup:
+      type: object
+      description: The owning Event of a reward, poll, goal, auction or channel id — public identity only (#398).
+      required: [kind, id, event]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [reward, poll, goal, auction, channel] }
+        id: { type: string, format: uuid }
+        event:
+          type: object
+          required: [id, name, slug, is_active]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+            is_active: { type: boolean }
     PublicEvent:
       type: object
       description: The public view of an active Event (routes/events.ts); no is_active or timestamps.

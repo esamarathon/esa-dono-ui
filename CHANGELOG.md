@@ -30,6 +30,12 @@ breaking changes.
   clears it, an unknown value is a 400) and included in staff and public Event
   responses. The theme is not applied to the site yet; that lands with the donate
   entry work.
+- **Public Event resolver for stale links (#398)**: `GET /api/lookup/:kind/:id`
+  resolves a reward, poll, goal, auction or channel id to its owning Event —
+  `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and
+  ended Events; shared incentives resolve to their Event (ADR-0012). Unknown
+  kinds or ids return 404. Nothing else is exposed — no donor data, no staff
+  data, no amounts.
 
 ### Changed
 
