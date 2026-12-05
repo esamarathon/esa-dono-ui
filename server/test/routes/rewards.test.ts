@@ -36,19 +36,45 @@ async function makeDonor(balanceCents: number) {
 describe('Rewards routes', () => {
   // Wallet spends target one Channel (ADR-0012); the fixtures are shared incentives of its Event.
   let channelId = '';
+  // Event scoping (#395): visible catalog rows live on an active Event (the
+  // default Event fixture is inactive). Tracked rows are deleted in the
+  // afterAll, in FK order.
+  let activeEventId = '';
+  let inactiveEventId = '';
+  const createdEventIds: string[] = [];
+  const createdRewardIds: string[] = [];
+
   beforeAll(async () => {
     channelId = (await createTestChannel(prisma)).id;
+    for (const [label, is_active] of [
+      ['Active', true],
+      ['Inactive', false],
+    ] as const) {
+      const suffix = crypto.randomBytes(4).toString('hex');
+      const event = await prisma.event.create({
+        data: {
+          name: `Rewards Scoping ${label} ${suffix}`,
+          slug: `rewards-scoping-${label.toLowerCase()}-${suffix}`,
+          is_active,
+        },
+      });
+      createdEventIds.push(event.id);
+      if (is_active) activeEventId = event.id;
+      else inactiveEventId = event.id;
+    }
   });
 
   afterAll(async () => {
+    await prisma.reward.deleteMany({ where: { id: { in: createdRewardIds } } });
     await prisma.channel.delete({ where: { id: channelId } });
+    await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
     await prisma.$disconnect();
   });
 
   it('GET / returns every variant row with is_active, so an all-inactive reward is not a plain reward (#67)', async () => {
     const reward = await prisma.reward.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'All Inactive Variants',
         type: 'DIGITAL',
         cost_cents: 100,
@@ -75,7 +101,7 @@ describe('Rewards routes', () => {
   it('GET / returns only active rewards', async () => {
     const active = await prisma.reward.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'Active Reward',
         type: 'DIGITAL',
         cost_cents: 100,
@@ -84,7 +110,7 @@ describe('Rewards routes', () => {
     });
     const inactive = await prisma.reward.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'Inactive Reward',
         type: 'DIGITAL',
         cost_cents: 100,
@@ -100,6 +126,35 @@ describe('Rewards routes', () => {
     expect(ids).not.toContain(inactive.id);
 
     await prisma.reward.deleteMany({ where: { id: { in: [active.id, inactive.id] } } });
+  });
+
+  it('GET / hides rows of an inactive event (#395)', async () => {
+    const shown = await prisma.reward.create({
+      data: {
+        event_id: activeEventId,
+        title: 'Active Event Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+      },
+    });
+    const hidden = await prisma.reward.create({
+      data: {
+        event_id: inactiveEventId,
+        title: 'Inactive Event Reward',
+        type: 'DIGITAL',
+        cost_cents: 100,
+        is_active: true,
+      },
+    });
+    createdRewardIds.push(shown.id, hidden.id);
+
+    const res = await request(createApp()).get('/api/rewards');
+
+    expect(res.status).toBe(200);
+    const ids = res.body.map((r: any) => r.id);
+    expect(ids).toContain(shown.id);
+    expect(ids).not.toContain(hidden.id);
   });
 
   it('POST /:id/claim claims a reward', async () => {
@@ -303,7 +358,7 @@ describe('Rewards routes', () => {
   it('serves the anonymous catalog for an unknown token or stale session cookie', async () => {
     const reward = await prisma.reward.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'Stale Credential Reward',
         type: 'DIGITAL',
         cost_cents: 100,
@@ -334,7 +389,7 @@ describe('Rewards routes', () => {
     });
     const reward = await prisma.reward.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'Expired Token Reward',
         type: 'DIGITAL',
         cost_cents: 100,

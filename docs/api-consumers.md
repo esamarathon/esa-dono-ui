@@ -15,6 +15,15 @@ Paths below are relative to `/api`.
 
 ## Message and read-API consumers
 
+- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/goals`, `/auctions`)
+  (#395): these lists now return only rows of an **active Event** — rows of an inactive
+  Event are absent. Staff (admin/moderator) lists are unchanged and still see every
+  Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
+  Consumers of these lists confirmed with the sibling search above: `staging/reconcile.py`
+  and `staging/smoke-test.py` (`GET /channels`), `scripts/e2e-incentives.ts` (`/polls`,
+  `/goals`, `/rewards`), and the planned esamarathon.com integration
+  (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
+  All of them run against active-Event fixtures, so no caller change is required.
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.

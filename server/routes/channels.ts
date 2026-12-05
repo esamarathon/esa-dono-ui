@@ -10,7 +10,7 @@ const router = Router();
  */
 router.get('/', async (_req: Request, res: Response) => {
   const channels = await prisma.channel.findMany({
-    where: { is_active: true },
+    where: { is_active: true, event: { is_active: true } },
     orderBy: { created_at: 'asc' },
     include: { default_goals: { orderBy: { position: 'asc' } } },
   });

@@ -20,6 +20,7 @@ router.get('/', donorAuthOptional, async (req: Request, res: Response) => {
   const auctions = await prisma.auction.findMany({
     where: {
       is_active: true,
+      event: { is_active: true },
       ...(typeof channel_id === 'string' ? { channel_id } : {}),
     },
     orderBy: { ends_at: 'asc' },
