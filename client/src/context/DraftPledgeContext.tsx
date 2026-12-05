@@ -174,6 +174,7 @@ interface DraftContextValue {
   selectChannel: (id: string, path?: string, eventSlug?: string | null) => void;
   confirmChannelSwitch: () => void;
   cancelChannelSwitch: () => void;
+  switchEvent: (fromEventName: string) => void;
   confirmAmount: (amount: number, step: DraftStep) => void;
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
@@ -807,6 +808,21 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     routeRef.current = { path, eventSlug };
     setPendingChannel(null);
   }, [pendingChannel, edit, keepsOn]);
+  /** Event switch (#403): the amount and donor identity carry over into the new
+   * Event; the old Event's Channel and every selection — shared ones included,
+   * ADR-0012 — are removed, with one notice naming what was removed. A pending
+   * pledge is immutable and never switches. */
+  const switchEvent = useCallback(
+    (fromEventName: string) => {
+      const d = current.current;
+      if (!d || d.pendingToken || flight.current) return;
+      const hadSelections = d.selections.length > 0;
+      edit({ channelId: null, selections: [], eventSlug: null, path: '/donate', comment: '' });
+      if (hadSelections)
+        setNotices((old) => [...old, `Selections from ${fromEventName} were removed.`]);
+    },
+    [edit],
+  );
   const confirmAmount = useCallback(
     (amount: number, step: DraftStep) => {
       if (
@@ -1117,6 +1133,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     selectChannel,
     confirmChannelSwitch,
     cancelChannelSwitch: () => setPendingChannel(null),
+    switchEvent,
     confirmAmount,
     setStep: (step) => edit({ lastStep: step }),
     setTab: (tab) => edit({ tab }),
