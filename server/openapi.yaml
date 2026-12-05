@@ -1857,6 +1857,11 @@ paths:
                   type: string
                   nullable: true
                   description: Channel that receives donations naming no Channel; must be a Channel of this Event and active while the Event is active.
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it and the calendar season applies.
       responses:
         '200':
           description: The created Event
@@ -1864,7 +1869,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Missing name, invalid slug, or non-boolean is_active
+          description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
           description: Name or slug already in use (by an Event or a Channel), or activation without a valid primary Channel
 
@@ -1898,6 +1903,11 @@ paths:
                   type: string
                   nullable: true
                   description: Set null only while the Event is inactive.
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it and the calendar season applies.
       responses:
         '200':
           description: The updated Event
@@ -1905,7 +1915,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Empty name, invalid slug, non-boolean is_active, or a primary Channel belonging to another Event
+          description: Empty name, invalid slug, non-boolean is_active, an unknown theme, or a primary Channel belonging to another Event
         '404':
           description: Event not found
         '409':
@@ -3897,6 +3907,11 @@ paths:
                   description: Optional. Lowercase URL- and AMQP-routing-safe name; derived from `name` when omitted.
                 is_active: { type: boolean, default: false }
                 primary_channel_id: { type: string, nullable: true }
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it and the calendar season applies.
       responses:
         '200':
           description: The created Event
@@ -3904,7 +3919,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Missing name, invalid slug, or non-boolean is_active
+          description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
           description: Name or slug already in use, or activation without a valid primary Channel
 
@@ -3928,6 +3943,11 @@ paths:
                 slug: { type: string }
                 is_active: { type: boolean }
                 primary_channel_id: { type: string, nullable: true }
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it and the calendar season applies.
       responses:
         '200':
           description: The updated Event
@@ -3935,7 +3955,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Empty name, invalid slug, non-boolean is_active, or a primary Channel belonging to another Event
+          description: Empty name, invalid slug, non-boolean is_active, an unknown theme, or a primary Channel belonging to another Event
         '404':
           description: Event not found
         '409':
@@ -6169,6 +6189,13 @@ components:
             nullable: true,
             description: 'Where a donation that names no Channel is routed; must be a Channel of this Event',
           }
+        theme:
+          {
+            type: string,
+            nullable: true,
+            enum: [winter, summer],
+            description: 'Admin-set seasonal theme that overrides the calendar season site-wide; null = none and the calendar season applies.',
+          }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     PublicEvent:
@@ -6179,6 +6206,13 @@ components:
         name: { type: string }
         slug: { type: string }
         primary_channel_id: { type: string, nullable: true }
+        theme:
+          {
+            type: string,
+            nullable: true,
+            enum: [winter, summer],
+            description: 'Admin-set seasonal theme override; null = none (the calendar season applies).',
+          }
         channels:
           type: array
           description: Only this Event's active Channels, oldest first

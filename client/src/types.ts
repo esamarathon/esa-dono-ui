@@ -324,6 +324,8 @@ export interface PublicEvent {
   name: string;
   slug: string;
   primary_channel_id: string | null;
+  /** Admin-set seasonal theme override ('winter' | 'summer'); null = none (#394). */
+  theme: string | null;
   channels: Channel[];
 }
 
