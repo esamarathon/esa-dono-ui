@@ -45,6 +45,19 @@ Paths below are relative to `/api`.
 - **esa-observability**: scrapes `GET /metrics` (`config/victoriametrics/promscrape.yml`, job
   `dono-backend`). Its README queries `dono_donated_cents_total`. See `docs/webhooks-and-metrics.md`.
 
+Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
+endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
+public lists (`/channels`, `/rewards`, `/polls`, `/goals`, `/auctions`),
+`simulate-donation`, `/admin/stats` and `/moderator/stats`. The scoping entries above
+(#395, #396, #398) are accurate and their consumer set is unchanged:
+`staging/reconcile.py` and `staging/smoke-test.py` read `GET /channels`,
+`scripts/e2e-incentives.ts` reads `/polls`, `/goals` and `/rewards`,
+`scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
+esamarathon.com integration
+(`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
+lists the same public lists and spend routes. Nothing outside this repo references
+`event_totals` or `GET /lookup/:kind/:id` yet. No caller change is required.
+
 ## Optional ESA incentive lookup capability (#189)
 
 The Tiltify-compatible API adds only these optional ESA-specific reads (relative to
