@@ -17,6 +17,10 @@ breaking changes.
 
 ### Changed
 
+- **Public donate lists return only active-Event rows (#395)**: `GET /api/channels`,
+  `/rewards`, `/polls`, `/goals` and `/auctions` no longer return rows of an inactive
+  Event — an inactive Event loses its channels and incentives on the public catalog.
+  Staff (admin/moderator) lists and the Tiltify-compatible `/tiltify` API are unchanged.
 - **Seasonal themes follow the seasonal brand kits (#324)**: the Winter and Summer overlays
   now take their colours from the ESA Winter / ESA Summer brand kits in `marketing` — one
   kit theme per mode: Winter = Aurora (dark) and Ski (light), Summer = NightDrive (dark)

@@ -9,7 +9,7 @@ const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
   const goals = await prisma.fundGoal.findMany({
-    where: { is_active: true },
+    where: { is_active: true, event: { is_active: true } },
     orderBy: { created_at: 'desc' },
   });
   res.json(goals);

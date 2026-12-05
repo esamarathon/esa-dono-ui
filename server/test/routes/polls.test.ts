@@ -36,21 +36,47 @@ async function makeDonor(balanceCents: number) {
 describe('Polls routes', () => {
   // Wallet spends target one Channel (ADR-0012); the fixtures are shared incentives of its Event.
   let channelId = '';
+  // Event scoping (#395): visible catalog rows live on an active Event (the
+  // default Event fixture is inactive). Tracked rows are deleted in the
+  // afterAll, in FK order.
+  let activeEventId = '';
+  let inactiveEventId = '';
+  const createdEventIds: string[] = [];
+  const createdPollIds: string[] = [];
+
   beforeAll(async () => {
     channelId = (await createTestChannel(prisma)).id;
+    for (const [label, is_active] of [
+      ['Active', true],
+      ['Inactive', false],
+    ] as const) {
+      const suffix = crypto.randomBytes(4).toString('hex');
+      const event = await prisma.event.create({
+        data: {
+          name: `Polls Scoping ${label} ${suffix}`,
+          slug: `polls-scoping-${label.toLowerCase()}-${suffix}`,
+          is_active,
+        },
+      });
+      createdEventIds.push(event.id);
+      if (is_active) activeEventId = event.id;
+      else inactiveEventId = event.id;
+    }
   });
 
   afterAll(async () => {
+    await prisma.poll.deleteMany({ where: { id: { in: createdPollIds } } });
     await prisma.channel.delete({ where: { id: channelId } });
+    await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
     await prisma.$disconnect();
   });
 
   it('GET / returns only active polls', async () => {
     const active = await prisma.poll.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Active Poll', is_active: true },
+      data: { event_id: activeEventId, title: 'Active Poll', is_active: true },
     });
     const inactive = await prisma.poll.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Inactive Poll', is_active: false },
+      data: { event_id: activeEventId, title: 'Inactive Poll', is_active: false },
     });
 
     const res = await request(createApp()).get('/api/polls');
@@ -63,10 +89,27 @@ describe('Polls routes', () => {
     await prisma.poll.deleteMany({ where: { id: { in: [active.id, inactive.id] } } });
   });
 
+  it('GET / hides rows of an inactive event (#395)', async () => {
+    const shown = await prisma.poll.create({
+      data: { event_id: activeEventId, title: 'Active Event Poll', is_active: true },
+    });
+    const hidden = await prisma.poll.create({
+      data: { event_id: inactiveEventId, title: 'Inactive Event Poll', is_active: true },
+    });
+    createdPollIds.push(shown.id, hidden.id);
+
+    const res = await request(createApp()).get('/api/polls');
+
+    expect(res.status).toBe(200);
+    const ids = res.body.map((p: any) => p.id);
+    expect(ids).toContain(shown.id);
+    expect(ids).not.toContain(hidden.id);
+  });
+
   it('GET / returns each option with its image_url', async () => {
     const poll = await prisma.poll.create({
       data: {
-        event_id: DEFAULT_EVENT_ID,
+        event_id: activeEventId,
         title: 'Image Options Poll',
         options: { create: [{ label: 'Imaged', image_url: '/api/uploads/x.webp' }] },
       },

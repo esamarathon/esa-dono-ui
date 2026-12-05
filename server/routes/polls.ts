@@ -9,7 +9,7 @@ const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
   const polls = await prisma.poll.findMany({
-    where: { is_active: true },
+    where: { is_active: true, event: { is_active: true } },
     include: { options: { where: { status: 'ACTIVE' }, orderBy: { votes_cents: 'desc' } } },
     orderBy: { created_at: 'desc' },
   });

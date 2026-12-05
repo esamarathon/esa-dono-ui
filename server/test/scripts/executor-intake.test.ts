@@ -8,6 +8,7 @@ import { Executor } from '../../scripts/simulator/executor.js';
 import type { Catalog } from '../../scripts/simulator/types.js';
 import rewardsRouter from '../../routes/rewards.js';
 import { createTestChannel, DEFAULT_EVENT_ID } from '../helpers/fixtures.js';
+import crypto from 'crypto';
 
 vi.mock('../../services/email.js', () => ({ sendMagicLink: vi.fn().mockResolvedValue(undefined) }));
 afterAll(() => prisma.$disconnect());
@@ -99,10 +100,16 @@ it('pays a pledge that needs new money through the real admin intake', async () 
 });
 
 it('carries a picked variant through CLAIM_REWARD and PLEDGE_CHECKOUT (#67)', async () => {
-  const channel = await createTestChannel(prisma);
+  // The executor resolves the reward through the public catalog, which lists
+  // only active-Event rows (#395).
+  const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+  const event = await prisma.event.create({
+    data: { name: `Executor Intake ${suffix}`, slug: `executor-intake-${suffix}`, is_active: true },
+  });
+  const channel = await createTestChannel(prisma, { event_id: event.id });
   const reward = await prisma.reward.create({
     data: {
-      event_id: DEFAULT_EVENT_ID,
+      event_id: event.id,
       title: 'Variant badge',
       type: 'DIGITAL',
       cost_cents: 500,
@@ -195,5 +202,6 @@ it('carries a picked variant through CLAIM_REWARD and PLEDGE_CHECKOUT (#67)', as
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
     await prisma.reward.delete({ where: { id: reward.id } });
     await prisma.channel.delete({ where: { id: channel.id } });
+    await prisma.event.delete({ where: { id: event.id } });
   }
 });

@@ -626,7 +626,7 @@ paths:
       summary: List active rewards
       responses:
         '200':
-          description: Active rewards ordered by cost_cents ascending
+          description: Active rewards of active Events, ordered by cost_cents ascending
           content:
             application/json:
               schema:
@@ -692,7 +692,7 @@ paths:
       summary: List active polls
       responses:
         '200':
-          description: Active polls with ACTIVE options ordered by votes_cents descending
+          description: Active polls of active Events with ACTIVE options ordered by votes_cents descending
           content:
             application/json:
               schema:
@@ -782,7 +782,7 @@ paths:
       summary: List active fund goals
       responses:
         '200':
-          description: Active goals ordered by created_at descending
+          description: Active goals of active Events ordered by created_at descending
           content:
             application/json:
               schema:
@@ -848,7 +848,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Active auctions ordered by ends_at ascending
+          description: Active auctions of active Events ordered by ends_at ascending
         '404':
           description: Not found — the `auctions` feature flag is disabled (gated features are indistinguishable from missing routes)
 
@@ -907,7 +907,7 @@ paths:
         (`channel_id` null, `event_id` set). Used by the /donate channel picker.
       responses:
         '200':
-          description: Active channels ordered by created_at ascending
+          description: Active channels of active Events ordered by created_at ascending
           content:
             application/json:
               schema:

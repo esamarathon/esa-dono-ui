@@ -81,7 +81,7 @@ beforeAll(async () => {
   if (!docsPresent) return;
   const tag = crypto.randomUUID().slice(0, 8);
   const event = await prisma.event.create({
-    data: { name: 'Samples', slug: `samples-${tag}`, is_active: false },
+    data: { name: 'Samples', slug: `samples-${tag}`, is_active: true },
   });
   const channel = await prisma.channel.create({
     data: { name: `Samples ${tag}`, slug: `samples-stream-${tag}`, event_id: event.id },

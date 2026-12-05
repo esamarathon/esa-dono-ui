@@ -63,6 +63,14 @@ async function cleanupDonor(donorId: string) {
 }
 
 describe('Auctions routes', () => {
+  // Event scoping (#395): visible list rows live on an active Event (the
+  // default Event fixture is inactive). Tracked rows are deleted in the
+  // afterAll, in FK order (bids before auctions before events).
+  let activeEventId = '';
+  let inactiveEventId = '';
+  const createdEventIds: string[] = [];
+  const createdAuctionIds: string[] = [];
+
   beforeAll(async () => {
     await prisma.featureFlag.upsert({
       where: { name: 'auctions' },
@@ -70,15 +78,34 @@ describe('Auctions routes', () => {
       update: { is_enabled: true },
     });
     invalidateFlagCache();
+    for (const [label, is_active] of [
+      ['Active', true],
+      ['Inactive', false],
+    ] as const) {
+      const suffix = crypto.randomBytes(4).toString('hex');
+      const event = await prisma.event.create({
+        data: {
+          name: `Auctions Scoping ${label} ${suffix}`,
+          slug: `auctions-scoping-${label.toLowerCase()}-${suffix}`,
+          is_active,
+        },
+      });
+      createdEventIds.push(event.id);
+      if (is_active) activeEventId = event.id;
+      else inactiveEventId = event.id;
+    }
   });
 
   afterAll(async () => {
+    await prisma.bid.deleteMany({ where: { auction_id: { in: createdAuctionIds } } });
+    await prisma.auction.deleteMany({ where: { id: { in: createdAuctionIds } } });
+    await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
     await prisma.$disconnect();
   });
 
   it('GET / returns only active auctions with a computed min_next_bid_cents', async () => {
-    const active = await makeAuction({ is_active: true });
-    const inactive = await makeAuction({ is_active: false });
+    const active = await makeAuction({ is_active: true, event_id: activeEventId });
+    const inactive = await makeAuction({ is_active: false, event_id: activeEventId });
 
     const res = await request(createApp()).get('/api/auctions');
 
@@ -91,6 +118,19 @@ describe('Auctions routes', () => {
 
     await cleanupAuction(active.id);
     await cleanupAuction(inactive.id);
+  });
+
+  it('GET / hides auctions of an inactive event (#395)', async () => {
+    const shown = await makeAuction({ is_active: true, event_id: activeEventId });
+    const hidden = await makeAuction({ is_active: true, event_id: inactiveEventId });
+    createdAuctionIds.push(shown.id, hidden.id);
+
+    const res = await request(createApp()).get('/api/auctions');
+
+    expect(res.status).toBe(200);
+    const ids = res.body.map((a: { id: string }) => a.id);
+    expect(ids).toContain(shown.id);
+    expect(ids).not.toContain(hidden.id);
   });
 
   it('GET /:id returns auction detail with bid history', async () => {
@@ -156,7 +196,11 @@ describe('Auctions routes', () => {
 
   it('GET / flags is_current_highest_bidder for the logged-in high bidder', async () => {
     const { donor, token } = await makeDonor();
-    const auction = await makeAuction({ current_bidder_id: donor.id, current_bid_cents: 1000 });
+    const auction = await makeAuction({
+      current_bidder_id: donor.id,
+      current_bid_cents: 1000,
+      event_id: activeEventId,
+    });
 
     const res = await request(createApp())
       .get('/api/auctions')
@@ -181,6 +225,7 @@ describe('Auctions routes', () => {
     const auction = await makeAuction({
       current_bidder_id: other.donor.id,
       current_bid_cents: 1000,
+      event_id: activeEventId,
     });
 
     const res = await request(createApp())
