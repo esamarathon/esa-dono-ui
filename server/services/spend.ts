@@ -15,6 +15,7 @@ import {
   type PoolCategory,
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
+import { assertEventAcceptsSpend } from './events.js';
 import {
   assertNoRequestedPaymentRefundTx,
   categoryBudgetRemainingCents,
@@ -231,6 +232,9 @@ async function assertWalletSpendScopeTx(
   if (!channelId || typeof channelId !== 'string') throw httpError(400, 'channel_id is required');
   const channel = await tx.channel.findUnique({ where: { id: channelId } });
   if (!channel || !channel.is_active) throw httpError(404, 'Channel not found or inactive');
+  // A non-active Event accepts no Wallet money (#396); pool-credit apply is the
+  // carve-out and does not run this check.
+  await assertEventAcceptsSpend(tx, channel.event_id);
   const where = { where: { id: incentiveId } };
   const incentive =
     kind === 'reward'

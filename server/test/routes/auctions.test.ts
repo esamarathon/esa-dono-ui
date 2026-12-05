@@ -133,6 +133,22 @@ describe('Auctions routes', () => {
     expect(ids).not.toContain(hidden.id);
   });
 
+  it('POST /:id/bid refuses a non-active Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor();
+    const auction = await makeAuction({ is_active: true, event_id: inactiveEventId });
+    createdAuctionIds.push(auction.id);
+
+    const res = await request(createApp())
+      .post(`/api/auctions/${auction.id}/bid`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ amount_cents: 1000 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await cleanupDonor(donor.id);
+  });
+
   it('GET /:id returns auction detail with bid history', async () => {
     const auction = await makeAuction();
 

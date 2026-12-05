@@ -4,6 +4,7 @@ import { AUCTION_OFFER_TTL_MS } from '../config.js';
 import { countedDonation } from '../lib/donationTotals.js';
 import { createAuctionCheckoutSession } from './stripe.js';
 import { sendAuctionOfferEmail } from './email.js';
+import { assertEventAcceptsSpend } from './events.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -29,6 +30,8 @@ export async function placeBidTx(tx: Tx, donorId: string, auctionId: string, cen
 
   const auction = await tx.auction.findUnique({ where: { id: auctionId } });
   if (!auction || !auction.is_active) throw httpError('Auction not found', 404);
+  // A non-active Event accepts no new money (#396).
+  await assertEventAcceptsSpend(tx, auction.event_id);
   if (auction.status !== 'OPEN') throw httpError('Auction is not open for bidding', 400);
   if (new Date() >= auction.ends_at) throw httpError('Auction has ended', 400);
 

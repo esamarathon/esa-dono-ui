@@ -41,6 +41,22 @@ export async function activeEventWithPrimary(db: EventDb, channelId: string) {
   });
 }
 
+/**
+ * Money guard (#396): a non-active Event accepts no new money — an ended Event
+ * counts as non-active here. Sole carve-out: pool-credit apply stays allowed
+ * until Event end and guards itself (services/poolCredit.ts).
+ */
+export async function assertEventAcceptsSpend(
+  db: Pick<Prisma.TransactionClient, 'event'>,
+  eventId: string,
+): Promise<void> {
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    select: { is_active: true, ended_at: true },
+  });
+  if (!event || !event.is_active || event.ended_at) throw httpError(409, 'Event is not active');
+}
+
 export interface EventInput {
   name?: unknown;
   slug?: unknown;

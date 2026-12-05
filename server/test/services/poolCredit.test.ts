@@ -245,6 +245,37 @@ async function subscribers() {
     ).map((row) => JSON.parse(row.payload));
   return { native, tiltify, read };
 }
+it('pool-credit apply is allowed on a deactivated (not ended) Event and refused after end (#396)', async () => {
+  const f = await fixture({
+    sourceGrants: [600],
+    rewardPrice: 600,
+    stock: 1,
+    availableWallet: 0,
+    reviewedRewardCents: 600,
+  });
+  // The pool-credit carve-out (#396): apply stays available on a deactivated
+  // (not ended) Event — the fixture Event is inactive until Event end.
+  await prisma.event.update({ where: { id: f.event.id }, data: { is_active: false } });
+  await expect(f.apply()).resolves.toBeTruthy();
+
+  await prisma.event.update({ where: { id: f.event.id }, data: { ended_at: new Date() } });
+  // A fresh idempotency key so the retry cache cannot mask the ended check.
+  const applyAgain = () =>
+    withWebhooks((tx, _emit, publisher) =>
+      applyPoolCreditTx(
+        tx,
+        f.donor.id,
+        f.event.id,
+        { ...f.request, idempotency_key: crypto.randomUUID() },
+        publisher,
+      ),
+    );
+  await expect(applyAgain()).rejects.toMatchObject({
+    status: 409,
+    message: expect.stringMatching(/Event ended/),
+  });
+});
+
 it('HTTP reads/writes are owner-scoped, safe and preserve one whole donor entitlement', async () => {
   const f = await fixture({
     sourceGrants: [600, 400],

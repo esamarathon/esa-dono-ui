@@ -17,6 +17,12 @@ breaking changes.
 
 ### Changed
 
+- **Non-active Events refuse new money (#396)**: new pledges, reward claims, poll votes,
+  poll custom entries, goal contributions and auction bids against a non-active (or
+  ended) Event return 409. Pool-credit apply stays available on a deactivated Event
+  until Event end (unchanged). An unchannelled donation routes to the sole active
+  Event's primary Channel only when exactly one Event is active; with 0 or 2+ active
+  Events the intake returns 400 instead of recording an unassigned donation.
 - **Public donate lists return only active-Event rows (#395)**: `GET /api/channels`,
   `/rewards`, `/polls`, `/goals` and `/auctions` no longer return rows of an inactive
   Event — an inactive Event loses its channels and incentives on the public catalog.

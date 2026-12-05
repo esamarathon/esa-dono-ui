@@ -16,7 +16,8 @@ type RoutingDb = Pick<Prisma.TransactionClient, 'channel' | 'event'>;
  * 1. an explicit Channel (a fulfilled pledge's, or the caller's) → that Channel;
  * 2. else a known Event → its primary Channel;
  * 3. else exactly one active Event → its primary Channel;
- * 4. else unassigned: both null, and nothing is published until an admin assigns it.
+ * 4. else 400: without a named Channel or Event and no single active Event, the
+ *    route is ambiguous (#396, the shape of services/channels.ts resolveEventId).
  *
  * An explicit Channel or Event that does not exist is a 400; an inactive one is
  * accepted (an admin may record a late donation against a closed stream).
@@ -51,7 +52,7 @@ export async function resolveDonationRoute(
   });
   if (active.length === 1)
     return { channelId: active[0]!.primary_channel_id, eventId: active[0]!.id };
-  return { channelId: null, eventId: null };
+  throw httpError(400, 'channel_id or event_id is required unless exactly one event is active');
 }
 
 /**

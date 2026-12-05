@@ -13,6 +13,7 @@ const donors: string[] = [];
 const channels: string[] = [];
 const drafts: string[] = [];
 const legacy: string[] = [];
+const events: string[] = [];
 function app() {
   const app = express();
   app.use(express.json());
@@ -29,7 +30,11 @@ afterEach(async () => {
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   donors.length = channels.length = drafts.length = legacy.length = 0;
 });
-afterAll(() => prisma.$disconnect());
+afterAll(async () => {
+  // Tracked Events outlive the per-test channel cleanup, so they drop last.
+  await prisma.event.deleteMany({ where: { id: { in: events } } });
+  await prisma.$disconnect();
+});
 
 describe('pledge HTTP contract on SQLite', () => {
   it('previews the same live default-goal chain without reserving or changing anything', async () => {
@@ -310,5 +315,70 @@ describe('pledge HTTP contract on SQLite', () => {
   });
   it('returns 404 for an unknown token', async () => {
     expect((await request(app()).get('/api/pledge/missing')).status).toBe(404);
+  });
+
+  it('refuses a new pledge against a non-active Event with 409 (#396)', async () => {
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+    const event = await prisma.event.create({
+      data: { name: `Pledge Guard ${suffix}`, slug: `pledge-guard-${suffix}`, is_active: false },
+    });
+    events.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    channels.push(channel.id);
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+
+    const res = await request(app())
+      .post('/api/pledge')
+      .send({
+        draft_id,
+        pledge_amount_cents: 1000,
+        items: [],
+        channel_id: channel.id,
+        plan: planPledge({
+          pledge_amount_cents: 1000,
+          available_wallet_cents: null,
+          selections: [],
+        }),
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+    expect(await prisma.pendingPledge.count({ where: { draft_id } })).toBe(0);
+  });
+
+  it('refuses a new pledge against an ended Event with 409 (#396)', async () => {
+    const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+    const event = await prisma.event.create({
+      data: {
+        name: `Pledge Ended ${suffix}`,
+        slug: `pledge-ended-${suffix}`,
+        is_active: false,
+        ended_at: new Date(),
+      },
+    });
+    events.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    channels.push(channel.id);
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+
+    const res = await request(app())
+      .post('/api/pledge')
+      .send({
+        draft_id,
+        pledge_amount_cents: 1000,
+        items: [],
+        channel_id: channel.id,
+        plan: planPledge({
+          pledge_amount_cents: 1000,
+          available_wallet_cents: null,
+          selections: [],
+        }),
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+    expect(await prisma.pendingPledge.count({ where: { draft_id } })).toBe(0);
   });
 });

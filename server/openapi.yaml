@@ -680,6 +680,8 @@ paths:
           description: Insufficient balance / sold out / physical reward; blank claim answer on a labeled CUSTOM reward, or a claim answer over 200 characters; `channel_id is required`; or the reward is not available on this Channel (nothing is debited or written)
         '404':
           description: Reward not found or inactive; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
         '401':
           description: Token required
         '429':
@@ -740,6 +742,8 @@ paths:
           description: Validation error; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
         '404':
           description: Poll not found or inactive; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   /polls/{id}/vote:
     post:
@@ -774,6 +778,8 @@ paths:
           description: Validation error / insufficient balance / poll ended; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
         '404':
           description: Poll or option not found; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   # ─── Goals ───
   /goals:
@@ -833,6 +839,8 @@ paths:
           description: Validation error / insufficient balance; `channel_id is required`; or the goal is not available on this Channel (nothing is debited or written)
         '404':
           description: Goal not found, inactive, or complete; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   # ─── Auctions ───
   # Bids are non-binding commitments — no wallet deduction. At close, the
@@ -894,6 +902,8 @@ paths:
           description: Bid placed
         '404':
           description: Auction not found, or the `auctions` feature flag is disabled
+        '409':
+          description: The auction's Event is not active (#396)
 
   # ─── Channels ───
   /channels:
@@ -1499,7 +1509,7 @@ paths:
         '404':
           description: Channel not found or inactive
         '409':
-          description: Confirm the corrected review; no pledge or Wallet hold was created
+          description: The Channel's Event is not active (#396, plain error); or the plan changed — confirm the corrected review; no pledge or Wallet hold was created (this case carries the plan body below)
           content:
             application/json:
               schema:
@@ -2514,7 +2524,7 @@ paths:
                       event_id: { type: string, nullable: true }
                   pledge: { type: object, nullable: true }
         '400':
-          description: Missing/invalid email, amount_cents, external_id, occurred_at, or an unknown channel_id/event_id
+          description: Missing/invalid email, amount_cents, external_id, occurred_at, or an unknown channel_id/event_id; without channel_id and event_id the donation routes to the sole active Event's primary Channel only when exactly one Event is active (#396)
         '409':
           description: A donation with the given external_id already exists
 

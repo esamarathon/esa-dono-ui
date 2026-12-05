@@ -43,6 +43,7 @@ describe('Polls routes', () => {
   let inactiveEventId = '';
   const createdEventIds: string[] = [];
   const createdPollIds: string[] = [];
+  const createdChannelIds: string[] = [];
 
   beforeAll(async () => {
     channelId = (await createTestChannel(prisma)).id;
@@ -66,6 +67,7 @@ describe('Polls routes', () => {
 
   afterAll(async () => {
     await prisma.poll.deleteMany({ where: { id: { in: createdPollIds } } });
+    await prisma.channel.deleteMany({ where: { id: { in: createdChannelIds } } });
     await prisma.channel.delete({ where: { id: channelId } });
     await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
     await prisma.$disconnect();
@@ -104,6 +106,46 @@ describe('Polls routes', () => {
     const ids = res.body.map((p: any) => p.id);
     expect(ids).toContain(shown.id);
     expect(ids).not.toContain(hidden.id);
+  });
+
+  it('POST /:id/vote refuses a non-active Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const channel = await createTestChannel(prisma, { event_id: inactiveEventId });
+    createdChannelIds.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: { event_id: inactiveEventId, title: 'Inactive Event Vote', is_active: true },
+    });
+    createdPollIds.push(poll.id);
+
+    const res = await request(createApp())
+      .post(`/api/polls/${poll.id}/vote`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id, poll_option_id: crypto.randomUUID(), amount_cents: 100 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
+  it('POST /:id/custom-entry refuses a non-active Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const channel = await createTestChannel(prisma, { event_id: inactiveEventId });
+    createdChannelIds.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: { event_id: inactiveEventId, title: 'Inactive Event Write-in', is_active: true },
+    });
+    createdPollIds.push(poll.id);
+
+    const res = await request(createApp())
+      .post(`/api/polls/${poll.id}/custom-entry`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id, label: 'Rando', amount_cents: 100 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
   });
 
   it('GET / returns each option with its image_url', async () => {

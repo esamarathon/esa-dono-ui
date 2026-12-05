@@ -36,7 +36,7 @@ async function fixture() {
   });
   donors.push(donor.id);
   const event = await prisma.event.create({
-    data: { name: 'Marathon', slug: crypto.randomUUID() },
+    data: { name: 'Marathon', slug: crypto.randomUUID(), is_active: true },
   });
   events.push(event.id);
   const channel = await prisma.channel.create({
