@@ -9,6 +9,12 @@ breaking changes.
 
 ### Added
 
+- **Donate entry binds the flow to one Event (#399)**: `/donate` opens on an Event
+  selection screen (name, theme and stream count per card) when 2+ Events are active,
+  enters the flow directly when exactly one is, and shows one closed state with no
+  donation controls when none is. The flow stays bound to its Event for the session,
+  names it in the header, lists only that Event's Channels as "Stream 1", "Stream 2",
+  … and offers only that Event's incentives. Applying the theme is #402.
 - **Money totals per Event and Channel on the staff dashboards (#404)**: the admin and
   moderator dashboards gain a Money by Event summary block — each Event with its name,
   lifetime money total and donation count, and each of its Channels beneath with the
