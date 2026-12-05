@@ -9,6 +9,10 @@ breaking changes.
 
 ### Added
 
+- **Money totals per Event and Channel on the staff dashboards (#404)**: the admin and
+  moderator dashboards gain a Money by Event summary block — each Event with its name,
+  lifetime money total and donation count, and each of its Channels beneath with the
+  same. Inactive Events are listed too (staff history).
 - **Staff money totals per Event and Channel (#397)**: `GET /api/admin/stats` and
   `GET /api/moderator/stats` gain `event_totals` — for every Event its name, slug,
   active state, lifetime money total and donation count, with the same for each of
