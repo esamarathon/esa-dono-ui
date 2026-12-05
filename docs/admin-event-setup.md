@@ -79,10 +79,26 @@ Create a new Event for a new marathon. Do not rename an old Event to reuse its
 history. Shared incentives belong to exactly one Event; recreate any incentives
 needed from an earlier Event under the new one.
 
+### Set the Event theme
+
+An Event carries an optional **theme** — `winter`, `summer` or none — that tints the
+whole donation site and overrides the calendar season. Donors see the theme of the
+Event their donate flow is bound to; with no bound Event and exactly one active
+Event, that Event's theme applies. With no theme anywhere, the `seasonal` theme
+variant follows the calendar as before. Set the theme through the staff API on
+Event create or update (`POST /api/admin/events` / `PUT /api/admin/events/:id`,
+field `theme`); the events form does not expose the field yet. `none` or null
+clears it, and an unknown value is rejected. The theme replaces the retired
+`seasonal-themes` feature flag: an Event without a theme is the escape hatch when
+no seasonal look is wanted.
+
 **Inactive is not a private preview.** Prepare test data on a separate staging
-installation. An active Channel can appear in the public donation picker and accept
-new pledges even while its Event is inactive. Active incentives can also appear in
-public incentive lists regardless of parent activity. Keep production Channels and
+installation. The active Channels and incentives of an **active** Event are public
+at once: they appear in the public donation lists and accept new pledges. The
+Event is the boundary — an inactive Event's Channels and incentives are absent
+from the public lists, and new pledges, claims, votes, contributions and bids
+against it are refused (spending Pool credit stays possible until the Event is
+ended). Keep production Channels and
 unannounced incentives inactive until they are ready for public use. Deactivation
 does not cancel existing Pending pledges or payments.
 
@@ -106,8 +122,14 @@ does not cancel existing Pending pledges or payments.
    ```
 
 The first link routes to the Primary channel; the second names a specific Channel.
-Use the full site URL when sharing either link. Test in a fresh browser session so
-an existing donor draft does not affect the result.
+These two forms are the **pinned** donate URLs: the share buttons in the donate
+flow emit them, and a visit binds the donor's flow to that Event. Use the full site
+URL when sharing either link. Old links (`/donate?channel=…`, `?reward=`, `?poll=`,
+`?goal=`, `?tab=`, and the `/rewards`, `/polls`, `/goals` pages) still work — they
+resolve to their Event and redirect to the pinned URL. A link whose reward, poll,
+goal or channel belongs to an inactive or ended Event names that Event and offers
+the current one instead. Test in a fresh browser session so an existing donor draft
+does not affect the result.
 
 An Event can only be activated with an **active Primary channel belonging to that
 Event**. Activate the Primary channel before activating the Event at launch. Do
@@ -209,13 +231,16 @@ an existing row always keeps its toggle. A flag that does not exist in the list
 behaves exactly like a disabled one. Flags created in the admin UI do nothing
 until code checks them — only the flags listed here have an effect.
 
-| Flag                        | Use and purpose                                                                                                                                                                                                                                                                                                                                                                                                                                     | Default  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                                                                                                                                                    | Disabled |
-| `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                                                                                                                                                            | Disabled |
-| `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated.                                                                                                                                     | Disabled |
-| `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                                                                                                                                                           | Enabled  |
-| `seasonal-themes`           | Winter/Summer seasonal theme overlay on top of the light/dark mode: the site tints accents, gradients and backgrounds for the season while text, borders and status colors stay readable in both modes. Visitors pick the `seasonal` theme variant (Winter/Summer by calendar) in the theme controls; the `default` and `colorblind` variants stay available. This flag is the site-wide switch, and its off state outranks the visitor preference. | Disabled |
+| Flag                        | Use and purpose                                                                                                                                                                                                                                                                                                 | Default  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                | Disabled |
+| `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                        | Disabled |
+| `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated. | Disabled |
+| `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
+
+The seasonal look is the **Event theme** on the Event (section 2), not a flag: the
+former `seasonal-themes` flag is retired and has no effect (its seeded database row
+stays as migration history).
 
 ## 6. Connect the donation reader and stream overlay
 

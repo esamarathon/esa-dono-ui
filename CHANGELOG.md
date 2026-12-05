@@ -46,8 +46,7 @@ breaking changes.
 - **Event theme (#394)**: an Event now carries an admin-set seasonal theme — `winter`,
   `summer` or none — accepted and validated on staff create/update (`none` or null
   clears it, an unknown value is a 400) and included in staff and public Event
-  responses. The theme is not applied to the site yet; that lands with the donate
-  entry work.
+  responses. Applying the theme site-wide is #402.
 - **Public Event resolver for stale links (#398)**: `GET /api/lookup/:kind/:id`
   resolves a reward, poll, goal, auction or channel id to its owning Event —
   `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and
@@ -63,7 +62,7 @@ breaking changes.
   "Donation to <Event name>", and the wallet email body names the Event.
 - **Non-active Events refuse new money (#396)**: new pledges, reward claims, poll votes,
   poll custom entries, goal contributions and auction bids against a non-active (or
-  ended) Event return 409. Pool-credit apply stays available on a deactivated Event
+  ended) Event return 409. Pool-credit apply stays available on a non-active Event
   until Event end (unchanged). An unchannelled donation routes to the sole active
   Event's primary Channel only when exactly one Event is active; with 0 or 2+ active
   Events the intake returns 400 instead of recording an unassigned donation.
