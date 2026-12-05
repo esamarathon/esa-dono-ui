@@ -7,6 +7,16 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Seasonal themes follow the seasonal brand kits (#324)**: the Winter and Summer overlays
+  now take their colours from the ESA Winter / ESA Summer brand kits in `marketing` — one
+  kit theme per mode: Winter = Aurora (dark) and Ski (light), Summer = NightDrive (dark)
+  and Beach (light). Each overlay uses that design's theme ground, word-sheen gradient,
+  outline ink and neon-ring accent, and while a season is live the homepage emblem and the
+  navbar mark swap to the same kit's — the Emblem on the homepage, the Cube in the 40 px
+  navbar slot, since the kits set an 80 px minimum for the Emblem.
+
 ### Fixed
 
 - **Home page emblem fills its column and follows the theme**: the emblem scales to the

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getSession } from '../api/donor';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { useTheme } from '../context/ThemeContext';
-import { emblemSrcFor } from '../lib/theme';
+import { emblemSrcFor, navMarkSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
 import ProfileMenu from './ProfileMenu';
@@ -16,7 +16,7 @@ function fmt(cents: number) {
 export default function Navbar() {
   const [donor, setDonor] = useState<SessionDonor | null>(null);
   const { flags } = useFeatureFlags();
-  const { resolved } = useTheme();
+  const { resolved, season } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const { draft } = useDraftPledge();
@@ -59,9 +59,11 @@ export default function Navbar() {
       }}
     >
       <Link to="/" className="shrink-0" aria-label="ESA home">
-        {/* The emblem is designed for its background (#198): swap it with the
-            resolved theme, keeping the accessible homepage link. */}
-        <img src={emblemSrcFor(resolved)} alt="ESA" width={40} height={40} />
+        {/* The mark is designed for its background (#198): swap it with the
+            resolved theme and, while a season is live, with that season's kit
+            mark (#324) — the Cube here, since the Emblem's kit minimum is 80px
+            and this slot is 40px. The homepage link stays the accessible name. */}
+        <img src={navMarkSrcFor(resolved, season)} alt="ESA" width={40} height={40} />
       </Link>
       <NavLink
         to="/"

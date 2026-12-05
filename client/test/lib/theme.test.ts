@@ -4,6 +4,7 @@ import {
   applyTheme,
   emblemSrcFor,
   isThemeMode,
+  navMarkSrcFor,
   readThemeMode,
   resolveTheme,
   writeThemeMode,
@@ -67,6 +68,32 @@ describe('emblem selection', () => {
 
   it('uses the emblem designed for light backgrounds in light mode', () => {
     expect(emblemSrcFor('light')).toBe('/brand/emblem-light.svg');
+  });
+
+  it('swaps in the season kit emblem for each season and background (#324)', () => {
+    expect(emblemSrcFor('dark', 'winter')).toBe('/brand/emblem-winter-dark.svg');
+    expect(emblemSrcFor('light', 'winter')).toBe('/brand/emblem-winter-light.svg');
+    expect(emblemSrcFor('dark', 'summer')).toBe('/brand/emblem-summer-dark.svg');
+    expect(emblemSrcFor('light', 'summer')).toBe('/brand/emblem-summer-light.svg');
+  });
+
+  it('keeps the base kit emblem outside a season', () => {
+    expect(emblemSrcFor('dark', null)).toBe('/brand/emblem-dark.svg');
+    expect(emblemSrcFor('light', null)).toBe('/brand/emblem-light.svg');
+  });
+});
+
+describe('navbar mark selection', () => {
+  it('keeps the base emblem in the 40px slot outside a season', () => {
+    expect(navMarkSrcFor('dark')).toBe('/brand/emblem-dark.svg');
+    expect(navMarkSrcFor('light', null)).toBe('/brand/emblem-light.svg');
+  });
+
+  it('uses the season kit cube in the 40px slot, under the Emblem minimum (#324)', () => {
+    expect(navMarkSrcFor('dark', 'winter')).toBe('/brand/cube-winter-dark.svg');
+    expect(navMarkSrcFor('light', 'winter')).toBe('/brand/cube-winter-light.svg');
+    expect(navMarkSrcFor('dark', 'summer')).toBe('/brand/cube-summer-dark.svg');
+    expect(navMarkSrcFor('light', 'summer')).toBe('/brand/cube-summer-light.svg');
   });
 });
 
