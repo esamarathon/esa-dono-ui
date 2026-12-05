@@ -1713,6 +1713,33 @@ paths:
                           $ref: '#/components/schemas/UnusedPoolAmounts'
                         pool_credit_cents:
                           $ref: '#/components/schemas/PoolAmounts'
+                  event_totals:
+                    type: array
+                    description: Lifetime money totals and counted donation counts per Event and its Channels (#397). Money and counts cover COMPLETED and REFUNDED donations only (lib/donationTotals.ts); PENDING and CHARGEBACK do not count and an unassigned donation counts toward nothing. Incentive totals are never included.
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        slug: { type: string }
+                        is_active: { type: boolean }
+                        money_cents: { type: integer }
+                        donations:
+                          {
+                            type: integer,
+                            description: 'Counted donations only (COMPLETED, REFUNDED)',
+                          }
+                        channels:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              name: { type: string }
+                              slug: { type: string }
+                              is_active: { type: boolean }
+                              money_cents: { type: integer }
+                              donations: { type: integer }
                   shared:
                     type: object
                     required: [allocated_cents]
@@ -3871,6 +3898,29 @@ paths:
                   active_polls: { type: integer }
                   total_rewards: { type: integer }
                   total_goals: { type: integer }
+                  event_totals:
+                    type: array
+                    description: Lifetime money totals and counted donation counts per Event and its Channels (#397), same shape as the admin stats read. No donor email.
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        slug: { type: string }
+                        is_active: { type: boolean }
+                        money_cents: { type: integer }
+                        donations: { type: integer }
+                        channels:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              name: { type: string }
+                              slug: { type: string }
+                              is_active: { type: boolean }
+                              money_cents: { type: integer }
+                              donations: { type: integer }
                   unused_pool:
                     type: object
                     description: Distinct donations with positive Unused poll or goal cents, for Events not ended; comments must be nonblank. No donor email.
