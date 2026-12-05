@@ -9,6 +9,13 @@ breaking changes.
 
 ### Added
 
+- **Draft pledge carry-over when the donor switches Events (#403)**: a "Change
+  event" control reopens the Event selection screen whenever 2+ Events are active.
+  Picking a different Event keeps the donation amount and donor identity and
+  removes the old Event's Channel and every selection (shared ones included), with
+  one notice naming the old Event. A pending pledge is immutable and never
+  switches.
+
 - **Pinned donate URLs, legacy-link redirects and pinned share links (#400)**: the
   canonical donor URLs are `/donate/<event-slug>` and
   `/donate/<event-slug>/<channel-slug>`, and every share button emits them. Legacy

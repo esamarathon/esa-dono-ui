@@ -219,6 +219,8 @@ export default function DonateFlow() {
   /** Active Events for the /donate entry states: selection, direct bind, closed (#399). */
   const [entryEvents, setEntryEvents] = useState<PublicEvent[] | null>(null);
   const [pickedEventId, setPickedEventId] = useState<string | null>(null);
+  /** "Change event" (#403) reopens the Event selection screen without touching the draft. */
+  const [choosingEvent, setChoosingEvent] = useState(false);
   const consumedSelection = useRef('');
   const consumedTab = useRef('');
   const amountCents = draft?.amountCents;
@@ -506,7 +508,7 @@ export default function DonateFlow() {
   // without a bound Event (#400).
   if (eventSlug && !slugEvent && !linkWarning) return <LoadingSpinner />;
 
-  if (!eventSlug && !boundEvent) {
+  if (!eventSlug && (!boundEvent || choosingEvent)) {
     if (entryEvents === null) return <LoadingSpinner />;
     if (entryEvents.length === 0)
       return (
@@ -524,6 +526,11 @@ export default function DonateFlow() {
               data-season={e.theme ?? undefined}
               className="btrl-panel p-4 text-left"
               onClick={() => {
+                // Event switch (#403): a different Event drops the old draft's
+                // Channel and every selection with one notice; the amount and
+                // donor identity carry over. Re-picking the same Event is no switch.
+                if (boundEvent && boundEvent.id !== e.id) flow.switchEvent(boundEvent.name);
+                setChoosingEvent(false);
                 setPickedEventId(e.id);
                 sessionStorage.setItem(EVENT_KEY, e.id);
                 window.dispatchEvent(new Event('dono:bound-event'));
@@ -552,7 +559,20 @@ export default function DonateFlow() {
   const confirm = (next: 'browse' | 'review') => flow.confirmAmount(cents, next);
   return (
     <div className="max-w-3xl mx-auto p-8">
-      {boundEvent && <h2 className="font-display text-2xl mb-4">{boundEvent.name}</h2>}
+      {boundEvent && (
+        <div className="flex flex-wrap items-baseline gap-3 mb-4">
+          <h2 className="font-display text-2xl">{boundEvent.name}</h2>
+          {!eventSlug && (entryEvents?.length ?? 0) > 1 && (
+            <button
+              className="font-data text-sm text-d-yellow"
+              disabled={busy}
+              onClick={() => setChoosingEvent(true)}
+            >
+              Change event
+            </button>
+          )}
+        </div>
+      )}
       {confirmation && confirmation === success?.receipt && (
         <p role="status" className="font-data text-d-yellow mb-4">
           Your {fmt(confirmation.amountCents)} donation went through.
