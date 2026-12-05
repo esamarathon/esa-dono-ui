@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Event theme (#394)**: an Event now carries an admin-set seasonal theme — `winter`,
+  `summer` or none — accepted and validated on staff create/update (`none` or null
+  clears it, an unknown value is a 400) and included in staff and public Event
+  responses. The theme is not applied to the site yet; that lands with the donate
+  entry work.
+
 ### Changed
 
 - **Seasonal themes follow the seasonal brand kits (#324)**: the Winter and Summer overlays

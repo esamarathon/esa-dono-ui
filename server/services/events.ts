@@ -46,12 +46,27 @@ export interface EventInput {
   slug?: unknown;
   primary_channel_id?: unknown;
   is_active?: unknown;
+  theme?: unknown;
 }
 
 function optionalBoolean(value: unknown, field: string): boolean | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== 'boolean') throw httpError(400, `${field} must be true or false`);
   return value;
+}
+
+const EVENT_THEMES: readonly string[] = ['winter', 'summer'];
+
+/**
+ * The Event theme (#394) is an admin-set seasonal override: 'winter' | 'summer'.
+ * 'none' or null clears it (the calendar season is then the fallback).
+ * Returns undefined when absent (no change); throws 400 on an unknown value.
+ */
+function optionalTheme(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === 'none') return null;
+  if (typeof value === 'string' && EVENT_THEMES.includes(value)) return value;
+  throw httpError(400, 'theme must be winter, summer or none');
 }
 
 function uniqueConflict(e: unknown): Error | null {
@@ -66,6 +81,7 @@ function uniqueConflict(e: unknown): Error | null {
 export async function createEvent(input: EventInput) {
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name) throw httpError(400, 'name is required');
+  const theme = optionalTheme(input.theme);
   if (optionalBoolean(input.is_active, 'is_active')) {
     throw httpError(
       409,
@@ -78,7 +94,7 @@ export async function createEvent(input: EventInput) {
         input.slug === undefined || input.slug === ''
           ? await availableSlugFrom(tx, name, 'event')
           : await assertUsableSlug(tx, input.slug);
-      return tx.event.create({ data: { name, slug } });
+      return tx.event.create({ data: { name, slug, theme: theme ?? null } });
     });
   } catch (e) {
     throw uniqueConflict(e) ?? e;
@@ -92,6 +108,7 @@ export async function createEvent(input: EventInput) {
  */
 export async function updateEvent(id: string, input: EventInput) {
   const isActive = optionalBoolean(input.is_active, 'is_active');
+  const theme = optionalTheme(input.theme);
   try {
     return await prisma.$transaction(async (tx) => {
       const current = await tx.event.findUnique({ where: { id } });
@@ -129,6 +146,7 @@ export async function updateEvent(id: string, input: EventInput) {
           data.primary_channel_id = channelId;
         }
       }
+      if (theme !== undefined) data.theme = theme;
       if (isActive !== undefined) data.is_active = isActive;
 
       const updated = await tx.event.update({ where: { id }, data });
