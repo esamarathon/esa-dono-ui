@@ -38,6 +38,17 @@ describe('sendMagicLink', () => {
     );
   });
 
+  it('names the Event in the body where its donation was recorded', async () => {
+    const { sendMagicLink } = await import('../../services/email.js');
+    await sendMagicLink('donor@example.com', 'abc123', 'ESA Summer 2025');
+
+    const mail = mockSendMail.mock.lastCall?.[0];
+    if (typeof mail?.text !== 'string' || typeof mail.html !== 'string')
+      throw new Error('Expected a text and HTML email');
+    expect(mail.text).toContain('You are donating to ESA Summer 2025.');
+    expect(mail.html).toContain('You are donating to ESA Summer 2025.');
+  });
+
   it('uses ESA Donations as the default friendly sender name', async () => {
     vi.stubEnv('EMAIL_FROM', '');
     const { sendMagicLink } = await import('../../services/email.js');

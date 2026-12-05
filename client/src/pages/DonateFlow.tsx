@@ -930,6 +930,15 @@ export default function DonateFlow() {
               Confirm corrected review
             </button>
           )}
+          {/* Name the Event where the money is committed; the button stays amount-only (#401). */}
+          {boundEvent && (
+            <p className="font-data text-sm mb-3">
+              You are donating to <strong>{boundEvent.name}</strong>
+              {eventChannels.map((c, index) =>
+                c.id === selectedChannelId ? ` — Stream ${index + 1}` : null,
+              )}
+            </p>
+          )}
           <button
             type="submit"
             className="btrl-button w-full"

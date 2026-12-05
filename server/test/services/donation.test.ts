@@ -1267,7 +1267,7 @@ describe('Donation intake on SQLite', () => {
     expect(await prisma.rewardClaim.findMany({ where: { donor_id: donor.id } })).toMatchObject([
       { donation_id: result.donation.id, reward_id: reward.id },
     ]);
-    expect(sendMagicLink).toHaveBeenCalledWith(email, donor.magic_token);
+    expect(sendMagicLink).toHaveBeenCalledWith(email, donor.magic_token, 'Default Event');
     expect((await deliveries(native.id)).map((row) => row.message_type)).toEqual([
       'donation.created',
     ]);
@@ -1449,8 +1449,8 @@ describe('Donation intake on SQLite', () => {
         token_expires_at: expect.any(Date),
       });
       expect(repeat.donor.token_expires_at!.getTime()).toBeGreaterThan(Date.now());
-      expect(sendMagicLink).toHaveBeenNthCalledWith(1, email, result.token);
-      expect(sendMagicLink).toHaveBeenNthCalledWith(2, email, result.token);
+      expect(sendMagicLink).toHaveBeenNthCalledWith(1, email, result.token, 'Default Event');
+      expect(sendMagicLink).toHaveBeenNthCalledWith(2, email, result.token, 'Default Event');
     },
   );
 

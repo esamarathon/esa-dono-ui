@@ -57,6 +57,10 @@ breaking changes.
 
 ### Changed
 
+- **The Event is named wherever money is committed or recorded (#401)**: the review
+  step shows "You are donating to <Event name>" (with the Stream) directly above the
+  pay button — the button keeps the amount only — the Stripe checkout line item reads
+  "Donation to <Event name>", and the wallet email body names the Event.
 - **Non-active Events refuse new money (#396)**: new pledges, reward claims, poll votes,
   poll custom entries, goal contributions and auction bids against a non-active (or
   ended) Event return 409. Pool-credit apply stays available on a deactivated Event
