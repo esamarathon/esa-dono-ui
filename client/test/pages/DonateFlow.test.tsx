@@ -1765,6 +1765,14 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('pins a target-less legacy link to the sole active Event when the session binding is stale (#400)', async () => {
+    sessionStorage.setItem('donation_event_v1', 'gone');
+    renderAt('/donate?tab=rewards');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/donate/marathon?tab=rewards'),
+    );
+  });
+
   it('keeps the Event choice for a target-less link with 2+ active Events (#400)', async () => {
     vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
     renderAt('/donate?tab=rewards');

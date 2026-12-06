@@ -105,6 +105,9 @@ breaking changes.
   (replace) to the pinned `/donate/<event-slug>` URL when exactly one Event is
   active and the session is not bound to another Event — every legacy shape now
   reaches its pinned URL.
+- **A stale session binding no longer blocks the pinned redirect (#400)**: when the
+  session's remembered Event is no longer active and exactly one Event is, a
+  target-less legacy link still redirects to that Event's pinned URL.
 - **Ended-Event 409 coverage on every spend entry point (#396)**: server tests
   now refuse an ended Event with 409 at each entry point — reward claims, poll
   votes, poll custom entries, goal contributions and auction bids — matching the
