@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Theme colours follow the ESA brand kit roles (#436)**: Gold `#fdbb1c` is the moving
+  value and the one call to action (money text, CTA fill), Deep Gold `#d09846` is the
+  hover and warn tone, the dark ground is the kit's web ground `#141118`, links and
+  focus rings take the web tint of Royal Purple, and the primary button is a solid Gold
+  CTA instead of the half gradient (which stays separators, nameplates and section
+  rules; secondary buttons are Royal Purple).
+
 ## [0.23.1] — 2026-12-06
 
 ### Fixed

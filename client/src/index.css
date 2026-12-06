@@ -58,9 +58,14 @@
  * utilities from tailwind.config.ts) so every mode and season stays readable. */
 :root {
   color-scheme: dark;
-  /* brand palette (literal brand colours — never flip) */
+  /* brand palette (literal brand colours — never flip). Roles follow the
+   * ESA Marathon Brand Essentials pp. 6–8 (marketing `references/brand-kit/`,
+   * machine-readable copy in `seasonal-logos/palettes.py`): Gold is the moving
+   * value and the one call to action, Deep Gold is hover/pressed gold and the
+   * web's warn tone, Royal Purple is secondary actions, links and focus. */
   --off-white: #efeeec;
   --dark-gray: #191919;
+  --esa-ground: #141118;
   --green: #5cbd7d;
   --green-pale: #d0f2dc;
   --yellow: #fdbb1c;
@@ -103,36 +108,46 @@
   --text-rgb: 239 238 236;
   --text: rgb(var(--text-rgb));
   --muted: rgb(239 238 236 / 0.55);
-  --bg: var(--dark-gray);
+  --bg: var(--esa-ground);
   --surface-raised: var(--dark-gray);
   --border: rgb(239 238 236 / 0.08);
   --border-strong: rgb(239 238 236 / 0.18);
   --field-bg: rgb(0 0 0 / 0.4);
   --placeholder: rgb(239 238 236 / 0.55);
-  --accent-ring: rgb(208 152 70 / 0.18);
-  --row-hover: rgb(208 152 70 / 0.06);
+  --accent-ring: rgb(253 187 28 / 0.18);
+  --row-hover: rgb(253 187 28 / 0.06);
   --row-alt: rgb(239 238 236 / 0.03);
   --fill-faint: rgb(239 238 236 / 0.05);
   --fill-muted: rgb(239 238 236 / 0.15);
   --track: rgb(239 238 236 / 0.16);
   --well: rgb(0 0 0 / 0.4);
   --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
-  --glow-1: rgb(208 152 70 / 0.25);
+  --glow-1: rgb(253 187 28 / 0.25);
   --glow-2: rgb(115 78 158 / 0.22);
   --inverse-bg: var(--off-white);
   --inverse-text: var(--dark-gray);
 
   /* accent and status: fills are brand constants, text variants flip with
-   * the mode so money amounts and badges stay readable (#198) */
+   * the mode so money amounts and badges stay readable (#198). Kit roles:
+   * --accent is Gold, the moving value and the one call to action; the CTA
+   * button takes its own tokens (fill Gold, label Keyline Plum, hover Deep
+   * Gold, and a Keyline Plum edge where gold cannot bound itself against the
+   * ground); --link is the web tint of Royal Purple, for links and focus. */
   --ink: #191919;
   --ink-rgb: 25 25 25;
   --on-brand: var(--off-white);
   --text-shadow-brand: 0 1px 2px rgb(0 0 0 / 0.45);
-  --accent-rgb: 208 152 70;
-  --accent: #d09846;
-  --accent-text-rgb: 208 152 70;
+  --accent-rgb: 253 187 28;
+  --accent: #fdbb1c;
+  --accent-text-rgb: 253 187 28;
   --accent-text: rgb(var(--accent-text-rgb));
-  --accent-tint: rgb(208 152 70 / 0.16);
+  --accent-tint: rgb(253 187 28 / 0.16);
+  --cta: var(--accent);
+  --cta-hover: var(--d-yellow);
+  --cta-text: #241b38;
+  --cta-edge: transparent;
+  --link: #a68ac5;
+  --link-ring: rgb(166 138 197 / 0.25);
   --ok: #5cbd7d;
   --ok-text-rgb: 92 189 125;
   --ok-text: rgb(var(--ok-text-rgb));
@@ -141,10 +156,10 @@
   --danger-text-rgb: 252 28 103;
   --danger-text: rgb(var(--danger-text-rgb));
   --danger-tint: rgb(252 28 103 / 0.18);
-  --warn: #fdbb1c;
-  --warn-text-rgb: 253 187 28;
+  --warn: #d09846;
+  --warn-text-rgb: 208 152 70;
   --warn-text: rgb(var(--warn-text-rgb));
-  --warn-tint: rgb(253 187 28 / 0.15);
+  --warn-tint: rgb(208 152 70 / 0.15);
   --info: var(--purple);
   --info-tint: rgb(115 78 158 / 0.15);
   --info-tint-strong: rgb(115 78 158 / 0.3);
@@ -162,10 +177,10 @@
   --banner-info-border: 1px solid rgb(115 78 158 / 0.3);
   --banner-warning-bg: linear-gradient(
     90deg,
-    rgb(253 187 28 / 0.25) 0%,
-    rgb(253 187 28 / 0.1) 100%
+    rgb(208 152 70 / 0.25) 0%,
+    rgb(208 152 70 / 0.1) 100%
   );
-  --banner-warning-border: 1px solid rgb(253 187 28 / 0.4);
+  --banner-warning-border: 1px solid rgb(208 152 70 / 0.4);
   --banner-critical-bg: linear-gradient(
     90deg,
     rgb(252 28 103 / 0.35) 0%,
@@ -187,26 +202,29 @@
   --border-strong: rgb(25 25 25 / 0.25);
   --field-bg: #ffffff;
   --placeholder: rgb(25 25 25 / 0.45);
-  --accent-ring: rgb(208 152 70 / 0.35);
-  --row-hover: rgb(208 152 70 / 0.1);
+  --accent-ring: rgb(253 187 28 / 0.35);
+  --row-hover: rgb(253 187 28 / 0.1);
   --row-alt: rgb(25 25 25 / 0.035);
   --fill-faint: rgb(25 25 25 / 0.05);
   --fill-muted: rgb(25 25 25 / 0.08);
   --track: rgb(25 25 25 / 0.12);
   --well: rgb(25 25 25 / 0.12);
   --shadow: 0 18px 48px rgb(25 25 25 / 0.18);
-  --glow-1: rgb(208 152 70 / 0.18);
+  --glow-1: rgb(253 187 28 / 0.18);
   --glow-2: rgb(115 78 158 / 0.15);
   --inverse-bg: var(--dark-gray);
   --inverse-text: var(--off-white);
-  --accent-text-rgb: 122 85 21;
+  --accent-text-rgb: 119 88 13;
   --ok-text-rgb: 43 115 69;
   --danger-text-rgb: 194 20 80;
-  --warn-text-rgb: 111 78 16;
-  --accent-tint: rgb(208 152 70 / 0.18);
+  --warn-text-rgb: 121 88 41;
+  --cta-edge: #241b38;
+  --link: #724d9c;
+  --link-ring: rgb(114 77 156 / 0.3);
+  --accent-tint: rgb(253 187 28 / 0.18);
   --ok-tint: rgb(92 189 125 / 0.24);
   --danger-tint: rgb(252 28 103 / 0.14);
-  --warn-tint: rgb(253 187 28 / 0.22);
+  --warn-tint: rgb(208 152 70 / 0.22);
   --info-tint: rgb(115 78 158 / 0.12);
   --info-tint-strong: rgb(115 78 158 / 0.2);
   --banner-notice-bg: linear-gradient(90deg, rgb(216 226 71 / 0.3) 0%, rgb(216 226 71 / 0.12) 100%);
@@ -214,8 +232,8 @@
   --banner-info-bg: linear-gradient(90deg, rgb(115 78 158 / 0.16) 0%, rgb(115 78 158 / 0.07) 100%);
   --banner-warning-bg: linear-gradient(
     90deg,
-    rgb(253 187 28 / 0.28) 0%,
-    rgb(253 187 28 / 0.12) 100%
+    rgb(208 152 70 / 0.28) 0%,
+    rgb(208 152 70 / 0.12) 100%
   );
   --banner-critical-bg: linear-gradient(
     90deg,
@@ -369,6 +387,18 @@
     font-family: var(--display);
   }
 
+  /* Links and focus: the web tint of Royal Purple (Brand Essentials p. 6,
+   * "secondary actions; links and focus on the web"). */
+  a {
+    color: var(--link);
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+
   input,
   select,
   textarea {
@@ -387,8 +417,8 @@
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: var(--accent) !important;
-    box-shadow: 0 0 0 3px var(--accent-ring);
+    border-color: var(--link) !important;
+    box-shadow: 0 0 0 3px var(--link-ring);
   }
 
   table {
@@ -413,26 +443,31 @@
     border-radius: var(--r-md);
   }
 
+  /* The one call to action: solid Gold (Brand Essentials p. 6). The half
+   * gradient is separators, nameplates and section rules — never a button or
+   * panel fill. The Keyline Plum edge keeps the gold button bounded on light
+   * grounds (kit `edged` rule). */
   .btrl-button {
     font-family: var(--data);
     font-weight: 700;
     text-transform: uppercase;
     font-size: 16px;
     letter-spacing: 0.04em;
-    padding: 10px 22px;
+    padding: 8px 20px;
     border-radius: var(--r-sm);
-    border: 0;
+    border: 2px solid var(--cta-edge);
     cursor: pointer;
-    color: var(--on-brand);
-    background: var(--grad);
-    text-shadow: var(--text-shadow-brand);
+    color: var(--cta-text);
+    background: var(--cta);
+    text-shadow: none;
     transition:
+      background-color 0.12s,
       filter 0.12s,
       transform 0.12s;
   }
 
-  .btrl-button:hover {
-    filter: brightness(1.1);
+  .btrl-button:hover:not(:disabled) {
+    background: var(--cta-hover);
     transform: translateY(-1px);
   }
 
@@ -443,13 +478,19 @@
     filter: none;
   }
 
+  /* Secondary action: Royal Purple, Deep Purple pressed. */
   .btrl-button-outline {
     background: transparent;
-    color: var(--text);
-    border: 2px solid;
-    border-image: var(--grad) 1;
+    color: var(--link);
+    border: 2px solid var(--link);
     padding: 8px 20px;
     text-shadow: none;
+  }
+
+  .btrl-button-outline:hover:not(:disabled) {
+    background: var(--d-purple);
+    color: var(--off-white);
+    border-color: var(--d-purple);
   }
 
   .btrl-button-light {
@@ -475,6 +516,22 @@
   .btrl-button-purple {
     background: var(--d-purple);
     color: var(--off-white);
+  }
+
+  /* Variant hovers keep their own fill; only the CTA moves to Deep Gold. */
+  .btrl-button-light:hover:not(:disabled) {
+    background: var(--inverse-bg);
+    filter: brightness(1.1);
+  }
+
+  .btrl-button-ghost:hover:not(:disabled) {
+    background: transparent;
+    filter: brightness(1.1);
+  }
+
+  .btrl-button-purple:hover:not(:disabled) {
+    background: var(--d-purple);
+    filter: brightness(1.1);
   }
 
   .btrl-sep {
