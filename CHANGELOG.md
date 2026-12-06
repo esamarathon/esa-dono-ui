@@ -9,6 +9,12 @@ breaking changes.
 
 ### Changed
 
+- **Seasonal theme values follow their brand kits (#436)**: NightDrive's keyline is
+  `#07021a`, Ski's CTA is Ski Gold `#0a6e8e`, Beach sits on its `#faf7f2` ground, and
+  the light-season inks take each kit's own values (Ski `#0a6e8e`, Beach Keyline
+  `#06364a`, links and moving values `#0a7593`), with each kit's button label, hover,
+  edge and link colour applied from its `_Palette.json` web block.
+
 - **Theme colours follow the ESA brand kit roles (#436)**: Gold `#fdbb1c` is the moving
   value and the one call to action (money text, CTA fill), Deep Gold `#d09846` is the
   hover and warn tone, the dark ground is the kit's web ground `#141118`, links and

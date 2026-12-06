@@ -253,14 +253,17 @@
  *   winter: Aurora (W12) on dark, Ski (W07) on light
  *   summer: NightDrive (S08) on dark, Beach (S11) on light
  *
- * Roles follow the kit's own role system: `--bg` is the theme ground the kit
- * gives each design, `--grad` is the coloured end of the mark's word sheen
- * (the pair under its white cap), `--on-brand` is that word's outline ink, and
- * the accent fill is the mark's neon ring. `--on-brand` is the text colour that
- * reads on the season gradient. Compound selectors beat :root and
+ * Roles follow each kit's `_Palette.json` web block (marketing
+ * `seasonal-logos/kits/`): `--bg` is the theme ground, `--grad` is the coloured
+ * end of the mark's word sheen (the pair under its white cap), `--on-brand` is
+ * that word's outline ink and the text colour that reads on the season
+ * gradient, `--accent`/`--accent-text` are the kit's button fill and moving
+ * value, `--cta-*` is its button label/hover/edge and `--link` its link colour.
+ * Compound selectors beat :root and
  * [data-theme='light'], so source order does not matter. */
 [data-theme='dark'][data-season='winter'] {
-  /* Aurora: night ground, ice word sheen, lavender ring */
+  /* Aurora: night ground, ice word sheen, lavender ring. Kit web block:
+   * fill #b08cff, hover #bea1ff, label #060c2e. */
   --bg: #0b1638;
   --grad-a-rgb: 143 216 242;
   --grad-b-rgb: 238 250 255;
@@ -273,14 +276,17 @@
   --row-hover: rgb(176 140 255 / 0.08);
   --glow-1: rgb(176 140 255 / 0.18);
   --glow-2: rgb(143 216 242 / 0.14);
+  --cta-text: #060c2e;
+  --cta-hover: #bea1ff;
 }
 
 [data-theme='dark'][data-season='summer'] {
-  /* NightDrive: night ground, magenta word sheen, magenta ring */
+  /* NightDrive: night ground, magenta word sheen, magenta ring. Keyline and
+   * CTA label are NightDrive's #07021a (NeonCity's #14042e is not this kit). */
   --bg: #1b0640;
   --grad-a-rgb: 255 43 208;
   --grad-b-rgb: 201 160 255;
-  --on-brand: #14042e;
+  --on-brand: #07021a;
   --accent-rgb: 255 43 208;
   --accent: #ff2bd0;
   --accent-text-rgb: 255 43 208;
@@ -289,41 +295,54 @@
   --row-hover: rgb(255 43 208 / 0.07);
   --glow-1: rgb(255 43 208 / 0.2);
   --glow-2: rgb(143 242 255 / 0.14);
+  --cta-text: #07021a;
+  --cta-hover: #ff51d8;
 }
 
 /* light variants: the day designs' grounds; accent TEXT uses a darker shade of
  * the season hue to stay ≥ 4.5:1 on the light ground and on its tint. */
 [data-theme='light'][data-season='winter'] {
-  /* Ski: day ground, ice word sheen, ice ring */
+  /* Ski: day ground, ice word sheen, Ski Gold CTA (#0a6e8e; the ice shades
+   * stay the marks'). Kit web block: fill #0a6e8e, hover #085a74, label
+   * #e4eef8, links #4a67a3. */
   --bg: #d9e9f6;
   --grad-a-rgb: 143 216 242;
   --grad-b-rgb: 238 250 255;
   --on-brand: #060c2e;
-  --accent-rgb: 182 234 250;
-  --accent: #b6eafa;
-  --accent-text-rgb: 20 80 106;
+  --accent-rgb: 10 110 142;
+  --accent: #0a6e8e;
+  --accent-text-rgb: 10 110 142;
   --accent-tint: rgb(182 234 250 / 0.4);
-  --accent-ring: rgb(20 80 106 / 0.3);
+  --accent-ring: rgb(10 110 142 / 0.3);
   --row-hover: rgb(182 234 250 / 0.25);
   --glow-1: rgb(182 234 250 / 0.3);
-  --glow-2: rgb(20 80 106 / 0.12);
+  --glow-2: rgb(10 110 142 / 0.12);
+  --cta-text: #e4eef8;
+  --cta-hover: #085a74;
+  --cta-edge: transparent;
+  --link: #4a67a3;
 }
 
 [data-theme='light'][data-season='summer'] {
-  /* Beach: sand ground, sunset word sheen, coral ring. The word's deep-sea ink
-   * is darkened to #021c25 so labels clear 4.5:1 on the watermelon end. */
-  --bg: #fde9cc;
+  /* Beach: warm-white ground, sunset word sheen, coral CTA with its Keyline
+   * Plum edge (kit `edged`). Kit web block: fill #ff6b57, hover #ff8675,
+   * label/edge #06364a, links and moving values #0a7593. */
+  --bg: #faf7f2;
   --grad-a-rgb: 242 69 106;
   --grad-b-rgb: 255 180 90;
-  --on-brand: #021c25;
+  --on-brand: #06364a;
   --accent-rgb: 255 107 87;
   --accent: #ff6b57;
-  --accent-text-rgb: 158 51 39;
-  --accent-tint: rgb(255 107 87 / 0.18);
-  --accent-ring: rgb(158 51 39 / 0.3);
-  --row-hover: rgb(255 107 87 / 0.12);
+  --accent-text-rgb: 10 117 147;
+  --accent-tint: rgb(255 107 87 / 0.08);
+  --accent-ring: rgb(10 117 147 / 0.3);
+  --row-hover: rgb(255 107 87 / 0.08);
   --glow-1: rgb(255 107 87 / 0.18);
   --glow-2: rgb(255 180 90 / 0.18);
+  --cta-text: #06364a;
+  --cta-hover: #ff8675;
+  --cta-edge: #06364a;
+  --link: #0a7593;
 }
 
 /* ─── Colourblind variant (#330) ───
