@@ -9,6 +9,9 @@ breaking changes.
 
 ### Fixed
 
+- **Dead import in the Navbar**: removed the unused `emblemSrcFor` import
+  (`navMarkSrcFor` is the one the navbar uses; `Home.tsx` keeps `emblemSrcFor`).
+
 - **The staff Events form sends the Event theme (#394)**: the create/edit modal in
   the admin and moderator Events manager now offers the Event theme (none, winter,
   summer) and includes it in the create/update payload (`null` when none). The
