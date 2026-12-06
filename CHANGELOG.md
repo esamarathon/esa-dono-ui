@@ -9,6 +9,13 @@ breaking changes.
 
 ### Changed
 
+- **Seasonal themes carry their kit's full twelve-role palette (#436)**: text, borders,
+  tracks, plates, panels, wells and fields, ink labels, static reference values, warn
+  and info tones, and the Deep Purple pressed state now follow each kit's roles
+  (Off-white, Keyline Plum, Word Plum, Tick Cream, Neon Lavender) instead of only
+  ground/accent/gradient; goal targets render as Tick Cream static values and the
+  raised amount as the Gold moving value. FIXED status colours stay untouched.
+
 - **Seasonal theme values follow their brand kits (#436)**: NightDrive's keyline is
   `#07021a`, Ski's CTA is Ski Gold `#0a6e8e`, Beach sits on its `#faf7f2` ground, and
   the light-season inks take each kit's own values (Ski `#0a6e8e`, Beach Keyline
