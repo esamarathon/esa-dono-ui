@@ -97,6 +97,8 @@ describe('Navbar', () => {
 
   it('shows the light-background ESA emblem in light mode, still linked home (#198)', async () => {
     localStorage.setItem('dono_theme_mode', 'light');
+    // A standard-opt-out donor sees the base emblem, never a season kit (#402).
+    localStorage.setItem('dono_theme_variant', 'default');
     render(
       <MemoryRouter>
         <ThemeProvider>

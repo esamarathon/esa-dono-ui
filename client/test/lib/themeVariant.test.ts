@@ -12,8 +12,8 @@ describe('theme variant preference', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('defaults to the default variant when nothing is stored', () => {
-    expect(readThemeVariant()).toBe('default');
+  it('defaults to the seasonal variant when nothing is stored (#402)', () => {
+    expect(readThemeVariant()).toBe('seasonal');
   });
 
   it('reads and writes the three variants', () => {
@@ -24,9 +24,9 @@ describe('theme variant preference', () => {
     }
   });
 
-  it('falls back to default for an unknown stored value', () => {
+  it('falls back to seasonal for an unknown stored value', () => {
     localStorage.setItem(THEME_VARIANT_KEY, 'neon');
-    expect(readThemeVariant()).toBe('default');
+    expect(readThemeVariant()).toBe('seasonal');
     expect(isThemeVariant('neon')).toBe(false);
     expect(isThemeVariant('colorblind')).toBe(true);
   });
@@ -34,6 +34,7 @@ describe('theme variant preference', () => {
   it('migrates the old #324 season preference to a variant', () => {
     localStorage.setItem('dono_season', 'winter');
     expect(readThemeVariant()).toBe('seasonal');
+    // `off` was an explicit opt-out: it maps to `default` (standard).
     localStorage.setItem('dono_season', 'off');
     expect(readThemeVariant()).toBe('default');
     // an explicit variant wins over the legacy key
@@ -48,7 +49,7 @@ describe('theme variant preference', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(readThemeVariant()).toBe('default');
+    expect(readThemeVariant()).toBe('seasonal');
     expect(() => writeThemeVariant('seasonal')).not.toThrow();
   });
 });
