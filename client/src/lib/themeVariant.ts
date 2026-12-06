@@ -1,25 +1,22 @@
-// Theme variant preference (#330): the user picks exactly one of `default`,
-// `seasonal` or `colorblind`, stored per browser (defensively, like the theme
-// mode key). `seasonal` is the default choice for a user who has not chosen;
-// `default` (shown as `standard`) is the explicit opt-out of the seasonal
-// changes. `seasonal` means the calendar-driven Winter/Summer overlay
-// (src/lib/season.ts); an Event theme overrides the calendar for `default` and
-// `seasonal` alike (#402). `colorblind` swaps the status palette for a
-// colourblind-safe one and never takes a seasonal overlay. The variant is
-// applied as `data-variant="colorblind"` on the document root — absent for the
-// other two — while a live season is applied as `data-season="winter|summer"`.
+/* ─── Theme variants (#330) ───
+ * The donor picks `seasonal` (the default choice) or `standard` (the `default`
+ * variant, the opt-out of the seasonal changes). `seasonal` follows the calendar
+ * unless an Event theme overrides it (#402); `standard` takes the Event theme
+ * but never the calendar. The choice is stored per browser (defensively, like
+ * the theme mode key) and needs no attribute on the root: the seasonal overlay
+ * is applied as `data-season="winter|summer"`. */
 
 import { seasonForMonth, type Season } from './season';
 import { readStorage, writeStorage } from './storage';
 
-export type ThemeVariant = 'default' | 'seasonal' | 'colorblind';
+export type ThemeVariant = 'default' | 'seasonal';
 
 export const THEME_VARIANT_KEY = 'dono_theme_variant';
 
 /** The pre-#330 season key, kept only to migrate an existing choice. */
 const LEGACY_SEASON_KEY = 'dono_season';
 
-const THEME_VARIANTS: ReadonlyArray<ThemeVariant> = ['default', 'seasonal', 'colorblind'];
+const THEME_VARIANTS: ReadonlyArray<ThemeVariant> = ['default', 'seasonal'];
 
 /** Old `dono_season` values map onto the single variant choice. */
 const LEGACY_SEASON_VARIANTS: Record<string, ThemeVariant> = {
@@ -33,7 +30,8 @@ export function isThemeVariant(value: unknown): value is ThemeVariant {
   return THEME_VARIANTS.includes(value as ThemeVariant);
 }
 
-/** The stored variant; `seasonal` (the default choice) when unset, invalid, or storage is broken. */
+/** The stored variant; `seasonal` (the default choice) when unset, invalid (a
+ * retired `colorblind` choice included), or storage is broken. */
 export function readThemeVariant(): ThemeVariant {
   const stored = readStorage(THEME_VARIANT_KEY);
   if (isThemeVariant(stored)) return stored;
@@ -55,11 +53,13 @@ export function variantSeason(variant: ThemeVariant, month: number): Season | nu
   return variant === 'seasonal' ? seasonForMonth(month) : null;
 }
 
-/** Apply the variant to the document root; only colourblind needs an attribute. */
+/** Apply the variant to the document root. No variant needs an attribute now;
+ * the function stays as the seam ThemeContext uses and clears a stale
+ * `data-variant` written by the retired colourblind variant. */
 export function applyVariant(
   variant: ThemeVariant,
   root: HTMLElement = document.documentElement,
 ): void {
-  if (variant === 'colorblind') root.dataset.variant = 'colorblind';
-  else delete root.dataset.variant;
+  void variant;
+  delete root.dataset.variant;
 }

@@ -9,6 +9,11 @@ breaking changes.
 
 ### Changed
 
+- **The colourblind theme variant is retired (#440)**: the theme choice is `seasonal`
+  (default) or `standard`. The colourblind status palette and its `data-variant`
+  blocks are gone; a stored colourblind choice falls back to `seasonal` like any
+  unknown variant.
+
 - **Seasonal themes carry their kit's full twelve-role palette (#436)**: text, borders,
   tracks, plates, panels, wells and fields, ink labels, static reference values, warn
   and info tones, and the Deep Purple pressed state now follow each kit's roles

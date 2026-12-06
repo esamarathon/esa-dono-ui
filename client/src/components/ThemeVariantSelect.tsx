@@ -4,15 +4,13 @@ import type { ThemeVariant } from '../lib/themeVariant';
 const VARIANT_OPTIONS: ReadonlyArray<{ value: ThemeVariant; label: string }> = [
   { value: 'seasonal', label: 'seasonal' },
   { value: 'default', label: 'standard' },
-  { value: 'colorblind', label: 'colorblind' },
 ];
 
 /**
  * The user's theme variant choice (#330), shown as `seasonal` (the default
- * choice), `standard` and `colorblind`. `seasonal` follows the calendar unless
- * an Event theme overrides it (#402); `standard` (the `default` variant) takes
- * the Event theme but never the calendar; `colorblind` never takes a seasonal
- * swap (#402).
+ * choice) and `standard`. `seasonal` follows the calendar unless an Event theme
+ * overrides it (#402); `standard` (the `default` variant) takes the Event theme
+ * but never the calendar.
  */
 export default function ThemeVariantSelect() {
   const { variant, setVariant, season } = useTheme();

@@ -72,12 +72,10 @@ reward keywords"):
   (never "magic link"); staff copy keeps "magic link". Donor-facing copy uses sentence
   case and a 14px minimum text size (copy/label/typography cleanup ticket).
 - The **Event theme** (`winter`, `summer` or none, set on the Event) replaces the
-  calendar season site-wide for the `seasonal` and `default` theme variants; the
-  `colorblind` variant never takes a seasonal swap. With no Event theme, `seasonal`
+  calendar season site-wide for both theme variants. With no Event theme, `seasonal`
   gets the calendar season for the month and `default` stays base. `seasonal` is
   the default choice for a donor who has not chosen; `default` displays as
-  **standard** and is the opt-out of the seasonal changes; `colorblind` displays
-  as **colorblind**.
+  **standard** and is the opt-out of the seasonal changes.
 - Donate entry: `/donate` asks the donor to choose an Event when 2+ Events are
   active (name, theme and stream count per card), starts the flow at once when
   exactly one is active, and shows one closed state with no donation controls when
