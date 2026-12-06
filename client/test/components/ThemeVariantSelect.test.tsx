@@ -15,7 +15,7 @@ describe('ThemeVariantSelect', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('offers exactly default, seasonal and colorblind, none disabled (#402)', async () => {
+  it('offers exactly seasonal, standard and colorblind, none disabled (#402)', async () => {
     render(
       <ThemeProvider>
         <ThemeVariantSelect />
@@ -23,7 +23,9 @@ describe('ThemeVariantSelect', () => {
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     const options = Array.from(select.querySelectorAll('option'));
-    expect(options.map((o) => o.value)).toEqual(['default', 'seasonal', 'colorblind']);
+    expect(options.map((o) => o.value)).toEqual(['seasonal', 'default', 'colorblind']);
+    // `default` is the donor's opt-out of the seasonal changes: shown as "standard".
+    expect(options.map((o) => o.textContent)).toEqual(['seasonal', 'standard', 'colorblind']);
     // the seasonal-themes flag is retired: nothing is gated off anymore
     expect(options.every((o) => !o.disabled)).toBe(true);
   });
@@ -42,6 +44,8 @@ describe('ThemeVariantSelect', () => {
   });
 
   it('applies the calendar season for the seasonal variant', async () => {
+    // Start from the standard opt-out so the switch to seasonal is observable.
+    localStorage.setItem(THEME_VARIANT_KEY, 'default');
     render(
       <ThemeProvider>
         <ThemeVariantSelect />

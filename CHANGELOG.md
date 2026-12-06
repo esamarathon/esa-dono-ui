@@ -9,6 +9,11 @@ breaking changes.
 
 ### Fixed
 
+- **The seasonal look is the default theme choice (#402)**: a donor who never
+  chose a theme variant now gets the seasonal changes (Event theme first, then
+  the calendar season); the opt-outs read "standard" (Event theme, no calendar)
+  and "colorblind". Explicit earlier choices keep their meaning.
+
 - **Dead import in the Navbar**: removed the unused `emblemSrcFor` import
   (`navMarkSrcFor` is the one the navbar uses; `Home.tsx` keeps `emblemSrcFor`).
 

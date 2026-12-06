@@ -34,6 +34,8 @@ describe('Home page', () => {
 
   it('shows the light-background emblem in light mode (#198)', () => {
     localStorage.setItem('dono_theme_mode', 'light');
+    // A standard-opt-out donor sees the base emblem, never a season kit (#402).
+    localStorage.setItem('dono_theme_variant', 'default');
     render(
       <MemoryRouter>
         <ThemeProvider>
@@ -47,6 +49,7 @@ describe('Home page', () => {
       '/brand/emblem-light.svg',
     );
     localStorage.removeItem('dono_theme_mode');
+    localStorage.removeItem('dono_theme_variant');
   });
 
   it('shows no raised amount, progress bar or "% of goal" (#148)', () => {
