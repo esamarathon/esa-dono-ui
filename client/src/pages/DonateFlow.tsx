@@ -77,8 +77,8 @@ type EntryResolution =
 /**
  * Resolves a legacy link to its Event (#400). An unknown target falls through
  * to the flow's own warnings; a target-less link pins the Event the session is
- * already bound to when there is one, or the sole active Event when the choice
- * is unambiguous.
+ * already bound to when it is still active, otherwise the sole active Event when
+ * the choice is unambiguous.
  */
 async function resolveLegacyEntry(
   target: LegacyTarget | null,
@@ -88,11 +88,9 @@ async function resolveLegacyEntry(
   if (!target) {
     const sticky = sessionStorage.getItem(EVENT_KEY);
     const events = await getPublicEvents().catch(() => []);
-    const bound = sticky
-      ? events.find((e) => e.id === sticky)
-      : events.length === 1
-        ? events[0]
-        : undefined;
+    const bound =
+      (sticky ? events.find((e) => e.id === sticky) : undefined) ??
+      (events.length === 1 ? events[0] : undefined);
     return bound
       ? { phase: 'redirect', to: pinnedDonateUrl(bound.slug, null, search, hash) }
       : { phase: 'flow' };
