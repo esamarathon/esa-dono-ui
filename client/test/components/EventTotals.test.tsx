@@ -68,6 +68,16 @@ describe('EventTotals', () => {
     expect(screen.getByText('$0.05')).toBeInTheDocument();
   });
 
+  it('renders Event rows only when the stats omit Channels (moderator stats)', () => {
+    render(<EventTotals totals={totals.map(({ channels: _channels, ...event }) => event)} />);
+
+    expect(screen.getByText('ESA Summer 2025')).toBeInTheDocument();
+    expect(screen.queryByText('Stream 1')).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Event' })).toBeInTheDocument();
+    // Header row + 2 Events.
+    expect(screen.getAllByRole('row')).toHaveLength(3);
+  });
+
   it('renders nothing when there are no Events', () => {
     const { container } = render(<EventTotals totals={[]} />);
 

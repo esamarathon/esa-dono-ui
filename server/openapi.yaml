@@ -3927,7 +3927,7 @@ paths:
                   total_goals: { type: integer }
                   event_totals:
                     type: array
-                    description: Lifetime money totals and counted donation counts per Event and its Channels (#397), same shape as the admin stats read. No donor email.
+                    description: Lifetime money totals and counted donation counts per Event (#397), as in the admin stats read but without the per-Channel `channels` rows (per-Channel staff stats are admin-only). No donor email.
                     items:
                       type: object
                       properties:
@@ -3937,17 +3937,6 @@ paths:
                         is_active: { type: boolean }
                         money_cents: { type: integer }
                         donations: { type: integer }
-                        channels:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              id: { type: string }
-                              name: { type: string }
-                              slug: { type: string }
-                              is_active: { type: boolean }
-                              money_cents: { type: integer }
-                              donations: { type: integer }
                   unused_pool:
                     type: object
                     description: Distinct donations with positive Unused poll or goal cents, for Events not ended; comments must be nonblank. No donor email.

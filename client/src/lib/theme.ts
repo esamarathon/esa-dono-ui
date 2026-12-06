@@ -99,6 +99,20 @@ export function readBoundEventId(): string | null {
   }
 }
 
+/**
+ * Bind the donate flow to an Event and announce it with BOUND_EVENT_CHANGE. A
+ * broken or blocked session storage never throws: the binding then holds for
+ * this page only.
+ */
+export function writeBoundEventId(id: string): void {
+  try {
+    sessionStorage.setItem(BOUND_EVENT_KEY, id);
+  } catch {
+    // Only the persistence is lost.
+  }
+  window.dispatchEvent(new Event(BOUND_EVENT_CHANGE));
+}
+
 /** The theme-bearing part of a public Event (#402). */
 export interface ThemedEvent {
   id: string;

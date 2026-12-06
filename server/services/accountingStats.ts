@@ -341,7 +341,8 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       active_polls: polls.filter((p) => p.is_active).length,
       total_rewards: activeRewards,
       total_goals: goals.filter((g) => g.is_active).length,
-      event_totals,
+      // Per-Channel staff stats are admin-only: moderators get the Event rows alone.
+      event_totals: event_totals.map(({ channels: _channels, ...event }) => event),
       unused_pool: unusedPool,
     },
     admin: {
