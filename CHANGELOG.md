@@ -92,6 +92,10 @@ breaking changes.
   column (up to 384px instead of a fixed 192px), shows the light-background emblem in
   light mode as the navbar does (#198), and both emblem SVGs crop their empty margin so
   the mark fills its box.
+- **Smoke test creates the live Event world before donating (#396)**: `scripts/smoke-test.sh`
+  onboards one active Event with an active primary Channel through the admin API
+  before the end-to-end donation, so the container acceptance gate exercises the
+  sole-active-Event routing instead of failing the unchannelled 400.
 
 ## [0.22.1] — 2026-12-03
 
