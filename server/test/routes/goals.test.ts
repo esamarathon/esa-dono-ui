@@ -153,6 +153,41 @@ describe('Goals routes', () => {
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 
+  it('POST /:id/contribute refuses an ended Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const event = await prisma.event.create({
+      data: {
+        name: `Goals Ended ${suffix}`,
+        slug: `goals-ended-${suffix}`,
+        is_active: false,
+        ended_at: new Date(),
+      },
+    });
+    createdEventIds.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    createdChannelIds.push(channel.id);
+    const goal = await prisma.fundGoal.create({
+      data: {
+        event_id: event.id,
+        title: 'Ended Event Goal',
+        target_cents: 1000,
+        is_active: true,
+      },
+    });
+    createdGoalIds.push(goal.id);
+
+    const res = await request(createApp())
+      .post(`/api/goals/${goal.id}/contribute`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id, amount_cents: 100 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
   it('POST /:id/contribute contributes toward a goal', async () => {
     const { donor, token } = await makeDonor(5000);
     const goal = await prisma.fundGoal.create({

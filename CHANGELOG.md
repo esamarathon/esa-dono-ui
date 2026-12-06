@@ -105,6 +105,10 @@ breaking changes.
   (replace) to the pinned `/donate/<event-slug>` URL when exactly one Event is
   active and the session is not bound to another Event — every legacy shape now
   reaches its pinned URL.
+- **Ended-Event 409 coverage on every spend entry point (#396)**: server tests
+  now refuse an ended Event with 409 at each entry point — reward claims, poll
+  votes, poll custom entries, goal contributions and auction bids — matching the
+  issue's test matrix (pledges already covered it).
 
 ## [0.22.1] — 2026-12-03
 
