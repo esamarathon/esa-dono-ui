@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-05
+
 ### Added
 
 - **Draft pledge carry-over when the donor switches Events (#403)**: a "Change
