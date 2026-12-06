@@ -15,7 +15,7 @@ describe('ThemeVariantSelect', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('offers exactly seasonal, standard and colorblind, none disabled (#402)', async () => {
+  it('offers exactly seasonal and standard, none disabled (#402)', async () => {
     render(
       <ThemeProvider>
         <ThemeVariantSelect />
@@ -23,24 +23,25 @@ describe('ThemeVariantSelect', () => {
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     const options = Array.from(select.querySelectorAll('option'));
-    expect(options.map((o) => o.value)).toEqual(['seasonal', 'default', 'colorblind']);
+    expect(options.map((o) => o.value)).toEqual(['seasonal', 'default']);
     // `default` is the donor's opt-out of the seasonal changes: shown as "standard".
-    expect(options.map((o) => o.textContent)).toEqual(['seasonal', 'standard', 'colorblind']);
+    expect(options.map((o) => o.textContent)).toEqual(['seasonal', 'standard']);
     // the seasonal-themes flag is retired: nothing is gated off anymore
     expect(options.every((o) => !o.disabled)).toBe(true);
   });
 
-  it('applies and persists the colourblind variant', async () => {
+  it('applies and persists the standard variant', async () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
     render(
       <ThemeProvider>
         <ThemeVariantSelect />
       </ThemeProvider>,
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
-    fireEvent.change(select, { target: { value: 'colorblind' } });
-    expect(localStorage.getItem(THEME_VARIANT_KEY)).toBe('colorblind');
-    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
-    expect(document.documentElement.dataset.season).toBeUndefined();
+    fireEvent.change(select, { target: { value: 'default' } });
+    expect(localStorage.getItem(THEME_VARIANT_KEY)).toBe('default');
+    await waitFor(() => expect(document.documentElement.dataset.season).toBeUndefined());
+    expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
   it('applies the calendar season for the seasonal variant', async () => {

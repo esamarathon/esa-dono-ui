@@ -135,15 +135,13 @@ export function siteEventTheme(
 
 /**
  * The seasonal overlay for the site (#402): an Event theme overrides the
- * calendar season; with no Event theme the calendar decides as before (only
- * the `seasonal` variant yields a calendar season). The `colorblind` variant
- * never takes a seasonal swap.
+ * calendar season; with no Event theme the calendar decides (only the
+ * `seasonal` variant yields a calendar season).
  */
 export function resolveSeason(
   variant: ThemeVariant,
   eventTheme: Season | null,
   month: number,
 ): Season | null {
-  if (variant === 'colorblind') return null;
   return eventTheme ?? variantSeason(variant, month);
 }

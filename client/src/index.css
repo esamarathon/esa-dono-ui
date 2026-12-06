@@ -477,38 +477,6 @@
   --info-tint-strong: rgb(10 117 147 / 0.2);
 }
 
-/* ─── Colourblind variant (#330) ───
- * The user's third variant. Status roles move off the red/green pair onto the
- * Okabe–Ito colourblind-safe set: danger = vermillion, ok = bluish green
- * (blue text), warn = amber (yellow text). Surfaces, borders and the brand
- * gradient are untouched, and text shades are picked per mode for AA contrast
- * (≥ 4.5:1 on the mode ground and on the tinted badge background). These
- * blocks come last so, should a stale `data-season` survive, status stays
- * colourblind-safe. */
-[data-theme='dark'][data-variant='colorblind'] {
-  --ok: #009e73;
-  --ok-text-rgb: 86 180 233;
-  --ok-tint: rgb(0 158 115 / 0.2);
-  --danger: #d55e00;
-  --danger-text-rgb: 255 138 80;
-  --danger-tint: rgb(213 94 0 / 0.2);
-  --warn: #e69f00;
-  --warn-text-rgb: 240 228 66;
-  --warn-tint: rgb(230 159 0 / 0.18);
-}
-
-[data-theme='light'][data-variant='colorblind'] {
-  --ok: #009e73;
-  --ok-text-rgb: 0 100 155;
-  --ok-tint: rgb(0 158 115 / 0.2);
-  --danger: #d55e00;
-  --danger-text-rgb: 166 58 0;
-  --danger-tint: rgb(213 94 0 / 0.16);
-  --warn: #e69f00;
-  --warn-text-rgb: 138 90 0;
-  --warn-tint: rgb(230 159 0 / 0.24);
-}
-
 @layer base {
   html {
     min-height: 100%;

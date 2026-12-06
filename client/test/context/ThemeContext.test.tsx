@@ -114,7 +114,7 @@ function renderSeason(variant: ThemeVariant, events: PublicEvent[], boundId: str
   );
 }
 
-describe('ThemeContext Event theme (#402): Event winter/summer/none x default/colorblind x 0/1/2+', () => {
+describe('ThemeContext Event theme (#402): Event winter/summer/none x default/seasonal x 0/1/2+', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -168,10 +168,10 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/co
     expect(document.documentElement.dataset.season).toBeUndefined();
   });
 
-  it('never swaps the colorblind variant, even with a bound Event theme', async () => {
-    renderSeason('colorblind', [pubEvent('e1', 'winter')], 'e1');
-    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
-    expect(document.documentElement.dataset.season).toBeUndefined();
+  it('never marks a variant on the root, even with a bound Event theme', async () => {
+    renderSeason('seasonal', [pubEvent('e1', 'winter')], 'e1');
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
+    expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
   it('follows the binding live on the bound-event notification', async () => {
@@ -192,14 +192,5 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/co
     await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(document.documentElement.dataset.variant).toBeUndefined();
-  });
-
-  it('marks the colourblind variant on the root in either mode', async () => {
-    localStorage.setItem(THEME_MODE_KEY, 'dark');
-    renderSeason('colorblind', [pubEvent('e1', 'winter')], null);
-    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.dataset.season).toBeUndefined();
-    expect(screen.getByTestId('variant')).toHaveTextContent('colorblind');
   });
 });
