@@ -104,6 +104,9 @@ model Event {
   ended_by           String?
   end_undone_at      DateTime?
   end_undone_by      String?
+  /// Admin-set seasonal theme override ('winter' | 'summer'); null = none: the
+  /// `seasonal` variant falls back to the calendar season, `default` stays base (#394).
+  theme              String?
   end_audits         EventEndAudit[]
   pool_credit_batches PoolCreditBatch[]
   created_at         DateTime   @default(now())

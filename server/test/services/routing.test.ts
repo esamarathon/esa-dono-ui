@@ -171,7 +171,7 @@ describe('Donation routing (resolveDonationRoute via HTTP)', () => {
     });
   });
 
-  it('rule 4: with zero active events the donation is unassigned and nothing is published', async () => {
+  it('rule 4: with zero active events an unchannelled donation is refused with 400', async () => {
     const destination = await prisma.webhookDestination.create({
       data: {
         url: 'http://127.0.0.1:1/hook',
@@ -184,18 +184,37 @@ describe('Donation routing (resolveDonationRoute via HTTP)', () => {
     await withActiveEvents([], async () => {
       const res = await donate({ email: `rule4-${rand()}@example.com` });
 
-      expect(res.status).toBe(200);
-      expect(res.body.donation.channel_id).toBeNull();
-      expect(res.body.donation.event_id).toBeNull();
-
-      const row = await prisma.donation.findUnique({ where: { id: res.body.donation.id } });
-      expect(row!.channel_id).toBeNull();
-      expect(row!.event_id).toBeNull();
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/channel_id or event_id is required/);
+      expect(res.body.donation).toBeUndefined();
 
       const deliveries = await prisma.webhookDelivery.count({
         where: { destination_id: destination.id },
       });
       expect(deliveries).toBe(0);
+    });
+  });
+
+  it('rule 4: with several active events an unchannelled donation is refused with 400', async () => {
+    const first = await makeEvent(`Rule Four A ${rand()}`);
+    const firstPrimary = await makeChannel(first.id, true);
+    await prisma.event.update({
+      where: { id: first.id },
+      data: { primary_channel_id: firstPrimary.id },
+    });
+    const second = await makeEvent(`Rule Four B ${rand()}`);
+    const secondPrimary = await makeChannel(second.id, true);
+    await prisma.event.update({
+      where: { id: second.id },
+      data: { primary_channel_id: secondPrimary.id },
+    });
+
+    await withActiveEvents([first.id, second.id], async () => {
+      const res = await donate({ email: `rule4b-${rand()}@example.com` });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/channel_id or event_id is required/);
+      expect(res.body.donation).toBeUndefined();
     });
   });
 
@@ -310,6 +329,65 @@ describe('Donation routing (resolveDonationRoute via HTTP)', () => {
       expect(row!.channel_id).toBe(primary.id);
       expect(row!.event_id).toBe(event.id);
       donorIds.push(row!.donor_id);
+    });
+  });
+
+  /** Post a paid Checkout Session with no pledge to the Stripe webhook. */
+  async function stripePaid() {
+    const sessionId = `cs_route_${crypto.randomUUID()}`;
+    externalIds.push(sessionId);
+    const payload = JSON.stringify({
+      id: `evt_${crypto.randomUUID()}`,
+      type: 'checkout.session.completed',
+      data: {
+        object: {
+          id: sessionId,
+          status: 'complete',
+          payment_status: 'paid',
+          amount_total: 1500,
+          customer_details: { email: `stripe-${rand()}@example.com`, name: 'Stripe Donor' },
+        },
+      },
+    });
+    const res = await request(createApp())
+      .post('/api/webhooks/stripe')
+      .set('Content-Type', 'application/json')
+      .send(payload);
+    const row = await prisma.donation.findUnique({ where: { external_id: sessionId } });
+    if (row) donorIds.push(row.donor_id);
+    return { res, row };
+  }
+
+  // A paid donation must never roll back for an ambiguous route: the webhook
+  // would 500 and the money would go unrecorded. It is held for an admin instead.
+  it('records a Stripe donation unassigned with zero active events', async () => {
+    await withActiveEvents([], async () => {
+      const { res, row } = await stripePaid();
+      expect(res.status).toBe(200);
+      expect(row).not.toBeNull();
+      expect(row).toMatchObject({ channel_id: null, event_id: null, amount_cents: 1500 });
+    });
+  });
+
+  it('records a Stripe donation unassigned with several active events', async () => {
+    const first = await makeEvent(`Stripe Many A ${rand()}`);
+    const firstPrimary = await makeChannel(first.id, true);
+    await prisma.event.update({
+      where: { id: first.id },
+      data: { primary_channel_id: firstPrimary.id },
+    });
+    const second = await makeEvent(`Stripe Many B ${rand()}`);
+    const secondPrimary = await makeChannel(second.id, true);
+    await prisma.event.update({
+      where: { id: second.id },
+      data: { primary_channel_id: secondPrimary.id },
+    });
+
+    await withActiveEvents([first.id, second.id], async () => {
+      const { res, row } = await stripePaid();
+      expect(res.status).toBe(200);
+      expect(row).not.toBeNull();
+      expect(row).toMatchObject({ channel_id: null, event_id: null, amount_cents: 1500 });
     });
   });
 

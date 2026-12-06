@@ -15,7 +15,12 @@ const transporter = process.env.SMTP_HOST
     })
   : null;
 
-export async function sendMagicLink(email: string, token: string): Promise<void> {
+export async function sendMagicLink(
+  email: string,
+  token: string,
+  /** Event the donation was recorded for; the body names it (#401). */
+  eventName?: string | null,
+): Promise<void> {
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
   // Magic links land on the server, which sets an httpOnly session cookie and
   // redirects to the wallet — the token never reaches the SPA URL (ADR 0004).
@@ -31,6 +36,11 @@ export async function sendMagicLink(email: string, token: string): Promise<void>
     .replaceAll('"', '&quot;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+  const safeEvent = (eventName ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('"', '&quot;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
 
   await transporter.sendMail({
     from: process.env.EMAIL_FROM || 'ESA Donations <no-reply@example.com>',
@@ -38,7 +48,7 @@ export async function sendMagicLink(email: string, token: string): Promise<void>
     subject: 'Your Donation Wallet Link',
     text: `Thank you for your support!
 
-View your donations, manage your incentive selections, and use available Wallet credit.
+${eventName ? `You are donating to ${eventName}.\n\n` : ''}View your donations, manage your incentive selections, and use available Wallet credit.
 
 Open your wallet: ${url}
 
@@ -68,7 +78,7 @@ This link signs you in. Keep it private and do not forward this email.`,
               <tr><td height="4" bgcolor="#734e9e" style="font-size:0;line-height:4px;background-color:#734e9e;background-image:linear-gradient(90deg,#734e9e,#d09846)">&nbsp;</td></tr>
               <tr><td bgcolor="#242127" style="padding:30px 24px;border:1px solid #3a343e;border-top:0;border-radius:0 0 8px 8px">
                 <p style="margin:0 0 12px;font-size:11px;line-height:16px;letter-spacing:2px;font-weight:bold;color:#d09846">YOUR DONATIONS. YOUR IMPACT.</p>
-                <h1 style="margin:0 0 16px;font-size:32px;line-height:36px;letter-spacing:.4px;text-transform:uppercase;color:#efeeec">Thank you for your support!</h1>
+                <h1 style="margin:0 0 16px;font-size:32px;line-height:36px;letter-spacing:.4px;text-transform:uppercase;color:#efeeec">Thank you for your support!</h1>${eventName ? `<p style="margin:0 0 12px;font-size:16px;line-height:26px;color:#efeeec">You are donating to ${safeEvent}.</p>` : ''}
                 <p style="margin:0;font-size:16px;line-height:26px;color:#d6d2d9">View your donations, manage your incentive selections, and use available Wallet credit.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0"><tr>
                   <td align="center" bgcolor="#d09846" style="border-radius:4px;background-color:#d09846"><a href="${htmlUrl}" style="display:block;padding:15px 24px;color:#191919;font-size:15px;line-height:20px;letter-spacing:1px;font-weight:bold;text-decoration:none;text-transform:uppercase">Open your wallet &rarr;</a></td>

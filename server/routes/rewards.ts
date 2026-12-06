@@ -21,7 +21,7 @@ router.get('/', async (req: Request, res: Response) => {
   }
   const donor = auth && 'donor' in auth ? auth.donor : null;
   const rewards = await prisma.reward.findMany({
-    where: { is_active: true },
+    where: { is_active: true, event: { is_active: true } },
     orderBy: { cost_cents: 'asc' },
     // Every variant row, with is_active: a reward whose variants are all
     // inactive must not look variant-less, because the server has no base unit

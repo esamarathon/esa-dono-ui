@@ -58,4 +58,23 @@ describe('AdminFeatureFlags', () => {
     expect(screen.queryByRole('button', { name: 'create flag' })).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Flag name/)).not.toBeInTheDocument();
   });
+
+  it('hides a retired flag row kept as migration history (#402)', async () => {
+    adminClient.get.mockResolvedValue({
+      data: [
+        flag,
+        {
+          ...flag,
+          id: 'f2',
+          name: 'seasonal-themes',
+          description: 'Winter/Summer seasonal theme overlay (retired).',
+        },
+      ],
+    });
+
+    render(<AdminFeatureFlags />);
+
+    await screen.findByText('auctions');
+    expect(screen.queryByText('seasonal-themes')).not.toBeInTheDocument();
+  });
 });

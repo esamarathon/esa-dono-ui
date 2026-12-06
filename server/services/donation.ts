@@ -95,6 +95,8 @@ async function intakeDonationInner(input: DonationIntake) {
     donation: Donation;
     pledge: Awaited<ReturnType<typeof fulfillPledge>> | null;
   };
+  /** Event name for the wallet email body (#401); null when unassigned. */
+  let eventName: string | null = null;
 
   try {
     const transactionResult = await withWebhooks(async (tx, _emit, publisher) => {
@@ -198,7 +200,14 @@ async function intakeDonationInner(input: DonationIntake) {
       const route = await resolveDonationRoute(tx, {
         channelId: pledge?.channel_id ?? (input.source === 'admin' ? input.channelId : null),
         eventId: input.source === 'admin' ? input.eventId : null,
+        // Stripe and Wallet money is already paid: record it unassigned rather
+        // than roll it back when no single Event is active.
+        onAmbiguous: input.source === 'admin' ? 'reject' : 'unassign',
       });
+      if (route.eventId)
+        eventName =
+          (await tx.event.findUnique({ where: { id: route.eventId }, select: { name: true } }))
+            ?.name ?? null;
       const donation = await tx.donation.create({
         data: {
           external_id: externalId,
@@ -304,7 +313,7 @@ async function intakeDonationInner(input: DonationIntake) {
 
   const sendEmail = input.source === 'admin' ? input.sendEmail !== false : true;
   if (sendEmail)
-    sendMagicLink(email, result.donor.magic_token!).catch((err) =>
+    sendMagicLink(email, result.donor.magic_token!, eventName).catch((err) =>
       console.error('Email error:', err),
     );
   return { ...result, token: result.donor.magic_token };

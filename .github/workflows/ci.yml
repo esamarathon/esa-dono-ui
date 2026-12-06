@@ -221,6 +221,21 @@ jobs:
           wait_for_health
           curl --fail --silent --show-error http://localhost:3001/api/admin/stats \
             -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" | jq -e '.donors == 0'
+          # #396: intake refuses an unchannelled donation unless exactly one Event
+          # is active, and migrations leave the seeded Default Event inactive.
+          # Onboard the way an operator does: Event, Channel, primary, activate.
+          event_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/events \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Smoke Event"}' | jq -r '.id')"
+          channel_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/channels \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"Smoke Main\",\"event_id\":\"${event_id}\"}" | jq -r '.id')"
+          curl --fail --silent --show-error -X PUT "http://localhost:3001/api/admin/events/${event_id}" \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"primary_channel_id\":\"${channel_id}\",\"is_active\":true}" | jq -e '.is_active == true'
           curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/simulate-donation \
             -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
             -H 'Content-Type: application/json' \

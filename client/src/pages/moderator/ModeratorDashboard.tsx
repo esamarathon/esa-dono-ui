@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
+import EventTotals from '../../components/EventTotals';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import type { ModeratorStats } from '../../types';
 import { fmt } from '../../utils/money';
@@ -63,6 +64,9 @@ export default function ModeratorDashboard() {
           <div className="font-display text-3xl text-off-white">{stats.total_goals}</div>
           <div className="font-data text-sm text-off-white/55">active goals</div>
         </Card>
+      </div>
+      <div className="mt-6">
+        <EventTotals totals={stats.event_totals ?? []} />
       </div>
     </div>
   );

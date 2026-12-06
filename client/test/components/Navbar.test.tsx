@@ -14,6 +14,7 @@ vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn() }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn() }));
 vi.mock('../../src/api/pledge', () => ({ createPledge: vi.fn(), getPledge: vi.fn() }));
 vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
+vi.mock('../../src/api/events', () => ({ getPublicEvent: vi.fn(), getPublicEvents: vi.fn() }));
 vi.mock('../../src/lib/tracing', () => ({
   track: vi.fn(),
   trackAsync: vi.fn((_n: string, fn: () => unknown) => fn()),
@@ -30,6 +31,7 @@ import { getPolls } from '../../src/api/polls';
 import { getGoals } from '../../src/api/goals';
 import { getChannels } from '../../src/api/channels';
 import { getFeatureFlags } from '../../src/api/featureFlags';
+import { getPublicEvents } from '../../src/api/events';
 
 function renderNavbar() {
   return render(
@@ -76,8 +78,8 @@ describe('Navbar', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: false,
-      'seasonal-themes': false,
     });
+    vi.mocked(getPublicEvents).mockResolvedValue([]);
   });
 
   it('shows the dark-background ESA emblem linked to the homepage', async () => {
@@ -113,6 +115,31 @@ describe('Navbar', () => {
       'src',
       '/brand/emblem-light.svg',
     );
+  });
+
+  it('shows the season kit emblem while a seasonal theme is live (#324)', async () => {
+    // January puts the calendar on the winter theme; the seasonal variant
+    // follows the calendar (#402 — no feature flag gates it anymore).
+    const month = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0);
+    localStorage.setItem('dono_theme_variant', 'seasonal');
+
+    render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <ThemeProvider>
+            <CartProvider>
+              <Navbar />
+            </CartProvider>
+          </ThemeProvider>
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('img', { name: 'ESA' })).toHaveAttribute(
+      'src',
+      '/brand/cube-winter-dark.svg',
+    );
+    month.mockRestore();
   });
 
   it('hides the login entry under the account menu when no donor token is present', async () => {
@@ -240,7 +267,6 @@ describe('Navbar', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
       feedback: false,
-      'seasonal-themes': false,
     });
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();

@@ -12,6 +12,7 @@ guess which concept is meant.
 | **Channel**          | One stream within an Event.                                                                                                                                                                                                                          | stream, campaign                  |
 | **Primary channel**  | The Channel an Event routes a donation to when the donation names no Channel. An active Event always has an active one.                                                                                                                              | default channel                   |
 | **Slug**             | The lowercase, URL- and routing-safe name of an Event or Channel (`esa-summer-2025`), unique across both. Used in `/donate/<event>/<channel>` and AMQP routing keys.                                                                                 | handle, key, short name           |
+| **Event theme**      | The admin-set seasonal look of an Event: `winter`, `summer` or none. It overrides the calendar season site-wide.                                                                                                                                     | seasonal theme, season            |
 | **Webhook message**  | One outbound notification that something happened (for example, a donation was made).                                                                                                                                                                | event, webhook event              |
 | **Destination**      | Where webhook messages are sent: an HTTP URL or a RabbitMQ exchange.                                                                                                                                                                                 | endpoint, event destination       |
 | **Delivery**         | One queued attempt to send one webhook message to one Destination.                                                                                                                                                                                   | job, event delivery               |
@@ -70,6 +71,19 @@ reward keywords"):
   balance"). The wallet unlock is described as **the link in your donation email**
   (never "magic link"); staff copy keeps "magic link". Donor-facing copy uses sentence
   case and a 14px minimum text size (copy/label/typography cleanup ticket).
+- The **Event theme** (`winter`, `summer` or none, set on the Event) replaces the
+  calendar season site-wide for the `seasonal` and `default` theme variants; the
+  `colorblind` variant never takes a seasonal swap. With no Event theme, `seasonal`
+  gets the calendar season for the month and `default` stays base.
+- Donate entry: `/donate` asks the donor to choose an Event when 2+ Events are
+  active (name, theme and stream count per card), starts the flow at once when
+  exactly one is active, and shows one closed state with no donation controls when
+  none is. One donate flow binds to exactly one Event for the session and offers
+  only that Event's Channels and incentives.
+- The bound Event is named wherever the donor commits money: the flow header, the
+  review line above the pay button ("You are donating to **Event name**"), the
+  Stripe checkout line item ("Donation to Event name") and the wallet email body.
+  The pay button shows the amount only.
 
 ## "Event" versus "webhook message"
 

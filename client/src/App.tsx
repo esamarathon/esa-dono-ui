@@ -9,7 +9,7 @@ import { FeatureFlagsProvider } from './context/FeatureFlagsContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { track } from './lib/tracing';
 import Home from './pages/Home';
-import DonateFlow, { LegacyIncentiveRedirect } from './pages/DonateFlow';
+import DonateFlow, { DonateEntry } from './pages/DonateFlow';
 import PledgeReturn from './pages/PledgeReturn';
 import MyWallet from './pages/MyWallet';
 import Help from './pages/Help';
@@ -106,18 +106,15 @@ export default function App() {
                     <div className="flex-1">
                       <Routes>
                         <Route path="/" element={<Home />} />
-                        <Route path="/donate" element={<DonateFlow />} />
+                        <Route path="/donate" element={<DonateEntry />} />
                         <Route path="/donate/:eventSlug" element={<DonateFlow />} />
                         <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
                         <Route path="/pledge/:token" element={<PledgeReturn />} />
                         <Route path="/wallet" element={<MyWallet />} />
                         <Route path="/help" element={<Help />} />
-                        <Route
-                          path="/rewards"
-                          element={<LegacyIncentiveRedirect tab="rewards" />}
-                        />
-                        <Route path="/polls" element={<LegacyIncentiveRedirect tab="polls" />} />
-                        <Route path="/goals" element={<LegacyIncentiveRedirect tab="goals" />} />
+                        <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
+                        <Route path="/polls" element={<DonateEntry tab="polls" />} />
+                        <Route path="/goals" element={<DonateEntry tab="goals" />} />
                         <Route path="/auctions" element={<Auctions />} />
                       </Routes>
                     </div>

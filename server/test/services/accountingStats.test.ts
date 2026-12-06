@@ -229,6 +229,93 @@ async function assertPublished() {
   return { admin, moderator, scrape, value };
 }
 
+it('reports lifetime money totals and counted donation counts per Event and its Channels (#397)', async () => {
+  const tag = crypto.randomUUID().slice(0, 8);
+  const eventA = await prisma.event.create({
+    data: { name: `Totals A ${tag}`, slug: `totals-a-${tag}`, is_active: true },
+  });
+  const eventB = await prisma.event.create({
+    data: { name: `Totals B ${tag}`, slug: `totals-b-${tag}`, is_active: true },
+  });
+  events.push(eventA.id, eventB.id);
+  const channelA = await prisma.channel.create({
+    data: { name: `Totals A channel ${tag}`, slug: `totals-a-channel-${tag}`, event_id: eventA.id },
+  });
+  const channelB = await prisma.channel.create({
+    data: { name: `Totals B channel ${tag}`, slug: `totals-b-channel-${tag}`, event_id: eventB.id },
+  });
+  const donor = await prisma.donor.create({
+    data: { email: `totals-${tag}@marker.example` },
+  });
+  donors.push(donor.id);
+  const donate = (
+    status: 'COMPLETED' | 'REFUNDED' | 'PENDING' | 'CHARGEBACK',
+    cents: number,
+    event_id: string | null,
+    channel_id: string | null,
+  ) =>
+    prisma.donation.create({
+      data: {
+        external_id: `totals-${crypto.randomUUID()}`,
+        donor_id: donor.id,
+        status,
+        amount_cents: cents,
+        event_id,
+        channel_id,
+      },
+    });
+  await donate('COMPLETED', 1000, eventA.id, channelA.id);
+  await donate('REFUNDED', 500, eventA.id, channelA.id);
+  await donate('PENDING', 700, eventA.id, channelA.id);
+  await donate('CHARGEBACK', 300, eventA.id, channelA.id);
+  await donate('COMPLETED', 250, eventB.id, channelB.id);
+  // Unassigned: counts toward nothing.
+  await donate('COMPLETED', 999, null, null);
+
+  for (const path of ['/api/admin/stats', '/api/moderator/stats'] as const) {
+    const res = await request(app)
+      .get(path)
+      .set('Authorization', 'Bearer key_admin_test-admin-key');
+    expect(res.status).toBe(200);
+
+    const a = res.body.event_totals.find((e: { id: string }) => e.id === eventA.id);
+    expect(a).toMatchObject({
+      name: `Totals A ${tag}`,
+      slug: `totals-a-${tag}`,
+      is_active: true,
+      money_cents: 1500,
+      donations: 2,
+    });
+    const b = res.body.event_totals.find((e: { id: string }) => e.id === eventB.id);
+    expect(b).toMatchObject({ money_cents: 250, donations: 1 });
+    if (path === '/api/admin/stats') {
+      expect(a.channels.find((c: { id: string }) => c.id === channelA.id)).toMatchObject({
+        name: `Totals A channel ${tag}`,
+        is_active: true,
+        money_cents: 1500,
+        donations: 2,
+      });
+      expect(b.channels.find((c: { id: string }) => c.id === channelB.id)).toMatchObject({
+        money_cents: 250,
+        donations: 1,
+      });
+    } else {
+      // Per-Channel staff stats are admin-only.
+      for (const e of res.body.event_totals) expect(e).not.toHaveProperty('channels');
+    }
+    // PENDING and CHARGEBACK count toward nothing, and neither does the
+    // unassigned donation.
+    expect(
+      res.body.event_totals.reduce(
+        (sum: number, e: { money_cents: number }) => sum + e.money_cents,
+        0,
+      ),
+    ).toBe(1750);
+    if (path === '/api/moderator/stats')
+      expect(JSON.stringify(res.body)).not.toContain('marker.example');
+  }
+});
+
 it('publishes the same safe aggregation through real admin/moderator stats and cached public gauges', async () => {
   const f = await fixture({
     cash: 700,

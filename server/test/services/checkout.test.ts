@@ -149,6 +149,32 @@ describe('checkout lifecycle on real SQLite', () => {
       });
     },
   );
+
+  it('names the Event in the Stripe line item that commits the money (#401)', async () => {
+    const { pledge, donor } = await pending({
+      availableWallet: 0,
+      pledgeCents: 1000,
+      goalCents: 0,
+    });
+    stripe.create.mockResolvedValue({ id: 'cs_named', url: 'https://checkout.stripe.com/named' });
+    await createCheckoutForPledge(pledge.pledge_token, donor);
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'usd',
+              unit_amount: 1000,
+              product_data: { name: 'Donation to Default Event' },
+            },
+          },
+        ],
+      }),
+      { idempotencyKey: pledge.pledge_token },
+    );
+  });
+
   it('reconciles a paid webhook arriving before the create response without a DB lock spanning Stripe', async () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,

@@ -49,9 +49,11 @@ function amountErrorFor(raw: string): string | null {
 
 export default function PollList({
   onStagedChange,
+  eventSlug,
 }: {
   onStagedChange?: (staged: boolean) => void;
-} = {}) {
+  eventSlug: string;
+}) {
   const {
     polls,
     loading,
@@ -404,7 +406,10 @@ export default function PollList({
           >
             <div className="flex justify-between items-start mb-1">
               <h3 className="font-data font-bold text-lg text-off-white">{poll.title}</h3>
-              <ShareLinkButton path={`/polls?poll=${poll.id}`} label="Copy a link to this poll" />
+              <ShareLinkButton
+                path={`/donate/${eventSlug}?poll=${poll.id}`}
+                label="Copy a link to this poll"
+              />
             </div>
             {poll.description && (
               <p className="font-body text-sm text-off-white/55 mb-3">{poll.description}</p>

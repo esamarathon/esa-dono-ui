@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.22.1'
+  version: '0.23.0'
 
 servers:
   - url: /api
@@ -283,7 +283,7 @@ paths:
     get:
       tags: [FeatureFlags]
       summary: Public feature flags (fixed shape)
-      description: Hand-picked public flags only; a new flag is private until deliberately added here.
+      description: Hand-picked public flags only; a new flag is private until deliberately added here. A retired flag is no longer listed (its seeded row stays as migration history).
       responses:
         '200':
           description: Fixed public flag shape
@@ -291,7 +291,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback, seasonal-themes]
+                required: [auctions, feedback]
                 properties:
                   auctions:
                     type: boolean
@@ -299,9 +299,6 @@ paths:
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
-                  seasonal-themes:
-                    type: boolean
-                    description: Site-wide Winter/Summer seasonal theme overlay is enabled (#324)
 
   # ─── Donor ───
   /donor:
@@ -626,7 +623,7 @@ paths:
       summary: List active rewards
       responses:
         '200':
-          description: Active rewards ordered by cost_cents ascending
+          description: Active rewards of active Events, ordered by cost_cents ascending
           content:
             application/json:
               schema:
@@ -680,6 +677,8 @@ paths:
           description: Insufficient balance / sold out / physical reward; blank claim answer on a labeled CUSTOM reward, or a claim answer over 200 characters; `channel_id is required`; or the reward is not available on this Channel (nothing is debited or written)
         '404':
           description: Reward not found or inactive; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
         '401':
           description: Token required
         '429':
@@ -692,7 +691,7 @@ paths:
       summary: List active polls
       responses:
         '200':
-          description: Active polls with ACTIVE options ordered by votes_cents descending
+          description: Active polls of active Events with ACTIVE options ordered by votes_cents descending
           content:
             application/json:
               schema:
@@ -740,6 +739,8 @@ paths:
           description: Validation error; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
         '404':
           description: Poll not found or inactive; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   /polls/{id}/vote:
     post:
@@ -774,6 +775,8 @@ paths:
           description: Validation error / insufficient balance / poll ended; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
         '404':
           description: Poll or option not found; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   # ─── Goals ───
   /goals:
@@ -782,7 +785,7 @@ paths:
       summary: List active fund goals
       responses:
         '200':
-          description: Active goals ordered by created_at descending
+          description: Active goals of active Events ordered by created_at descending
           content:
             application/json:
               schema:
@@ -833,6 +836,8 @@ paths:
           description: Validation error / insufficient balance; `channel_id is required`; or the goal is not available on this Channel (nothing is debited or written)
         '404':
           description: Goal not found, inactive, or complete; Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396)
 
   # ─── Auctions ───
   # Bids are non-binding commitments — no wallet deduction. At close, the
@@ -848,7 +853,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Active auctions ordered by ends_at ascending
+          description: Active auctions of active Events ordered by ends_at ascending
         '404':
           description: Not found — the `auctions` feature flag is disabled (gated features are indistinguishable from missing routes)
 
@@ -894,6 +899,8 @@ paths:
           description: Bid placed
         '404':
           description: Auction not found, or the `auctions` feature flag is disabled
+        '409':
+          description: The auction's Event is not active (#396)
 
   # ─── Channels ───
   /channels:
@@ -907,7 +914,7 @@ paths:
         (`channel_id` null, `event_id` set). Used by the /donate channel picker.
       responses:
         '200':
-          description: Active channels ordered by created_at ascending
+          description: Active channels of active Events ordered by created_at ascending
           content:
             application/json:
               schema:
@@ -966,6 +973,36 @@ paths:
                 $ref: '#/components/schemas/PublicEvent'
         '404':
           description: No active Event with that slug
+
+  # ─── Stale-link Event resolver (#398) ───
+  /lookup/{kind}/{id}:
+    get:
+      tags: [Events]
+      summary: Resolve a reward, poll, goal, auction or channel id to its owning Event
+      description: |
+        Public read for stale deep links: names the Event a row belonged to, so
+        the donate page can explain a dead link and offer the current Event.
+        Inactive and ended Events resolve; shared incentives resolve to their
+        Event (ADR-0012). Returns nothing else — no donor data, no staff data,
+        no amounts. Unknown kinds and ids return 404.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [reward, poll, goal, auction, channel] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The owning Event of that id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnershipLookup'
+        '404':
+          description: Unknown kind or id
 
   # ─── Tiltify-compatible read API (PRD-0002 §R, ADR-0010) ───
   /tiltify/campaigns/{id}:
@@ -1499,7 +1536,7 @@ paths:
         '404':
           description: Channel not found or inactive
         '409':
-          description: Confirm the corrected review; no pledge or Wallet hold was created
+          description: The Channel's Event is not active (#396, plain error); or the plan changed — confirm the corrected review; no pledge or Wallet hold was created (this case carries the plan body below)
           content:
             application/json:
               schema:
@@ -1703,6 +1740,33 @@ paths:
                           $ref: '#/components/schemas/UnusedPoolAmounts'
                         pool_credit_cents:
                           $ref: '#/components/schemas/PoolAmounts'
+                  event_totals:
+                    type: array
+                    description: Lifetime money totals and counted donation counts per Event and its Channels (#397). Money and counts cover COMPLETED and REFUNDED donations only (lib/donationTotals.ts); PENDING and CHARGEBACK do not count and an unassigned donation counts toward nothing. Incentive totals are never included.
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        slug: { type: string }
+                        is_active: { type: boolean }
+                        money_cents: { type: integer }
+                        donations:
+                          {
+                            type: integer,
+                            description: 'Counted donations only (COMPLETED, REFUNDED)',
+                          }
+                        channels:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: { type: string }
+                              name: { type: string }
+                              slug: { type: string }
+                              is_active: { type: boolean }
+                              money_cents: { type: integer }
+                              donations: { type: integer }
                   shared:
                     type: object
                     required: [allocated_cents]
@@ -1857,6 +1921,11 @@ paths:
                   type: string
                   nullable: true
                   description: Channel that receives donations naming no Channel; must be a Channel of this Event and active while the Event is active.
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
       responses:
         '200':
           description: The created Event
@@ -1864,7 +1933,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Missing name, invalid slug, or non-boolean is_active
+          description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
           description: Name or slug already in use (by an Event or a Channel), or activation without a valid primary Channel
 
@@ -1898,6 +1967,11 @@ paths:
                   type: string
                   nullable: true
                   description: Set null only while the Event is inactive.
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
       responses:
         '200':
           description: The updated Event
@@ -1905,7 +1979,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Empty name, invalid slug, non-boolean is_active, or a primary Channel belonging to another Event
+          description: Empty name, invalid slug, non-boolean is_active, an unknown theme, or a primary Channel belonging to another Event
         '404':
           description: Event not found
         '409':
@@ -2504,7 +2578,7 @@ paths:
                       event_id: { type: string, nullable: true }
                   pledge: { type: object, nullable: true }
         '400':
-          description: Missing/invalid email, amount_cents, external_id, occurred_at, or an unknown channel_id/event_id
+          description: Missing/invalid email, amount_cents, external_id, occurred_at, or an unknown channel_id/event_id; without channel_id and event_id the donation routes to the sole active Event's primary Channel only when exactly one Event is active (#396)
         '409':
           description: A donation with the given external_id already exists
 
@@ -3851,6 +3925,18 @@ paths:
                   active_polls: { type: integer }
                   total_rewards: { type: integer }
                   total_goals: { type: integer }
+                  event_totals:
+                    type: array
+                    description: Lifetime money totals and counted donation counts per Event (#397), as in the admin stats read but without the per-Channel `channels` rows (per-Channel staff stats are admin-only). No donor email.
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        slug: { type: string }
+                        is_active: { type: boolean }
+                        money_cents: { type: integer }
+                        donations: { type: integer }
                   unused_pool:
                     type: object
                     description: Distinct donations with positive Unused poll or goal cents, for Events not ended; comments must be nonblank. No donor email.
@@ -3897,6 +3983,11 @@ paths:
                   description: Optional. Lowercase URL- and AMQP-routing-safe name; derived from `name` when omitted.
                 is_active: { type: boolean, default: false }
                 primary_channel_id: { type: string, nullable: true }
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
       responses:
         '200':
           description: The created Event
@@ -3904,7 +3995,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Missing name, invalid slug, or non-boolean is_active
+          description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
           description: Name or slug already in use, or activation without a valid primary Channel
 
@@ -3928,6 +4019,11 @@ paths:
                 slug: { type: string }
                 is_active: { type: boolean }
                 primary_channel_id: { type: string, nullable: true }
+                theme:
+                  type: string
+                  nullable: true
+                  enum: [winter, summer, none]
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
       responses:
         '200':
           description: The updated Event
@@ -3935,7 +4031,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Event' }
         '400':
-          description: Empty name, invalid slug, non-boolean is_active, or a primary Channel belonging to another Event
+          description: Empty name, invalid slug, non-boolean is_active, an unknown theme, or a primary Channel belonging to another Event
         '404':
           description: Event not found
         '409':
@@ -6169,8 +6265,32 @@ components:
             nullable: true,
             description: 'Where a donation that names no Channel is routed; must be a Channel of this Event',
           }
+        theme:
+          {
+            type: string,
+            nullable: true,
+            enum: [winter, summer],
+            description: 'Admin-set seasonal theme that replaces the calendar season site-wide for the seasonal and default variants; null = none (seasonal falls back to the calendar season, default stays base).',
+          }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    OwnershipLookup:
+      type: object
+      description: The owning Event of a reward, poll, goal, auction or channel id — public identity only (#398).
+      required: [kind, id, event]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [reward, poll, goal, auction, channel] }
+        id: { type: string, format: uuid }
+        event:
+          type: object
+          required: [id, name, slug, is_active]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+            is_active: { type: boolean }
     PublicEvent:
       type: object
       description: The public view of an active Event (routes/events.ts); no is_active or timestamps.
@@ -6179,6 +6299,13 @@ components:
         name: { type: string }
         slug: { type: string }
         primary_channel_id: { type: string, nullable: true }
+        theme:
+          {
+            type: string,
+            nullable: true,
+            enum: [winter, summer],
+            description: 'Admin-set seasonal theme override; null = none (seasonal falls back to the calendar season, default stays base).',
+          }
         channels:
           type: array
           description: Only this Event's active Channels, oldest first

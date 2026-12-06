@@ -71,6 +71,47 @@ describe('AdminDashboard', () => {
     expect(screen.getAllByText('Main')).toHaveLength(2);
   });
 
+  it('renders per-Event money totals with their Channels beneath', async () => {
+    adminClient.get.mockResolvedValue({
+      data: {
+        total_raised_cents: 0,
+        donors: 0,
+        donations: 0,
+        claims: 0,
+        pledges: { open: 0, overdue: 0 },
+        wallet_credit_cents: { available: 0, held: 0 },
+        event_totals: [
+          {
+            id: 'e1',
+            name: 'ESA Summer 2025',
+            slug: 'esa-summer-2025',
+            is_active: false,
+            money_cents: 123456,
+            donations: 7,
+            channels: [
+              {
+                id: 'c1',
+                name: 'Stream 1',
+                slug: 'stream-1',
+                is_active: true,
+                money_cents: 123456,
+                donations: 7,
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    render(<AdminDashboard />);
+
+    expect(await screen.findByText('Money by Event')).toBeInTheDocument();
+    // The inactive Event is listed too.
+    expect(screen.getByText('ESA Summer 2025')).toBeInTheDocument();
+    expect(screen.getByText('Stream 1')).toBeInTheDocument();
+    expect(screen.getAllByText('$1234.56')).toHaveLength(2);
+  });
+
   it('shows an error when the stats request fails', async () => {
     adminClient.get.mockRejectedValue(new Error('boom'));
 

@@ -16,8 +16,10 @@ const drafts: string[] = [];
 
 async function twoEvents() {
   const slug = () => `scope-${crypto.randomUUID()}`;
-  const here = await prisma.event.create({ data: { name: 'Here', slug: slug() } });
-  const there = await prisma.event.create({ data: { name: 'There', slug: slug() } });
+  const here = await prisma.event.create({ data: { name: 'Here', slug: slug(), is_active: true } });
+  const there = await prisma.event.create({
+    data: { name: 'There', slug: slug(), is_active: true },
+  });
   events.push(here.id, there.id);
   const channel = await prisma.channel.create({
     data: { name: slug(), slug: slug(), event_id: here.id },

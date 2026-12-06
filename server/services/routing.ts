@@ -16,14 +16,28 @@ type RoutingDb = Pick<Prisma.TransactionClient, 'channel' | 'event'>;
  * 1. an explicit Channel (a fulfilled pledge's, or the caller's) → that Channel;
  * 2. else a known Event → its primary Channel;
  * 3. else exactly one active Event → its primary Channel;
- * 4. else unassigned: both null, and nothing is published until an admin assigns it.
+ * 4. else the route is ambiguous (zero or several active Events):
+ *    - `onAmbiguous: 'reject'` (admin intake) → 400, so the caller names a Channel
+ *      or Event (#396, the shape of services/channels.ts resolveEventId);
+ *    - `onAmbiguous: 'unassign'` (Stripe and Wallet intake, money already paid) →
+ *      both null: the donation is recorded unassigned and nothing is published
+ *      until an admin assigns it (PRD-0002 §E6). A 400 here would roll back a
+ *      paid donation and fail the Stripe webhook.
  *
  * An explicit Channel or Event that does not exist is a 400; an inactive one is
  * accepted (an admin may record a late donation against a closed stream).
  */
 export async function resolveDonationRoute(
   db: RoutingDb,
-  { channelId, eventId }: { channelId?: string | null; eventId?: string | null },
+  {
+    channelId,
+    eventId,
+    onAmbiguous = 'reject',
+  }: {
+    channelId?: string | null;
+    eventId?: string | null;
+    onAmbiguous?: 'reject' | 'unassign';
+  },
 ): Promise<DonationRoute> {
   if (channelId) {
     const channel = await db.channel.findUnique({
@@ -51,7 +65,8 @@ export async function resolveDonationRoute(
   });
   if (active.length === 1)
     return { channelId: active[0]!.primary_channel_id, eventId: active[0]!.id };
-  return { channelId: null, eventId: null };
+  if (onAmbiguous === 'unassign') return { channelId: null, eventId: null };
+  throw httpError(400, 'channel_id or event_id is required unless exactly one event is active');
 }
 
 /**

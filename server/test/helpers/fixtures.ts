@@ -55,11 +55,20 @@ export async function createLegacyPledge(input: {
   });
 }
 
+/**
+ * The default Event row is active so write paths accept money (#396); tests for
+ * inactive- or ended-Event behavior create their own Event.
+ */
 export async function ensureDefaultEvent(prisma: PrismaClient) {
   return prisma.event.upsert({
     where: { id: DEFAULT_EVENT_ID },
-    update: {},
-    create: { id: DEFAULT_EVENT_ID, name: 'Default Event', slug: 'default-event' },
+    update: { is_active: true },
+    create: {
+      id: DEFAULT_EVENT_ID,
+      name: 'Default Event',
+      slug: 'default-event',
+      is_active: true,
+    },
   });
 }
 

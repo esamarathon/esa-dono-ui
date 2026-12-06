@@ -7,6 +7,126 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-05
+
+### Added
+
+- **Draft pledge carry-over when the donor switches Events (#403)**: a "Change
+  event" control reopens the Event selection screen whenever 2+ Events are active.
+  Picking a different Event keeps the donation amount and donor identity and
+  removes the old Event's Channel and every selection (shared ones included), with
+  one notice naming the old Event. A pending pledge is immutable and never
+  switches.
+
+- **Pinned donate URLs, legacy-link redirects and pinned share links (#400)**: the
+  canonical donor URLs are `/donate/<event-slug>` and
+  `/donate/<event-slug>/<channel-slug>`, and every share button emits them. Legacy
+  links (`/donate?channel=`, `?reward=`, `?poll=`, `?goal=`, `?tab=`, and the
+  `/rewards`, `/polls`, `/goals` page links) resolve to their Event and redirect
+  (replace) to the pinned URL. A link whose target belongs to a non-active Event
+  names that Event (via the public resolver) and offers the active one instead of
+  a generic "no longer available". An event-level link shows the Stream 1 / Stream
+  2 choice rather than guessing, and a pinned URL binds the flow to its Event for
+  the session.
+
+- **Donate entry binds the flow to one Event (#399)**: `/donate` opens on an Event
+  selection screen (name, theme and stream count per card) when 2+ Events are active,
+  enters the flow directly when exactly one is, and shows one closed state with no
+  donation controls when none is. The flow stays bound to its Event for the session,
+  names it in the header, lists only that Event's Channels as "Stream 1", "Stream 2",
+  … and offers only that Event's incentives. Applying the theme is #402.
+- **Money totals per Event and Channel on the staff dashboards (#404)**: the admin and
+  moderator dashboards gain a Money by Event summary block — each Event with its name,
+  lifetime money total and donation count, and each of its Channels beneath with the
+  same. Inactive Events are listed too (staff history).
+- **Staff money totals per Event and Channel (#397)**: `GET /api/admin/stats` and
+  `GET /api/moderator/stats` gain `event_totals` — for every Event its name, slug,
+  active state, lifetime money total and donation count, with the same for each of
+  its Channels beneath. Money and counts cover COMPLETED + REFUNDED donations only
+  (PENDING and CHARGEBACK do not count; an unassigned donation counts toward
+  nothing), aggregated from the same stats snapshot with no per-Channel queries.
+- **Event theme (#394)**: an Event now carries an admin-set seasonal theme — `winter`,
+  `summer` or none — accepted and validated on staff create/update (`none` or null
+  clears it, an unknown value is a 400) and included in staff and public Event
+  responses. Applying the theme site-wide is #402.
+- **Public Event resolver for stale links (#398)**: `GET /api/lookup/:kind/:id`
+  resolves a reward, poll, goal, auction or channel id to its owning Event —
+  `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and
+  ended Events; shared incentives resolve to their Event (ADR-0012). Unknown
+  kinds or ids return 404. Nothing else is exposed — no donor data, no staff
+  data, no amounts.
+
+### Changed
+
+- **The Event is named wherever money is committed or recorded (#401)**: the review
+  step shows "You are donating to <Event name>" (with the Stream) directly above the
+  pay button — the button keeps the amount only — the Stripe checkout line item reads
+  "Donation to <Event name>", and the wallet email body names the Event.
+- **Non-active Events refuse new money (#396)**: new pledges, reward claims, poll votes,
+  poll custom entries, goal contributions and auction bids against a non-active (or
+  ended) Event return 409. Pool-credit apply stays available on a non-active Event
+  until Event end (unchanged). An unchannelled donation routes to the sole active
+  Event's primary Channel only when exactly one Event is active; with 0 or 2+ active
+  Events the intake returns 400 instead of recording an unassigned donation.
+- **Public donate lists return only active-Event rows (#395)**: `GET /api/channels`,
+  `/rewards`, `/polls`, `/goals` and `/auctions` no longer return rows of an inactive
+  Event — an inactive Event loses its channels and incentives on the public catalog.
+  Staff (admin/moderator) lists and the Tiltify-compatible `/tiltify` API are unchanged.
+- **Seasonal themes follow the seasonal brand kits (#324)**: the Winter and Summer overlays
+  now take their colours from the ESA Winter / ESA Summer brand kits in `marketing` — one
+  kit theme per mode: Winter = Aurora (dark) and Ski (light), Summer = NightDrive (dark)
+  and Beach (light). Each overlay uses that design's theme ground, word-sheen gradient,
+  outline ink and neon-ring accent, and while a season is live the homepage emblem and the
+  navbar mark swap to the same kit's — the Emblem on the homepage, the Cube in the 40 px
+  navbar slot, since the kits set an 80 px minimum for the Emblem.
+- **Event theme site-wide; `seasonal-themes` flag retired (#402)**: the bound Event's
+  admin-set theme (`winter`/`summer`/none) now sets `data-season` site-wide and
+  overrides the calendar season — with no bound Event the single active Event's
+  theme applies, and none falls back to the calendar (`seasonal` variant, as
+  before). `default`-variant donors now see the Event theme too; `colorblind` never
+  takes a seasonal swap. The `seasonal-themes` feature flag is retired: it is no
+  longer served, seeded or listed (its seeded row stays as migration history) — an
+  Event without a theme is the escape hatch.
+- **Moderator stats omit per-Channel totals**: `GET /api/moderator/stats`
+  `event_totals` rows no longer carry `channels`; per-Channel stats stay on
+  `/api/admin/stats`.
+
+### Fixed
+
+- **Home page emblem fills its column and follows the theme**: the emblem scales to the
+  column (up to 384px instead of a fixed 192px), shows the light-background emblem in
+  light mode as the navbar does (#198), and both emblem SVGs crop their empty margin so
+  the mark fills its box.
+- **Smoke test creates the live Event world before donating (#396)**: `scripts/smoke-test.sh`
+  onboards one active Event with an active primary Channel through the admin API
+  before the end-to-end donation, so the container acceptance gate exercises the
+  sole-active-Event routing instead of failing the unchannelled 400.
+- **Event theme docs match the variant-gated fallback (#402)**: the OpenAPI descriptions
+  and the Prisma schema comment no longer claim that the calendar season applies when
+  the Event theme is none — `seasonal` falls back to the calendar season, `default`
+  stays base.
+- **Legacy donate links pin the sole active Event (#400)**: a target-less legacy
+  link (`?tab=`, or the `/rewards`, `/polls`, `/goals` page links) now redirects
+  (replace) to the pinned `/donate/<event-slug>` URL when exactly one Event is
+  active and the session is not bound to another Event — every legacy shape now
+  reaches its pinned URL.
+- **A stale session binding no longer blocks the pinned redirect (#400)**: when the
+  session's remembered Event is no longer active and exactly one Event is, a
+  target-less legacy link still redirects to that Event's pinned URL.
+- **Ended-Event 409 coverage on every spend entry point (#396)**: server tests
+  now refuse an ended Event with 409 at each entry point — reward claims, poll
+  votes, poll custom entries, goal contributions and auction bids — matching the
+  issue's test matrix (pledges already covered it).
+- **Paid Stripe checkouts recorded when routing is ambiguous**: with zero or 2+
+  active Events, a paid Stripe (or wallet) donation without a channelled pledge is
+  recorded unassigned for an admin to route, instead of failing the webhook with
+  400/500. Admin-recorded donations still get the 400.
+- **Donate flow review fixes (#426)**: the page no longer crashes when the browser
+  blocks session storage; a pinned link to an inactive Event shows the Event
+  choice instead of an empty Channel list; an Event switch refused while a request
+  is in flight no longer re-themes the page; switching Event keeps the donor's
+  comment; the Event cards drop a `data-season` attribute that never styled them.
+
 ## [0.22.1] — 2026-12-03
 
 ### Fixed

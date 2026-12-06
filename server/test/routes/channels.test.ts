@@ -61,12 +61,38 @@ describe('Channels', () => {
   });
 
   describe('GET /api/channels (public)', () => {
+    // Event scoping (#395): only channels of an active Event are listed. Both
+    // Events are tracked for the outer afterAll, which cleans up in FK order.
+    let activeEventId = '';
+    let inactiveEventId = '';
+
+    beforeAll(async () => {
+      for (const [label, is_active] of [
+        ['Active', true],
+        ['Inactive', false],
+      ] as const) {
+        const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+        const event = await prisma.event.create({
+          data: {
+            name: `Scoping ${label} ${suffix}`,
+            slug: `scoping-${label.toLowerCase()}-${suffix}`,
+            is_active,
+          },
+        });
+        createdEventIds.push(event.id);
+        if (is_active) activeEventId = event.id;
+        else inactiveEventId = event.id;
+      }
+    });
+
     it('returns only active channels', async () => {
       const active = await createTestChannel(prisma, {
         name: `Public Active ${crypto.randomUUID()}`,
+        event_id: activeEventId,
       });
       const inactive = await createTestChannel(prisma, {
         name: `Public Inactive ${crypto.randomUUID()}`,
+        event_id: activeEventId,
         is_active: false,
       });
       createdChannelIds.push(active.id, inactive.id);
@@ -77,6 +103,25 @@ describe('Channels', () => {
       const ids = res.body.map((s: any) => s.id);
       expect(ids).toContain(active.id);
       expect(ids).not.toContain(inactive.id);
+    });
+
+    it('returns only channels of an active event (#395)', async () => {
+      const shown = await createTestChannel(prisma, {
+        name: `Active Event Channel ${crypto.randomUUID()}`,
+        event_id: activeEventId,
+      });
+      const hidden = await createTestChannel(prisma, {
+        name: `Inactive Event Channel ${crypto.randomUUID()}`,
+        event_id: inactiveEventId,
+      });
+      createdChannelIds.push(shown.id, hidden.id);
+
+      const res = await request(createApp()).get('/api/channels');
+
+      expect(res.status).toBe(200);
+      const ids = res.body.map((s: any) => s.id);
+      expect(ids).toContain(shown.id);
+      expect(ids).not.toContain(hidden.id);
     });
   });
 
@@ -169,7 +214,7 @@ describe('Channels', () => {
     it('creates, updates, and deactivates a channel', async () => {
       const createRes = await request(createApp())
         .post('/api/admin/channels')
-        .send({ name: `Admin Event ${crypto.randomUUID()}` })
+        .send({ name: `Admin Event ${crypto.randomUUID()}`, event_id: DEFAULT_EVENT_ID })
         .set(auth);
       expect(createRes.status).toBe(200);
       expect(createRes.body.is_active).toBe(true);
@@ -198,6 +243,7 @@ describe('Channels', () => {
         .post('/api/admin/channels')
         .send({
           name: `Schedule Channel ${crypto.randomUUID()}`,
+          event_id: DEFAULT_EVENT_ID,
           schedule_slug: 'esa2026',
         })
         .set(auth);
@@ -235,6 +281,7 @@ describe('Channels', () => {
         .post('/api/admin/channels')
         .send({
           name: `Stream Channel ${crypto.randomUUID()}`,
+          event_id: DEFAULT_EVENT_ID,
           schedule_slug: 'esa2026',
           schedule_stream_id: ' 4 ',
         })
@@ -266,7 +313,7 @@ describe('Channels', () => {
       const id = crypto.randomUUID();
       const created = await request(createApp())
         .post('/api/admin/channels')
-        .send({ id, name: `Fixed Id ${id}` })
+        .send({ id, name: `Fixed Id ${id}`, event_id: DEFAULT_EVENT_ID })
         .set(auth);
       expect(created.status).toBe(200);
       expect(created.body.id).toBe(id);
@@ -274,7 +321,7 @@ describe('Channels', () => {
 
       const again = await request(createApp())
         .post('/api/admin/channels')
-        .send({ id, name: `Fixed Id again ${id}` })
+        .send({ id, name: `Fixed Id again ${id}`, event_id: DEFAULT_EVENT_ID })
         .set(auth);
       expect(again.status).toBe(409);
       expect(again.body.error).toMatch(/id/);
@@ -294,12 +341,15 @@ describe('Channels', () => {
 
     it('rejects duplicate channel names', async () => {
       const name = `Dup Event ${crypto.randomUUID()}`;
-      const first = await request(createApp()).post('/api/admin/channels').send({ name }).set(auth);
+      const first = await request(createApp())
+        .post('/api/admin/channels')
+        .send({ name, event_id: DEFAULT_EVENT_ID })
+        .set(auth);
       createdChannelIds.push(first.body.id);
 
       const second = await request(createApp())
         .post('/api/admin/channels')
-        .send({ name })
+        .send({ name, event_id: DEFAULT_EVENT_ID })
         .set(auth);
       expect(second.status).toBe(409);
     });
@@ -349,7 +399,7 @@ describe('Channels', () => {
       const createRes = await request(createApp())
         .post('/api/moderator/channels')
         .set('Authorization', `Bearer ${token}`)
-        .send({ name: `Moderator Event ${crypto.randomUUID()}` });
+        .send({ name: `Moderator Event ${crypto.randomUUID()}`, event_id: DEFAULT_EVENT_ID });
       expect(createRes.status).toBe(200);
       createdChannelIds.push(createRes.body.id);
 

@@ -15,11 +15,51 @@ Paths below are relative to `/api`.
 
 ## Message and read-API consumers
 
+- **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
+  that resolves a reward, poll, goal, auction or channel id to its owning Event —
+  `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and ended
+  Events, so a dead deep link can name the Event it belonged to. Shared incentives resolve
+  to their Event (ADR-0012). Unknown kinds and ids return 404. It exposes nothing else:
+  no donor data, no staff data, no amounts. No sibling consumer exists yet; the donate
+  page's stale-link naming (a later issue) will be its first caller.
+
+- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/goals`, `/auctions`)
+  (#395): these lists now return only rows of an **active Event** — rows of an inactive
+  Event are absent. Staff (admin/moderator) lists are unchanged and still see every
+  Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
+  Consumers of these lists confirmed with the sibling search above: `staging/reconcile.py`
+  and `staging/smoke-test.py` (`GET /channels`), `scripts/e2e-incentives.ts` (`/polls`,
+  `/goals`, `/rewards`), and the planned esamarathon.com integration
+  (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
+  All of them run against active-Event fixtures, so no caller change is required.
+- **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
+  and `event_id`, the donation routes to the sole active Event's primary Channel only
+  when exactly one Event is active; with 0 or 2+ active Events the intake now returns
+  400 instead of recording an unassigned donation (Stripe and Wallet intake still record
+  paid money unassigned). All known callers pass `channel_id`
+  (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
+  `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
+  against a non-active Event return 409 (pool-credit apply is exempt until Event end).
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.
 - **esa-observability**: scrapes `GET /metrics` (`config/victoriametrics/promscrape.yml`, job
   `dono-backend`). Its README queries `dono_donated_cents_total`. See `docs/webhooks-and-metrics.md`.
+
+Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
+endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
+public lists (`/channels`, `/rewards`, `/polls`, `/goals`, `/auctions`),
+`simulate-donation`, `/admin/stats` and `/moderator/stats`. The scoping entries above
+(#395, #396, #398) are accurate and their consumer set is unchanged:
+`staging/reconcile.py` and `staging/smoke-test.py` read `GET /channels`,
+`scripts/e2e-incentives.ts` reads `/polls`, `/goals` and `/rewards`,
+`scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
+esamarathon.com integration
+(`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
+lists the same public lists and spend routes. Nothing outside this repo references
+`event_totals` or `GET /lookup/:kind/:id` yet. No caller change is required.
+The moderator copy of `event_totals` omits `channels` (per-Channel staff stats are
+admin-only); its only reader is this repo's moderator dashboard.
 
 ## Optional ESA incentive lookup capability (#189)
 

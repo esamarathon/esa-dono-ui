@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDraftPledge, type IncentiveCategory } from '../context/DraftPledgeContext';
-import { getPublicEvent } from '../api/events';
+import { getPublicEvent, getPublicEvents } from '../api/events';
+import { lookupOwningEvent } from '../api/lookup';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
@@ -11,7 +12,8 @@ import PollList from '../components/incentives/PollList';
 import GoalList from '../components/incentives/GoalList';
 import PledgeReview from '../components/PledgeReview';
 import { sanitizeMoneyInput } from '../utils/money';
-import type { PublicEvent } from '../types';
+import { readBoundEventId, writeBoundEventId } from '../lib/theme';
+import type { LookupResult, PublicEvent } from '../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
@@ -27,11 +29,164 @@ const POOL_LABELS = {
   poll: 'Polls Pool',
   goal: 'Fund goals Pool',
 } as const;
-export function LegacyIncentiveRedirect({ tab }: { tab: IncentiveCategory }) {
+/** Minimal theme display on the Event selection card; applying the theme is #402. */
+const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
+type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'goal';
+type LegacyTarget = { kind: LegacyTargetKind; id: string };
+
+/** Donor-facing noun per legacy link target, for the stale-link notice (#400). */
+const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
+  channel: 'channel',
+  reward: 'reward',
+  poll: 'poll',
+  goal: 'fund goal',
+};
+
+/** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?goal= (#400). */
+function legacyTarget(search: URLSearchParams): LegacyTarget | null {
+  for (const kind of ['channel', 'reward', 'poll', 'goal'] as const) {
+    const id = search.get(kind);
+    if (id) return { kind, id };
+  }
+  return null;
+}
+
+/**
+ * Pinned donate URL (#400): /donate/<event-slug>[/<channel-slug>]. The legacy
+ * ?channel= choice moves into the path; selection params ride along.
+ */
+function pinnedDonateUrl(
+  eventSlug: string,
+  channelSlug: string | null,
+  search: URLSearchParams,
+  hash: string,
+) {
+  const query = new URLSearchParams(search);
+  query.delete('channel');
+  const qs = query.toString();
+  return `/donate/${eventSlug}${channelSlug ? `/${channelSlug}` : ''}${qs ? `?${qs}` : ''}${hash}`;
+}
+
+type EntryResolution =
+  | { phase: 'flow' }
+  | { phase: 'loading' }
+  | { phase: 'redirect'; to: string }
+  | { phase: 'stale'; noun: string; event: LookupResult['event'] };
+
+/**
+ * Resolves a legacy link to its Event (#400). An unknown target falls through
+ * to the flow's own warnings; a target-less link pins the Event the session is
+ * already bound to when it is still active, otherwise the sole active Event when
+ * the choice is unambiguous.
+ */
+async function resolveLegacyEntry(
+  target: LegacyTarget | null,
+  search: URLSearchParams,
+  hash: string,
+): Promise<EntryResolution> {
+  if (!target) {
+    const sticky = readBoundEventId();
+    const events = await getPublicEvents().catch(() => []);
+    const bound =
+      (sticky ? events.find((e) => e.id === sticky) : undefined) ??
+      (events.length === 1 ? events[0] : undefined);
+    return bound
+      ? { phase: 'redirect', to: pinnedDonateUrl(bound.slug, null, search, hash) }
+      : { phase: 'flow' };
+  }
+  const lookup = await lookupOwningEvent(target.kind, target.id).catch(() => null);
+  if (!lookup) return { phase: 'flow' };
+  if (!lookup.event.is_active)
+    return { phase: 'stale', noun: TARGET_NOUNS[target.kind], event: lookup.event };
+  if (target.kind !== 'channel')
+    return { phase: 'redirect', to: pinnedDonateUrl(lookup.event.slug, null, search, hash) };
+  // A channel pin needs the channel's own slug; a deactivated channel keeps
+  // today's in-flow warning instead.
+  const live = await getPublicEvent(lookup.event.slug).catch(() => null);
+  const channel = live?.channels.find((c) => c.id === target.id);
+  return channel
+    ? { phase: 'redirect', to: pinnedDonateUrl(lookup.event.slug, channel.slug, search, hash) }
+    : { phase: 'flow' };
+}
+
+/** Names a stale link's Event and offers the active one (#400). */
+function StaleDonateLink({ noun, event }: { noun: string; event: LookupResult['event'] }) {
+  const [activeEvents, setActiveEvents] = useState<PublicEvent[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    getPublicEvents()
+      .then((events) => {
+        if (active) setActiveEvents(events);
+      })
+      .catch(() => {
+        if (active) setActiveEvents([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <div className="max-w-3xl mx-auto p-8">
+      <p role="status" className="font-data text-sm mb-4">
+        That {noun} belongs to {event.name}, which is not open for donations.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {(activeEvents ?? []).map((e) => (
+          <Link key={e.id} to={`/donate/${e.slug}`} className="btrl-button">
+            Donate to {e.name}
+          </Link>
+        ))}
+        <Link to="/donate" className="btrl-button btrl-button-outline">
+          Back to donations
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The /donate and legacy /rewards, /polls, /goals entries (#400). A legacy
+ * link resolves to its Event and replace-redirects to the pinned URL
+ * /donate/<event-slug>[/<channel-slug>]; a target from a non-active Event is
+ * named in a small notice that offers the active Event.
+ */
+export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
   const location = useLocation();
-  const search = new URLSearchParams(location.search);
-  search.set('tab', tab);
-  return <Navigate replace to={`/donate?${search}${location.hash}`} />;
+  const { draft } = useDraftPledge();
+  const search = useMemo(() => {
+    const next = new URLSearchParams(location.search);
+    if (tab) next.set('tab', tab);
+    return next;
+  }, [location.search, tab]);
+  const target = useMemo(() => legacyTarget(search), [search]);
+  const legacy = target !== null || search.toString() !== '';
+  const [resolution, setResolution] = useState<EntryResolution>(() =>
+    !draft?.pendingToken && legacy ? { phase: 'loading' } : { phase: 'flow' },
+  );
+  /** Pending FIRST: a page that hosted a pending pledge never redirects away from its outcome. */
+  const sawPending = useRef(false);
+
+  useEffect(() => {
+    if (draft?.pendingToken) sawPending.current = true;
+    if (sawPending.current || !legacy) {
+      setResolution({ phase: 'flow' });
+      return;
+    }
+    let active = true;
+    setResolution({ phase: 'loading' });
+    resolveLegacyEntry(target, search, location.hash).then((r) => {
+      if (active) setResolution(r);
+    });
+    return () => {
+      active = false;
+    };
+  }, [draft?.pendingToken, legacy, target, search, location.hash]);
+
+  if (resolution.phase === 'redirect') return <Navigate replace to={resolution.to} />;
+  if (resolution.phase === 'stale')
+    return <StaleDonateLink noun={resolution.noun} event={resolution.event} />;
+  if (!draft?.pendingToken && resolution.phase === 'loading') return <LoadingSpinner />;
+  return tab ? <Navigate replace to={`/donate?${search}${location.hash}`} /> : <DonateFlow />;
 }
 
 export default function DonateFlow() {
@@ -57,11 +212,19 @@ export default function DonateFlow() {
   /** "Unsaved poll edits" confirmation before Review → discards staged edits (#80 D8). */
   const [confirmReview, setConfirmReview] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const { eventSlug, channelSlug } = useParams<{ eventSlug?: string; channelSlug?: string }>();
   const [amount, setAmount] = useState(draft ? (draft.amountCents / 100).toFixed(2) : '10');
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
+  /** A pinned URL whose Event is not open, held by a Channel-less draft: offer the Event choice. */
+  const [deadSlug, setDeadSlug] = useState(false);
+  /** Active Events for the /donate entry states: selection, direct bind, closed (#399). */
+  const [entryEvents, setEntryEvents] = useState<PublicEvent[] | null>(null);
+  const [pickedEventId, setPickedEventId] = useState<string | null>(null);
+  /** "Change event" (#403) reopens the Event selection screen without touching the draft. */
+  const [choosingEvent, setChoosingEvent] = useState(false);
   const consumedSelection = useRef('');
   const consumedTab = useRef('');
   const amountCents = draft?.amountCents;
@@ -74,6 +237,36 @@ export default function DonateFlow() {
   const hasDraft = draft !== null;
   const lastStep = draft?.lastStep;
   const selectedTab = draft?.tab;
+  /** The one Event this flow is bound to for its whole life in the session (#399). */
+  const boundEvent = useMemo(() => {
+    if (eventSlug) return slugEvent;
+    if (!entryEvents) return null;
+    const draftSlug = draft?.eventSlug ?? null;
+    const draftChannel = draft?.channelId ?? null;
+    const byDraft =
+      (draftSlug ? entryEvents.find((e) => e.slug === draftSlug) : undefined) ??
+      (draftChannel
+        ? entryEvents.find((e) => e.channels.some((c) => c.id === draftChannel))
+        : undefined);
+    const picked = pickedEventId ? entryEvents.find((e) => e.id === pickedEventId) : undefined;
+    const stickyId = readBoundEventId();
+    const sticky = stickyId ? entryEvents.find((e) => e.id === stickyId) : undefined;
+    return (
+      byDraft ?? picked ?? sticky ?? (entryEvents.length === 1 ? entryEvents[0] : null) ?? null
+    );
+  }, [eventSlug, slugEvent, entryEvents, draft?.eventSlug, draft?.channelId, pickedEventId]);
+  /** The bound Event's Channels only, in Event order (#399); donor labels are ordinals. */
+  const eventChannels = useMemo(() => {
+    if (!boundEvent) return [];
+    const order = new Map(boundEvent.channels.map((c, i) => [c.id, i]));
+    return channels
+      .filter((c) => c.event_id === boundEvent.id)
+      .sort(
+        (a, b) =>
+          (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+  }, [channels, boundEvent]);
 
   useEffect(() => {
     if (success && !success.acknowledged && !loading && !linkError && !pendingToken) {
@@ -92,27 +285,54 @@ export default function DonateFlow() {
     if (pendingToken || !eventSlug) {
       setSlugEvent(null);
       setLinkError(null);
+      setDeadSlug(false);
       return;
     }
     let active = true;
     setLinkError(null);
     getPublicEvent(eventSlug)
       .then((e) => {
-        if (active) setSlugEvent(e);
+        if (!active) return;
+        setSlugEvent(e);
+        setDeadSlug(false);
       })
       .catch(() => {
         if (active) {
-          if (hasDraft && !draftChannelId)
+          if (hasDraft && !draftChannelId) {
             setLinkWarning("That event isn't open for donations. Choose another Channel.");
-          else setLinkError("That event isn't open for donations.");
+            setDeadSlug(true);
+          } else setLinkError("That event isn't open for donations.");
         }
       });
     return () => {
       active = false;
     };
   }, [eventSlug, pendingToken, hasDraft, draftChannelId]);
+  // A pinned URL binds (or rebinds) the flow to its Event for the session
+  // (#400); the shared contract with #402 is the key and the event name.
   useEffect(() => {
-    if (draft?.pendingToken || busy || loading) return;
+    if (pendingToken || !slugEvent) return;
+    writeBoundEventId(slugEvent.id);
+  }, [slugEvent, pendingToken]);
+  // /donate entry (#399): the active Events pick the selection screen, a direct
+  // binding or the closed state. An unreadable list reads as closed. A dead
+  // pinned URL offers the same choice.
+  useEffect(() => {
+    if ((eventSlug && !deadSlug) || pendingToken) return;
+    let active = true;
+    getPublicEvents()
+      .then((events) => {
+        if (active) setEntryEvents(events);
+      })
+      .catch(() => {
+        if (active) setEntryEvents([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [eventSlug, deadSlug, pendingToken]);
+  useEffect(() => {
+    if (draft?.pendingToken || busy || loading || !boundEvent) return;
     const params = new URLSearchParams(location.search);
     const key = `${location.pathname}${location.search}`;
     if (consumedSelection.current !== key) {
@@ -123,7 +343,8 @@ export default function DonateFlow() {
           ? slugEvent.channels.find((c) => c.slug === channelSlug)?.id
           : slugEvent.channels.length === 1
             ? slugEvent.channels[0]?.id
-            : (slugEvent.primary_channel_id ?? undefined);
+            : // An event-level link shows the Stream choice rather than guessing (#400).
+              undefined;
         if (channelSlug && !target) {
           consumedSelection.current = key;
           if (draft && !draft.channelId)
@@ -132,7 +353,7 @@ export default function DonateFlow() {
           return;
         }
       } else if (params.has('channel')) {
-        target = channels.find((c) => c.id === params.get('channel'))?.id;
+        target = eventChannels.find((c) => c.id === params.get('channel'))?.id;
         if (!target) setLinkWarning('That channel is no longer available.');
       } else {
         target =
@@ -141,9 +362,14 @@ export default function DonateFlow() {
           flow.goals.find((g) => g.id === params.get('goal'))?.channel_id ??
           undefined;
       }
-      consumedSelection.current = key;
-      if (target)
+      if (target) {
         flow.selectChannel(target, eventSlug ? location.pathname : '/donate', eventSlug ?? null);
+        // selectChannel drops the request while a catalog load is in flight
+        // (#400): consume the link only once the selection is on, retrying
+        // until then.
+        if (flow.selectedChannelId !== target && !flow.pendingChannelId) return;
+      }
+      consumedSelection.current = key;
     }
     if (!flow.pendingChannelId) {
       const warning = flow.prefillFromLink(params);
@@ -170,7 +396,8 @@ export default function DonateFlow() {
     eventSlug,
     channelSlug,
     slugEvent,
-    channels,
+    eventChannels,
+    boundEvent,
     loading,
     busy,
     draft,
@@ -285,6 +512,65 @@ export default function DonateFlow() {
         </Link>
       </div>
     );
+  // A pinned URL shows nothing until its Event resolves: no controls that act
+  // without a bound Event (#400).
+  if (eventSlug && !slugEvent && !linkWarning) return <LoadingSpinner />;
+
+  if (deadSlug || (!eventSlug && (!boundEvent || choosingEvent))) {
+    if (entryEvents === null) return <LoadingSpinner />;
+    const warning = deadSlug && linkWarning && (
+      <p role="status" className="font-data text-d-yellow mb-4">
+        {linkWarning}
+      </p>
+    );
+    if (entryEvents.length === 0)
+      return (
+        <div className="max-w-3xl mx-auto p-8">
+          {warning}
+          <p className="font-body">No event is open for donations right now.</p>
+        </div>
+      );
+    return (
+      <div className="max-w-3xl mx-auto p-8">
+        {warning}
+        <h2 className="font-display text-2xl mb-4">Choose an event to donate to</h2>
+        <div className="flex flex-col gap-4">
+          {entryEvents.map((e) => (
+            <button
+              key={e.id}
+              className="btrl-panel p-4 text-left"
+              onClick={() => {
+                if (deadSlug) {
+                  // A dead pinned URL moves to the picked Event's pinned URL (#400).
+                  setDeadSlug(false);
+                  setLinkWarning(null);
+                  navigate(`/donate/${e.slug}`);
+                  return;
+                }
+                // Event switch (#403): a different Event drops the old draft's
+                // Channel and every selection with one notice; the amount and
+                // donor identity carry over. Re-picking the same Event is no switch.
+                // A refused switch (an operation in flight) keeps the old Event.
+                if (boundEvent && boundEvent.id !== e.id && !flow.switchEvent(boundEvent.name))
+                  return;
+                setChoosingEvent(false);
+                setPickedEventId(e.id);
+                writeBoundEventId(e.id);
+              }}
+            >
+              <span className="font-display text-xl block mb-1">{e.name}</span>
+              {e.theme && THEME_WORDS[e.theme] && (
+                <span className="font-data text-sm block mb-1">{THEME_WORDS[e.theme]}</span>
+              )}
+              <span className="font-body text-sm block">
+                {e.channels.length} {e.channels.length === 1 ? 'stream' : 'streams'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const cents = Math.round(Number(amount) * 100);
   const validAmount =
@@ -295,6 +581,20 @@ export default function DonateFlow() {
   const confirm = (next: 'browse' | 'review') => flow.confirmAmount(cents, next);
   return (
     <div className="max-w-3xl mx-auto p-8">
+      {boundEvent && (
+        <div className="flex flex-wrap items-baseline gap-3 mb-4">
+          <h2 className="font-display text-2xl">{boundEvent.name}</h2>
+          {!eventSlug && (entryEvents?.length ?? 0) > 1 && (
+            <button
+              className="font-data text-sm text-d-yellow"
+              disabled={busy}
+              onClick={() => setChoosingEvent(true)}
+            >
+              Change event
+            </button>
+          )}
+        </div>
+      )}
       {confirmation && confirmation === success?.receipt && (
         <p role="status" className="font-data text-d-yellow mb-4">
           Your {fmt(confirmation.amountCents)} donation went through.
@@ -308,29 +608,33 @@ export default function DonateFlow() {
       {errors}
       <div className="btrl-panel p-4 mb-6">
         <p className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">Channel</p>
-        {channels.length === 0 ? (
+        {eventChannels.length === 0 ? (
           <p>No channels are open right now.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {channels.map((c) => (
-              <div key={c.id} className="flex items-center gap-1">
-                <button
-                  disabled={busy}
-                  onClick={() => flow.selectChannel(c.id)}
-                  className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                  style={{
-                    background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                    color: selectedChannelId === c.id ? 'black' : undefined,
-                  }}
-                >
-                  {c.name}
-                </button>
-                <ShareLinkButton
-                  path={`/donate?channel=${c.id}`}
-                  label={`Copy a link to donate to ${c.name}`}
-                />
-              </div>
-            ))}
+            {eventChannels.map((c, index) => {
+              // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
+              const label = `Stream ${index + 1}`;
+              return (
+                <div key={c.id} className="flex items-center gap-1">
+                  <button
+                    disabled={busy}
+                    onClick={() => flow.selectChannel(c.id)}
+                    className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
+                    style={{
+                      background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
+                      color: selectedChannelId === c.id ? 'black' : undefined,
+                    }}
+                  >
+                    {label}
+                  </button>
+                  <ShareLinkButton
+                    path={`/donate/${boundEvent?.slug ?? ''}/${c.slug}`}
+                    label={`Copy a link to donate to ${label}`}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
         {!selectedChannelId && (
@@ -541,11 +845,11 @@ export default function DonateFlow() {
             ))}
           </div>
           {tab === 'rewards' ? (
-            <RewardList />
+            <RewardList eventSlug={boundEvent?.slug ?? ''} />
           ) : tab === 'polls' ? (
-            <PollList onStagedChange={setPollEditsStaged} />
+            <PollList eventSlug={boundEvent?.slug ?? ''} onStagedChange={setPollEditsStaged} />
           ) : (
-            <GoalList />
+            <GoalList eventSlug={boundEvent?.slug ?? ''} />
           )}
         </>
       ) : (
@@ -647,6 +951,15 @@ export default function DonateFlow() {
             <button type="button" className="btrl-button mb-3" onClick={flow.confirmCorrected}>
               Confirm corrected review
             </button>
+          )}
+          {/* Name the Event where the money is committed; the button stays amount-only (#401). */}
+          {boundEvent && (
+            <p className="font-data text-sm mb-3">
+              You are donating to <strong>{boundEvent.name}</strong>
+              {eventChannels.map((c, index) =>
+                c.id === selectedChannelId ? ` — Stream ${index + 1}` : null,
+              )}
+            </p>
           )}
           <button
             type="submit"

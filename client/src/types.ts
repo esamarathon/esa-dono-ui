@@ -317,6 +317,9 @@ export interface EventEndPreview {
   }[];
 }
 
+/** Seasonal Event theme (#394): 'winter' or 'summer'; null = none (calendar fallback). */
+export type EventTheme = 'winter' | 'summer';
+
 /** Public view of an active Event with its active Channels (#115). Used by the
  *  /donate/<event>[/<channel>] link tree; internal fields are omitted. */
 export interface PublicEvent {
@@ -324,7 +327,23 @@ export interface PublicEvent {
   name: string;
   slug: string;
   primary_channel_id: string | null;
+  /** Admin-set seasonal theme override (#394); null = none. */
+  theme: EventTheme | null;
   channels: Channel[];
+}
+
+/** Stale-link resolver response (#398): a link target's owning Event identity. */
+export type LookupKind = 'reward' | 'poll' | 'goal' | 'auction' | 'channel';
+
+export interface LookupResult {
+  kind: LookupKind;
+  id: string;
+  event: {
+    id: string;
+    name: string;
+    slug: string;
+    is_active: boolean;
+  };
 }
 
 export interface Auction {
@@ -497,6 +516,25 @@ export interface PledgeResult extends PooledPledge {
 
 // ─── Admin/moderator shapes ───
 
+// ─── Staff stats `event_totals` (#404) ───
+
+/** One Channel row of the staff stats `event_totals` (lifetime money only). */
+export interface EventTotalChannel {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  money_cents: number;
+  donations: number;
+}
+/**
+ * One Event row of the staff stats `event_totals`, with its Channels beneath.
+ * Admin stats carry `channels`; moderator stats omit the per-Channel breakdown.
+ */
+export interface EventTotal extends EventTotalChannel {
+  channels?: EventTotalChannel[];
+}
+
 export interface AdminStats {
   total_raised_cents: number;
   donors: number;
@@ -518,6 +556,7 @@ export interface AdminStats {
     unused_pool_cents: { poll: number; goal: number };
     pool_credit_cents: { reward: number; poll: number; goal: number };
   }[];
+  event_totals?: EventTotal[];
   shared: { allocated_cents: { reward: number; poll: number; goal: number } };
 }
 
@@ -879,6 +918,7 @@ export interface ModeratorStats {
   active_polls: number;
   total_rewards: number;
   total_goals: number;
+  event_totals?: EventTotal[];
   unused_pool: {
     with_comment: { donations: number; cents: { poll: number; goal: number } };
     all: { donations: number; cents: { poll: number; goal: number } };

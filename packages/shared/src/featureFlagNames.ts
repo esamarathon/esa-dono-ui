@@ -9,7 +9,6 @@ export const FEATURE_FLAG_VISIBILITY = {
   auctions: 'public',
   'donation-acknowledgements': 'private',
   'auto-goal-fallback': 'private',
-  'seasonal-themes': 'public',
 } as const;
 
 export type FeatureFlagName = keyof typeof FEATURE_FLAG_VISIBILITY;
@@ -24,5 +23,4 @@ export const FEATURE_FLAG_NAMES = Object.keys(FEATURE_FLAG_VISIBILITY) as Featur
 export const PUBLIC_FEATURE_FLAG_NAMES = [
   'auctions',
   'feedback',
-  'seasonal-themes',
 ] as const satisfies readonly PublicFeatureFlagName[];

@@ -18,6 +18,8 @@ export interface CreateCheckoutOptions {
   email?: string | null;
   requiresShipping?: boolean;
   expiresAt: Date;
+  /** Event name for the receipt line item: "Donation to <Event name>" (#401). */
+  eventName?: string | null;
 }
 
 export interface CreateCheckoutResult {
@@ -41,6 +43,7 @@ export function pledgeCheckoutRequest({
   email,
   expiresAt,
   requiresShipping = false,
+  eventName,
 }: CreateCheckoutOptions): Stripe.Checkout.SessionCreateParams {
   const currency = process.env.STRIPE_CURRENCY || 'usd';
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
@@ -58,7 +61,7 @@ export function pledgeCheckoutRequest({
         price_data: {
           currency,
           unit_amount: amountCents,
-          product_data: { name: 'Donation' },
+          product_data: { name: eventName ? `Donation to ${eventName}` : 'Donation' },
         },
       },
     ],

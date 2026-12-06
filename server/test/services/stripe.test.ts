@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   createCheckoutSession,
   createAuctionCheckoutSession,
+  pledgeCheckoutRequest,
   verifyWebhook,
   isStripeConfigured,
   createPaymentRefund,
@@ -112,6 +113,25 @@ describe('stripe service', () => {
       expect.objectContaining({ client_reference_id: 'tok' }),
       { idempotencyKey: 'tok' },
     );
+  });
+
+  it('pledgeCheckoutRequest names the Event in the charged line item (#401)', () => {
+    const request = pledgeCheckoutRequest({
+      pledgeToken: 'tok',
+      amountCents: 2500,
+      expiresAt: new Date(Date.now() + 7200000),
+      eventName: 'ESA Summer 2025',
+    });
+    expect(request.line_items).toEqual([
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 2500,
+          product_data: { name: 'Donation to ESA Summer 2025' },
+        },
+      },
+    ]);
   });
 
   it('verifyWebhook parses raw JSON when no secret is set', async () => {
