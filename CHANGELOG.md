@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.23.1] — 2026-12-06
+
 ### Fixed
 
 - **The seasonal look is the default theme choice (#402)**: a donor who never
