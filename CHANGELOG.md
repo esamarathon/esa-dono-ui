@@ -100,6 +100,11 @@ breaking changes.
   and the Prisma schema comment no longer claim that the calendar season applies when
   the Event theme is none — `seasonal` falls back to the calendar season, `default`
   stays base.
+- **Legacy donate links pin the sole active Event (#400)**: a target-less legacy
+  link (`?tab=`, or the `/rewards`, `/polls`, `/goals` page links) now redirects
+  (replace) to the pinned `/donate/<event-slug>` URL when exactly one Event is
+  active and the session is not bound to another Event — every legacy shape now
+  reaches its pinned URL.
 
 ## [0.22.1] — 2026-12-03
 
