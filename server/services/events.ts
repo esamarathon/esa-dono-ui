@@ -75,7 +75,8 @@ const EVENT_THEMES: readonly string[] = ['winter', 'summer'];
 
 /**
  * The Event theme (#394) is an admin-set seasonal override: 'winter' | 'summer'.
- * 'none' or null clears it (the calendar season is then the fallback).
+ * 'none' or null clears it: the `seasonal` variant then falls back to the calendar
+ * season, while `default` stays base.
  * Returns undefined when absent (no change); throws 400 on an unknown value.
  */
 function optionalTheme(value: unknown): string | null | undefined {
