@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getSession } from '../api/donor';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { useTheme } from '../context/ThemeContext';
-import { emblemSrcFor, navMarkSrcFor } from '../lib/theme';
+import { navMarkSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useDraftPledge } from '../context/DraftPledgeContext';
 import ProfileMenu from './ProfileMenu';

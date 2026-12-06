@@ -1,6 +1,8 @@
 // Theme variant preference (#330): the user picks exactly one of `default`,
 // `seasonal` or `colorblind`, stored per browser (defensively, like the theme
-// mode key). `seasonal` means the calendar-driven Winter/Summer overlay
+// mode key). `seasonal` is the default choice for a user who has not chosen;
+// `default` (shown as `standard`) is the explicit opt-out of the seasonal
+// changes. `seasonal` means the calendar-driven Winter/Summer overlay
 // (src/lib/season.ts); an Event theme overrides the calendar for `default` and
 // `seasonal` alike (#402). `colorblind` swaps the status palette for a
 // colourblind-safe one and never takes a seasonal overlay. The variant is
@@ -31,16 +33,16 @@ export function isThemeVariant(value: unknown): value is ThemeVariant {
   return THEME_VARIANTS.includes(value as ThemeVariant);
 }
 
-/** The stored variant; `default` when unset, invalid, or storage is broken. */
+/** The stored variant; `seasonal` (the default choice) when unset, invalid, or storage is broken. */
 export function readThemeVariant(): ThemeVariant {
   const stored = readStorage(THEME_VARIANT_KEY);
   if (isThemeVariant(stored)) return stored;
   if (stored === null) {
     // One-time migration from the #324 season preference.
     const legacy = readStorage(LEGACY_SEASON_KEY);
-    if (legacy !== null) return LEGACY_SEASON_VARIANTS[legacy] ?? 'default';
+    if (legacy !== null) return LEGACY_SEASON_VARIANTS[legacy] ?? 'seasonal';
   }
-  return 'default';
+  return 'seasonal';
 }
 
 /** Remember the variant; a broken or blocked store never throws. */

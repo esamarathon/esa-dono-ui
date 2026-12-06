@@ -7,6 +7,28 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.23.1] — 2026-12-06
+
+### Fixed
+
+- **The seasonal look is the default theme choice (#402)**: a donor who never
+  chose a theme variant now gets the seasonal changes (Event theme first, then
+  the calendar season); the opt-outs read "standard" (Event theme, no calendar)
+  and "colorblind". Explicit earlier choices keep their meaning.
+
+- **Dead import in the Navbar**: removed the unused `emblemSrcFor` import
+  (`navMarkSrcFor` is the one the navbar uses; `Home.tsx` keeps `emblemSrcFor`).
+
+- **The staff Events form sends the Event theme (#394)**: the create/edit modal in
+  the admin and moderator Events manager now offers the Event theme (none, winter,
+  summer) and includes it in the create/update payload (`null` when none). The
+  server has accepted and validated `theme` since 0.23.0; the UI never sent it.
+
+- **The donate flow pins its URL after an Event pick (#399/#400)**: picking an
+  Event on the entry screen — including the "Change event" switch (#403) — now
+  replace-navigates to `/donate/<event-slug>`, keeping the query (tab/amount).
+  A refused switch never navigates.
+
 ## [0.23.0] — 2026-12-05
 
 ### Added

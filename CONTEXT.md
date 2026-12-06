@@ -74,7 +74,10 @@ reward keywords"):
 - The **Event theme** (`winter`, `summer` or none, set on the Event) replaces the
   calendar season site-wide for the `seasonal` and `default` theme variants; the
   `colorblind` variant never takes a seasonal swap. With no Event theme, `seasonal`
-  gets the calendar season for the month and `default` stays base.
+  gets the calendar season for the month and `default` stays base. `seasonal` is
+  the default choice for a donor who has not chosen; `default` displays as
+  **standard** and is the opt-out of the seasonal changes; `colorblind` displays
+  as **colorblind**.
 - Donate entry: `/donate` asks the donor to choose an Event when 2+ Events are
   active (name, theme and stream count per card), starts the flow at once when
   exactly one is active, and shows one closed state with no donation controls when

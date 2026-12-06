@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.23.0'
+  version: '0.23.1'
 
 servers:
   - url: /api
@@ -1925,7 +1925,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
       responses:
         '200':
           description: The created Event
@@ -1971,7 +1971,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
       responses:
         '200':
           description: The updated Event
@@ -3987,7 +3987,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
       responses:
         '200':
           description: The created Event
@@ -4023,7 +4023,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` then falls back to the calendar season, `default` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
       responses:
         '200':
           description: The updated Event
@@ -6270,7 +6270,7 @@ components:
             type: string,
             nullable: true,
             enum: [winter, summer],
-            description: 'Admin-set seasonal theme that replaces the calendar season site-wide for the seasonal and default variants; null = none (seasonal falls back to the calendar season, default stays base).',
+            description: 'Admin-set seasonal theme that replaces the calendar season site-wide for the seasonal and standard variants; null = none (seasonal, the default choice, falls back to the calendar season; standard stays base).',
           }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -6304,7 +6304,7 @@ components:
             type: string,
             nullable: true,
             enum: [winter, summer],
-            description: 'Admin-set seasonal theme override; null = none (seasonal falls back to the calendar season, default stays base).',
+            description: 'Admin-set seasonal theme override; null = none (seasonal, the default choice, falls back to the calendar season; standard stays base).',
           }
         channels:
           type: array

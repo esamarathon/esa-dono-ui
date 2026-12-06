@@ -84,10 +84,10 @@ needed from an earlier Event under the new one.
 An Event carries an optional **theme** — `winter`, `summer` or none — that tints the
 whole donation site and overrides the calendar season. Donors see the theme of the
 Event their donate flow is bound to; with no bound Event and exactly one active
-Event, that Event's theme applies. With no theme anywhere, the `seasonal` theme
-variant follows the calendar as before. Set the theme through the staff API on
+Event, that Event's theme applies. With no theme anywhere, the `seasonal` theme variant (the default choice)
+follows the calendar as before. Set the theme through the staff API on
 Event create or update (`POST /api/admin/events` / `PUT /api/admin/events/:id`,
-field `theme`); the events form does not expose the field yet. `none` or null
+field `theme`), or in the events form's theme select. `none` or null
 clears it, and an unknown value is rejected. The theme replaces the retired
 `seasonal-themes` feature flag: an Event without a theme is the escape hatch when
 no seasonal look is wanted.

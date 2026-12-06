@@ -67,6 +67,7 @@ describe('AdminEvents', () => {
       expect(adminClient.post).toHaveBeenCalledWith('/events', {
         name: 'Hekathon',
         slug: 'hekathon',
+        theme: null,
       }),
     );
   });
