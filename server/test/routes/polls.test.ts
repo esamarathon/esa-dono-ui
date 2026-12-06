@@ -128,12 +128,72 @@ describe('Polls routes', () => {
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 
+  it('POST /:id/vote refuses an ended Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const event = await prisma.event.create({
+      data: {
+        name: `Polls Ended Vote ${suffix}`,
+        slug: `polls-ended-vote-${suffix}`,
+        is_active: false,
+        ended_at: new Date(),
+      },
+    });
+    createdEventIds.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    createdChannelIds.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: { event_id: event.id, title: 'Ended Event Vote', is_active: true },
+    });
+    createdPollIds.push(poll.id);
+
+    const res = await request(createApp())
+      .post(`/api/polls/${poll.id}/vote`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id, poll_option_id: crypto.randomUUID(), amount_cents: 100 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
   it('POST /:id/custom-entry refuses a non-active Event with 409 (#396)', async () => {
     const { donor, token } = await makeDonor(5000);
     const channel = await createTestChannel(prisma, { event_id: inactiveEventId });
     createdChannelIds.push(channel.id);
     const poll = await prisma.poll.create({
       data: { event_id: inactiveEventId, title: 'Inactive Event Write-in', is_active: true },
+    });
+    createdPollIds.push(poll.id);
+
+    const res = await request(createApp())
+      .post(`/api/polls/${poll.id}/custom-entry`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id, label: 'Rando', amount_cents: 100 });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
+  it('POST /:id/custom-entry refuses an ended Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const event = await prisma.event.create({
+      data: {
+        name: `Polls Ended Write-in ${suffix}`,
+        slug: `polls-ended-write-in-${suffix}`,
+        is_active: false,
+        ended_at: new Date(),
+      },
+    });
+    createdEventIds.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    createdChannelIds.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: { event_id: event.id, title: 'Ended Event Write-in', is_active: true },
     });
     createdPollIds.push(poll.id);
 

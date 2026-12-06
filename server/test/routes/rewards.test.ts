@@ -184,6 +184,41 @@ describe('Rewards routes', () => {
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 
+  it('POST /:id/claim refuses an ended Event with 409 (#396)', async () => {
+    const { donor, token } = await makeDonor(5000);
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const event = await prisma.event.create({
+      data: {
+        name: `Rewards Ended ${suffix}`,
+        slug: `rewards-ended-${suffix}`,
+        is_active: false,
+        ended_at: new Date(),
+      },
+    });
+    createdEventIds.push(event.id);
+    const channel = await createTestChannel(prisma, { event_id: event.id });
+    createdChannelIds.push(channel.id);
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: event.id,
+        title: 'Ended Event Claim',
+        type: 'DIGITAL',
+        cost_cents: 100,
+      },
+    });
+    createdRewardIds.push(reward.id);
+
+    const res = await request(createApp())
+      .post(`/api/rewards/${reward.id}/claim`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ channel_id: channel.id });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/Event is not active/);
+
+    await prisma.donor.delete({ where: { id: donor.id } });
+  });
+
   it('POST /:id/claim claims a reward', async () => {
     const { donor, token } = await makeDonor(5000);
     const reward = await prisma.reward.create({
