@@ -7,6 +7,13 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The donate flow pins its URL after an Event pick (#399/#400)**: picking an
+  Event on the entry screen — including the "Change event" switch (#403) — now
+  replace-navigates to `/donate/<event-slug>`, keeping the query (tab/amount).
+  A refused switch never navigates.
+
 ## [0.23.0] — 2026-12-05
 
 ### Added
