@@ -96,6 +96,10 @@ breaking changes.
   onboards one active Event with an active primary Channel through the admin API
   before the end-to-end donation, so the container acceptance gate exercises the
   sole-active-Event routing instead of failing the unchannelled 400.
+- **Event theme docs match the variant-gated fallback (#402)**: the OpenAPI descriptions
+  and the Prisma schema comment no longer claim that the calendar season applies when
+  the Event theme is none — `seasonal` falls back to the calendar season, `default`
+  stays base.
 
 ## [0.22.1] — 2026-12-03
 
