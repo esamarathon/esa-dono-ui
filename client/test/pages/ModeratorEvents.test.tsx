@@ -63,7 +63,10 @@ describe('ModeratorEvents', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
-      expect(moderatorClient.post).toHaveBeenCalledWith('/events', { name: 'Hekathon' }),
+      expect(moderatorClient.post).toHaveBeenCalledWith('/events', {
+        name: 'Hekathon',
+        theme: null,
+      }),
     );
   });
 

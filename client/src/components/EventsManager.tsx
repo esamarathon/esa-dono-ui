@@ -4,16 +4,23 @@ import Card from './Card';
 import Modal from './Modal';
 import LoadingSpinner from './LoadingSpinner';
 import StatusBadge from './StatusBadge';
-import { apiErrorMessage, type Channel, type Event, type EventEndPreview } from '../types';
+import {
+  apiErrorMessage,
+  type Channel,
+  type Event,
+  type EventEndPreview,
+  type EventTheme,
+} from '../types';
 
 interface EventForm {
   id?: string;
   name: string;
   slug: string;
   primary_channel_id: string;
+  theme: EventTheme | null;
 }
 
-const EMPTY: EventForm = { name: '', slug: '', primary_channel_id: '' };
+const EMPTY: EventForm = { name: '', slug: '', primary_channel_id: '', theme: null };
 
 const SLUG_HELP =
   'Changing a slug breaks overlay bindings and published links, so it is blocked while active.';
@@ -96,6 +103,7 @@ export default function EventsManager({
       name: s.name,
       slug: s.slug,
       primary_channel_id: s.primary_channel_id ?? '',
+      theme: s.theme,
     });
     setModal(s);
     setError('');
@@ -108,12 +116,14 @@ export default function EventsManager({
         await client.post('/events', {
           name: form.name,
           ...(form.slug ? { slug: form.slug } : {}),
+          theme: form.theme,
         });
       } else if (modal) {
         await client.put(`/events/${modal.id}`, {
           name: form.name,
           ...(form.slug ? { slug: form.slug } : {}),
           primary_channel_id: form.primary_channel_id || null,
+          theme: form.theme,
         });
       }
       await reload();
@@ -292,6 +302,26 @@ export default function EventsManager({
               onChange={(e) => setForm((d) => ({ ...d, slug: e.target.value }))}
             />
             <p className="font-body text-sm text-off-white/55 mt-1">{SLUG_HELP}</p>
+          </div>
+          <div className="mb-3">
+            <label className="block font-data font-bold text-sm mb-1 text-off-white">theme</label>
+            <select
+              className="w-full px-3 py-2 text-sm"
+              value={form.theme ?? ''}
+              onChange={(e) =>
+                setForm((d) => ({
+                  ...d,
+                  theme: e.target.value === '' ? null : (e.target.value as EventTheme),
+                }))
+              }
+            >
+              <option value="">— none —</option>
+              <option value="winter">winter</option>
+              <option value="summer">summer</option>
+            </select>
+            <p className="font-body text-sm text-off-white/55 mt-1">
+              The seasonal look of this event. It replaces the calendar season site-wide.
+            </p>
           </div>
           {modal !== 'create' && (
             <div className="mb-3">

@@ -267,6 +267,8 @@ export interface Event {
   // Where donations that name no channel are routed. Required (and must be an
   // active channel of this event) before the event can be activated.
   primary_channel_id: string | null;
+  // Admin-set seasonal theme override (#394); null = none (calendar fallback).
+  theme: EventTheme | null;
   created_at: string;
   updated_at: string;
 }
