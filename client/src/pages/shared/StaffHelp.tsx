@@ -80,7 +80,7 @@ export default function StaffHelp({ role }: { role: Role }) {
               </li>
               <li>
                 <Term>Donor SSO session with ADMIN role</Term> — sign in via{' '}
-                <a href="/wallet" className="text-d-yellow hover:underline">
+                <a href="/wallet" className="hover:underline">
                   your wallet
                 </a>{' '}
                 (Google or Discord only; your email must be email-verified and listed in{' '}
@@ -103,7 +103,7 @@ export default function StaffHelp({ role }: { role: Role }) {
               </li>
               <li>
                 <Term>Donor SSO session with MODERATOR role</Term> — sign in via{' '}
-                <a href="/wallet" className="text-d-yellow hover:underline">
+                <a href="/wallet" className="hover:underline">
                   your wallet
                 </a>{' '}
                 (Google or Discord only; your email must be email-verified and listed in{' '}
