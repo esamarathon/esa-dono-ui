@@ -9,6 +9,11 @@ breaking changes.
 
 ### Fixed
 
+- **The staff Events form sends the Event theme (#394)**: the create/edit modal in
+  the admin and moderator Events manager now offers the Event theme (none, winter,
+  summer) and includes it in the create/update payload (`null` when none). The
+  server has accepted and validated `theme` since 0.23.0; the UI never sent it.
+
 - **The donate flow pins its URL after an Event pick (#399/#400)**: picking an
   Event on the entry screen — including the "Change event" switch (#403) — now
   replace-navigates to `/donate/<event-slug>`, keeping the query (tab/amount).
