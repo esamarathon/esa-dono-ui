@@ -220,7 +220,11 @@ describe('amount-first donate through the routed flow', () => {
       { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
     ]);
     vi.mocked(getPublicEvents).mockResolvedValue([publicEvent]);
-    vi.mocked(getPublicEvent).mockResolvedValue(publicEvent);
+    // Slug-aware so a pinned URL resolves to its own Event after a pick
+    // navigates there (#399/#400).
+    vi.mocked(getPublicEvent).mockImplementation((slug) =>
+      slug === winterEvent.slug ? Promise.resolve(winterEvent) : Promise.resolve(publicEvent),
+    );
     vi.mocked(lookupOwningEvent).mockImplementation((kind, id) => {
       const event = owningEvents[id];
       return event ? Promise.resolve({ kind, id, event }) : Promise.reject(new Error('Not found'));
@@ -302,6 +306,18 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
     expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Marathon/ })).not.toBeInTheDocument();
+  });
+
+  it('pins the URL to the picked Event, keeping the query (#399/#400)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+    ]);
+    renderAt('/donate?tab=rewards');
+    fireEvent.click(await screen.findByRole('button', { name: /Winter Blast/ }));
+    expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/donate/winter-blast?tab=rewards');
   });
 
   it('confirms an amount before browsing and saves the draft, not the obsolete cart', async () => {
@@ -1925,11 +1941,14 @@ describe('amount-first donate through the routed flow', () => {
       const after = screen.getByRole('region', { name: 'Rewards review' });
       expect(after).not.toHaveTextContent('Digital Reward');
       expect(after).not.toHaveTextContent('Own item');
-      expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
+      // The switch lands on the pinned URL, where the new Event's only stream
+      // is preselected (#400); the old Event's Channel is still dropped.
+      expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
+      expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.selections).toEqual([]);
-      expect(draft.channelId).toBeNull();
+      expect(draft.channelId).toBe('c3');
       expect(draft.amountCents).toBe(1000);
       expect(draft.displayName).toBe('Reader');
       expect(draft.comment).toBe('GL HF');
@@ -1993,6 +2012,34 @@ describe('amount-first donate through the routed flow', () => {
     }
   });
 
+  it('pins the URL on a Change event switch and leaves it unchanged on a refused switch (#400/#403)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+    ]);
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    const d = saved({ lastStep: 'browse' });
+    save(d);
+    renderAt('/donate');
+    expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Change event' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
+    // A cross-tab revision starts a catalog refresh that stays in flight.
+    const refresh = deferred<Reward[]>();
+    vi.mocked(getRewards).mockReturnValueOnce(refresh.promise);
+    externalDraft({ ...d, updatedAt: d.updatedAt + 100 });
+    await waitFor(() => expect(getRewards).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: /Winter Blast/ }));
+    // Refused: the URL is unchanged (#403).
+    expect(screen.getByText('Choose an event to donate to')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate$/);
+    await act(async () => refresh.resolve([reward]));
+    fireEvent.click(screen.getByRole('button', { name: /Winter Blast/ }));
+    expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/donate/winter-blast');
+  });
+
   it('offers the Event choice on a dead pinned URL with a Channel-less draft (#400)', async () => {
     vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
     vi.mocked(getChannels).mockResolvedValue([
@@ -2054,7 +2101,9 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
     expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit amount $10.00' })).toBeInTheDocument();
-    expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
+    // The pinned URL preselects the new Event's only stream (#400).
+    expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
+    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
   });
 
   it('treats re-picking the bound Event as no switch: the draft stays intact (#403)', async () => {
@@ -2091,7 +2140,9 @@ describe('amount-first donate through the routed flow', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
     fireEvent.click(await screen.findByRole('button', { name: /Marathon/ }));
-    expect(screen.getByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+    // The re-pick now navigates to the pinned URL (#400), so the heading
+    // resolves with the slug lookup.
+    expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
     expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveAttribute(
       'aria-valuenow',

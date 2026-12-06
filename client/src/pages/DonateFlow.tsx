@@ -550,12 +550,16 @@ export default function DonateFlow() {
                 // Event switch (#403): a different Event drops the old draft's
                 // Channel and every selection with one notice; the amount and
                 // donor identity carry over. Re-picking the same Event is no switch.
-                // A refused switch (an operation in flight) keeps the old Event.
+                // A refused switch (an operation in flight) keeps the old Event
+                // and never navigates.
                 if (boundEvent && boundEvent.id !== e.id && !flow.switchEvent(boundEvent.name))
                   return;
                 setChoosingEvent(false);
                 setPickedEventId(e.id);
-                writeBoundEventId(e.id);
+                // A successful pick pins the URL to the picked Event (#399/#400),
+                // keeping the query (tab/amount). The pinned flow binds the
+                // session on mount, so the pick itself does not write EVENT_KEY.
+                navigate(`/donate/${e.slug}${location.search}`, { replace: true });
               }}
             >
               <span className="font-display text-xl block mb-1">{e.name}</span>
