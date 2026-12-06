@@ -1758,6 +1758,20 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('pins a target-less legacy link to the sole active Event (#400)', async () => {
+    renderAt('/donate?tab=rewards');
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/donate/marathon?tab=rewards'),
+    );
+  });
+
+  it('keeps the Event choice for a target-less link with 2+ active Events (#400)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    renderAt('/donate?tab=rewards');
+    expect(await screen.findByText('Choose an event to donate to')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/donate?tab=rewards');
+  });
+
   it('names the dead Event of a stale link and offers the active one (#400)', async () => {
     vi.mocked(lookupOwningEvent).mockResolvedValue({
       kind: 'reward',
