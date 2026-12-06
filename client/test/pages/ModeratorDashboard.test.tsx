@@ -23,7 +23,7 @@ describe('ModeratorDashboard', () => {
     expect(screen.getByText('pending entries')).toBeInTheDocument();
   });
 
-  it('renders per-Event money totals with their Channels beneath', async () => {
+  it('renders per-Event money totals without a per-Channel breakdown', async () => {
     moderatorClient.get.mockResolvedValue({
       data: {
         pending_entries: 2,
@@ -38,16 +38,6 @@ describe('ModeratorDashboard', () => {
             is_active: false,
             money_cents: 500,
             donations: 1,
-            channels: [
-              {
-                id: 'c1',
-                name: 'Stream 1',
-                slug: 'stream-1',
-                is_active: false,
-                money_cents: 500,
-                donations: 1,
-              },
-            ],
           },
         ],
       },
@@ -58,8 +48,9 @@ describe('ModeratorDashboard', () => {
     expect(await screen.findByText('Money by Event')).toBeInTheDocument();
     // The inactive Event is listed too.
     expect(screen.getByText('ESA Winter 2024')).toBeInTheDocument();
-    expect(screen.getByText('Stream 1')).toBeInTheDocument();
-    expect(screen.getAllByText('$5.00')).toHaveLength(2);
+    // Moderator stats omit `channels`; the table shows Event rows only.
+    expect(screen.getByText('$5.00')).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(2);
   });
 
   it('shows an error when stats fail to load', async () => {

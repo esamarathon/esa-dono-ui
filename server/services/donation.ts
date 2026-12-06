@@ -200,6 +200,9 @@ async function intakeDonationInner(input: DonationIntake) {
       const route = await resolveDonationRoute(tx, {
         channelId: pledge?.channel_id ?? (input.source === 'admin' ? input.channelId : null),
         eventId: input.source === 'admin' ? input.eventId : null,
+        // Stripe and Wallet money is already paid: record it unassigned rather
+        // than roll it back when no single Event is active.
+        onAmbiguous: input.source === 'admin' ? 'reject' : 'unassign',
       });
       if (route.eventId)
         eventName =

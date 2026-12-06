@@ -286,18 +286,23 @@ it('reports lifetime money totals and counted donation counts per Event and its 
       money_cents: 1500,
       donations: 2,
     });
-    expect(a.channels.find((c: { id: string }) => c.id === channelA.id)).toMatchObject({
-      name: `Totals A channel ${tag}`,
-      is_active: true,
-      money_cents: 1500,
-      donations: 2,
-    });
     const b = res.body.event_totals.find((e: { id: string }) => e.id === eventB.id);
     expect(b).toMatchObject({ money_cents: 250, donations: 1 });
-    expect(b.channels.find((c: { id: string }) => c.id === channelB.id)).toMatchObject({
-      money_cents: 250,
-      donations: 1,
-    });
+    if (path === '/api/admin/stats') {
+      expect(a.channels.find((c: { id: string }) => c.id === channelA.id)).toMatchObject({
+        name: `Totals A channel ${tag}`,
+        is_active: true,
+        money_cents: 1500,
+        donations: 2,
+      });
+      expect(b.channels.find((c: { id: string }) => c.id === channelB.id)).toMatchObject({
+        money_cents: 250,
+        donations: 1,
+      });
+    } else {
+      // Per-Channel staff stats are admin-only.
+      for (const e of res.body.event_totals) expect(e).not.toHaveProperty('channels');
+    }
     // PENDING and CHARGEBACK count toward nothing, and neither does the
     // unassigned donation.
     expect(

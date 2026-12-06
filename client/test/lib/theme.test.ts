@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  BOUND_EVENT_CHANGE,
   BOUND_EVENT_KEY,
   THEME_MODE_KEY,
   applyTheme,
@@ -11,6 +12,7 @@ import {
   resolveSeason,
   resolveTheme,
   siteEventTheme,
+  writeBoundEventId,
   writeThemeMode,
   type ThemedEvent,
 } from '../../src/lib/theme';
@@ -129,6 +131,25 @@ describe('bound Event binding (#402)', () => {
       throw new Error('blocked');
     });
     expect(readBoundEventId()).toBeNull();
+  });
+
+  it('writes the binding and announces it', () => {
+    const onChange = vi.fn();
+    window.addEventListener(BOUND_EVENT_CHANGE, onChange);
+    try {
+      writeBoundEventId('e2');
+      expect(sessionStorage.getItem(BOUND_EVENT_KEY)).toBe('e2');
+      expect(onChange).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(BOUND_EVENT_CHANGE, onChange);
+    }
+  });
+
+  it('never throws when session storage blocks the write', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(() => writeBoundEventId('e2')).not.toThrow();
   });
 });
 

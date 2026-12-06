@@ -1919,8 +1919,8 @@ describe('amount-first donate through the routed flow', () => {
       expect(screen.getByRole('textbox', { name: /^Email address/ })).toHaveValue(
         'donor@example.com',
       );
-      // Nothing else carries over: the message is gone.
-      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+      // The message is not tied to an Event: it carries over too.
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('GL HF');
       // Channel and every selection dropped — shared ones too (ADR-0012).
       const after = screen.getByRole('region', { name: 'Rewards review' });
       expect(after).not.toHaveTextContent('Digital Reward');
@@ -1932,8 +1932,112 @@ describe('amount-first donate through the routed flow', () => {
       expect(draft.channelId).toBeNull();
       expect(draft.amountCents).toBe(1000);
       expect(draft.displayName).toBe('Reader');
+      expect(draft.comment).toBe('GL HF');
     } finally {
       window.removeEventListener('dono:bound-event', onBound);
+    }
+  });
+
+  it('keeps the bound Event when a switch is refused mid-operation (#403)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+    ]);
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    const d = saved({
+      lastStep: 'browse',
+      selections: [
+        {
+          kind: 'REWARD',
+          variant_id: null,
+          target_id: 'r1',
+          channel_id: null,
+          label: 'Digital Reward',
+          amount_cents: 500,
+          insertion_order: 0,
+          unit_price_cents: 500,
+          reward_type: 'DIGITAL',
+        },
+      ],
+    });
+    save(d);
+    const onBound = vi.fn();
+    window.addEventListener('dono:bound-event', onBound);
+    try {
+      renderAt('/donate');
+      expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Change event' })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
+      // A cross-tab revision starts a catalog refresh that stays in flight.
+      const refresh = deferred<Reward[]>();
+      vi.mocked(getRewards).mockReturnValueOnce(refresh.promise);
+      externalDraft({ ...d, updatedAt: d.updatedAt + 100 });
+      await waitFor(() => expect(getRewards).toHaveBeenCalledTimes(2));
+      fireEvent.click(screen.getByRole('button', { name: /Winter Blast/ }));
+      // Refused: no pick, no binding, no theme announcement, draft untouched.
+      expect(screen.getByText('Choose an event to donate to')).toBeInTheDocument();
+      expect(sessionStorage.getItem('donation_event_v1')).toBeNull();
+      expect(onBound).not.toHaveBeenCalled();
+      expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
+      expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).channelId).toBe('c1');
+      await act(async () => refresh.resolve([reward]));
+      fireEvent.click(screen.getByRole('button', { name: /Winter Blast/ }));
+      expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+      expect(sessionStorage.getItem('donation_event_v1')).toBe('e2');
+      expect(onBound).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('dono:bound-event', onBound);
+    }
+  });
+
+  it('offers the Event choice on a dead pinned URL with a Channel-less draft (#400)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+    ]);
+    vi.mocked(getPublicEvent).mockImplementation((slug) =>
+      slug === 'winter-blast'
+        ? Promise.resolve(winterEvent)
+        : Promise.reject(new Error('Not found')),
+    );
+    save(saved({ channelId: null, eventSlug: 'old-event', path: '/donate/old-event' }));
+    renderAt('/donate/old-event');
+    expect(
+      await screen.findByText("That event isn't open for donations. Choose another Channel."),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Choose an event to donate to')).toBeInTheDocument();
+    expect(screen.queryByText('No channels are open right now.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Winter Blast/ }));
+    expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/donate/winter-blast');
+    expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
+    expect(screen.queryByText(/isn't open for donations/)).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('donation_event_v1')).toBe('e2');
+  });
+
+  it('keeps the donate flow working when session storage is blocked (#399, #400)', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
+    ]);
+    const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    try {
+      const first = renderAt('/donate?tab=rewards');
+      fireEvent.click(await screen.findByRole('button', { name: /Winter Blast/ }));
+      expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+      first.unmount();
+      renderAt('/donate/marathon');
+      expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
+    } finally {
+      blocked.mockRestore();
     }
   });
 

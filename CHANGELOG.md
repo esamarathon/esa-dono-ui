@@ -7,6 +7,24 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Paid Stripe checkouts recorded when routing is ambiguous**: with zero or 2+
+  active Events, a paid Stripe (or wallet) donation without a channelled pledge is
+  recorded unassigned for an admin to route, instead of failing the webhook with
+  400/500. Admin-recorded donations still get the 400.
+- **Donate flow review fixes (#426)**: the page no longer crashes when the browser
+  blocks session storage; a pinned link to an inactive Event shows the Event
+  choice instead of an empty Channel list; an Event switch refused while a request
+  is in flight no longer re-themes the page; switching Event keeps the donor's
+  comment; the Event cards drop a `data-season` attribute that never styled them.
+
+### Changed
+
+- **Moderator stats omit per-Channel totals**: `GET /api/moderator/stats`
+  `event_totals` rows no longer carry `channels`; per-Channel stats stay on
+  `/api/admin/stats`.
+
 ## [0.23.0] — 2026-12-05
 
 ### Added

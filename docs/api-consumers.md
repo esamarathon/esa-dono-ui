@@ -35,7 +35,8 @@ Paths below are relative to `/api`.
 - **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
   and `event_id`, the donation routes to the sole active Event's primary Channel only
   when exactly one Event is active; with 0 or 2+ active Events the intake now returns
-  400 instead of recording an unassigned donation. All known callers pass `channel_id`
+  400 instead of recording an unassigned donation (Stripe and Wallet intake still record
+  paid money unassigned). All known callers pass `channel_id`
   (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
   `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
   against a non-active Event return 409 (pool-credit apply is exempt until Event end).
@@ -57,6 +58,8 @@ esamarathon.com integration
 (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
 lists the same public lists and spend routes. Nothing outside this repo references
 `event_totals` or `GET /lookup/:kind/:id` yet. No caller change is required.
+The moderator copy of `event_totals` omits `channels` (per-Channel staff stats are
+admin-only); its only reader is this repo's moderator dashboard.
 
 ## Optional ESA incentive lookup capability (#189)
 

@@ -137,7 +137,11 @@ function parseDraft(raw: string | null): DraftPledge | null {
   }
 }
 function loadDraft() {
-  sessionStorage.removeItem('donation_cart_v1');
+  try {
+    sessionStorage.removeItem('donation_cart_v1');
+  } catch {
+    // Blocked session storage holds no obsolete cart to drop.
+  }
   const draft = parseDraft(localStorage.getItem(STORAGE_KEY));
   if (!draft) localStorage.removeItem(STORAGE_KEY);
   return draft;
@@ -174,7 +178,8 @@ interface DraftContextValue {
   selectChannel: (id: string, path?: string, eventSlug?: string | null) => void;
   confirmChannelSwitch: () => void;
   cancelChannelSwitch: () => void;
-  switchEvent: (fromEventName: string) => void;
+  /** False when the switch was refused (pending pledge or an operation in flight). */
+  switchEvent: (fromEventName: string) => boolean;
   confirmAmount: (amount: number, step: DraftStep) => void;
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
@@ -811,15 +816,19 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   /** Event switch (#403): the amount and donor identity carry over into the new
    * Event; the old Event's Channel and every selection — shared ones included,
    * ADR-0012 — are removed, with one notice naming what was removed. A pending
-   * pledge is immutable and never switches. */
+   * pledge is immutable and never switches; nor does a draft while an operation
+   * is in flight. Returns whether the switch applied, so the caller commits the
+   * new Event only then. */
   const switchEvent = useCallback(
     (fromEventName: string) => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current) return;
+      if (d?.pendingToken || flight.current) return false;
+      if (!d) return true;
       const hadSelections = d.selections.length > 0;
-      edit({ channelId: null, selections: [], eventSlug: null, path: '/donate', comment: '' });
+      edit({ channelId: null, selections: [], eventSlug: null, path: '/donate' });
       if (hadSelections)
         setNotices((old) => [...old, `Selections from ${fromEventName} were removed.`]);
+      return true;
     },
     [edit],
   );

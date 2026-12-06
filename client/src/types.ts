@@ -527,9 +527,12 @@ export interface EventTotalChannel {
   money_cents: number;
   donations: number;
 }
-/** One Event row of the staff stats `event_totals`, with its Channels beneath. */
+/**
+ * One Event row of the staff stats `event_totals`, with its Channels beneath.
+ * Admin stats carry `channels`; moderator stats omit the per-Channel breakdown.
+ */
 export interface EventTotal extends EventTotalChannel {
-  channels: EventTotalChannel[];
+  channels?: EventTotalChannel[];
 }
 
 export interface AdminStats {
