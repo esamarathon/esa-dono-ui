@@ -186,25 +186,31 @@ describe('siteEventTheme (#402): Event winter/summer/none x 0/1/2+ active Events
 describe('resolveSeason (#402): Event theme x default/seasonal, Event overrides calendar', () => {
   it('applies the Event theme for the default variant, overriding the calendar', () => {
     // June is calendar summer; December is calendar winter
-    expect(resolveSeason('default', 'winter', 6)).toBe('winter');
-    expect(resolveSeason('default', 'summer', 0)).toBe('summer');
+    expect(resolveSeason('default', 'winter', 6, true)).toBe('winter');
+    expect(resolveSeason('default', 'summer', 0, true)).toBe('summer');
   });
 
   it('lets the Event theme override the calendar for the seasonal variant too', () => {
-    expect(resolveSeason('seasonal', 'winter', 6)).toBe('winter');
-    expect(resolveSeason('seasonal', 'summer', 0)).toBe('summer');
+    expect(resolveSeason('seasonal', 'winter', 6, true)).toBe('winter');
+    expect(resolveSeason('seasonal', 'summer', 0, true)).toBe('summer');
   });
 
   it('never swaps a variant outside seasonal, even with an Event theme', () => {
-    expect(resolveSeason('default', null, 0)).toBeNull();
+    expect(resolveSeason('default', null, 0, true)).toBeNull();
   });
 
   it('falls back to the calendar with no Event theme (seasonal variant only)', () => {
-    expect(resolveSeason('seasonal', null, 0)).toBe('winter');
-    expect(resolveSeason('seasonal', null, 6)).toBe('summer');
-    expect(resolveSeason('seasonal', null, 3)).toBeNull();
+    expect(resolveSeason('seasonal', null, 0, true)).toBe('winter');
+    expect(resolveSeason('seasonal', null, 6, true)).toBe('summer');
+    expect(resolveSeason('seasonal', null, 3, true)).toBeNull();
     // the default variant keeps its no-overlay look without an Event theme
-    expect(resolveSeason('default', null, 0)).toBeNull();
-    expect(resolveSeason('default', null, 6)).toBeNull();
+    expect(resolveSeason('default', null, 0, true)).toBeNull();
+    expect(resolveSeason('default', null, 6, true)).toBeNull();
+  });
+
+  it('is off site-wide while the seasonal-themes flag is off, Event theme and calendar alike', () => {
+    expect(resolveSeason('default', 'winter', 0, false)).toBeNull();
+    expect(resolveSeason('seasonal', 'summer', 6, false)).toBeNull();
+    expect(resolveSeason('seasonal', null, 0, false)).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import { getFeatureFlags, type PublicFeatureFlags } from '../api/featureFlags';
 const DEFAULT_FLAGS: PublicFeatureFlags = {
   auctions: false,
   feedback: false,
+  'seasonal-themes': false,
 };
 
 interface FeatureFlagsContextValue {
