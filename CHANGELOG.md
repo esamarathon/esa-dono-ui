@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-07
+
 ### Added
 
 - **`seasonal-themes` is a feature flag again — the site-wide switch for the
