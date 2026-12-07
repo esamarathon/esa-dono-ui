@@ -477,6 +477,129 @@
   --info-tint-strong: rgb(10 117 147 / 0.2);
 }
 
+/* ─── Colourblind variant (#330) ───
+ * The third theme variant paints the brand kit's `colour-blind-mode` palette
+ * (marketing `seasonal-logos/kits/`, the `<theme>_Palette.json` files; chosen
+ * 6 Dec 2026: every
+ * meaning-carrying pair holds ≥ ΔE 15 under protanopia, deuteranopia and
+ * tritanopia). Error Red never moves; Finish Green is `#6acda4` and each kit
+ * moves its own Gold / Royal Purple / Deep Gold / Deep Purple roles. Light-mode
+ * text shades of the moved fills are `readable()` derivations (the kit checks
+ * the dark grounds only). Each palette's block is complete for the roles it
+ * moves; the base palette's block applies off-season (`:not([data-season])`). */
+:root[data-theme='dark'][data-variant='colorblind']:not([data-season]) {
+  /* ESA-Marathon: Deep Gold #e6a851 (warn + hover), Finish Green #6acda4 */
+  --cta-hover: #e6a851;
+  --warn: #e6a851;
+  --warn-text-rgb: 230 168 81;
+  --warn-tint: rgb(230 168 81 / 0.15);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(230 168 81 / 0.25) 0%,
+    rgb(230 168 81 / 0.1) 100%
+  );
+  --banner-warning-border: 1px solid rgb(230 168 81 / 0.4);
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
+}
+
+[data-theme='light'][data-variant='colorblind']:not([data-season]) {
+  /* ESA-Marathon on the light edition: text shades are readable() derivations */
+  --cta-hover: #e6a851;
+  --warn: #e6a851;
+  --warn-text-rgb: 136 88 20;
+  --warn-tint: rgb(230 168 81 / 0.22);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(230 168 81 / 0.28) 0%,
+    rgb(230 168 81 / 0.12) 100%
+  );
+  --ok: #6acda4;
+  --ok-text-rgb: 37 111 80;
+  --ok-tint: rgb(106 205 164 / 0.24);
+}
+
+[data-theme='dark'][data-season='winter'][data-variant='colorblind'] {
+  /* Aurora colour-blind mode: Royal Purple #3f8da6, Deep Purple #347488 */
+  --link: #3f8da6;
+  --link-ring: rgb(63 141 166 / 0.25);
+  --pressed-purple: #347488;
+  --info: #3f8da6;
+  --info-tint: rgb(63 141 166 / 0.15);
+  --info-tint-strong: rgb(63 141 166 / 0.3);
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
+}
+
+[data-theme='light'][data-season='winter'][data-variant='colorblind'] {
+  /* Ski colour-blind mode: Gold #006f94, Royal Purple #003580, Deep Gold
+   * #165b7e, Deep Purple #002b69. The ice tint drops to 0.15 so the kit's
+   * Gold clears 4.5:1 on the money badge. */
+  --accent-rgb: 0 111 148;
+  --accent: #006f94;
+  --accent-text-rgb: 0 111 148;
+  --accent-tint: rgb(182 234 250 / 0.15);
+  --accent-ring: rgb(0 111 148 / 0.3);
+  --glow-2: rgb(0 111 148 / 0.12);
+  --cta-hover: #165b7e;
+  --link: #003580;
+  --link-ring: rgb(0 53 128 / 0.3);
+  --warn: #165b7e;
+  --warn-text-rgb: 22 91 126;
+  --warn-tint: rgb(22 91 126 / 0.15);
+  --info: #003580;
+  --info-tint: rgb(0 53 128 / 0.12);
+  --info-tint-strong: rgb(0 53 128 / 0.2);
+  --pressed-purple: #002b69;
+  --ok: #6acda4;
+  --ok-text-rgb: 35 105 76;
+  --ok-tint: rgb(106 205 164 / 0.24);
+}
+
+[data-theme='dark'][data-season='summer'][data-variant='colorblind'] {
+  /* NightDrive colour-blind mode: Gold #fa3ddb, Royal Purple #7eb9b4, Deep
+   * Gold #fb60e1, Deep Purple #679894 */
+  --accent-rgb: 250 61 219;
+  --accent: #fa3ddb;
+  --accent-text-rgb: 250 61 219;
+  --accent-tint: rgb(250 61 219 / 0.16);
+  --accent-ring: rgb(250 61 219 / 0.25);
+  --row-hover: rgb(250 61 219 / 0.07);
+  --glow-1: rgb(250 61 219 / 0.2);
+  --cta-hover: #fb60e1;
+  --link: #7eb9b4;
+  --link-ring: rgb(126 185 180 / 0.25);
+  --warn: #fb60e1;
+  --warn-text-rgb: 251 96 225;
+  --warn-tint: rgb(251 96 225 / 0.15);
+  --info: #7eb9b4;
+  --info-tint: rgb(126 185 180 / 0.15);
+  --info-tint-strong: rgb(126 185 180 / 0.3);
+  --pressed-purple: #679894;
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
+}
+
+[data-theme='light'][data-season='summer'][data-variant='colorblind'] {
+  /* Beach colour-blind mode: Gold #ff974d, Deep Gold #fb9851; links and
+   * moving values stay #0a7593. Warn text is a readable() derivation. */
+  --accent-rgb: 255 151 77;
+  --accent: #ff974d;
+  --accent-tint: rgb(255 151 77 / 0.08);
+  --row-hover: rgb(255 151 77 / 0.08);
+  --glow-1: rgb(255 151 77 / 0.18);
+  --cta-hover: #fb9851;
+  --warn: #fb9851;
+  --warn-text-rgb: 170 73 4;
+  --warn-tint: rgb(251 152 81 / 0.15);
+  --ok: #6acda4;
+  --ok-text-rgb: 39 116 84;
+  --ok-tint: rgb(106 205 164 / 0.24);
+}
+
 @layer base {
   html {
     min-height: 100%;

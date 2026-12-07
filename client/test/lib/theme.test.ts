@@ -183,7 +183,7 @@ describe('siteEventTheme (#402): Event winter/summer/none x 0/1/2+ active Events
   });
 });
 
-describe('resolveSeason (#402): Event theme x default/seasonal, Event overrides calendar', () => {
+describe('resolveSeason (#402): Event theme x default/seasonal/colorblind, Event overrides calendar', () => {
   it('applies the Event theme for the default variant, overriding the calendar', () => {
     // June is calendar summer; December is calendar winter
     expect(resolveSeason('default', 'winter', 6, true)).toBe('winter');
@@ -195,8 +195,10 @@ describe('resolveSeason (#402): Event theme x default/seasonal, Event overrides 
     expect(resolveSeason('seasonal', 'summer', 0, true)).toBe('summer');
   });
 
-  it('never swaps a variant outside seasonal, even with an Event theme', () => {
-    expect(resolveSeason('default', null, 0, true)).toBeNull();
+  it('never swaps the colorblind variant, even with an Event theme', () => {
+    expect(resolveSeason('colorblind', 'winter', 0, true)).toBeNull();
+    expect(resolveSeason('colorblind', 'summer', 6, true)).toBeNull();
+    expect(resolveSeason('colorblind', null, 0, true)).toBeNull();
   });
 
   it('falls back to the calendar with no Event theme (seasonal variant only)', () => {

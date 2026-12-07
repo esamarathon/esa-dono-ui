@@ -72,10 +72,12 @@ reward keywords"):
   (never "magic link"); staff copy keeps "magic link". Donor-facing copy uses sentence
   case and a 14px minimum text size (copy/label/typography cleanup ticket).
 - The **Event theme** (`winter`, `summer` or none, set on the Event) replaces the
-  calendar season site-wide for both theme variants. With no Event theme, `seasonal`
+  calendar season site-wide for the `seasonal` and `default` theme variants; the
+  `colorblind` variant never takes a seasonal swap. With no Event theme, `seasonal`
   gets the calendar season for the month and `default` stays base. `seasonal` is
   the default choice for a donor who has not chosen; `default` displays as
-  **standard** and is the opt-out of the seasonal changes.
+  **standard** and is the opt-out of the seasonal changes; `colorblind` displays
+  as **colorblind**.
 - Donate entry: `/donate` asks the donor to choose an Event when 2+ Events are
   active (name, theme and stream count per card), starts the flow at once when
   exactly one is active, and shows one closed state with no donation controls when
@@ -111,7 +113,12 @@ roles and generated per-theme palettes in `marketing/seasonal-logos/` (`palettes
 
 Seasonal themes apply their kit's full twelve roles: winter Aurora (night) and Ski
 (day), summer NightDrive (night) and Beach (day). NeonCity (S17) is not adopted. The
-base theme keeps the ESA Marathon palette. A kit value changes in `marketing` first —
+base theme keeps the ESA Marathon palette. The **colorblind** variant paints each
+kit's **colour-blind-mode** palette (the `colour-blind-mode` block of the generated
+palettes: Finish Green `#6acda4` and the kit's moved Gold / Royal Purple / Deep Gold
+/ Deep Purple roles, every meaning-carrying pair ≥ ΔE 15 under protanopia,
+deuteranopia and tritanopia; Error Red never moves). A kit value changes in
+`marketing` first —
 the app consumes the generated palettes and never forks their values;
 `client/test/theme-token-guard.test.ts` keeps literal colours inside
 `client/src/index.css`.

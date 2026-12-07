@@ -161,8 +161,10 @@ Two levels, defined in `CONTEXT.md` (ADR-0008, PRD-0002 §S):
   (`:root`) and light (`[data-theme='light']`), the FIXED status colours, the CTA and
   link tokens (`--cta*`, `--link*`) and the seasonal `[data-theme][data-season]` blocks.
   `data-theme` is set by `src/lib/theme.ts`, `data-season` by `src/lib/season.ts`; the
-  variant choice (`seasonal` default, `standard`) lives in `src/lib/themeVariant.ts` and
-  has no root attribute. Seasonal blocks apply their kit's full twelve-role palette
+  variant choice (`seasonal` default, `standard`, `colorblind`) lives in
+  `src/lib/themeVariant.ts`; `colorblind` sets `data-variant="colorblind"` and paints
+  each kit's `colour-blind-mode` palette (`[data-theme][data-season][data-variant]`
+  blocks). Seasonal blocks apply their kit's full twelve-role palette
   (marketing `seasonal-logos/kits/*/_Palette.json`; role vocabulary in `CONTEXT.md`);
   the base theme keeps the ESA Marathon roles and its dimmed-gradient panel wash.
   `--grad` is the separator/nameplate/rule gradient in the base theme and the season
