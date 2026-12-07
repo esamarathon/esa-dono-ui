@@ -88,6 +88,41 @@ reward keywords"):
   Stripe checkout line item ("Donation to Event name") and the wallet email body.
   The pay button shows the amount only.
 
+## Theme colour roles
+
+The theme colours follow the ESA Marathon brand kit:
+`marketing/references/brand-kit/ESA-Marathon-Brand-Essentials.pdf` (a short extract
+of Brand Guide v3.0 — the full guide wins on any conflict) and the machine-readable
+roles and generated per-theme palettes in `marketing/seasonal-logos/` (`palettes.py`,
+`kits/*/_Palette.json`). The role words, used in code comments, issues and PRs:
+
+| Term                         | Means                                                                                           |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- |
+| **Gold**                     | The moving value (money raised) and the one call to action.                                     |
+| **Deep Gold**                | Hover/pressed gold, and the web's warn tone.                                                    |
+| **Royal Purple**             | Secondary actions, links and focus; the web takes a `readable()` tint where the ground is dark. |
+| **Deep Purple**              | Hover/pressed purple. Never text.                                                               |
+| **Off-white**                | Text on dark; the identity's only light ground.                                                 |
+| **Keyline Plum**             | The cube's keyline; plates and dark fills; the ink on light grounds.                            |
+| **Word Plum**                | The wordmark's outline, and panel fills.                                                        |
+| **Tick Cream**               | Major ticks and static reference values (a goal target); never text on white.                   |
+| **Neon Lavender**            | Minor ticks, marks and separators. Never text.                                                  |
+| **Carbon**                   | The older ground, still open for print (`#191919`).                                             |
+| **ESA_GROUND**               | The stream and web ground (`#141118`).                                                          |
+| **Finish green / error red** | FIXED status colours (`#5cbd7d` / `#fc1c67`); never seasonal.                                   |
+
+Seasonal themes apply their kit's full twelve roles: winter Aurora (night) and Ski
+(day), summer NightDrive (night) and Beach (day). NeonCity (S17) is not adopted. The
+base theme keeps the ESA Marathon palette. The **colorblind** variant paints each
+kit's **colour-blind-mode** palette (the `colour-blind-mode` block of the generated
+palettes: Finish Green `#6acda4` and the kit's moved Gold / Royal Purple / Deep Gold
+/ Deep Purple roles, every meaning-carrying pair ≥ ΔE 15 under protanopia,
+deuteranopia and tritanopia; Error Red never moves). A kit value changes in
+`marketing` first —
+the app consumes the generated palettes and never forks their values;
+`client/test/theme-token-guard.test.ts` keeps literal colours inside
+`client/src/index.css`.
+
 ## "Event" versus "webhook message"
 
 **Event** always means the charity event. A notification sent to a Destination is a

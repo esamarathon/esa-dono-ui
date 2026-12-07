@@ -52,15 +52,20 @@
  *    theme roles. Dark values live in :root (the default and the design
  *    reference); [data-theme='light'] on <html> overrides them. `data-theme`
  *    is set from src/lib/theme.ts (light/dark mode, #198).
- * 3. Seasonal themes (#324) overlay accent/gradient/background tokens via
+ * 3. Seasonal themes (#324) overlay each kit's full twelve-role palette via
  *    `data-season` on <html>; see the [data-season] blocks further below.
  * Components and utilities must use semantic tokens (or the mapped Tailwind
  * utilities from tailwind.config.ts) so every mode and season stays readable. */
 :root {
   color-scheme: dark;
-  /* brand palette (literal brand colours — never flip) */
+  /* brand palette (literal brand colours — never flip). Roles follow the
+   * ESA Marathon Brand Essentials pp. 6–8 (marketing `references/brand-kit/`,
+   * machine-readable copy in `seasonal-logos/palettes.py`): Gold is the moving
+   * value and the one call to action, Deep Gold is hover/pressed gold and the
+   * web's warn tone, Royal Purple is secondary actions, links and focus. */
   --off-white: #efeeec;
   --dark-gray: #191919;
+  --esa-ground: #141118;
   --green: #5cbd7d;
   --green-pale: #d0f2dc;
   --yellow: #fdbb1c;
@@ -103,36 +108,56 @@
   --text-rgb: 239 238 236;
   --text: rgb(var(--text-rgb));
   --muted: rgb(239 238 236 / 0.55);
-  --bg: var(--dark-gray);
+  --bg: var(--esa-ground);
   --surface-raised: var(--dark-gray);
   --border: rgb(239 238 236 / 0.08);
   --border-strong: rgb(239 238 236 / 0.18);
   --field-bg: rgb(0 0 0 / 0.4);
   --placeholder: rgb(239 238 236 / 0.55);
-  --accent-ring: rgb(208 152 70 / 0.18);
-  --row-hover: rgb(208 152 70 / 0.06);
+  --accent-ring: rgb(253 187 28 / 0.18);
+  --row-hover: rgb(253 187 28 / 0.06);
   --row-alt: rgb(239 238 236 / 0.03);
   --fill-faint: rgb(239 238 236 / 0.05);
   --fill-muted: rgb(239 238 236 / 0.15);
   --track: rgb(239 238 236 / 0.16);
   --well: rgb(0 0 0 / 0.4);
   --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
-  --glow-1: rgb(208 152 70 / 0.25);
+  --glow-1: rgb(253 187 28 / 0.25);
   --glow-2: rgb(115 78 158 / 0.22);
   --inverse-bg: var(--off-white);
   --inverse-text: var(--dark-gray);
 
   /* accent and status: fills are brand constants, text variants flip with
-   * the mode so money amounts and badges stay readable (#198) */
+   * the mode so money amounts and badges stay readable (#198). Kit roles:
+   * --accent is Gold, the moving value and the one call to action; the CTA
+   * button takes its own tokens (fill Gold, label Keyline Plum, hover Deep
+   * Gold, and a Keyline Plum edge where gold cannot bound itself against the
+   * ground); --link is the web tint of Royal Purple, for links and focus. */
   --ink: #191919;
   --ink-rgb: 25 25 25;
   --on-brand: var(--off-white);
   --text-shadow-brand: 0 1px 2px rgb(0 0 0 / 0.45);
-  --accent-rgb: 208 152 70;
-  --accent: #d09846;
-  --accent-text-rgb: 208 152 70;
+  --accent-rgb: 253 187 28;
+  --accent: #fdbb1c;
+  --accent-text-rgb: 253 187 28;
   --accent-text: rgb(var(--accent-text-rgb));
-  --accent-tint: rgb(208 152 70 / 0.16);
+  --accent-tint: rgb(253 187 28 / 0.16);
+  --cta: var(--accent);
+  --cta-hover: var(--d-yellow);
+  --cta-text: #241b38;
+  --cta-edge: transparent;
+  --link: #a68ac5;
+  --link-ring: rgb(166 138 197 / 0.25);
+  /* Tick Cream: static reference values — a goal target never moves (the
+   * moving value is Gold). Cream never reads on white; the light mode takes
+   * the Keyline Plum ink below. */
+  --static-value: #fff1c4;
+  /* Deep Purple: hover/pressed purple. Never text. */
+  --pressed-purple: var(--d-purple);
+  /* Panel fill. The base keeps the dimmed-gradient information wash; the
+   * seasonal kits fill panels with their Word Plum / Off-white role (the half
+   * gradient is never a panel fill). */
+  --panel: var(--grad-15);
   --ok: #5cbd7d;
   --ok-text-rgb: 92 189 125;
   --ok-text: rgb(var(--ok-text-rgb));
@@ -141,10 +166,10 @@
   --danger-text-rgb: 252 28 103;
   --danger-text: rgb(var(--danger-text-rgb));
   --danger-tint: rgb(252 28 103 / 0.18);
-  --warn: #fdbb1c;
-  --warn-text-rgb: 253 187 28;
+  --warn: #d09846;
+  --warn-text-rgb: 208 152 70;
   --warn-text: rgb(var(--warn-text-rgb));
-  --warn-tint: rgb(253 187 28 / 0.15);
+  --warn-tint: rgb(208 152 70 / 0.15);
   --info: var(--purple);
   --info-tint: rgb(115 78 158 / 0.15);
   --info-tint-strong: rgb(115 78 158 / 0.3);
@@ -162,10 +187,10 @@
   --banner-info-border: 1px solid rgb(115 78 158 / 0.3);
   --banner-warning-bg: linear-gradient(
     90deg,
-    rgb(253 187 28 / 0.25) 0%,
-    rgb(253 187 28 / 0.1) 100%
+    rgb(208 152 70 / 0.25) 0%,
+    rgb(208 152 70 / 0.1) 100%
   );
-  --banner-warning-border: 1px solid rgb(253 187 28 / 0.4);
+  --banner-warning-border: 1px solid rgb(208 152 70 / 0.4);
   --banner-critical-bg: linear-gradient(
     90deg,
     rgb(252 28 103 / 0.35) 0%,
@@ -187,26 +212,30 @@
   --border-strong: rgb(25 25 25 / 0.25);
   --field-bg: #ffffff;
   --placeholder: rgb(25 25 25 / 0.45);
-  --accent-ring: rgb(208 152 70 / 0.35);
-  --row-hover: rgb(208 152 70 / 0.1);
+  --accent-ring: rgb(253 187 28 / 0.35);
+  --row-hover: rgb(253 187 28 / 0.1);
   --row-alt: rgb(25 25 25 / 0.035);
   --fill-faint: rgb(25 25 25 / 0.05);
   --fill-muted: rgb(25 25 25 / 0.08);
   --track: rgb(25 25 25 / 0.12);
   --well: rgb(25 25 25 / 0.12);
   --shadow: 0 18px 48px rgb(25 25 25 / 0.18);
-  --glow-1: rgb(208 152 70 / 0.18);
+  --glow-1: rgb(253 187 28 / 0.18);
   --glow-2: rgb(115 78 158 / 0.15);
   --inverse-bg: var(--dark-gray);
   --inverse-text: var(--off-white);
-  --accent-text-rgb: 122 85 21;
+  --accent-text-rgb: 119 88 13;
   --ok-text-rgb: 43 115 69;
   --danger-text-rgb: 194 20 80;
-  --warn-text-rgb: 111 78 16;
-  --accent-tint: rgb(208 152 70 / 0.18);
+  --warn-text-rgb: 121 88 41;
+  --cta-edge: #241b38;
+  --link: #724d9c;
+  --link-ring: rgb(114 77 156 / 0.3);
+  --static-value: #241b38;
+  --accent-tint: rgb(253 187 28 / 0.18);
   --ok-tint: rgb(92 189 125 / 0.24);
   --danger-tint: rgb(252 28 103 / 0.14);
-  --warn-tint: rgb(253 187 28 / 0.22);
+  --warn-tint: rgb(208 152 70 / 0.22);
   --info-tint: rgb(115 78 158 / 0.12);
   --info-tint-strong: rgb(115 78 158 / 0.2);
   --banner-notice-bg: linear-gradient(90deg, rgb(216 226 71 / 0.3) 0%, rgb(216 226 71 / 0.12) 100%);
@@ -214,8 +243,8 @@
   --banner-info-bg: linear-gradient(90deg, rgb(115 78 158 / 0.16) 0%, rgb(115 78 158 / 0.07) 100%);
   --banner-warning-bg: linear-gradient(
     90deg,
-    rgb(253 187 28 / 0.28) 0%,
-    rgb(253 187 28 / 0.12) 100%
+    rgb(208 152 70 / 0.28) 0%,
+    rgb(208 152 70 / 0.12) 100%
   );
   --banner-critical-bg: linear-gradient(
     90deg,
@@ -226,23 +255,26 @@
 }
 
 /* ─── Seasonal themes (#324) ───
- * Winter and Summer overlay the ACCENT, GRADIENT and BACKGROUND tokens on top
- * of the light/dark mode; text, border and status tokens stay with the mode,
- * so money amounts and status badges keep their contrast. Palettes are the
- * seasonal brand kits in marketing (`seasonal-logos/kits/`), one kit theme per
+ * Winter and Summer overlay each kit's FULL twelve-role palette on top of the
+ * light/dark mode: the theme ground, the word sheen, the kit's text and plate
+ * roles (Off-white, Keyline Plum, Word Plum, Tick Cream, Neon Lavender) and its
+ * web roles (Gold value/CTA, Deep Gold warn and hover, Royal Purple links and
+ * secondary actions, Deep Purple pressed). Only the FIXED status colours
+ * (finish green, error red) never change with the season. Palettes are the
+ * seasonal brand kits in marketing (`seasonal-logos/kits/`, one kit theme per
  * mode — the night design on dark, the day design on light:
  *
  *   winter: Aurora (W12) on dark, Ski (W07) on light
  *   summer: NightDrive (S08) on dark, Beach (S11) on light
  *
- * Roles follow the kit's own role system: `--bg` is the theme ground the kit
- * gives each design, `--grad` is the coloured end of the mark's word sheen
- * (the pair under its white cap), `--on-brand` is that word's outline ink, and
- * the accent fill is the mark's neon ring. `--on-brand` is the text colour that
- * reads on the season gradient. Compound selectors beat :root and
+ * Values come from each kit's generated `_Palette.json` web block and roles;
+ * `--grad` keeps the app's word-sheen mapping (the coloured end of the mark's
+ * word sheen under its white cap), `--on-brand` is that word's outline ink and
+ * the text colour on the season gradient. Compound selectors beat :root and
  * [data-theme='light'], so source order does not matter. */
 [data-theme='dark'][data-season='winter'] {
-  /* Aurora: night ground, ice word sheen, lavender ring */
+  /* Aurora: night ground, ice word sheen, lavender ring. Kit web block:
+   * fill #b08cff, hover #bea1ff, label #060c2e. */
   --bg: #0b1638;
   --grad-a-rgb: 143 216 242;
   --grad-b-rgb: 238 250 255;
@@ -255,14 +287,48 @@
   --row-hover: rgb(176 140 255 / 0.08);
   --glow-1: rgb(176 140 255 / 0.18);
   --glow-2: rgb(143 216 242 / 0.14);
+  --cta-text: #060c2e;
+  --cta-hover: #bea1ff;
+  /* twelve roles: Off-white text, Word Plum/Keyline Plum plates, Tick Cream
+   * static values, Neon Lavender separators, Royal Purple links, Deep Gold
+   * warn, Deep Purple pressed */
+  --text-rgb: 228 238 248;
+  --muted: rgb(228 238 248 / 0.55);
+  --placeholder: rgb(228 238 248 / 0.55);
+  --row-alt: rgb(228 238 248 / 0.03);
+  --fill-faint: rgb(228 238 248 / 0.05);
+  --fill-muted: rgb(228 238 248 / 0.15);
+  --border: rgb(125 255 200 / 0.12);
+  --border-strong: rgb(228 238 248 / 0.18);
+  --track: rgb(125 255 200 / 0.16);
+  --surface-raised: #060c2e;
+  --panel: #060c2e;
+  --field-bg: rgb(6 12 46 / 0.5);
+  --well: rgb(6 12 46 / 0.5);
+  --shadow: 0 18px 48px rgb(6 12 46 / 0.36);
+  --inverse-bg: #e4eef8;
+  --inverse-text: #060c2e;
+  --ink: #060c2e;
+  --ink-rgb: 6 12 46;
+  --static-value: #d8eefc;
+  --pressed-purple: #2782ab;
+  --link: #2f9fd0;
+  --link-ring: rgb(47 159 208 / 0.25);
+  --warn: #bea1ff;
+  --warn-text-rgb: 190 161 255;
+  --warn-tint: rgb(190 161 255 / 0.15);
+  --info: #2f9fd0;
+  --info-tint: rgb(47 159 208 / 0.15);
+  --info-tint-strong: rgb(47 159 208 / 0.3);
 }
 
 [data-theme='dark'][data-season='summer'] {
-  /* NightDrive: night ground, magenta word sheen, magenta ring */
+  /* NightDrive: night ground, magenta word sheen, magenta ring. Keyline and
+   * CTA label are NightDrive's #07021a (NeonCity's #14042e is not this kit). */
   --bg: #1b0640;
   --grad-a-rgb: 255 43 208;
   --grad-b-rgb: 201 160 255;
-  --on-brand: #14042e;
+  --on-brand: #07021a;
   --accent-rgb: 255 43 208;
   --accent: #ff2bd0;
   --accent-text-rgb: 255 43 208;
@@ -271,73 +337,267 @@
   --row-hover: rgb(255 43 208 / 0.07);
   --glow-1: rgb(255 43 208 / 0.2);
   --glow-2: rgb(143 242 255 / 0.14);
+  --cta-text: #07021a;
+  --cta-hover: #ff51d8;
+  /* twelve roles: Off-white text, Word Plum/Keyline Plum plates, Tick Cream
+   * static values, Neon Lavender separators, Royal Purple links, Deep Gold
+   * warn, Deep Purple pressed */
+  --text-rgb: 246 239 255;
+  --muted: rgb(246 239 255 / 0.55);
+  --placeholder: rgb(246 239 255 / 0.55);
+  --row-alt: rgb(246 239 255 / 0.03);
+  --fill-faint: rgb(246 239 255 / 0.05);
+  --fill-muted: rgb(246 239 255 / 0.15);
+  --border: rgb(41 231 255 / 0.12);
+  --border-strong: rgb(246 239 255 / 0.18);
+  --track: rgb(41 231 255 / 0.16);
+  --surface-raised: #0d0428;
+  --panel: #0d0428;
+  --field-bg: rgb(7 2 26 / 0.5);
+  --well: rgb(7 2 26 / 0.5);
+  --shadow: 0 18px 48px rgb(7 2 26 / 0.36);
+  --inverse-bg: #f6efff;
+  --inverse-text: #07021a;
+  --ink: #07021a;
+  --ink-rgb: 7 2 26;
+  --static-value: #ffffff;
+  --pressed-purple: #22bdd1;
+  --link: #29e7ff;
+  --link-ring: rgb(41 231 255 / 0.25);
+  --warn: #ff51d8;
+  --warn-text-rgb: 255 81 216;
+  --warn-tint: rgb(255 81 216 / 0.15);
+  --info: #29e7ff;
+  --info-tint: rgb(41 231 255 / 0.15);
+  --info-tint-strong: rgb(41 231 255 / 0.3);
 }
 
 /* light variants: the day designs' grounds; accent TEXT uses a darker shade of
  * the season hue to stay ≥ 4.5:1 on the light ground and on its tint. */
 [data-theme='light'][data-season='winter'] {
-  /* Ski: day ground, ice word sheen, ice ring */
+  /* Ski: day ground, ice word sheen, Ski Gold CTA (#0a6e8e; the ice shades
+   * stay the marks'). Kit web block: fill #0a6e8e, hover #085a74, label
+   * #e4eef8, links #4a67a3. */
   --bg: #d9e9f6;
   --grad-a-rgb: 143 216 242;
   --grad-b-rgb: 238 250 255;
   --on-brand: #060c2e;
-  --accent-rgb: 182 234 250;
-  --accent: #b6eafa;
-  --accent-text-rgb: 20 80 106;
+  --accent-rgb: 10 110 142;
+  --accent: #0a6e8e;
+  --accent-text-rgb: 10 110 142;
   --accent-tint: rgb(182 234 250 / 0.4);
-  --accent-ring: rgb(20 80 106 / 0.3);
+  --accent-ring: rgb(10 110 142 / 0.3);
   --row-hover: rgb(182 234 250 / 0.25);
   --glow-1: rgb(182 234 250 / 0.3);
-  --glow-2: rgb(20 80 106 / 0.12);
+  --glow-2: rgb(10 110 142 / 0.12);
+  --cta-text: #e4eef8;
+  --cta-hover: #085a74;
+  --cta-edge: transparent;
+  --link: #4a67a3;
+  /* twelve roles: Keyline Plum text on the Off-white plates, Tick Cream marks
+   * (never text on white, so static values take the Keyline ink), Neon
+   * Lavender separators, Deep Gold warn, Deep Purple pressed */
+  --text-rgb: 6 12 46;
+  --muted: rgb(6 12 46 / 0.62);
+  --placeholder: rgb(6 12 46 / 0.45);
+  --row-alt: rgb(6 12 46 / 0.035);
+  --fill-faint: rgb(6 12 46 / 0.05);
+  --fill-muted: rgb(6 12 46 / 0.08);
+  --border: rgb(143 216 242 / 0.45);
+  --border-strong: rgb(6 12 46 / 0.25);
+  --track: rgb(143 216 242 / 0.5);
+  --surface-raised: #e4eef8;
+  --panel: #e4eef8;
+  --field-bg: #e4eef8;
+  --well: rgb(6 12 46 / 0.12);
+  --shadow: 0 18px 48px rgb(6 12 46 / 0.18);
+  --inverse-bg: #060c2e;
+  --inverse-text: #e4eef8;
+  --ink: #e4eef8;
+  --ink-rgb: 228 238 248;
+  --static-value: #060c2e;
+  --pressed-purple: #3d5486;
+  --warn: #085a74;
+  --warn-text-rgb: 8 90 116;
+  --warn-tint: rgb(8 90 116 / 0.15);
+  --info: #4a67a3;
+  --info-tint: rgb(74 103 163 / 0.12);
+  --info-tint-strong: rgb(74 103 163 / 0.2);
 }
 
 [data-theme='light'][data-season='summer'] {
-  /* Beach: sand ground, sunset word sheen, coral ring. The word's deep-sea ink
-   * is darkened to #021c25 so labels clear 4.5:1 on the watermelon end. */
-  --bg: #fde9cc;
+  /* Beach: warm-white ground, sunset word sheen, coral CTA with its Keyline
+   * Plum edge (kit `edged`). Kit web block: fill #ff6b57, hover #ff8675,
+   * label/edge #06364a, links and moving values #0a7593. */
+  --bg: #faf7f2;
   --grad-a-rgb: 242 69 106;
   --grad-b-rgb: 255 180 90;
-  --on-brand: #021c25;
+  --on-brand: #06364a;
   --accent-rgb: 255 107 87;
   --accent: #ff6b57;
-  --accent-text-rgb: 158 51 39;
-  --accent-tint: rgb(255 107 87 / 0.18);
-  --accent-ring: rgb(158 51 39 / 0.3);
-  --row-hover: rgb(255 107 87 / 0.12);
+  --accent-text-rgb: 10 117 147;
+  --accent-tint: rgb(255 107 87 / 0.08);
+  --accent-ring: rgb(10 117 147 / 0.3);
+  --row-hover: rgb(255 107 87 / 0.08);
   --glow-1: rgb(255 107 87 / 0.18);
   --glow-2: rgb(255 180 90 / 0.18);
+  --cta-text: #06364a;
+  --cta-hover: #ff8675;
+  --cta-edge: #06364a;
+  --link: #0a7593;
+  /* twelve roles: Keyline Plum text on the Off-white plates, Tick Cream marks
+   * (never text on white, so static values take the Keyline ink), Neon
+   * Lavender separators, Deep Gold warn (#ff8675 fill; its text shade is a
+   * readable derivation of it), Deep Purple pressed */
+  --text-rgb: 6 54 74;
+  --muted: rgb(6 54 74 / 0.62);
+  --placeholder: rgb(6 54 74 / 0.45);
+  --row-alt: rgb(6 54 74 / 0.035);
+  --fill-faint: rgb(6 54 74 / 0.05);
+  --fill-muted: rgb(6 54 74 / 0.08);
+  --border: rgb(47 208 207 / 0.45);
+  --border-strong: rgb(6 54 74 / 0.25);
+  --track: rgb(47 208 207 / 0.5);
+  --surface-raised: #fff8ec;
+  --panel: #fff8ec;
+  --field-bg: #fff8ec;
+  --well: rgb(6 54 74 / 0.12);
+  --shadow: 0 18px 48px rgb(6 54 74 / 0.18);
+  --inverse-bg: #06364a;
+  --inverse-text: #fff8ec;
+  --ink: #06364a;
+  --ink-rgb: 6 54 74;
+  --static-value: #06364a;
+  --pressed-purple: #086079;
+  --warn: #ff8675;
+  --warn-text-rgb: 205 25 0;
+  --warn-tint: rgb(255 134 117 / 0.15);
+  --info: #0a7593;
+  --info-tint: rgb(10 117 147 / 0.12);
+  --info-tint-strong: rgb(10 117 147 / 0.2);
 }
 
 /* ─── Colourblind variant (#330) ───
- * The user's third variant. Status roles move off the red/green pair onto the
- * Okabe–Ito colourblind-safe set: danger = vermillion, ok = bluish green
- * (blue text), warn = amber (yellow text). Surfaces, borders and the brand
- * gradient are untouched, and text shades are picked per mode for AA contrast
- * (≥ 4.5:1 on the mode ground and on the tinted badge background). These
- * blocks come last so, should a stale `data-season` survive, status stays
- * colourblind-safe. */
-[data-theme='dark'][data-variant='colorblind'] {
-  --ok: #009e73;
-  --ok-text-rgb: 86 180 233;
-  --ok-tint: rgb(0 158 115 / 0.2);
-  --danger: #d55e00;
-  --danger-text-rgb: 255 138 80;
-  --danger-tint: rgb(213 94 0 / 0.2);
-  --warn: #e69f00;
-  --warn-text-rgb: 240 228 66;
-  --warn-tint: rgb(230 159 0 / 0.18);
+ * The third theme variant paints the brand kit's `colour-blind-mode` palette
+ * (marketing `seasonal-logos/kits/`, the `<theme>_Palette.json` files; chosen
+ * 6 Dec 2026: every
+ * meaning-carrying pair holds ≥ ΔE 15 under protanopia, deuteranopia and
+ * tritanopia). Error Red never moves; Finish Green is `#6acda4` and each kit
+ * moves its own Gold / Royal Purple / Deep Gold / Deep Purple roles. Light-mode
+ * text shades of the moved fills are `readable()` derivations (the kit checks
+ * the dark grounds only). Each palette's block is complete for the roles it
+ * moves; the base palette's block applies off-season (`:not([data-season])`). */
+:root[data-theme='dark'][data-variant='colorblind']:not([data-season]) {
+  /* ESA-Marathon: Deep Gold #e6a851 (warn + hover), Finish Green #6acda4 */
+  --cta-hover: #e6a851;
+  --warn: #e6a851;
+  --warn-text-rgb: 230 168 81;
+  --warn-tint: rgb(230 168 81 / 0.15);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(230 168 81 / 0.25) 0%,
+    rgb(230 168 81 / 0.1) 100%
+  );
+  --banner-warning-border: 1px solid rgb(230 168 81 / 0.4);
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
 }
 
-[data-theme='light'][data-variant='colorblind'] {
-  --ok: #009e73;
-  --ok-text-rgb: 0 100 155;
-  --ok-tint: rgb(0 158 115 / 0.2);
-  --danger: #d55e00;
-  --danger-text-rgb: 166 58 0;
-  --danger-tint: rgb(213 94 0 / 0.16);
-  --warn: #e69f00;
-  --warn-text-rgb: 138 90 0;
-  --warn-tint: rgb(230 159 0 / 0.24);
+[data-theme='light'][data-variant='colorblind']:not([data-season]) {
+  /* ESA-Marathon on the light edition: text shades are readable() derivations */
+  --cta-hover: #e6a851;
+  --warn: #e6a851;
+  --warn-text-rgb: 136 88 20;
+  --warn-tint: rgb(230 168 81 / 0.22);
+  --banner-warning-bg: linear-gradient(
+    90deg,
+    rgb(230 168 81 / 0.28) 0%,
+    rgb(230 168 81 / 0.12) 100%
+  );
+  --ok: #6acda4;
+  --ok-text-rgb: 37 111 80;
+  --ok-tint: rgb(106 205 164 / 0.24);
+}
+
+[data-theme='dark'][data-season='winter'][data-variant='colorblind'] {
+  /* Aurora colour-blind mode: Royal Purple #3f8da6, Deep Purple #347488 */
+  --link: #3f8da6;
+  --link-ring: rgb(63 141 166 / 0.25);
+  --pressed-purple: #347488;
+  --info: #3f8da6;
+  --info-tint: rgb(63 141 166 / 0.15);
+  --info-tint-strong: rgb(63 141 166 / 0.3);
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
+}
+
+[data-theme='light'][data-season='winter'][data-variant='colorblind'] {
+  /* Ski colour-blind mode: Gold #006f94, Royal Purple #003580, Deep Gold
+   * #165b7e, Deep Purple #002b69. The ice tint drops to 0.15 so the kit's
+   * Gold clears 4.5:1 on the money badge. */
+  --accent-rgb: 0 111 148;
+  --accent: #006f94;
+  --accent-text-rgb: 0 111 148;
+  --accent-tint: rgb(182 234 250 / 0.15);
+  --accent-ring: rgb(0 111 148 / 0.3);
+  --glow-2: rgb(0 111 148 / 0.12);
+  --cta-hover: #165b7e;
+  --link: #003580;
+  --link-ring: rgb(0 53 128 / 0.3);
+  --warn: #165b7e;
+  --warn-text-rgb: 22 91 126;
+  --warn-tint: rgb(22 91 126 / 0.15);
+  --info: #003580;
+  --info-tint: rgb(0 53 128 / 0.12);
+  --info-tint-strong: rgb(0 53 128 / 0.2);
+  --pressed-purple: #002b69;
+  --ok: #6acda4;
+  --ok-text-rgb: 35 105 76;
+  --ok-tint: rgb(106 205 164 / 0.24);
+}
+
+[data-theme='dark'][data-season='summer'][data-variant='colorblind'] {
+  /* NightDrive colour-blind mode: Gold #fa3ddb, Royal Purple #7eb9b4, Deep
+   * Gold #fb60e1, Deep Purple #679894 */
+  --accent-rgb: 250 61 219;
+  --accent: #fa3ddb;
+  --accent-text-rgb: 250 61 219;
+  --accent-tint: rgb(250 61 219 / 0.16);
+  --accent-ring: rgb(250 61 219 / 0.25);
+  --row-hover: rgb(250 61 219 / 0.07);
+  --glow-1: rgb(250 61 219 / 0.2);
+  --cta-hover: #fb60e1;
+  --link: #7eb9b4;
+  --link-ring: rgb(126 185 180 / 0.25);
+  --warn: #fb60e1;
+  --warn-text-rgb: 251 96 225;
+  --warn-tint: rgb(251 96 225 / 0.15);
+  --info: #7eb9b4;
+  --info-tint: rgb(126 185 180 / 0.15);
+  --info-tint-strong: rgb(126 185 180 / 0.3);
+  --pressed-purple: #679894;
+  --ok: #6acda4;
+  --ok-text-rgb: 106 205 164;
+  --ok-tint: rgb(106 205 164 / 0.16);
+}
+
+[data-theme='light'][data-season='summer'][data-variant='colorblind'] {
+  /* Beach colour-blind mode: Gold #ff974d, Deep Gold #fb9851; links and
+   * moving values stay #0a7593. Warn text is a readable() derivation. */
+  --accent-rgb: 255 151 77;
+  --accent: #ff974d;
+  --accent-tint: rgb(255 151 77 / 0.08);
+  --row-hover: rgb(255 151 77 / 0.08);
+  --glow-1: rgb(255 151 77 / 0.18);
+  --cta-hover: #fb9851;
+  --warn: #fb9851;
+  --warn-text-rgb: 170 73 4;
+  --warn-tint: rgb(251 152 81 / 0.15);
+  --ok: #6acda4;
+  --ok-text-rgb: 39 116 84;
+  --ok-tint: rgb(106 205 164 / 0.24);
 }
 
 @layer base {
@@ -369,6 +629,18 @@
     font-family: var(--display);
   }
 
+  /* Links and focus: the web tint of Royal Purple (Brand Essentials p. 6,
+   * "secondary actions; links and focus on the web"). */
+  a {
+    color: var(--link);
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
+  }
+
   input,
   select,
   textarea {
@@ -387,8 +659,8 @@
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: var(--accent) !important;
-    box-shadow: 0 0 0 3px var(--accent-ring);
+    border-color: var(--link) !important;
+    box-shadow: 0 0 0 3px var(--link-ring);
   }
 
   table {
@@ -402,7 +674,7 @@
 
 @layer components {
   .btrl-panel {
-    background: var(--grad-15);
+    background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
   }
@@ -413,26 +685,31 @@
     border-radius: var(--r-md);
   }
 
+  /* The one call to action: solid Gold (Brand Essentials p. 6). The half
+   * gradient is separators, nameplates and section rules — never a button or
+   * panel fill. The Keyline Plum edge keeps the gold button bounded on light
+   * grounds (kit `edged` rule). */
   .btrl-button {
     font-family: var(--data);
     font-weight: 700;
     text-transform: uppercase;
     font-size: 16px;
     letter-spacing: 0.04em;
-    padding: 10px 22px;
+    padding: 8px 20px;
     border-radius: var(--r-sm);
-    border: 0;
+    border: 2px solid var(--cta-edge);
     cursor: pointer;
-    color: var(--on-brand);
-    background: var(--grad);
-    text-shadow: var(--text-shadow-brand);
+    color: var(--cta-text);
+    background: var(--cta);
+    text-shadow: none;
     transition:
+      background-color 0.12s,
       filter 0.12s,
       transform 0.12s;
   }
 
-  .btrl-button:hover {
-    filter: brightness(1.1);
+  .btrl-button:hover:not(:disabled) {
+    background: var(--cta-hover);
     transform: translateY(-1px);
   }
 
@@ -443,13 +720,19 @@
     filter: none;
   }
 
+  /* Secondary action: Royal Purple, Deep Purple pressed. */
   .btrl-button-outline {
     background: transparent;
-    color: var(--text);
-    border: 2px solid;
-    border-image: var(--grad) 1;
+    color: var(--link);
+    border: 2px solid var(--link);
     padding: 8px 20px;
     text-shadow: none;
+  }
+
+  .btrl-button-outline:hover:not(:disabled) {
+    background: var(--pressed-purple);
+    color: var(--off-white);
+    border-color: var(--pressed-purple);
   }
 
   .btrl-button-light {
@@ -475,6 +758,22 @@
   .btrl-button-purple {
     background: var(--d-purple);
     color: var(--off-white);
+  }
+
+  /* Variant hovers keep their own fill; only the CTA moves to Deep Gold. */
+  .btrl-button-light:hover:not(:disabled) {
+    background: var(--inverse-bg);
+    filter: brightness(1.1);
+  }
+
+  .btrl-button-ghost:hover:not(:disabled) {
+    background: transparent;
+    filter: brightness(1.1);
+  }
+
+  .btrl-button-purple:hover:not(:disabled) {
+    background: var(--d-purple);
+    filter: brightness(1.1);
   }
 
   .btrl-sep {
@@ -526,7 +825,7 @@
 }
 
 .bg-white {
-  background: var(--grad-15) !important;
+  background: var(--panel) !important;
   color: var(--text) !important;
   border: 1px solid var(--border) !important;
 }
@@ -609,7 +908,7 @@ button:disabled {
 .table,
 table,
 .w-full.bg-white.rounded.shadow {
-  background: var(--grad-15) !important;
+  background: var(--panel) !important;
   border: 1px solid var(--border) !important;
 }
 

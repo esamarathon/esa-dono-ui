@@ -7,6 +7,10 @@ import { getPublicEvents } from '../../src/api/events';
 import type { PublicEvent } from '../../src/types';
 
 vi.mock('../../src/api/events', () => ({ getPublicEvents: vi.fn(), getPublicEvent: vi.fn() }));
+vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
+
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
+import { getFeatureFlags } from '../../src/api/featureFlags';
 
 function Probe() {
   const { mode, setMode, resolved } = useTheme();
@@ -108,16 +112,25 @@ function renderSeason(variant: ThemeVariant, events: PublicEvent[], boundId: str
   localStorage.setItem(THEME_VARIANT_KEY, variant);
   if (boundId) sessionStorage.setItem(BOUND_EVENT_KEY, boundId);
   return render(
-    <ThemeProvider>
-      <SeasonProbe />
-    </ThemeProvider>,
+    <FeatureFlagsProvider>
+      <ThemeProvider>
+        <SeasonProbe />
+      </ThemeProvider>
+    </FeatureFlagsProvider>,
   );
 }
 
-describe('ThemeContext Event theme (#402): Event winter/summer/none x default/colorblind x 0/1/2+', () => {
+describe('ThemeContext Event theme (#402): Event winter/summer/none x default/seasonal/colorblind x 0/1/2+', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    // The seasonal look is the `seasonal-themes` flag's domain: these cases
+    // run with the switch on and assert the overlay rules on top of it.
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': true,
+    });
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -201,5 +214,18 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/co
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.dataset.season).toBeUndefined();
     expect(screen.getByTestId('variant')).toHaveTextContent('colorblind');
+  });
+  it('takes no seasonal overlay at all while the seasonal-themes flag is off', async () => {
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    renderSeason('seasonal', [pubEvent('e1', 'winter')], 'e1');
+    await waitFor(() => expect(getFeatureFlags).toHaveBeenCalled());
+    await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
+    expect(document.documentElement.dataset.season).toBeUndefined();
+    expect(screen.getByTestId('season')).toHaveTextContent('none');
   });
 });

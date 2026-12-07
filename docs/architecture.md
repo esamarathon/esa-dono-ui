@@ -156,6 +156,19 @@ Two levels, defined in `CONTEXT.md` (ADR-0008, PRD-0002 §S):
 
 ## Client
 
+- `client/src/index.css` — the only place literal colours may live (enforced by
+  `client/test/theme-token-guard.test.ts`): brand tokens, semantic tokens for dark
+  (`:root`) and light (`[data-theme='light']`), the FIXED status colours, the CTA and
+  link tokens (`--cta*`, `--link*`) and the seasonal `[data-theme][data-season]` blocks.
+  `data-theme` is set by `src/lib/theme.ts`, `data-season` by `src/lib/season.ts`; the
+  variant choice (`seasonal` default, `standard`, `colorblind`) lives in
+  `src/lib/themeVariant.ts`; `colorblind` sets `data-variant="colorblind"` and paints
+  each kit's `colour-blind-mode` palette (`[data-theme][data-season][data-variant]`
+  blocks). Seasonal blocks apply their kit's full twelve-role palette
+  (marketing `seasonal-logos/kits/*/_Palette.json`; role vocabulary in `CONTEXT.md`);
+  the base theme keeps the ESA Marathon roles and its dimmed-gradient panel wash.
+  `--grad` is the separator/nameplate/rule gradient in the base theme and the season
+  word sheen in the seasonal themes; buttons use `--cta*`, never `--grad`.
 - `client/src/api/client.ts` — axios instance with `withCredentials: true`; donor auth rides the httpOnly `dono_session` cookie (no token attached in JS).
 - `client/src/api/admin.ts` — separate axios instance that auto-attaches `Authorization: Bearer key_admin_<key>` from `localStorage.admin_key`.
 - `client/src/api/moderator.ts` — axios instance (`withCredentials`) that sends the operational moderator key as `Authorization: Bearer key_mod_<key>` only when no donor session is active; otherwise relies on the session cookie.

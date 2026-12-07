@@ -78,6 +78,7 @@ describe('Navbar', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: false,
+      'seasonal-themes': false,
     });
     vi.mocked(getPublicEvents).mockResolvedValue([]);
   });
@@ -121,7 +122,12 @@ describe('Navbar', () => {
 
   it('shows the season kit emblem while a seasonal theme is live (#324)', async () => {
     // January puts the calendar on the winter theme; the seasonal variant
-    // follows the calendar (#402 — no feature flag gates it anymore).
+    // follows the calendar while the seasonal-themes flag is on (#402).
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': true,
+    });
     const month = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0);
     localStorage.setItem('dono_theme_variant', 'seasonal');
 
@@ -269,6 +275,7 @@ describe('Navbar', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
       feedback: false,
+      'seasonal-themes': false,
     });
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();

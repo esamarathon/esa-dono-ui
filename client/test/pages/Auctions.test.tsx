@@ -47,6 +47,7 @@ describe('Auctions page', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
       feedback: false,
+      'seasonal-themes': false,
     });
   });
 
@@ -135,6 +136,7 @@ describe('Auctions page', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       feedback: false,
+      'seasonal-themes': false,
     });
     renderAuctions();
     expect(await screen.findByText('Home page')).toBeInTheDocument();

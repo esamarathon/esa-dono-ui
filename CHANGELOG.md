@@ -7,6 +7,46 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-07
+
+### Added
+
+- **`seasonal-themes` is a feature flag again — the site-wide switch for the
+  seasonal look (#443)**: the flag retired with the Event theme in 0.23.0 (#402)
+  is back on `/admin/feature-flags` and in the public `GET /api/feature-flags`.
+  Off turns the Winter/Summer overlay off site-wide (the Event theme and the
+  calendar season alike); on restores the 0.23.x behaviour. Its seeded row is
+  served and listed again.
+
+### Changed
+
+- **The colorblind theme variant returns, sourced from the kits' `colour-blind-mode`
+  palettes (#445)**: `seasonal` (default), `standard` and `colorblind` are the theme
+  choice again. The variant paints each kit's colour-blind palette — Finish Green
+  `#6acda4`, Error Red unchanged, and the kit's moved Gold / Royal Purple / Deep Gold /
+  Deep Purple roles (CIEDE2000 ΔE ≥ 15 under protanopia, deuteranopia and tritanopia)
+  — instead of the previous Okabe–Ito set.
+
+- **Seasonal themes carry their kit's full twelve-role palette (#436)**: text, borders,
+  tracks, plates, panels, wells and fields, ink labels, static reference values, warn
+  and info tones, and the Deep Purple pressed state now follow each kit's roles
+  (Off-white, Keyline Plum, Word Plum, Tick Cream, Neon Lavender) instead of only
+  ground/accent/gradient; goal targets render as Tick Cream static values and the
+  raised amount as the Gold moving value. FIXED status colours stay untouched.
+
+- **Seasonal theme values follow their brand kits (#436)**: NightDrive's keyline is
+  `#07021a`, Ski's CTA is Ski Gold `#0a6e8e`, Beach sits on its `#faf7f2` ground, and
+  the light-season inks take each kit's own values (Ski `#0a6e8e`, Beach Keyline
+  `#06364a`, links and moving values `#0a7593`), with each kit's button label, hover,
+  edge and link colour applied from its `_Palette.json` web block.
+
+- **Theme colours follow the ESA brand kit roles (#436)**: Gold `#fdbb1c` is the moving
+  value and the one call to action (money text, CTA fill), Deep Gold `#d09846` is the
+  hover and warn tone, the dark ground is the kit's web ground `#141118`, links and
+  focus rings take the web tint of Royal Purple, and the primary button is a solid Gold
+  CTA instead of the half gradient (which stays separators, nameplates and section
+  rules; secondary buttons are Royal Purple).
+
 ## [0.23.1] — 2026-12-06
 
 ### Fixed

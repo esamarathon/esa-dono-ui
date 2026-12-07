@@ -1,13 +1,13 @@
-// Theme variant preference (#330): the user picks exactly one of `default`,
-// `seasonal` or `colorblind`, stored per browser (defensively, like the theme
-// mode key). `seasonal` is the default choice for a user who has not chosen;
-// `default` (shown as `standard`) is the explicit opt-out of the seasonal
-// changes. `seasonal` means the calendar-driven Winter/Summer overlay
-// (src/lib/season.ts); an Event theme overrides the calendar for `default` and
-// `seasonal` alike (#402). `colorblind` swaps the status palette for a
-// colourblind-safe one and never takes a seasonal overlay. The variant is
-// applied as `data-variant="colorblind"` on the document root — absent for the
-// other two — while a live season is applied as `data-season="winter|summer"`.
+/* ─── Theme variants (#330) ───
+ * The donor picks `seasonal` (the default choice), `standard` (the `default`
+ * variant, the opt-out of the seasonal changes) or `colorblind`. `seasonal`
+ * follows the calendar unless an Event theme overrides it (#402); `standard`
+ * takes the Event theme but never the calendar; `colorblind` takes no seasonal
+ * swap and paints the kit's `colour-blind-mode` palette (marketing
+ * `seasonal-logos/kits/`, the `<theme>_Palette.json` files). The choice is stored per browser
+ * (defensively, like the theme mode key); `colorblind` is applied as
+ * `data-variant="colorblind"` on the document root while a live season is
+ * `data-season="winter|summer"`. */
 
 import { seasonForMonth, type Season } from './season';
 import { readStorage, writeStorage } from './storage';

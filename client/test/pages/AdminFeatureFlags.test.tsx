@@ -59,7 +59,7 @@ describe('AdminFeatureFlags', () => {
     expect(screen.queryByPlaceholderText(/Flag name/)).not.toBeInTheDocument();
   });
 
-  it('hides a retired flag row kept as migration history (#402)', async () => {
+  it('lists the catalogued seasonal-themes flag (the site-wide switch)', async () => {
     adminClient.get.mockResolvedValue({
       data: [
         flag,
@@ -67,7 +67,25 @@ describe('AdminFeatureFlags', () => {
           ...flag,
           id: 'f2',
           name: 'seasonal-themes',
-          description: 'Winter/Summer seasonal theme overlay (retired).',
+          description: 'Winter/Summer seasonal theme overlay on top of the light/dark mode.',
+        },
+      ],
+    });
+
+    render(<AdminFeatureFlags />);
+
+    expect(await screen.findByText('seasonal-themes')).toBeInTheDocument();
+  });
+
+  it('hides a row the code does not consult', async () => {
+    adminClient.get.mockResolvedValue({
+      data: [
+        flag,
+        {
+          ...flag,
+          id: 'f2',
+          name: 'legacy-flag',
+          description: 'A flag no code consults any more.',
         },
       ],
     });
@@ -75,6 +93,6 @@ describe('AdminFeatureFlags', () => {
     render(<AdminFeatureFlags />);
 
     await screen.findByText('auctions');
-    expect(screen.queryByText('seasonal-themes')).not.toBeInTheDocument();
+    expect(screen.queryByText('legacy-flag')).not.toBeInTheDocument();
   });
 });

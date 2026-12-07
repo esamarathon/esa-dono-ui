@@ -12,7 +12,7 @@ const VARIANT_OPTIONS: ReadonlyArray<{ value: ThemeVariant; label: string }> = [
  * choice), `standard` and `colorblind`. `seasonal` follows the calendar unless
  * an Event theme overrides it (#402); `standard` (the `default` variant) takes
  * the Event theme but never the calendar; `colorblind` never takes a seasonal
- * swap (#402).
+ * swap and paints the kit's `colour-blind-mode` palette.
  */
 export default function ThemeVariantSelect() {
   const { variant, setVariant, season } = useTheme();

@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.23.1'
+  version: '0.24.0'
 
 servers:
   - url: /api
@@ -283,7 +283,7 @@ paths:
     get:
       tags: [FeatureFlags]
       summary: Public feature flags (fixed shape)
-      description: Hand-picked public flags only; a new flag is private until deliberately added here. A retired flag is no longer listed (its seeded row stays as migration history).
+      description: Hand-picked public flags only; a new flag is private until deliberately added here.
       responses:
         '200':
           description: Fixed public flag shape
@@ -291,7 +291,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback]
+                required: [auctions, feedback, seasonal-themes]
                 properties:
                   auctions:
                     type: boolean
@@ -299,6 +299,9 @@ paths:
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
+                  seasonal-themes:
+                    type: boolean
+                    description: Winter/Summer seasonal theme overlay is enabled site-wide (Event theme first, then the calendar season)
 
   # ─── Donor ───
   /donor:

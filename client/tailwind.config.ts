@@ -21,6 +21,8 @@ export default {
         'green-pale': '#d0f2dc',
         red: 'rgb(var(--danger-text-rgb) / <alpha-value>)',
         'pink-pale': '#ff76a4',
+        // Tick Cream: static reference values (semantic token from index.css)
+        'static-value': 'var(--static-value)',
       },
       fontFamily: {
         display: ['"Bebas Neue Pro"', '"Oswald BTRL"', '"Arial Narrow"', 'sans-serif'],

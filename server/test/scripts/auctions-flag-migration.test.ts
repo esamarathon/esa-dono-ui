@@ -41,16 +41,18 @@ it('a fresh migrate seeds the disabled auctions flag row with its description', 
   expect(row).toMatchObject({ name: 'auctions', is_enabled: false, description });
 });
 
-it('a fresh migrate still seeds the historical seasonal-themes flag row, disabled (#324; retired by #402)', async () => {
-  // The row is migration history: the flag is retired (the Event field themes
-  // the site now) but the seeded migration is never removed destructively.
+it('a fresh migrate seeds the seasonal-themes flag row, disabled (#324)', async () => {
+  // The row comes from the seeding migration and the flag is catalogued again
+  // (the site-wide seasonal switch): the catalog description must agree with
+  // the migration's seeded one.
   const row = await db.featureFlag.findUnique({ where: { name: 'seasonal-themes' } });
-  expect(row).toMatchObject({
-    name: 'seasonal-themes',
-    is_enabled: false,
-    description:
-      'Winter/Summer seasonal theme overlay on top of the light/dark mode. Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.',
-  });
-  // retired: no longer part of the flag catalog the code consults
-  expect(DEFAULT_FEATURE_FLAGS.map((flag) => flag.name)).not.toContain('seasonal-themes');
+  const description = DEFAULT_FEATURE_FLAGS.find(
+    (flag) => flag.name === 'seasonal-themes',
+  )!.description;
+  expect(row).toMatchObject({ name: 'seasonal-themes', is_enabled: false, description });
+  expect(description).toBe(
+    'Winter/Summer seasonal theme overlay on top of the light/dark mode. Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.',
+  );
+  // part of the flag catalog the code consults
+  expect(DEFAULT_FEATURE_FLAGS.map((flag) => flag.name)).toContain('seasonal-themes');
 });

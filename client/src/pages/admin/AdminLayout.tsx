@@ -80,7 +80,7 @@ export default function AdminLayout() {
         blurb={
           <>
             Sign in with an admin account from{' '}
-            <Link to="/wallet" className="text-d-yellow hover:underline">
+            <Link to="/wallet" className="hover:underline">
               your wallet
             </Link>
             , or enter the admin API key.

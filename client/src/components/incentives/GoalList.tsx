@@ -177,8 +177,8 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
               previewPct={previewPctFor(g)}
             />
             <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
-              <span>{fmt(g.current_cents)} raised</span>
-              <span>Goal: {fmt(g.target_cents)}</span>
+              <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
+              <span className="text-static-value">Goal: {fmt(g.target_cents)}</span>
             </div>
           </Card>
         );
