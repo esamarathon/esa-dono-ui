@@ -88,9 +88,10 @@ Event, that Event's theme applies. With no theme anywhere, the `seasonal` theme 
 follows the calendar as before. Set the theme through the staff API on
 Event create or update (`POST /api/admin/events` / `PUT /api/admin/events/:id`,
 field `theme`), or in the events form's theme select. `none` or null
-clears it, and an unknown value is rejected. The theme replaces the retired
-`seasonal-themes` feature flag: an Event without a theme is the escape hatch when
-no seasonal look is wanted.
+clears it, and an unknown value is rejected. The `seasonal-themes` feature flag
+(section 5) is the site-wide switch: while it is off the site stays on the base
+theme whatever the Event theme is. While it is on, an Event without a theme
+follows the calendar season.
 
 **Inactive is not a private preview.** Prepare test data on a separate staging
 installation. The active Channels and incentives of an **active** Event are public
@@ -235,12 +236,13 @@ until code checks them — only the flags listed here have an effect.
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                | Disabled |
 | `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                        | Disabled |
+| `seasonal-themes`           | Winter/Summer seasonal theme overlay on top of the light/dark mode (the Event theme first, then the calendar season; section 2). Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.                                                                                        | Disabled |
 | `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated. | Disabled |
 | `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
 
-The seasonal look is the **Event theme** on the Event (section 2), not a flag: the
-former `seasonal-themes` flag is retired and has no effect (its seeded database row
-stays as migration history).
+The seasonal look is the **Event theme** on the Event (section 2), behind the
+`seasonal-themes` flag above: while the flag is on, an Event without a theme
+follows the calendar season; while it is off, no seasonal overlay applies at all.
 
 ## 6. Connect the donation reader and stream overlay
 

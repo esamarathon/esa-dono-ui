@@ -24,6 +24,11 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
       'Silent auctions: donor bidding, closing items and winner payment. Not part of the three pledge Pools.',
   },
   {
+    name: 'seasonal-themes',
+    description:
+      'Winter/Summer seasonal theme overlay on top of the light/dark mode. Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.',
+  },
+  {
     name: 'donation-acknowledgements',
     description:
       'Brief donation acknowledgements in the donor-site schedule strip (name and amount, or a burst count). The schedule itself is not gated.',

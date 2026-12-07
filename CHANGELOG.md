@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **`seasonal-themes` is a feature flag again — the site-wide switch for the
+  seasonal look (#443)**: the flag retired with the Event theme in 0.23.0 (#402)
+  is back on `/admin/feature-flags` and in the public `GET /api/feature-flags`.
+  Off turns the Winter/Summer overlay off site-wide (the Event theme and the
+  calendar season alike); on restores the 0.23.x behaviour. Its seeded row is
+  served and listed again.
+
 ### Changed
 
 - **The colourblind theme variant is retired (#440)**: the theme choice is `seasonal`

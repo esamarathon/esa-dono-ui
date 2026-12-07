@@ -25,6 +25,7 @@ describe('FeatureFlagsContext', () => {
     expect(result.current.flags).toEqual({
       auctions: false,
       feedback: false,
+      'seasonal-themes': false,
     });
   });
 
@@ -37,6 +38,7 @@ describe('FeatureFlagsContext', () => {
     expect(result.current.flags).toEqual({
       auctions: false,
       feedback: false,
+      'seasonal-themes': false,
     });
   });
 
@@ -44,6 +46,7 @@ describe('FeatureFlagsContext', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
       feedback: true,
+      'seasonal-themes': true,
     });
 
     const { result } = renderHook(() => useFeatureFlags(), { wrapper });
@@ -52,6 +55,7 @@ describe('FeatureFlagsContext', () => {
     expect(result.current.flags).toEqual({
       auctions: true,
       feedback: true,
+      'seasonal-themes': true,
     });
     expect(getFeatureFlags).toHaveBeenCalledTimes(1);
   });

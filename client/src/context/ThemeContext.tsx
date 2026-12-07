@@ -22,6 +22,7 @@ import {
   type ThemedEvent,
 } from '../lib/theme';
 import { applySeason, type Season } from '../lib/season';
+import { useFeatureFlags } from './FeatureFlagsContext';
 import {
   applyVariant,
   readThemeVariant,
@@ -39,7 +40,7 @@ interface ThemeContextValue {
   /** Stored variant: the only user-facing theme choice (#330). */
   variant: ThemeVariant;
   setVariant: (variant: ThemeVariant) => void;
-  /** Seasonal overlay currently applied; `null` when none (off-season, `default` without an Event theme, `colorblind`). */
+  /** Seasonal overlay currently applied; `null` when none (the `seasonal-themes` flag off, off-season, or `default` without an Event theme). */
   season: Season | null;
 }
 
@@ -60,6 +61,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [variant, setVariantState] = useState<ThemeVariant>(readThemeVariant);
   const [activeEvents, setActiveEvents] = useState<ReadonlyArray<ThemedEvent>>([]);
   const [boundEventId, setBoundEventId] = useState<string | null>(readBoundEventId);
+  const { flags } = useFeatureFlags();
 
   // Follow the OS while the mode is `system`.
   useEffect(() => {
@@ -75,7 +77,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // The Event theme (#402): the bound Event's `theme` overrides the calendar
   // season site-wide; unbound, the single active Event brands the site. With
   // 2+ active and no selection there is no Event branding and the calendar
-  // decides as before. `colorblind` never takes a seasonal swap.
+  // decides as before. None of it applies while the `seasonal-themes` flag is
+  // off.
   useEffect(() => {
     getPublicEvents()
       .then((events) => setActiveEvents(events))
@@ -94,6 +97,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     variant,
     siteEventTheme(activeEvents, boundEventId),
     new Date().getMonth(),
+    flags['seasonal-themes'],
   );
 
   useEffect(() => {

@@ -10,6 +10,15 @@ vi.mock('../../src/api/events', () => ({
   getPublicEvent: vi.fn(),
   getPublicEvents: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../../src/api/featureFlags', () => ({
+  getFeatureFlags: vi.fn().mockResolvedValue({
+    auctions: false,
+    feedback: false,
+    'seasonal-themes': true,
+  }),
+}));
+
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 describe('ThemeVariantSelect', () => {
   beforeEach(() => localStorage.clear());
@@ -17,25 +26,29 @@ describe('ThemeVariantSelect', () => {
 
   it('offers exactly seasonal and standard, none disabled (#402)', async () => {
     render(
-      <ThemeProvider>
-        <ThemeVariantSelect />
-      </ThemeProvider>,
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <ThemeVariantSelect />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     const options = Array.from(select.querySelectorAll('option'));
     expect(options.map((o) => o.value)).toEqual(['seasonal', 'default']);
     // `default` is the donor's opt-out of the seasonal changes: shown as "standard".
     expect(options.map((o) => o.textContent)).toEqual(['seasonal', 'standard']);
-    // the seasonal-themes flag is retired: nothing is gated off anymore
+    // the seasonal-themes flag gates the overlay, never the choice itself
     expect(options.every((o) => !o.disabled)).toBe(true);
   });
 
   it('applies and persists the standard variant', async () => {
     localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
     render(
-      <ThemeProvider>
-        <ThemeVariantSelect />
-      </ThemeProvider>,
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <ThemeVariantSelect />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     fireEvent.change(select, { target: { value: 'default' } });
@@ -48,9 +61,11 @@ describe('ThemeVariantSelect', () => {
     // Start from the standard opt-out so the switch to seasonal is observable.
     localStorage.setItem(THEME_VARIANT_KEY, 'default');
     render(
-      <ThemeProvider>
-        <ThemeVariantSelect />
-      </ThemeProvider>,
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <ThemeVariantSelect />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     fireEvent.change(select, { target: { value: 'seasonal' } });
@@ -62,12 +77,14 @@ describe('ThemeVariantSelect', () => {
     expect(document.documentElement.dataset.variant).toBeUndefined();
   });
 
-  it('keeps a stored seasonal choice applied (no flag gating anymore)', async () => {
+  it('keeps a stored seasonal choice applied while the flag is on', async () => {
     localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
     render(
-      <ThemeProvider>
-        <ThemeVariantSelect />
-      </ThemeProvider>,
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <ThemeVariantSelect />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
     );
     const select = await screen.findByRole('combobox', { name: 'theme variant' });
     expect((select as HTMLSelectElement).value).toBe('seasonal');
