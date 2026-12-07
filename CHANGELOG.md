@@ -18,10 +18,12 @@ breaking changes.
 
 ### Changed
 
-- **The colourblind theme variant is retired (#440)**: the theme choice is `seasonal`
-  (default) or `standard`. The colourblind status palette and its `data-variant`
-  blocks are gone; a stored colourblind choice falls back to `seasonal` like any
-  unknown variant.
+- **The colorblind theme variant returns, sourced from the kits' `colour-blind-mode`
+  palettes (#445)**: `seasonal` (default), `standard` and `colorblind` are the theme
+  choice again. The variant paints each kit's colour-blind palette — Finish Green
+  `#6acda4`, Error Red unchanged, and the kit's moved Gold / Royal Purple / Deep Gold /
+  Deep Purple roles (CIEDE2000 ΔE ≥ 15 under protanopia, deuteranopia and tritanopia)
+  — instead of the previous Okabe–Ito set.
 
 - **Seasonal themes carry their kit's full twelve-role palette (#436)**: text, borders,
   tracks, plates, panels, wells and fields, ink labels, static reference values, warn

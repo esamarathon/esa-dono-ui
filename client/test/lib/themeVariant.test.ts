@@ -16,22 +16,19 @@ describe('theme variant preference', () => {
     expect(readThemeVariant()).toBe('seasonal');
   });
 
-  it('reads and writes both variants', () => {
-    for (const variant of ['seasonal', 'default'] as const) {
+  it('reads and writes the three variants', () => {
+    for (const variant of ['seasonal', 'colorblind', 'default'] as const) {
       writeThemeVariant(variant);
       expect(localStorage.getItem(THEME_VARIANT_KEY)).toBe(variant);
       expect(readThemeVariant()).toBe(variant);
     }
   });
 
-  it('falls back to seasonal for an unknown or retired stored value', () => {
+  it('falls back to seasonal for an unknown stored value', () => {
     localStorage.setItem(THEME_VARIANT_KEY, 'neon');
     expect(readThemeVariant()).toBe('seasonal');
     expect(isThemeVariant('neon')).toBe(false);
-    // the retired colourblind variant is no longer a valid choice
-    expect(isThemeVariant('colorblind')).toBe(false);
-    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
-    expect(readThemeVariant()).toBe('seasonal');
+    expect(isThemeVariant('colorblind')).toBe(true);
   });
 
   it('migrates the old #324 season preference to a variant', () => {
@@ -41,8 +38,8 @@ describe('theme variant preference', () => {
     localStorage.setItem('dono_season', 'off');
     expect(readThemeVariant()).toBe('default');
     // an explicit variant wins over the legacy key
-    localStorage.setItem(THEME_VARIANT_KEY, 'default');
-    expect(readThemeVariant()).toBe('default');
+    localStorage.setItem(THEME_VARIANT_KEY, 'colorblind');
+    expect(readThemeVariant()).toBe('colorblind');
   });
 
   it('never throws when localStorage is broken', () => {
@@ -63,13 +60,15 @@ describe('variantSeason', () => {
     expect(variantSeason('seasonal', 6)).toBe('summer');
     expect(variantSeason('seasonal', 3)).toBeNull();
     expect(variantSeason('default', 0)).toBeNull();
+    expect(variantSeason('colorblind', 6)).toBeNull();
   });
 });
 
 describe('applyVariant', () => {
-  it('clears a stale data-variant attribute from an earlier version', () => {
+  it('marks only the colourblind variant on the document root', () => {
     const root = document.createElement('html');
-    root.dataset.variant = 'colorblind';
+    applyVariant('colorblind', root);
+    expect(root.dataset.variant).toBe('colorblind');
     applyVariant('seasonal', root);
     expect(root.hasAttribute('data-variant')).toBe(false);
     applyVariant('default', root);
