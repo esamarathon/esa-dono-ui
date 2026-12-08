@@ -34,7 +34,7 @@
     "express": "^4.19.2",
     "express-rate-limit": "^8.5.2",
     "multer": "^2.5.0",
-    "nodemailer": "^10.0.6",
+    "nodemailer": "^10.1.4",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "prisma": "^5.14.0",
