@@ -164,7 +164,10 @@ Two levels, defined in `CONTEXT.md` (ADR-0008, PRD-0002 §S):
   variant choice (`seasonal` default, `standard`, `colorblind`) lives in
   `src/lib/themeVariant.ts`; `colorblind` sets `data-variant="colorblind"` and paints
   each kit's `colour-blind-mode` palette (`[data-theme][data-season][data-variant]`
-  blocks). Seasonal blocks apply their kit's full twelve-role palette
+  blocks). `client/index.html` settles all three attributes before the bundle runs:
+  `data-theme` from the stored mode and the OS, the other two from the overlay
+  `src/lib/themeBoot.ts` recorded on the previous visit (the flag and the Event themes
+  arrive over the network), which `ThemeContext` then corrects (#449). Seasonal blocks apply their kit's full twelve-role palette
   (marketing `seasonal-logos/kits/*/_Palette.json`; role vocabulary in `CONTEXT.md`);
   the base theme keeps the ESA Marathon roles and its dimmed-gradient panel wash.
   `--grad` is the separator/nameplate/rule gradient in the base theme and the season
