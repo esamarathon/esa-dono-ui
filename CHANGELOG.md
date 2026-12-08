@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.1] — 2026-12-07
+
 ### Fixed
 
 - **A seasonal theme no longer flashes the default palette first (#449)**: the
