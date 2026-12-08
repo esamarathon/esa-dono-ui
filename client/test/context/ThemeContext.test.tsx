@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { ThemeProvider, useTheme } from '../../src/context/ThemeContext';
 import { THEME_VARIANT_KEY, type ThemeVariant } from '../../src/lib/themeVariant';
+import { THEME_BOOT_KEY } from '../../src/lib/themeBoot';
 import { BOUND_EVENT_CHANGE, BOUND_EVENT_KEY, THEME_MODE_KEY } from '../../src/lib/theme';
 import { getPublicEvents } from '../../src/api/events';
 import type { PublicEvent } from '../../src/types';
@@ -227,5 +228,81 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/se
     await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
     expect(document.documentElement.dataset.season).toBeUndefined();
     expect(screen.getByTestId('season')).toHaveTextContent('none');
+  });
+});
+
+describe('ThemeContext pre-paint overlay (#449): the default palette never replaces a seasonal one', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      feedback: false,
+      'seasonal-themes': true,
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('stands by the recorded season until the flag and the Event list are in', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(6); // calendar summer
+    let resolveEvents: (events: PublicEvent[]) => void = () => {};
+    vi.mocked(getPublicEvents).mockReturnValue(
+      new Promise<PublicEvent[]>((resolve) => {
+        resolveEvents = resolve;
+      }),
+    );
+    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
+    localStorage.setItem(THEME_BOOT_KEY, JSON.stringify({ variant: 'seasonal', season: 'winter' }));
+
+    render(
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <SeasonProbe />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
+    );
+
+    // first paint: the last visit's winter, not the base theme
+    expect(document.documentElement.dataset.season).toBe('winter');
+    expect(screen.getByTestId('season')).toHaveTextContent('winter');
+
+    // the fetch lands: the calendar says summer, so the guess is corrected
+    await act(async () => {
+      resolveEvents([]);
+    });
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('summer'));
+    expect(screen.getByTestId('season')).toHaveTextContent('summer');
+  });
+
+  it('ignores a recording made for another variant', () => {
+    localStorage.setItem(THEME_VARIANT_KEY, 'seasonal');
+    localStorage.setItem(THEME_BOOT_KEY, JSON.stringify({ variant: 'default', season: 'winter' }));
+    renderSeason('seasonal', [], null);
+    expect(document.documentElement.dataset.season).toBeUndefined();
+    expect(screen.getByTestId('season')).toHaveTextContent('none');
+  });
+
+  it('records the resolved overlay for the next load', async () => {
+    vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0); // calendar winter
+    renderSeason('seasonal', [], null);
+    await waitFor(() => expect(document.documentElement.dataset.season).toBe('winter'));
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem(THEME_BOOT_KEY) ?? 'null')).toEqual({
+        variant: 'seasonal',
+        season: 'winter',
+      }),
+    );
+  });
+
+  it('records the colourblind variant taking no season', async () => {
+    renderSeason('colorblind', [pubEvent('e1', 'winter')], 'e1');
+    await waitFor(() => expect(document.documentElement.dataset.variant).toBe('colorblind'));
+    expect(JSON.parse(localStorage.getItem(THEME_BOOT_KEY) ?? 'null')).toEqual({
+      variant: 'colorblind',
+      season: null,
+    });
   });
 });

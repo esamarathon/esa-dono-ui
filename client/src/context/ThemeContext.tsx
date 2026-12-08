@@ -22,6 +22,7 @@ import {
   type ThemedEvent,
 } from '../lib/theme';
 import { applySeason, type Season } from '../lib/season';
+import { readThemeBootSeason, writeThemeBoot } from '../lib/themeBoot';
 import { useFeatureFlags } from './FeatureFlagsContext';
 import {
   applyVariant,
@@ -60,8 +61,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [systemLight, setSystemLight] = useState<boolean>(systemPrefersLight);
   const [variant, setVariantState] = useState<ThemeVariant>(readThemeVariant);
   const [activeEvents, setActiveEvents] = useState<ReadonlyArray<ThemedEvent>>([]);
+  const [eventsLoaded, setEventsLoaded] = useState(false);
   const [boundEventId, setBoundEventId] = useState<string | null>(readBoundEventId);
-  const { flags } = useFeatureFlags();
+  const { flags, loading: flagsLoading } = useFeatureFlags();
+  // The overlay the last visit recorded; index.html paints it before the
+  // bundle runs, so it has to stand here too until the real answer is in (#449).
+  const [bootSeason] = useState(() => readThemeBootSeason(variant));
 
   // Follow the OS while the mode is `system`.
   useEffect(() => {
@@ -82,7 +87,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     getPublicEvents()
       .then((events) => setActiveEvents(events))
-      .catch(() => setActiveEvents([]));
+      .catch(() => setActiveEvents([]))
+      .finally(() => setEventsLoaded(true));
   }, []);
 
   // The donate flow persists its Event binding at BOUND_EVENT_KEY and the
@@ -93,12 +99,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(BOUND_EVENT_CHANGE, onBoundEventChange);
   }, []);
 
-  const season = resolveSeason(
+  const resolvedSeason = resolveSeason(
     variant,
     siteEventTheme(activeEvents, boundEventId),
     new Date().getMonth(),
     flags['seasonal-themes'],
   );
+
+  // Until the flag and the Event list are in, the resolved answer is only a
+  // guess (`seasonal-themes` counts as off and no Event is known), so the
+  // remembered overlay keeps the first paint seasonal instead of letting the
+  // default palette replace it one fetch later (#449).
+  const seasonKnown = !flagsLoading && eventsLoaded;
+  const season = seasonKnown ? resolvedSeason : (bootSeason ?? resolvedSeason);
 
   useEffect(() => {
     applyTheme(resolved);
@@ -106,7 +119,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     applySeason(season);
-  }, [season]);
+    if (seasonKnown) writeThemeBoot({ variant, season });
+  }, [season, seasonKnown, variant]);
 
   useEffect(() => {
     applyVariant(variant);
