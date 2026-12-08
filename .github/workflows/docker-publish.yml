@@ -165,6 +165,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          # Dev dependencies are suppressed by default, so the eslint/vite/ws
+          # chain never reached this gate. Scan them too: they do not ship in
+          # the images, but a fixable HIGH/CRITICAL advisory must not sit
+          # invisible until someone runs `npm audit` by hand.
+          TRIVY_INCLUDE_DEV_DEPS: 'true'
         with:
           scan-type: fs
           scan-ref: .

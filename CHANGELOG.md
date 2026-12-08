@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Dependency advisories closed, and the Trivy gate scans dev dependencies too
+  (#454)**: `nodemailer` 10.1.4 (three moderate addressparser advisories) and the
+  dev toolchain `cross-spawn` 7.1.2, `js-yaml` 4.3.3, `vite` 7.3.8 and `ws` 8.23.1
+  — the 14 advisories `npm audit` reported. `trivy-fs` now passes
+  `TRIVY_INCLUDE_DEV_DEPS`, so the dev chain it used to suppress can no longer
+  hide a HIGH/CRITICAL advisory from CI.
+
 ## [0.24.1] — 2026-12-07
 
 ### Fixed
