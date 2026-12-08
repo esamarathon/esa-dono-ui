@@ -18,10 +18,13 @@
   </head>
   <body>
     <script>
-      // Set the theme before first paint (#198): mirrors src/lib/theme.ts.
-      // `data-season` is deliberately not set here — seasonal themes (#324)
-      // apply only after the site-wide flag is known.
+      // Set the theme before first paint (#198): mirrors src/lib/theme.ts and
+      // src/lib/themeVariant.ts. The seasonal overlay comes from the recording
+      // ThemeProvider left last time (src/lib/themeBoot.ts), because the
+      // `seasonal-themes` flag and the Event themes arrive over the network; the
+      // provider corrects the recording once both are known (#449).
       (function () {
+        var root = document.documentElement;
         try {
           var mode = localStorage.getItem('dono_theme_mode');
           var light =
@@ -29,9 +32,26 @@
             (mode !== 'dark' &&
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: light)').matches);
-          document.documentElement.dataset.theme = light ? 'light' : 'dark';
+          root.dataset.theme = light ? 'light' : 'dark';
         } catch (e) {
-          document.documentElement.dataset.theme = 'dark';
+          root.dataset.theme = 'dark';
+        }
+        try {
+          var variant = localStorage.getItem('dono_theme_variant');
+          if (variant !== 'default' && variant !== 'seasonal' && variant !== 'colorblind') {
+            variant = 'seasonal';
+          }
+          if (variant === 'colorblind') root.dataset.variant = 'colorblind';
+          var boot = JSON.parse(localStorage.getItem('dono_theme_boot') || 'null');
+          if (
+            boot &&
+            boot.variant === variant &&
+            (boot.season === 'winter' || boot.season === 'summer')
+          ) {
+            root.dataset.season = boot.season;
+          }
+        } catch (e) {
+          // No replay: the provider applies the overlay once the fetches land.
         }
       })();
     </script>

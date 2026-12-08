@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A seasonal theme no longer flashes the default palette first (#449)**: the
+  overlay the last visit applied — `data-season`, and `data-variant` for the
+  colourblind palette — is recorded by `src/lib/themeBoot.ts` and replayed by
+  `client/index.html` before the bundle runs, so the seasonal colours and the
+  seasonal navbar mark paint on the first frame instead of being replaced once
+  the `seasonal-themes` flag and the Event list arrive. The recording is keyed
+  by the variant it was made for, and `ThemeContext` corrects it as soon as the
+  real answer is in.
+
 ## [0.24.0] — 2026-12-07
 
 ### Added
