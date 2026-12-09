@@ -3,8 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const getDonor = vi.hoisted(() => vi.fn());
+const getSession = vi.hoisted(() => vi.fn());
 
-vi.mock('../../src/api/donor', () => ({ getDonor }));
+vi.mock('../../src/api/donor', () => ({ getDonor, getSession }));
 
 const moderatorClient = vi.hoisted(() => ({ get: vi.fn() }));
 
@@ -20,6 +21,9 @@ describe('ModeratorLayout', () => {
     localStorage.clear();
     moderatorClient.get.mockResolvedValue({ data: [] });
     vi.mocked(validateModeratorKey).mockResolvedValue('valid');
+    // The staff shell renders the site nav bar (#467), which probes the donor
+    // session for its account menu.
+    getSession.mockResolvedValue({ authenticated: false });
   });
 
   it('shows the login gate when there is no key or session', async () => {
