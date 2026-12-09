@@ -9,6 +9,10 @@ breaking changes.
 
 ### Fixed
 
+- **The checkout no longer claims messages are checked by the blocked-word
+  filter (#460)**: the message counter under the Message field keeps its `0/500`
+  count and drops the trailing notice.
+
 - **Demo resets no longer lose feature-flag toggles, non-demo users and
   feedback (#458)**: `scripts/reset-demo.sh` snapshots the operator state to
   `DEMO_RESET_STATE_DIR` before it drops the data volume and restores it after
