@@ -106,6 +106,26 @@ describe('SidebarLayout', () => {
     expect(labels.length).toBe(2);
   });
 
+  it('drops the stale focus highlight when a new screen is selected (#466)', () => {
+    renderExpandedLayout('stale_focus_key', '/other');
+    const other = screen.getByRole('link', { name: 'other page' });
+    other.focus();
+    expect(document.activeElement).toBe(other);
+
+    fireEvent.click(screen.getByRole('link', { name: 'dashboard' }));
+    expect(document.activeElement).not.toBe(other);
+  });
+
+  it('keeps focus on the active entry so keyboard navigation holds its place (#466)', () => {
+    renderExpandedLayout('keep_focus_key', '/');
+    const other = screen.getByRole('link', { name: 'other page' });
+    other.focus();
+    fireEvent.click(other);
+
+    expect(other).toHaveAttribute('aria-current', 'page');
+    expect(document.activeElement).toBe(other);
+  });
+
   it('renders page-scoped controls in the location bar header slot (#238)', () => {
     renderLayout('header_slot_key');
     expect(screen.getByText('page-scoped control')).toBeDefined();

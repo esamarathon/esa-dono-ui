@@ -7,6 +7,18 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The staff sidebar drops the previous item's highlight when a new screen is
+  selected (#466)**: the active mark already moved with the route, but the
+  interaction state outlived it — a keyboard-focused link kept its focus ring
+  across route changes (a mouse click does not move focus in Safari and Firefox,
+  and client-side navigation never clears it), and a tap could leave the hover
+  brightening stuck on iOS. Focus that outlives its screen is now cleared in the
+  sidebar (the active entry keeps it, so keyboard navigation does not lose its
+  place) and the hover brightening is limited to hover-capable pointers, so the
+  active gradient is the only persistent highlight.
+
 ## [0.24.3] — 2026-12-08
 
 ### Fixed
