@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.2] — 2026-12-08
+
 ### Fixed
 
 - **Dependency advisories closed, and the Trivy gate scans dev dependencies too
