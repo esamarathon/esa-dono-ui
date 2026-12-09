@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronsLeftIcon, ChevronsRightIcon } from './icons';
 import ProfileMenu from './ProfileMenu';
@@ -36,6 +36,24 @@ export default function SidebarLayout({
 }: SidebarLayoutProps) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(storageKey) !== '0');
   const { pathname } = useLocation();
+  const asideRef = useRef<HTMLElement>(null);
+
+  // The active gradient is the one persistent highlight (#466). A route change
+  // never moves focus, and in Safari and Firefox a mouse click does not move it
+  // either, so a link focused before the change keeps its focus ring — a stale
+  // highlight next to the new screen's. Drop focus from sidebar entries that
+  // are no longer the active one; the active entry keeps it, so keyboard
+  // navigation does not lose its place.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      asideRef.current?.contains(focused) &&
+      focused.getAttribute('aria-current') !== 'page'
+    ) {
+      focused.blur();
+    }
+  }, [pathname]);
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -65,6 +83,7 @@ export default function SidebarLayout({
     // single scroll, growing the page instead of scrolling internally.
     <div className="flex h-screen overflow-hidden">
       <aside
+        ref={asideRef}
         className={`flex flex-col p-4 overflow-y-auto transition-[width] duration-150 ${collapsed ? 'w-16' : 'w-52'}`}
         style={{ background: 'var(--bg)', borderRight: '1px solid var(--border)' }}
       >
@@ -82,13 +101,16 @@ export default function SidebarLayout({
             )}
             <nav className="space-y-1">
               {group.items.map((n) => (
+                // Hover brightening is for hover-capable pointers only (#466):
+                // a tap applies :hover that iOS Safari does not reliably take
+                // off the previous item, and that reads as a second highlight.
                 <NavLink
                   key={n.to}
                   to={n.to}
                   end={n.end}
                   title={collapsed ? n.label : undefined}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 px-3 py-2 rounded-sm font-data font-bold text-sm tracking-wider uppercase ${collapsed ? 'justify-center' : ''} ${isActive ? 'text-off-white' : 'text-off-white/55 hover:text-off-white'}`
+                    `flex items-center gap-2 px-3 py-2 rounded-sm font-data font-bold text-sm tracking-wider uppercase ${collapsed ? 'justify-center' : ''} ${isActive ? 'text-off-white' : 'text-off-white/55 [@media(hover:hover)]:hover:text-off-white'}`
                   }
                   style={({ isActive }) =>
                     isActive ? { background: 'var(--grad)', color: 'var(--on-brand)' } : {}
