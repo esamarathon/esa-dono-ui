@@ -464,7 +464,8 @@ every id is a UUID:
 - **Local:** `cd server && npx prisma migrate reset`. This drops the database,
   reapplies every migration and runs the seed.
 - **Staging:** `scripts/reset-demo.sh`. This drops the volume, migrates, runs
-  `seed-dev.sh`, then `prisma/seed.ts`.
+  `seed-dev.sh`, then `prisma/seed.ts`, and restores the preserved operator
+  state (feature flags, non-demo users, feedback).
 
 **Shared incentive owner (ADR-0012).** `20261017000000_shared_incentive_event` gives
 every reward, poll, goal and auction an `event_id`: the Event of its Channel; for a

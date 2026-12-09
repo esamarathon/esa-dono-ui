@@ -7,6 +7,19 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Demo resets no longer lose feature-flag toggles, non-demo users and
+  feedback (#458)**: `scripts/reset-demo.sh` snapshots the operator state to
+  `DEMO_RESET_STATE_DIR` before it drops the data volume and restores it after
+  the re-seed — the flag toggles (winning over the seeded defaults), the donor
+  accounts no seed created (real testers and staff, with role, wallet credit
+  and login token; a stale pledge hold is released back to the Wallet) and the
+  feedback queue with its screenshot/DOM-snapshot files and senders remapped by
+  email. Demo fixture donors are still re-created fresh and simulator donors
+  are still dropped; if the snapshot cannot be taken the reset refuses to run
+  rather than lose the state.
+
 ## [0.24.2] — 2026-12-08
 
 ### Fixed

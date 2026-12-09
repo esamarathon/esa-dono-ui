@@ -29,6 +29,15 @@
 # run unless DEMO_RESET_ALLOWED=1 is set, so it can never wipe a non-demo stack
 # by accident.
 #
+# PRESERVED STATE: the wipe removes demo data by intent, so three kinds of
+# operator state survive it. Before teardown the script snapshots them to
+# DEMO_RESET_STATE_DIR (host-side, outside any Docker volume) and restores them
+# after re-seeding (step 4e): feature-flag toggles, donor accounts no seed
+# created (real testers and staff — the feedback agent donor is one) and the
+# feedback queue with its report files. Demo fixture donors are NOT preserved:
+# the seed recreates them fresh (simulator donors are synthetic traffic and are
+# dropped too). If the snapshot cannot be taken the script REFUSES to reset.
+#
 # Usage:
 #   DEMO_RESET_ALLOWED=1 ./scripts/reset-demo.sh [BASE] [CLIENT] [ADMIN_KEY]
 #     BASE       backend base URL for the direct/host-port path
@@ -36,6 +45,9 @@
 #     CLIENT     frontend base URL for magic links
 #                (default http://localhost:5173, only used in echoed output)
 #     ADMIN_KEY  admin API key (default $ADMIN_API_KEY; required)
+#
+#   DEMO_RESET_STATE_DIR  where the preserved state lives between resets
+#                (default ${XDG_STATE_HOME:-~/.local/state}/esa-dono-demo-reset)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -45,6 +57,13 @@ CLIENT=${2:-http://localhost:5173}
 KEY=${3:-${ADMIN_API_KEY:-}}
 COMPOSE="docker compose"
 SEED_HELPER_IMAGE="debian:12-slim" # has bash; curl+jq installed on the fly
+
+STATE_DIR=${DEMO_RESET_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/esa-dono-demo-reset}
+# Feedback report files (screenshot + DOM snapshot) live under FEEDBACK_DIR on
+# the data volume. Keep in sync with FEEDBACK_DIR in docker-compose.yml.
+FEEDBACK_DIR=/data/feedback
+FEEDBACK_ROOT=${FEEDBACK_DIR%/*}
+FEEDBACK_NAME=${FEEDBACK_DIR##*/}
 
 # --- Safety fuse -----------------------------------------------------------
 if [ "${DEMO_RESET_ALLOWED:-}" != "1" ]; then
@@ -64,7 +83,8 @@ fi
 
 # Validate the supplied credential against the running backend before teardown.
 # Run inside it so this also works when no backend port is published to the host.
-if [ -n "$($COMPOSE ps -q dono-backend)" ]; then
+BACKEND_CID=$($COMPOSE ps -q dono-backend)
+if [ -n "$BACKEND_CID" ]; then
   echo "==> Checking admin authentication before reset"
   if ! ADMIN_API_KEY="$KEY" $COMPOSE exec -T -e ADMIN_API_KEY dono-backend node --input-type=module -e '
     const response = await fetch("http://127.0.0.1:3001/api/admin/events", {
@@ -83,6 +103,41 @@ fi
 
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 echo "==> [$(ts)] Demo reset starting (BASE=$BASE)"
+
+# --- 0. Preserve operator state (survives the wipe) ------------------------
+# Feature-flag toggles, non-demo donor accounts and the feedback queue (rows +
+# report files) are not demo fixture data: without this step 'down -v' loses
+# them every night. The snapshot lives on the host (DEMO_RESET_STATE_DIR), not
+# on any Docker volume, and step 4e restores it after re-seeding. If the
+# snapshot cannot be taken the script REFUSES to reset — nothing has been
+# deleted yet, and resetting without a snapshot would lose this state for good.
+if [ -n "$BACKEND_CID" ]; then
+  echo "==> Preserving operator state (feature flags, non-demo donors, feedback) to $STATE_DIR"
+  mkdir -p "$STATE_DIR"
+  chmod 700 "$STATE_DIR" # holds donor login tokens and feedback content
+  STATE_TMP=$(mktemp -d "$STATE_DIR/tmp.XXXXXX")
+  if ! $COMPOSE exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts export' > "$STATE_TMP/state.json"; then
+    echo "REFUSING to reset: could not export the operator state; no data was deleted." >&2
+    rm -rf "$STATE_TMP"
+    exit 1
+  fi
+  # Report files ride beside the rows as a tar stream (a missing FEEDBACK_DIR
+  # just means "no reports yet": 'test ! -d' short-circuits to an empty
+  # stream). tar runs as the container's dono user, so ownership round-trips.
+  if ! $COMPOSE exec -T dono-backend sh -c "test ! -d $FEEDBACK_DIR || tar czf - -C $FEEDBACK_ROOT $FEEDBACK_NAME" > "$STATE_TMP/feedback-files.tgz"; then
+    echo "REFUSING to reset: could not export the feedback report files; no data was deleted." >&2
+    rm -rf "$STATE_TMP"
+    exit 1
+  fi
+  mv "$STATE_TMP/state.json" "$STATE_DIR/state.json"
+  rm -f "$STATE_DIR/feedback-files.tgz"
+  if [ -s "$STATE_TMP/feedback-files.tgz" ]; then
+    mv "$STATE_TMP/feedback-files.tgz" "$STATE_DIR/feedback-files.tgz"
+  fi
+  rm -rf "$STATE_TMP"
+else
+  echo "==> No backend container running; keeping the previously preserved state"
+fi
 
 # --- 1. Tear down + drop volume -------------------------------------------
 echo "==> Tearing down stack and dropping data volume"
@@ -203,9 +258,11 @@ fi
 # so 'down -v' would silently break the agents' REST access every night. The
 # operator distributes its token to agents (and holds it in the service
 # environment as DONO_FEEDBACK_AGENT_TOKEN); this step re-upserts the donor
-# row with exactly that token. Without the variable, warn and skip rather
-# than mint a token no agent can know.
-if [ -n "$DONO_FEEDBACK_AGENT_TOKEN" ]; then
+# row with exactly that token (step 4e restores the donor itself from the
+# preserved state; this step is what pins the token to the distributed one).
+# Without the variable, warn and skip rather than mint a token no agent can
+# know.
+if [ -n "${DONO_FEEDBACK_AGENT_TOKEN:-}" ]; then
   echo "==> Restoring the feedback agent donor (feedback-agent@localhost)"
   if ! $COMPOSE exec -T -e DONO_FEEDBACK_AGENT_TOKEN -w /app/server dono-backend sh -c '
     node --input-type=module -e "
@@ -223,7 +280,29 @@ if [ -n "$DONO_FEEDBACK_AGENT_TOKEN" ]; then
     echo "WARN: could not restore the feedback agent donor" >&2
   fi
 else
-  echo "WARN: DONO_FEEDBACK_AGENT_TOKEN unset; the feedback agent donor was NOT restored (agents' REST access stays broken)" >&2
+  echo "WARN: DONO_FEEDBACK_AGENT_TOKEN unset; the feedback agent donor was NOT pinned to the distributed token (a preserved donor keeps its old one)" >&2
+fi
+
+# --- 4e. Restore the preserved operator state ------------------------------
+# Re-creates what step 0 saved: feature-flag toggles (the snapshot's toggle
+# wins, including over the demo default in 4c), donor accounts no seed created
+# and the feedback rows with their report files. The import is transactional
+# and idempotent: on a WARN the snapshot stays at $STATE_DIR/state.json and the
+# import can be re-run by hand before the next reset (the next export
+# overwrites the snapshot from the then-live database).
+if [ -f "$STATE_DIR/state.json" ]; then
+  echo "==> Restoring preserved state (feature flags, non-demo donors, feedback)"
+  if ! $COMPOSE exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts import' < "$STATE_DIR/state.json"; then
+    echo "WARN: could not restore the preserved state; retry before the next reset:" >&2
+    echo "WARN:   docker compose exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts import' < $STATE_DIR/state.json" >&2
+  fi
+  if [ -s "$STATE_DIR/feedback-files.tgz" ]; then
+    if ! $COMPOSE exec -T dono-backend sh -c "tar xzf - -C $FEEDBACK_ROOT" < "$STATE_DIR/feedback-files.tgz"; then
+      echo "WARN: could not restore the feedback report files" >&2
+    fi
+  fi
+else
+  echo "==> No preserved state at $STATE_DIR (first run?); nothing to restore"
 fi
 
 # --- 5. Completion marker (audit trail for scheduled runs) -----------------

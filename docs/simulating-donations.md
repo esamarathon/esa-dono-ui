@@ -98,7 +98,7 @@ The same seed **and inputs/catalog** reproduce a V2 decision log. V1 logs still 
 
 **Known limitation**: auction bids require a donor with a verified email, which no admin API can set — bids are attempted for coverage but expected to be rejected with 403 (logged as an expected note, not a failure).
 
-To reset the demo to a clean baseline before/after simulation runs: `DEMO_RESET_ALLOWED=1 ./scripts/reset-demo.sh` (destroys and recreates the DB volume, then re-seeds via `seed-dev.sh`). Falls back to seeding via a throwaway container on the backend's own Docker network when the backend has no host port mapping (e.g. behind a reverse proxy with no published ports).
+To reset the demo to a clean baseline before/after simulation runs: `DEMO_RESET_ALLOWED=1 ./scripts/reset-demo.sh` (destroys and recreates the DB volume, then re-seeds via `seed-dev.sh`; feature-flag toggles, non-demo users and the feedback queue are preserved across it — see `docs/STAGING_SEED.md` § Preserved state). Falls back to seeding via a throwaway container on the backend's own Docker network when the backend has no host port mapping (e.g. behind a reverse proxy with no published ports).
 
 ### Scheduled runs on a deployed host
 
@@ -106,7 +106,7 @@ For a container deployment where the backend has Node + `tsx` baked in (the stan
 
 - **`server/scripts/run-sim.sh`** — runs _inside_ the backend container. Sane defaults (`SEED` auto-generated from a UTC timestamp, `EVENTS=150`, `DONORS=45` — the pool size, not a guaranteed count of active donors, `REPEAT_DONATION_CHANCE=0.3`, `TRAFFIC=phased`, `RATE=0.06/s` — spreads 150 events across ~42 min so an hourly run covers most of the hour, writes to `/data/sim-runs/<seed>` so output survives container restarts), all overridable via env vars, and prunes runs older than `KEEP_DAYS` (default 14).
 - **`scripts/run-simulator.sh`** — host-side wrapper that `docker exec`s into the running backend container to invoke `run-sim.sh`, forwarding any of the env overrides that are set.
-- **`scripts/reset-demo.sh`** — host-side nightly reset: `docker compose down -v` (drops the DB volume), brings the stack back up, waits for health, and re-seeds the deterministic baseline. Gated on `DEMO_RESET_ALLOWED=1` so it can never wipe a non-demo stack by accident.
+- **`scripts/reset-demo.sh`** — host-side nightly reset: `docker compose down -v` (drops the DB volume), brings the stack back up, waits for health, and re-seeds the deterministic baseline. Gated on `DEMO_RESET_ALLOWED=1` so it can never wipe a non-demo stack by accident. Demo data only: it snapshots the operator state (feature-flag toggles, non-demo donor accounts, feedback rows and report files) to `DEMO_RESET_STATE_DIR` before the wipe and restores it after the re-seed (`docs/STAGING_SEED.md` § Preserved state).
 - **`scripts/systemd/`** — three systemd units, all `Persistent=true`, installed/enabled by `install-systemd-timers.sh` (`sudo scripts/systemd/install-systemd-timers.sh`; idempotent and safe to re-run after editing unit files):
   - `simulator-run.{service,timer}` — runs the simulator **hourly 06:00–22:00 UTC** for all-day coverage.
   - `demo-reset.{service,timer}` — resets the demo **daily at 04:00 UTC**, after the last sim run of the previous day and before the first of the new one. `demo-reset.service` sets `DEMO_RESET_ALLOWED=1` and pulls `ADMIN_API_KEY` from `EnvironmentFile=` (the project `.env`); note the duplicate-key caveat below.

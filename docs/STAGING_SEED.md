@@ -123,9 +123,12 @@ Without the opt-in, the banner line is
 `demo-reset.timer` (04:01 UTC) runs `scripts/reset-demo.sh` through
 `demo-reset.service`. It loads the host's `.env` and runs these steps:
 
-1. Drop the database volume (`docker compose down -v`) and start the stack
+1. Preserve the operator state (see below) to `DEMO_RESET_STATE_DIR`. If the
+   snapshot cannot be taken, the script refuses to reset — nothing is deleted
+   yet, and a reset without a snapshot would lose that state for good.
+2. Drop the database volume (`docker compose down -v`) and start the stack
    again. The backend entrypoint applies every migration.
-2. Run `seed-dev.sh` (directly on the host, or from a helper container on the
+3. Run `seed-dev.sh` (directly on the host, or from a helper container on the
    app network when the backend publishes no host port). It creates the demo
    Channels, incentives, donations, sample blocked words and, when
    `SEED_RABBITMQ_URL` is set, the RabbitMQ Destination ("MQ Server", exchange
@@ -135,13 +138,38 @@ Without the opt-in, the banner line is
    the "Live / Up next" strip survives the reset; the event must be published on
    the configured `SCHEDULE_SOURCE_BASE_URL` and have current or future rows or
    the strip still hides.
-3. Run `prisma/seed.ts` in the backend container (same opt-in as above). It
+4. Run `prisma/seed.ts` in the backend container (same opt-in as above). It
    creates the dev accounts, the key banner, the default feature flags and one
    active Event with a primary Channel (Stream 1).
+5. Re-enable the `feedback` feature flag (the demo baseline default) and
+   re-upsert the `feedback-agent@localhost` ADMIN donor from
+   `DONO_FEEDBACK_AGENT_TOKEN` (without that variable it warns and skips),
+   then restore the preserved operator state (below). The restored flag
+   toggles win over the demo default.
 
-The script then re-enables the `feedback` feature flag and re-upserts the
-`feedback-agent@localhost` ADMIN donor from `DONO_FEEDBACK_AGENT_TOKEN` (without
-that variable it warns and skips), so the nightly reset turns neither off.
+### Preserved state (survives every reset)
+
+`down -v` removes demo data by design, but three kinds of state are not demo
+data, so the script snapshots them to `DEMO_RESET_STATE_DIR` (default
+`~/.local/state/esa-dono-demo-reset`, kept mode 0700 — it holds donor login
+tokens) before the wipe and restores them after the re-seed:
+
+- **Feature flags** — the operator's toggles, winning over both the seeded
+  default and the reset's demo default of enabling `feedback`.
+- **Non-demo users** — donor accounts no seed created (real testers and staff;
+  the feedback agent donor is one), with role, verified status, wallet credit
+  and login token. Demo fixture donors are re-created fresh by `seed-dev.sh`
+  and simulator donors (`sim-*@demo.test`) are dropped: both are demo data. A
+  pledge hold (`balance_held_cents`) is released back into the Wallet on
+  restore — the pledge it backed is gone with the reset.
+- **Feedback** — the queue rows and the screenshot/DOM-snapshot files under
+  `FEEDBACK_DIR`, with each report's sender remapped by email (the seed
+  re-creates demo donors with fresh ids).
+
+The restore is transactional and idempotent
+(`server/scripts/preserve-demo-state.ts import`). On a warning, re-run the
+import by hand before the next reset: the next run's export overwrites the
+snapshot from the then-live database.
 
 To keep the staging RabbitMQ Destination across resets, add this line to the
 host's `.env`. The broker is the `staging-rabbitmq` container, reachable as
