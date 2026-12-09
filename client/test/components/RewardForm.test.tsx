@@ -56,14 +56,14 @@ describe('RewardForm', () => {
       target: { value: '3' },
     });
     fireEvent.click(screen.getByRole('button', { name: '+ option set' }));
-    fireEvent.change(screen.getByPlaceholderText('name (e.g. size)'), {
-      target: { value: 'size' },
+    fireEvent.change(screen.getByLabelText('attribute name'), { target: { value: 'size' } });
+    fireEvent.change(screen.getByLabelText('values (comma separated)'), {
+      target: { value: 'Small, Large' },
     });
-    fireEvent.change(
-      screen.getByPlaceholderText('values, comma separated (e.g. Small, Medium, Large)'),
-      { target: { value: 'Small, Large' } },
-    );
     fireEvent.click(screen.getByRole('button', { name: 'generate combinations' }));
+    // Each generated row shows its attribute name, so a misnamed set is visible (#67).
+    expect(screen.getByText('size: Small')).toBeInTheDocument();
+    expect(screen.getByText('size: Large')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
@@ -100,8 +100,8 @@ describe('RewardForm', () => {
     expect(screen.getByLabelText('Quantity (blank=unlimited)')).toHaveValue(10);
     expect(screen.getByLabelText('Max per donation (blank=uncapped)')).toHaveValue(5);
     expect(screen.getByLabelText('Max per account (blank=uncapped)')).toHaveValue(2);
-    // The variant row displays from its parsed options object (#67/S12).
-    expect(screen.getByText('Large')).toBeInTheDocument();
+    // The variant row displays its attribute names with its values (#67/S12).
+    expect(screen.getByText('size: Large')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 

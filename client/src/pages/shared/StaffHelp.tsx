@@ -270,6 +270,40 @@ export default function StaffHelp({ role }: { role: Role }) {
             <Term>image</Term> — upload a WebP image (auto-resized to ≤800 px, ~80% quality).
           </li>
         </ul>
+        <p>
+          When a reward has choices (a shirt with sizes), define them as <Term>option sets</Term> in
+          the reward editor:
+        </p>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>
+            One set is one attribute: the name box is the attribute itself (e.g. <Code>size</Code>),
+            the values box lists its choices comma separated (e.g. <Code>Small, Medium, Large</Code>
+            ). One set is enough when sizes are the only choice. A second set multiplies:{' '}
+            <Code>color</Code> with <Code>Black, Blue</Code>
+            offers every colour in every size.
+          </li>
+          <li>
+            <Term>generate combinations</Term> creates one <Term>variant</Term> row per combination.
+            The rows are what the donor picks from: a reward with option sets but no rows offers no
+            choices at all.
+          </li>
+          <li>
+            One row is one sellable unit. Its stock cell is that row's own limit; blank draws from
+            the reward <Term>quantity</Term>. <Term>max per donation</Term> and{' '}
+            <Term>max per account</Term> count per row, so a limit of 1 allows one of each size.
+          </li>
+          <li>
+            The donor picks one row in the donate flow and the claim keeps it. Claims lists show it
+            after the reward title (e.g. <Code>T-shirt · Large</Code>); the reward editor shows the
+            attribute names too (<Code>size: Large</Code>).
+          </li>
+          <li>
+            Renaming a row label is safe: existing claims follow the row. A row with claims cannot
+            be deleted (409) — uncheck <Term>active</Term> instead. Changing an option set after
+            rows exist is refused (409) unless the rows are sent with the change and still conform.
+            A reward whose rows are all inactive is not claimable.
+          </li>
+        </ul>
         {isAdmin && (
           <p>
             <Term>Delete</Term> is blocked if any claims exist for the reward. Use{' '}

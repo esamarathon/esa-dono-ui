@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The reward editor labels option sets and names every variant row**: the name
+  and values inputs kept their meaning only as placeholders that vanish on
+  typing, and the generated rows showed values without their attribute names —
+  so entering "Black" / "Blue" as set names with sizes as values silently
+  crossed two size sets into rows like "Small / Small". Both inputs now carry
+  permanent labels, and the rows read `color: Black · size: Large`. The staff
+  help page gains a reward-options section (sets, generate combinations,
+  per-row stock and per-row caps).
+
 ## [0.24.4] — 2026-12-09
 
 ### Changed

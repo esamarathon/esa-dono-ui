@@ -1,6 +1,6 @@
 import {
   optionsKey,
-  optionsText,
+  optionsTextWithNames,
   usableOptionSets,
   type OptionSetDraft,
   type VariantRow,
@@ -47,27 +47,45 @@ export default function RewardVariantsEditor({
         option sets (size, color, …)
       </p>
       {optionSets.map((set, index) => (
-        <div key={index} className="flex gap-2 mb-2">
-          <input
-            className="w-1/3 px-3 py-2 text-sm"
-            placeholder="name (e.g. size)"
-            value={set.name}
-            onChange={(e) =>
-              setOptionSets(
-                optionSets.map((s, i) => (i === index ? { ...s, name: e.target.value } : s)),
-              )
-            }
-          />
-          <input
-            className="w-2/3 px-3 py-2 text-sm"
-            placeholder="values, comma separated (e.g. Small, Medium, Large)"
-            value={set.values}
-            onChange={(e) =>
-              setOptionSets(
-                optionSets.map((s, i) => (i === index ? { ...s, values: e.target.value } : s)),
-              )
-            }
-          />
+        <div key={index} className="flex gap-2 mb-2 items-end">
+          <div className="w-1/3">
+            <label
+              htmlFor={`option-set-name-${index}`}
+              className="block font-data font-bold text-sm mb-1 text-off-white"
+            >
+              attribute name
+            </label>
+            <input
+              id={`option-set-name-${index}`}
+              className="w-full px-3 py-2 text-sm"
+              placeholder="e.g. size"
+              value={set.name}
+              onChange={(e) =>
+                setOptionSets(
+                  optionSets.map((s, i) => (i === index ? { ...s, name: e.target.value } : s)),
+                )
+              }
+            />
+          </div>
+          <div className="w-2/3">
+            <label
+              htmlFor={`option-set-values-${index}`}
+              className="block font-data font-bold text-sm mb-1 text-off-white"
+            >
+              values (comma separated)
+            </label>
+            <input
+              id={`option-set-values-${index}`}
+              className="w-full px-3 py-2 text-sm"
+              placeholder="e.g. Small, Medium, Large"
+              value={set.values}
+              onChange={(e) =>
+                setOptionSets(
+                  optionSets.map((s, i) => (i === index ? { ...s, values: e.target.value } : s)),
+                )
+              }
+            />
+          </div>
           <button
             onClick={() => setOptionSets(optionSets.filter((_, i) => i !== index))}
             className="font-mono text-sm tracking-wider uppercase"
@@ -113,7 +131,9 @@ export default function RewardVariantsEditor({
                 key={row.id ?? optionsKey(row.options)}
                 style={{ borderTop: '1px solid var(--border)' }}
               >
-                <td className="px-2 py-1 font-data text-off-white">{optionsText(row.options)}</td>
+                <td className="px-2 py-1 font-data text-off-white">
+                  {optionsTextWithNames(row.options)}
+                </td>
                 <td className="px-2 py-1">
                   <input
                     type="number"

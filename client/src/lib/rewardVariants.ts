@@ -47,6 +47,15 @@ export function optionsText(options: Record<string, string>): string {
     .join(' / ');
 }
 
+/** Staff display text for parsed variant options, names included: "color: Black · size: Large".
+ *  Donor-facing text stays `optionsText`. */
+export function optionsTextWithNames(options: Record<string, string>): string {
+  return Object.keys(options)
+    .sort()
+    .map((name) => `${name}: ${options[name]}`)
+    .join(' · ');
+}
+
 /** Display text for a variant's options JSON: "Large / Black" (values, name order). */
 export function variantOptionsText(options: string): string {
   try {

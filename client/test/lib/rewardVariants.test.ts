@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siblingQuantity, stepperMax } from '../../src/lib/rewardVariants';
+import { optionsTextWithNames, siblingQuantity, stepperMax } from '../../src/lib/rewardVariants';
 import type { RewardVariant } from '../../src/types';
 
 const shared = {
@@ -35,6 +35,15 @@ describe('stepperMax with sibling lines', () => {
     const capped = { ...shared, quantity_total: null, max_per_donation: 3 };
     expect(stepperMax(capped, variant('m', { remaining_per_account: 2 }), 3)).toBe(2);
     expect(stepperMax(capped, variant('m'), 3)).toBe(3);
+  });
+});
+
+describe('optionsTextWithNames', () => {
+  it('names each attribute and sorts by name', () => {
+    expect(optionsTextWithNames({ size: 'Small' })).toBe('size: Small');
+    expect(optionsTextWithNames({ size: 'Large', color: 'Black' })).toBe(
+      'color: Black · size: Large',
+    );
   });
 });
 
