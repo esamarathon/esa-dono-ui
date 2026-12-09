@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.3] — 2026-12-08
+
 ### Fixed
 
 - **Form fields draw their edge again (#461)**: Preflight zeroes `border-width`
