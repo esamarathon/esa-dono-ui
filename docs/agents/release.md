@@ -24,7 +24,10 @@ prepared on `dev`, #243 was the gate):
 
 1. **Prepare PR into `dev`** (`chore/release-x.y.z`, titled `Release x.y.z`):
    run `npm run release`, commit the six version fields plus the changelog
-   rewrite. On merge, `tag-version` tags `x.y.z-dev` on the dev push.
+   rewrite, and label the PR **`no-changelog`** — it does touch
+   `server/openapi.yaml` (the version) but adds no new bullet, so the CI
+   `changelog` job fails it otherwise. On merge, `tag-version` tags `x.y.z-dev`
+   on the dev push.
 2. **Gate PR `dev` → `main`** (titled `Release x.y.z`): its diff carries the
    version bump and the dated section. On merge, `tag-version` tags `x.y.z`,
    promotes the `:sha` images to `:x.y.z`, and publishes the GitHub Release from
@@ -94,3 +97,6 @@ automerge and the release gate cannot be bypassed by a direct push.
   `tag-version` refuses an empty GitHub Release page for the same reason.
 - _`## [Unreleased]` still has bullet points_ — the release PR moved nothing;
   bullets must live under the dated heading at merge time.
+- _`changelog` failed but the PR now carries `no-changelog`_ — a label change
+  does not reach an existing run: `Re-run jobs` replays the original PR payload,
+  labels included. Push a commit or close and reopen the PR for a fresh run.
