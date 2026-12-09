@@ -1,4 +1,5 @@
 import { useModeratorKeyGate } from '../../hooks/useKeyGate';
+import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
 import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
@@ -111,6 +112,9 @@ function ModeratorLayoutInner({ keyValue, onLogout }: { keyValue: string; onLogo
       title="moderator"
       groups={NAV_GROUPS}
       storageKey="moderator_sidebar_collapsed"
+      // The site nav bar, without the draft store: staff screens never couple
+      // to the browser draft (#193), so its donate call to action is plain.
+      topbar={<Navbar />}
       // #238: the channel filter lives in the location bar, next to the page
       // it applies to, instead of floating above every page.
       header={<ChannelFilterBar />}

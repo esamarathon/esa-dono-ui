@@ -51,14 +51,17 @@ describe('ProfileMenu', () => {
     expect(screen.queryByText('Logged in as')).toBeNull();
   });
 
-  it('shows theme settings only on staff surfaces, never the login entry', () => {
-    renderMenu({ variant: 'staff' });
+  it('offers the same account features on every screen, staff included (#467)', () => {
+    renderMenu({ donor: { ...donor, role: 'ADMIN' }, onLogout: vi.fn() });
     fireEvent.click(trigger());
 
     expect(screen.getByRole('combobox', { name: 'color mode' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'login' })).toBeNull();
-    expect(screen.queryByText('Logged in as')).toBeNull();
-    expect(screen.queryByText('Logout')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'theme variant' })).toBeInTheDocument();
+    expect(screen.getByText('Logged in as')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Wallet' })).toBeInTheDocument();
+    expect(screen.getByText('Moderate')).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(screen.getByText('Logout')).toBeInTheDocument();
   });
 
   it('toggles the dropdown open and closed', () => {

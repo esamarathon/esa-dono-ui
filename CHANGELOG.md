@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **The staff screens keep the site nav bar at the top (#467)**: `/admin` and
+  `/moderate` now show the same nav bar as the donation flow, so the profile
+  icon carries the full account menu — theme settings, the signed-in donor,
+  Wallet, Moderate, Admin and Logout (or `login` when signed out) — instead of
+  the theme-only staff menu. The staff location bar keeps the page label and
+  the moderator channel filter, and the sidebar footer's key `logout` is
+  unchanged. The staff nav bar stays out of the browser draft (#193), so its
+  donate button is the plain one — as in the donation flow itself.
+
 ### Fixed
 
 - **The staff sidebar drops the previous item's highlight when a new screen is
