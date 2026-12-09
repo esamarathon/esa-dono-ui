@@ -939,9 +939,7 @@ export default function DonateFlow() {
               onChange={(e) => flow.setComment(e.target.value)}
             />
           </label>
-          <p className="font-mono text-sm mb-3">
-            {draft!.comment.length}/500 · Messages are checked by the blocked-word filter.
-          </p>
+          <p className="font-mono text-sm mb-3">{draft!.comment.length}/500</p>
           {!flow.reviewReady && !busy && (
             <button
               type="button"

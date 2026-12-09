@@ -641,11 +641,16 @@
     outline-offset: 2px;
   }
 
+  /* Preflight zeroes border-width on every element, so a field styled only by
+   * border-color drew no edge at all and read as invisible. Give the fields
+   * their own visible edge. */
   input,
   select,
   textarea {
     background: var(--field-bg) !important;
     color: var(--text) !important;
+    border-style: solid;
+    border-width: 1px;
     border-color: var(--border-strong) !important;
     outline: none;
     border-radius: var(--r-sm);
