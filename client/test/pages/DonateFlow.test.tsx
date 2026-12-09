@@ -43,6 +43,7 @@ import {
 import { getDonor } from '../../src/api/donor';
 import { getPublicEvent, getPublicEvents } from '../../src/api/events';
 import { lookupOwningEvent } from '../../src/api/lookup';
+import { INCENTIVES_POLL_MS } from '../../src/config';
 
 /** Renders the current URL so tests can assert redirects (#400). */
 function LocationProbe() {
@@ -624,6 +625,85 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$9.50');
     expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$0.50');
     expect(screen.getByText('Shipping (separate)').parentElement).toHaveTextContent('No shipping');
+  });
+
+  it('keeps the Message field focused and keeps its keystrokes through a background catalog refresh', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    try {
+      save(saved({ amountCents: 1000 }));
+      renderAt('/donate/marathon/main');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      const message = screen.getByRole('textbox', { name: 'Message' });
+      message.focus();
+      expect(message).toHaveFocus();
+      // A keystroke while the 15 s refresh request is in flight is never dropped,
+      // and the refresh never disables or blurs the field being typed in.
+      const catalog = deferred<Reward[]>();
+      vi.mocked(getRewards).mockReturnValueOnce(catalog.promise);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(INCENTIVES_POLL_MS);
+      });
+      expect(message).toBeEnabled();
+      expect(message).toHaveFocus();
+      // No review control is disabled or deadened by the refresh either.
+      expect(screen.getByRole('button', { name: 'Confirm & pay $10.00' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Edit selections' })).toBeEnabled();
+      fireEvent.change(message, { target: { value: 'typed while refreshing' } });
+      expect(screen.getByText(/^22\/500/)).toBeInTheDocument();
+      await act(async () => {
+        catalog.resolve([]);
+      });
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(
+        'typed while refreshing',
+      );
+      // Once the refresh lands, the review is still armed and the field untouched.
+      expect(message).toBeEnabled();
+      expect(message).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Confirm & pay $10.00' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the donor\u2019s clicks through a background catalog refresh instead of eating them', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    try {
+      vi.mocked(getRewards).mockResolvedValue([reward]);
+      save(saved({ amountCents: 1000, lastStep: 'browse' }));
+      renderAt('/donate/marathon/main');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+      // The 15 s refresh request stays in flight while the donor works.
+      const catalog = deferred<Reward[]>();
+      vi.mocked(getRewards).mockReturnValueOnce(catalog.promise);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(INCENTIVES_POLL_MS);
+      });
+      // Add to pledge lands.
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(
+        JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+          (s: { target_id: string }) => s.target_id,
+        ),
+      ).toEqual(['r1']);
+      // And so do the amount step's buttons.
+      fireEvent.click(screen.getByRole('button', { name: 'Edit amount $10.00' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Choose incentives/ }));
+      expect(screen.getByRole('button', { name: 'Increase quantity' })).toBeInTheDocument();
+      await act(async () => {
+        catalog.resolve([]);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('names the bound Event and Stream above the amount-only pay button (#401)', async () => {

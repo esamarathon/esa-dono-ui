@@ -9,6 +9,17 @@ breaking changes.
 
 ### Fixed
 
+- **The donate form keeps working while the 15 s incentive refresh runs**: the
+  refresh ran as a foreground operation on a timer, so every tick set the form
+  busy for as long as the request took — the fields the donor was typing in were
+  disabled (which blurs the focused one and drops the keystrokes that land while
+  it is), and the buttons from the amount presets and "Choose incentives" to
+  "Add" and "Confirm & pay" were either disabled or silently ignored a click.
+  The timer's refresh is now silent: it owns no form state and holds no lock, so
+  typing and clicking work throughout. A refresh the donor asked for (and the
+  cross-tab one) still holds the structural lock while it runs, and a local edit
+  made during any refresh drops that refresh's own result, never the donor's
+  text or selections.
 - **The demo reset's `feedback`-flag default and feedback-agent pin work on a
   host that cannot reach the backend (#458)**: the flag PATCH is sent from
   inside the backend now (the host cannot resolve `dono-backend` when no port
