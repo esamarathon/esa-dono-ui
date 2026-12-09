@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronsLeftIcon, ChevronsRightIcon } from './icons';
-import ProfileMenu from './ProfileMenu';
 
 export interface SidebarNavItem {
   to: string;
@@ -22,6 +21,9 @@ interface SidebarLayoutProps {
   groups: SidebarNavGroup[];
   storageKey: string;
   footer?: (collapsed: boolean) => ReactNode;
+  /** The site nav bar, kept at the top of the staff shell as on the site pages
+   *  (#467). Its account menu is the single one on staff screens. */
+  topbar?: ReactNode;
   /** Right side of the location bar above the content (e.g. the moderator
    *  channel filter, which applies to the page currently shown). */
   header?: ReactNode;
@@ -32,10 +34,29 @@ export default function SidebarLayout({
   groups,
   storageKey,
   footer,
+  topbar,
   header,
 }: SidebarLayoutProps) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(storageKey) !== '0');
   const { pathname } = useLocation();
+  const asideRef = useRef<HTMLElement>(null);
+
+  // The active gradient is the one persistent highlight (#466). A route change
+  // never moves focus, and in Safari and Firefox a mouse click does not move it
+  // either, so a link focused before the change keeps its focus ring — a stale
+  // highlight next to the new screen's. Drop focus from sidebar entries that
+  // are no longer the active one; the active entry keeps it, so keyboard
+  // navigation does not lose its place.
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      asideRef.current?.contains(focused) &&
+      focused.getAttribute('aria-current') !== 'page'
+    ) {
+      focused.blur();
+    }
+  }, [pathname]);
 
   const toggle = () => {
     setCollapsed((c) => {
@@ -55,89 +76,95 @@ export default function SidebarLayout({
 
   return (
     // App-shell layout (#64): the outer container is pinned to exactly one
-    // viewport height and never scrolls itself. The sidebar and the main
-    // content area are each their own independent scroll container
-    // (overflow-y-auto), so a long nav list or a long page of content can
-    // each scroll on their own without moving the other — previously this
-    // was `min-h-screen` with a `sticky` sidebar, which meant the whole
-    // *document* scrolled as one long page and any page-level two-column
-    // layout (e.g. AdminDonors' donor list + detail panel) shared that same
-    // single scroll, growing the page instead of scrolling internally.
-    <div className="flex h-screen overflow-hidden">
-      <aside
-        className={`flex flex-col p-4 overflow-y-auto transition-[width] duration-150 ${collapsed ? 'w-16' : 'w-52'}`}
-        style={{ background: 'var(--bg)', borderRight: '1px solid var(--border)' }}
-      >
-        <div
-          className={`font-display text-2xl mb-6 uppercase text-d-yellow ${collapsed ? 'text-center text-base' : ''}`}
+    // viewport height and never scrolls itself. The site nav bar keeps its
+    // natural height on top (#467); the sidebar and the main content area below
+    // it are each their own independent scroll container (overflow-y-auto), so
+    // a long nav list or a long page of content can each scroll on their own
+    // without moving the other — previously this was `min-h-screen` with a
+    // `sticky` sidebar, which meant the whole *document* scrolled as one long
+    // page and any page-level two-column layout (e.g. AdminDonors' donor list +
+    // detail panel) shared that same single scroll, growing the page instead of
+    // scrolling internally.
+    <div className="flex h-screen overflow-hidden flex-col">
+      {topbar}
+      <div className="flex min-h-0 flex-1">
+        <aside
+          ref={asideRef}
+          className={`flex flex-col p-4 overflow-y-auto transition-[width] duration-150 ${collapsed ? 'w-16' : 'w-52'}`}
+          style={{ background: 'var(--bg)', borderRight: '1px solid var(--border)' }}
         >
-          {collapsed ? title.slice(0, 1) : title}
-        </div>
-        {groups.map((group) => (
-          <div key={group.heading}>
-            {!collapsed && (
-              <div className="font-mono mt-4 mb-1 px-3 text-[10px] uppercase tracking-widest text-off-white/40">
-                {group.heading}
-              </div>
+          <div
+            className={`font-display text-2xl mb-6 uppercase text-d-yellow ${collapsed ? 'text-center text-base' : ''}`}
+          >
+            {collapsed ? title.slice(0, 1) : title}
+          </div>
+          {groups.map((group) => (
+            <div key={group.heading}>
+              {!collapsed && (
+                <div className="font-mono mt-4 mb-1 px-3 text-[10px] uppercase tracking-widest text-off-white/40">
+                  {group.heading}
+                </div>
+              )}
+              <nav className="space-y-1">
+                {group.items.map((n) => (
+                  // Hover brightening is for hover-capable pointers only (#466):
+                  // a tap applies :hover that iOS Safari does not reliably take
+                  // off the previous item, and that reads as a second highlight.
+                  <NavLink
+                    key={n.to}
+                    to={n.to}
+                    end={n.end}
+                    title={collapsed ? n.label : undefined}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 px-3 py-2 rounded-sm font-data font-bold text-sm tracking-wider uppercase ${collapsed ? 'justify-center' : ''} ${isActive ? 'text-off-white' : 'text-off-white/55 [@media(hover:hover)]:hover:text-off-white'}`
+                    }
+                    style={({ isActive }) =>
+                      isActive ? { background: 'var(--grad)', color: 'var(--on-brand)' } : {}
+                    }
+                  >
+                    <n.icon className="w-4 h-4 shrink-0" />
+                    {!collapsed && <span>{n.label}</span>}
+                  </NavLink>
+                ))}
+              </nav>
+            </div>
+          ))}
+          <button
+            onClick={toggle}
+            title={collapsed ? 'expand' : 'collapse'}
+            className={`flex items-center gap-2 px-3 py-2 font-mono text-sm tracking-wider uppercase text-off-white/55 hover:text-off-white mt-2 ${collapsed ? 'justify-center' : ''}`}
+          >
+            {collapsed ? (
+              <ChevronsRightIcon className="w-4 h-4" />
+            ) : (
+              <>
+                <ChevronsLeftIcon className="w-4 h-4" />
+                <span>collapse</span>
+              </>
             )}
-            <nav className="space-y-1">
-              {group.items.map((n) => (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  end={n.end}
-                  title={collapsed ? n.label : undefined}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2 px-3 py-2 rounded-sm font-data font-bold text-sm tracking-wider uppercase ${collapsed ? 'justify-center' : ''} ${isActive ? 'text-off-white' : 'text-off-white/55 hover:text-off-white'}`
-                  }
-                  style={({ isActive }) =>
-                    isActive ? { background: 'var(--grad)', color: 'var(--on-brand)' } : {}
-                  }
-                >
-                  <n.icon className="w-4 h-4 shrink-0" />
-                  {!collapsed && <span>{n.label}</span>}
-                </NavLink>
-              ))}
-            </nav>
+          </button>
+          {footer?.(collapsed)}
+        </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Location bar (#238): where the user is, plus page-scoped controls
+              on the right, always visible above the scrolling content. The
+              account menu lives in the top nav bar (#467), not here. */}
+          <div
+            className="flex h-10 shrink-0 items-center justify-between px-6"
+            style={{
+              background: 'var(--bg)',
+              borderBottom: '1px solid var(--border)',
+            }}
+          >
+            <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">
+              {activeItem?.label}
+            </span>
+            {header && <div className="flex items-center gap-3">{header}</div>}
           </div>
-        ))}
-        <button
-          onClick={toggle}
-          title={collapsed ? 'expand' : 'collapse'}
-          className={`flex items-center gap-2 px-3 py-2 font-mono text-sm tracking-wider uppercase text-off-white/55 hover:text-off-white mt-2 ${collapsed ? 'justify-center' : ''}`}
-        >
-          {collapsed ? (
-            <ChevronsRightIcon className="w-4 h-4" />
-          ) : (
-            <>
-              <ChevronsLeftIcon className="w-4 h-4" />
-              <span>collapse</span>
-            </>
-          )}
-        </button>
-        {footer?.(collapsed)}
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Location bar (#238): where the user is, plus page-scoped controls
-            on the right, always visible above the scrolling content. */}
-        <div
-          className="flex h-10 shrink-0 items-center justify-between px-6"
-          style={{
-            background: 'var(--bg)',
-            borderBottom: '1px solid var(--border)',
-          }}
-        >
-          <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">
-            {activeItem?.label}
-          </span>
-          <div className="flex items-center gap-3">
-            {header}
-            <ProfileMenu variant="staff" />
-          </div>
+          <main className="flex-1 overflow-y-auto p-8">
+            <Outlet />
+          </main>
         </div>
-        <main className="flex-1 overflow-y-auto p-8">
-          <Outlet />
-        </main>
       </div>
     </div>
   );

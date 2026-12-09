@@ -106,9 +106,60 @@ describe('SidebarLayout', () => {
     expect(labels.length).toBe(2);
   });
 
+  it('drops the stale focus highlight when a new screen is selected (#466)', () => {
+    renderExpandedLayout('stale_focus_key', '/other');
+    const other = screen.getByRole('link', { name: 'other page' });
+    other.focus();
+    expect(document.activeElement).toBe(other);
+
+    fireEvent.click(screen.getByRole('link', { name: 'dashboard' }));
+    expect(document.activeElement).not.toBe(other);
+  });
+
+  it('keeps focus on the active entry so keyboard navigation holds its place (#466)', () => {
+    renderExpandedLayout('keep_focus_key', '/');
+    const other = screen.getByRole('link', { name: 'other page' });
+    other.focus();
+    fireEvent.click(other);
+
+    expect(other).toHaveAttribute('aria-current', 'page');
+    expect(document.activeElement).toBe(other);
+  });
+
   it('renders page-scoped controls in the location bar header slot (#238)', () => {
     renderLayout('header_slot_key');
     expect(screen.getByText('page-scoped control')).toBeDefined();
+  });
+
+  it('keeps the site nav bar in the top bar slot above the shell (#467)', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <SidebarLayout
+                title="admin"
+                groups={GROUPS}
+                storageKey="topbar_key"
+                topbar={<div>site nav bar</div>}
+              />
+            }
+          >
+            <Route index element={<div>content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const bar = screen.getByText('site nav bar');
+    // First child of the viewport-pinned shell: the nav bar sits above the
+    // sidebar/content row, not inside either.
+    const outer = bar.parentElement as HTMLElement;
+    expect(outer.className).toContain('h-screen');
+    expect(outer.firstElementChild).toBe(bar);
+    const row = outer.lastElementChild as HTMLElement;
+    expect(row.querySelector('aside')).not.toBeNull();
   });
 
   it('renders the collapse-aware footer', () => {

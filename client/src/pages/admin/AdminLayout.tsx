@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAdminKeyGate } from '../../hooks/useKeyGate';
+import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
 import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
@@ -101,6 +102,9 @@ export default function AdminLayout() {
       title="admin"
       groups={NAV_GROUPS}
       storageKey="admin_sidebar_collapsed"
+      // The site nav bar, without the draft store: staff screens never couple
+      // to the browser draft (#193), so its donate call to action is plain.
+      topbar={<Navbar />}
       footer={(collapsed) => (
         <StaffSidebarFooterBody collapsed={collapsed} logout={logout} logoutLabel="logout" />
       )}

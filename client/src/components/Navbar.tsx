@@ -5,7 +5,7 @@ import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { useTheme } from '../context/ThemeContext';
 import { navMarkSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
-import { useDraftPledge } from '../context/DraftPledgeContext';
+import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
 import ProfileMenu from './ProfileMenu';
 import type { SessionDonor } from '../types';
 
@@ -19,7 +19,11 @@ export default function Navbar() {
   const { resolved, season } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  const { draft } = useDraftPledge();
+  // The resume call to action reads the shell's draft store (#467). Staff
+  // shells render this nav bar without one — staff screens never couple to the
+  // browser draft (#193) — so there the call to action is the plain "donate",
+  // as inside the donation flow itself.
+  const draft = useOptionalDraftPledge()?.draft ?? null;
   const resume = draft && !location.pathname.startsWith('/donate');
   const donatePath = draft
     ? `${draft.path}?${new URLSearchParams({

@@ -7,6 +7,31 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.4] — 2026-12-09
+
+### Changed
+
+- **The staff screens keep the site nav bar at the top (#467)**: `/admin` and
+  `/moderate` now show the same nav bar as the donation flow, so the profile
+  icon carries the full account menu — theme settings, the signed-in donor,
+  Wallet, Moderate, Admin and Logout (or `login` when signed out) — instead of
+  the theme-only staff menu. The staff location bar keeps the page label and
+  the moderator channel filter, and the sidebar footer's key `logout` is
+  unchanged. The staff nav bar stays out of the browser draft (#193), so its
+  donate button is the plain one — as in the donation flow itself.
+
+### Fixed
+
+- **The staff sidebar drops the previous item's highlight when a new screen is
+  selected (#466)**: the active mark already moved with the route, but the
+  interaction state outlived it — a keyboard-focused link kept its focus ring
+  across route changes (a mouse click does not move focus in Safari and Firefox,
+  and client-side navigation never clears it), and a tap could leave the hover
+  brightening stuck on iOS. Focus that outlives its screen is now cleared in the
+  sidebar (the active entry keeps it, so keyboard navigation does not lose its
+  place) and the hover brightening is limited to hover-capable pointers, so the
+  active gradient is the only persistent highlight.
+
 ## [0.24.3] — 2026-12-08
 
 ### Fixed
