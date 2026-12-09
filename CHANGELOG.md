@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.24.4] — 2026-12-09
+
 ### Changed
 
 - **The staff screens keep the site nav bar at the top (#467)**: `/admin` and
