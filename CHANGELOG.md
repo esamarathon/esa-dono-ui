@@ -9,6 +9,12 @@ breaking changes.
 
 ### Fixed
 
+- **Form fields draw their edge again (#461)**: Preflight zeroes `border-width`
+  on every element, so the field rule's `border-color` drew nothing and inputs,
+  textareas and selects were invisible against the page. The rule now states
+  `border-style` and `border-width`, so every field shows the theme's strong
+  border in every mode and season; the link-colour focus ring is unchanged.
+
 - **The checkout no longer claims messages are checked by the blocked-word
   filter (#460)**: the message counter under the Message field keeps its `0/500`
   count and drops the trailing notice.
