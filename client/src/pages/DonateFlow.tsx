@@ -360,7 +360,13 @@ export default function DonateFlow() {
           flow.rewards.find((r) => r.id === params.get('reward'))?.channel_id ??
           flow.polls.find((p) => p.id === params.get('poll'))?.channel_id ??
           flow.goals.find((g) => g.id === params.get('goal'))?.channel_id ??
-          undefined;
+          // One Stream is no choice: when none is selected yet, it is
+          // selected from the start, as on an Event link with a single Stream.
+          // A link naming a Stream that is gone keeps its warning and the
+          // open picker.
+          (eventChannels.length === 1 && !flow.selectedChannelId
+            ? eventChannels[0]?.id
+            : undefined);
       }
       if (target) {
         flow.selectChannel(target, eventSlug ? location.pathname : '/donate', eventSlug ?? null);
