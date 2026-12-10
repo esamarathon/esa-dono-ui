@@ -268,6 +268,27 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('button', { name: /choose incentives/i })).toBeInTheDocument();
   });
 
+  it('auto-selects the only Stream of the bound Event at the /donate entry', async () => {
+    renderAt('/donate');
+    const choose = await screen.findByRole('button', { name: /choose incentives/i });
+    await waitFor(() => expect(choose).toBeEnabled());
+    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    fireEvent.click(choose);
+    await waitFor(() => {
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.channelId).toBe('c1');
+    });
+  });
+
+  it('keeps the Stream choice at the /donate entry with 2+ Streams', async () => {
+    const twoChannels = [channel, { ...channel, id: 'c2', name: 'Side', slug: 'side' }];
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
+    renderAt('/donate');
+    expect(await screen.findByText('Choose a Channel before continuing.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+  });
+
   it('selects among 2+ active Events on name, theme and stream count cards (#399)', async () => {
     const e2Channels = [
       { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },
@@ -1837,6 +1858,14 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
     expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+  });
+
+  it('auto-selects the only Stream on an event-level pinned link', async () => {
+    renderAt('/donate/marathon');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /choose incentives/i })).toBeEnabled(),
+    );
+    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
   });
 
   it('preselects the channel on a pinned channel URL (#400)', async () => {
