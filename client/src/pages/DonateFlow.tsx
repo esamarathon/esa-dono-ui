@@ -227,6 +227,9 @@ export default function DonateFlow() {
   const [choosingEvent, setChoosingEvent] = useState(false);
   const consumedSelection = useRef('');
   const consumedTab = useRef('');
+  /** The Channel the donor asked for in the picker; it moves into the URL once
+   *  it is the flow's Channel — at once, or after a confirmed switch. */
+  const pickIntent = useRef<string | null>(null);
   const amountCents = draft?.amountCents;
   /** Live remaining need per goal, so the review models the target cap (#201). */
   const goalRemaining = Object.fromEntries(
@@ -408,6 +411,38 @@ export default function DonateFlow() {
     busy,
     draft,
     flow,
+  ]);
+  // The Stream the donor picks belongs in the URL (#400): a refresh, a
+  // bookmark and a copied link then carry the Channel, and the address bar
+  // matches what the share buttons emit. `replace`, never `push` — Back must
+  // not walk through every Stream pick — and nothing happens while a switch
+  // waits for its confirmation, so the URL never names the Channel the donor
+  // is leaving. Link-driven selections keep the URL their link pinned.
+  useEffect(() => {
+    const wanted = pickIntent.current;
+    if (!wanted || !eventSlug || !slugEvent || flow.pendingChannelId) return;
+    if (selectedChannelId !== wanted) return;
+    pickIntent.current = null;
+    const picked = slugEvent.channels.find((c) => c.id === wanted);
+    if (!picked || picked.slug === channelSlug) return;
+    navigate(
+      pinnedDonateUrl(
+        slugEvent.slug,
+        picked.slug,
+        new URLSearchParams(location.search),
+        location.hash,
+      ),
+      { replace: true },
+    );
+  }, [
+    channelSlug,
+    eventSlug,
+    flow.pendingChannelId,
+    location.hash,
+    location.search,
+    navigate,
+    selectedChannelId,
+    slugEvent,
   ]);
   useEffect(() => {
     if (lastStep !== 'browse' || selectedTab !== 'polls') return;
@@ -629,7 +664,10 @@ export default function DonateFlow() {
                 <div key={c.id} className="flex items-center gap-1">
                   <button
                     disabled={busy}
-                    onClick={() => flow.selectChannel(c.id)}
+                    onClick={() => {
+                      pickIntent.current = c.id;
+                      flow.selectChannel(c.id);
+                    }}
                     className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
                     style={{
                       background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
@@ -659,7 +697,11 @@ export default function DonateFlow() {
           </p>
           <button
             className="btrl-button btrl-button-outline mr-3"
-            onClick={flow.cancelChannelSwitch}
+            onClick={() => {
+              // A cancelled switch leaves the URL on the Channel the donor keeps.
+              pickIntent.current = null;
+              flow.cancelChannelSwitch();
+            }}
           >
             Cancel
           </button>

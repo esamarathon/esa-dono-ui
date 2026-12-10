@@ -1585,6 +1585,74 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('button', { name: 'Edit amount $10.00' })).toBeInTheDocument();
   });
 
+  it('moves the Stream the donor picks into the URL, for a refresh and a copied link (#400)', async () => {
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c2', name: 'Side', slug: 'side' },
+    ]);
+    vi.mocked(getPublicEvent).mockResolvedValue({
+      ...publicEvent,
+      channels: [channel, { ...channel, id: 'c2', slug: 'side' }],
+    });
+    renderAt('/donate/marathon/main');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream 2' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/side$/),
+    );
+  });
+
+  it('keeps the URL on the Channel in use until a Stream switch is confirmed (#400)', async () => {
+    save(
+      saved({
+        lastStep: 'browse',
+        selections: [
+          {
+            kind: 'REWARD',
+            variant_id: null,
+            target_id: 'own',
+            channel_id: 'c1',
+            label: 'Own item',
+            amount_cents: 500,
+            insertion_order: 0,
+            unit_price_cents: 500,
+            reward_type: 'DIGITAL',
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([
+      reward,
+      { ...reward, id: 'own', title: 'Own item', channel_id: 'c1' },
+    ]);
+    vi.mocked(getChannels).mockResolvedValue([
+      channel,
+      { ...channel, id: 'c2', name: 'Side', slug: 'side' },
+    ]);
+    vi.mocked(getPublicEvent).mockResolvedValue({
+      ...publicEvent,
+      channels: [channel, { ...channel, id: 'c2', slug: 'side' }],
+    });
+    renderAt('/donate/marathon/main');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream 2' }));
+    expect(
+      await screen.findByText(/Shared selections and your donation amount stay/),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/);
+
+    // A cancelled switch leaves the URL on the Channel the donor keeps.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stream 2' }));
+    fireEvent.click(screen.getByRole('button', { name: /switch & clear/i }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/side$/),
+    );
+  });
+
   it('offers only the bound Event Channels and incentives in the flow (ADR-0012, #399)', async () => {
     save(
       saved({
