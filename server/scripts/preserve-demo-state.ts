@@ -5,8 +5,9 @@
 // Run in the backend container (like prisma/seed.ts — the runtime image ships
 // tsx but no npm):
 //
-//   tsx scripts/preserve-demo-state.ts export   # snapshot JSON -> stdout
-//   tsx scripts/preserve-demo-state.ts import   # snapshot JSON <- stdin
+//   tsx scripts/preserve-demo-state.ts export          # snapshot JSON -> stdout
+//   tsx scripts/preserve-demo-state.ts import          # snapshot JSON <- stdin
+//   tsx scripts/preserve-demo-state.ts pin-agent-donor # feedback-agent donor <- $DONO_FEEDBACK_AGENT_TOKEN
 //
 // 'export' writes ONLY the JSON to stdout (diagnostics go to stderr) so the
 // caller can redirect stdout straight into the snapshot file. 'import' is the
@@ -14,7 +15,7 @@
 
 import 'dotenv/config';
 import prisma from '../lib/prisma.js';
-import { exportDemoState, importDemoState } from '../services/demoState.js';
+import { exportDemoState, importDemoState, pinAgentDonor } from '../services/demoState.js';
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
@@ -33,8 +34,11 @@ try {
     console.log(
       `restored ${summary.flags} feature flags, ${summary.donors_restored} donors (${summary.donors_skipped} already present), ${summary.feedback_restored} feedback reports`,
     );
+  } else if (mode === 'pin-agent-donor') {
+    await pinAgentDonor(process.env.DONO_FEEDBACK_AGENT_TOKEN);
+    console.log('feedback agent donor pinned to DONO_FEEDBACK_AGENT_TOKEN');
   } else {
-    console.error('usage: preserve-demo-state.ts export|import');
+    console.error('usage: preserve-demo-state.ts export|import|pin-agent-donor');
     code = 2;
   }
 } catch (err) {

@@ -282,6 +282,9 @@ it('preserves operator state before teardown and pipes it back after seeding', a
       `#!/bin/sh
 case "$*" in
   'compose ps -q dono-backend') echo backend-container ;;
+  'compose exec -T -e ADMIN_API_KEY dono-backend node --input-type=module -e '*'feature-flags'*)
+    echo feedback-flag >> "$CALL_LOG"
+    ;;
   'compose exec -T -e ADMIN_API_KEY dono-backend node --input-type=module -e '*) exit 0 ;;
   '${EXPORT_STATE}'*'preserve-demo-state.ts export')
     echo export-state >> "$CALL_LOG"
@@ -350,6 +353,7 @@ esac
       'health demo-net',
       'seed-helper demo-net',
       'seed-exec',
+      'feedback-flag',
       'restore-state',
       'restore-files',
     ]);
