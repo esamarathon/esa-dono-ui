@@ -6,6 +6,18 @@ import type { ScheduleRecentDonation } from '../../src/types';
 
 vi.mock('../../src/api/schedule', () => ({ getSchedule: vi.fn() }));
 
+/** The donate flow's draft: the strip reads the picked Stream from it, because
+ *  picking a Stream does not rewrite the path. */
+const draft = vi.hoisted(() => ({
+  value: null as null | {
+    selectedChannelId: string | null;
+    channels: Array<{ id: string; slug: string }>;
+  },
+}));
+vi.mock('../../src/context/DraftPledgeContext', () => ({
+  useOptionalDraftPledge: () => draft.value,
+}));
+
 import { getSchedule } from '../../src/api/schedule';
 
 function renderStrip(path = '/wallet') {
@@ -51,6 +63,7 @@ async function advance(ms: number) {
 describe('ScheduleStrip', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    draft.value = null;
   });
 
   afterEach(() => {
@@ -170,14 +183,35 @@ describe('ScheduleStrip', () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
-  it('asks for the schedule of the Channel in context, else without a channel', async () => {
+  it('asks for the schedule of the Channel and Event in context, else without them', async () => {
     vi.mocked(getSchedule).mockResolvedValue(liveAndNext);
 
+    draft.value = null;
     renderStrip('/donate/esa-2026/stream-1');
-    expect(getSchedule).toHaveBeenCalledWith('stream-1');
+    expect(getSchedule).toHaveBeenCalledWith({ channel: 'stream-1', event: 'esa-2026' });
 
     renderStrip('/wallet');
-    expect(getSchedule).toHaveBeenCalledWith(undefined);
+    expect(getSchedule).toHaveBeenCalledWith({});
+  });
+
+  it('follows the Event in context, so its default Channel answers (#403)', async () => {
+    vi.mocked(getSchedule).mockResolvedValue(liveAndNext);
+
+    draft.value = null;
+    renderStrip('/donate/winter-2027');
+    expect(getSchedule).toHaveBeenCalledWith({ event: 'winter-2027' });
+  });
+
+  it("follows the flow's Stream pick while the Event has no Channel in the path", async () => {
+    vi.mocked(getSchedule).mockResolvedValue(liveAndNext);
+
+    draft.value = { selectedChannelId: 'c-2', channels: [{ id: 'c-2', slug: 'stream-2' }] };
+    renderStrip('/donate/winter-2027');
+    expect(getSchedule).toHaveBeenCalledWith({ channel: 'stream-2', event: 'winter-2027' });
+
+    // A pinned path stays authoritative over the draft's pick.
+    renderStrip('/donate/winter-2027/stream-1');
+    expect(getSchedule).toHaveBeenCalledWith({ channel: 'stream-1', event: 'winter-2027' });
   });
 });
 

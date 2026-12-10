@@ -25,6 +25,10 @@ Agree on these before entering data:
   first stream). Leave them empty for no strip. An unpublished or unknown
   Crew Corner event hides the strip (Crew Corner's publication gate holds by
   construction), and so does a schedule with no current or future rows.
+  The strip follows the donation flow: the Channel pinned in the link, else the
+  Stream the donor picks in the flow, else the Event's **Primary channel**. An
+  event link therefore shows the Event's default Channel's schedule, even while
+  several Events are active.
 - Which Channel is the **Primary channel**: the destination for an Event donation
   link that does not name a Channel.
 - Rewards, poll questions and options, goal amounts, and which incentives are shared
