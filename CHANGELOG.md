@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The "Live / Up next" strip follows the Event the donor picked**: a donate
+  link that names an Event but no Channel (`/donate/winter-2027`) showed no
+  schedule whenever more than one Event was active, and a Stream picked in the
+  flow never reached the strip. The strip now asks for the Channel and Event in
+  context: the pinned link's Channel, else the Stream the donor picked, else the
+  Event's primary Channel (its "default" Channel). An unknown or inactive Event
+  still renders nothing, and a Channel that belongs to another Event is ignored
+  in favour of the Event in context.
+
 ## [0.24.4] — 2026-12-09
 
 ### Changed

@@ -5,7 +5,7 @@ import request from 'supertest';
 vi.mock('../../lib/prisma.js', () => ({
   default: {
     channel: { findUnique: vi.fn() },
-    event: { findMany: vi.fn() },
+    event: { findMany: vi.fn(), findUnique: vi.fn() },
     donation: { findMany: vi.fn() },
     featureFlag: { findMany: vi.fn() },
   },
@@ -200,11 +200,13 @@ function channelWithSlug(
   scheduleSlug: string | null,
   eventId: string | null = 'event-1',
   scheduleStreamId: number | null = null,
+  eventSlug = 'esa-2026',
 ) {
   vi.mocked(prisma.channel.findUnique).mockResolvedValue({
     schedule_slug: scheduleSlug,
     schedule_stream_id: scheduleStreamId,
     event_id: eventId,
+    event: { slug: eventSlug },
   } as never);
 }
 
@@ -251,7 +253,12 @@ describe('GET /api/schedule', () => {
 
     expect(prisma.channel.findUnique).toHaveBeenCalledWith({
       where: { slug: 'stream-2' },
-      select: { schedule_slug: true, schedule_stream_id: true, event_id: true },
+      select: {
+        schedule_slug: true,
+        schedule_stream_id: true,
+        event_id: true,
+        event: { select: { slug: true } },
+      },
     });
     expect(fetchMock).toHaveBeenCalledWith(
       scheduleUrl('horaro', 'esa-winter-2027'),
@@ -393,6 +400,86 @@ describe('GET /api/schedule', () => {
     await request(createApp()).get('/api/schedule');
 
     expect(fetchMock).toHaveBeenCalledWith(scheduleUrl('horaro', 'esa2026', 2), expect.anything());
+  });
+
+  it("uses the Event in context's primary Channel when no channel is named", async () => {
+    vi.mocked(prisma.event.findUnique).mockResolvedValue({
+      id: 'event-2',
+      is_active: true,
+      primary_channel: { schedule_slug: 'esa-winter-2027', schedule_stream_id: 3 },
+    } as never);
+    const fetchMock = mockSchedule(fixtureRuns);
+
+    const res = await request(createApp()).get('/api/schedule?event=winter-2027');
+
+    expect(res.status).toBe(200);
+    expect(res.body.live).toEqual({ game: 'Celeste', players: 'TGH' });
+    expect(prisma.event.findUnique).toHaveBeenCalledWith({
+      where: { slug: 'winter-2027' },
+      select: {
+        id: true,
+        is_active: true,
+        primary_channel: { select: { schedule_slug: true, schedule_stream_id: true } },
+      },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      scheduleUrl('horaro', 'esa-winter-2027', 3),
+      expect.anything(),
+    );
+  });
+
+  it('prefers the Channel in context over the Event default when they match', async () => {
+    channelWithSlug('esa-stream-2', 'event-2', null, 'winter-2027');
+    const fetchMock = mockSchedule(fixtureRuns);
+
+    await request(createApp()).get('/api/schedule?channel=stream-2&event=winter-2027');
+
+    expect(prisma.event.findUnique).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      scheduleUrl('horaro', 'esa-stream-2'),
+      expect.anything(),
+    );
+  });
+
+  it('ignores a Channel of another Event and follows the Event in context', async () => {
+    channelWithSlug('esa-summer-2026', 'event-1', null, 'summer-2026');
+    vi.mocked(prisma.event.findUnique).mockResolvedValue({
+      id: 'event-2',
+      is_active: true,
+      primary_channel: { schedule_slug: 'esa-winter-2027', schedule_stream_id: null },
+    } as never);
+    const fetchMock = mockSchedule(fixtureRuns);
+
+    await request(createApp()).get('/api/schedule?channel=stream-1&event=winter-2027');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      scheduleUrl('horaro', 'esa-winter-2027'),
+      expect.anything(),
+    );
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      scheduleUrl('horaro', 'esa-summer-2026'),
+      expect.anything(),
+    );
+  });
+
+  it('returns nulls for an unknown or inactive Event without calling the schedule source', async () => {
+    const fetchMock = mockSchedule(fixtureRuns);
+    vi.mocked(prisma.event.findUnique).mockResolvedValue(null as never);
+    expect((await request(createApp()).get('/api/schedule?event=nope')).body).toEqual({
+      live: null,
+      next: null,
+    });
+
+    vi.mocked(prisma.event.findUnique).mockResolvedValue({
+      id: 'event-2',
+      is_active: false,
+      primary_channel: { schedule_slug: 'esa2026', schedule_stream_id: null },
+    } as never);
+    expect((await request(createApp()).get('/api/schedule?event=ended')).body).toEqual({
+      live: null,
+      next: null,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('returns nulls with two active Events (D7) without calling the schedule source', async () => {

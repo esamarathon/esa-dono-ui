@@ -39,10 +39,15 @@ describe('public API helpers', () => {
     expect(mocks.get).toHaveBeenCalledWith('/schedule', { params: {} });
   });
 
-  it('getSchedule passes the channel slug as a query param when provided', async () => {
+  it('getSchedule passes the Channel and Event in context as query params', async () => {
     mocks.get.mockResolvedValue({ data: { live: null, next: null } });
-    await expect(getSchedule('stream-1')).resolves.toEqual({ live: null, next: null });
-    expect(mocks.get).toHaveBeenCalledWith('/schedule', { params: { channel: 'stream-1' } });
+    await expect(getSchedule({ channel: 'stream-1', event: 'winter-2027' })).resolves.toEqual({
+      live: null,
+      next: null,
+    });
+    expect(mocks.get).toHaveBeenCalledWith('/schedule', {
+      params: { channel: 'stream-1', event: 'winter-2027' },
+    });
   });
 
   it('getChannels returns the channels array', async () => {
