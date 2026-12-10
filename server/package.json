@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "0.24.4",
+  "version": "0.25.0",
   "type": "module",
   "scripts": {
     "db:generate": "tsx scripts/database.ts generate",

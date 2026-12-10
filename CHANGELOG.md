@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-10
+
 ### Changed
 
 - **A one-Stream Event has its Stream selected already**: entering the donation
