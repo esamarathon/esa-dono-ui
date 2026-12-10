@@ -7,6 +7,16 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The demo reset's `feedback`-flag default and feedback-agent pin work on a
+  host that cannot reach the backend (#458)**: the flag PATCH is sent from
+  inside the backend now (the host cannot resolve `dono-backend` when no port
+  is published, so the step only ever warned), and the agent donor is pinned
+  through the in-container `preserve-demo-state.ts pin-agent-donor` CLI instead
+  of a `node -e` one-liner that plain `node` cannot resolve against this repo's
+  `.ts` sources.
+
 ## [0.25.0] — 2026-12-10
 
 ### Changed

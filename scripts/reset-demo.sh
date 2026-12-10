@@ -242,42 +242,43 @@ $COMPOSE exec -T -e SEED_KEY_BANNER=true -e NODE_ENV=development -w /app/server 
 # --- 4c. Restore the demo baseline's feedback flag -------------------------
 # The `feedback` flag migration inserts the row DISABLED (its fresh-install
 # default). The demo baseline wants the feedback bubble on so testers can
-# report; without this step the nightly reset silently turns the button off
-# again. Goes through the same admin PATCH the admin UI uses, with the key
-# the script already holds (passed by name to the API, never logged).
+# report; without this step a reset with no preserved snapshot (first run)
+# silently turns the button off again. The PATCH runs INSIDE the backend, like
+# the preflight: when the backend publishes no host port, 'dono-backend' is
+# only a Docker-network name the host cannot resolve. The key is passed by
+# name to the API and never logged.
 echo "==> Enabling the feedback feature flag"
-if ! curl -sf -X PATCH "$SEED_BASE/api/admin/feature-flags/feedback" \
-  -H "Authorization: Bearer key_admin_$KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"enabled": true}' >/dev/null; then
+if ! ADMIN_API_KEY="$KEY" $COMPOSE exec -T -e ADMIN_API_KEY dono-backend node --input-type=module -e '
+  const response = await fetch("http://127.0.0.1:3001/api/admin/feature-flags/feedback", {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer key_admin_${process.env.ADMIN_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ enabled: true }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) {
+    console.error(`feedback flag PATCH failed (HTTP ${response.status})`);
+    process.exit(1);
+  }
+'; then
   echo "WARN: could not enable the feedback feature flag" >&2
 fi
 
 # --- 4d. Restore the agent admin donor (agents read the queue via the REST API)
 # The feedback-agent@localhost ADMIN donor is created out-of-band (by no seed),
-# so 'down -v' would silently break the agents' REST access every night. The
-# operator distributes its token to agents (and holds it in the service
-# environment as DONO_FEEDBACK_AGENT_TOKEN); this step re-upserts the donor
-# row with exactly that token (step 4e restores the donor itself from the
-# preserved state; this step is what pins the token to the distributed one).
-# Without the variable, warn and skip rather than mint a token no agent can
-# know.
+# so 'down -v' would silently break the agents' REST access every night. Step
+# 4e restores the row itself from the preserved state; this step is what pins
+# its magic token to the operator-distributed one in
+# DONO_FEEDBACK_AGENT_TOKEN instead of minting a token no agent can know. Runs
+# the in-container CLI (plain node cannot resolve this repo's .ts sources).
+# Without the variable, warn and skip. An image older than the CLI's
+# pin-agent-donor mode only warns: 4e still restores the donor row.
 if [ -n "${DONO_FEEDBACK_AGENT_TOKEN:-}" ]; then
   echo "==> Restoring the feedback agent donor (feedback-agent@localhost)"
-  if ! $COMPOSE exec -T -e DONO_FEEDBACK_AGENT_TOKEN -w /app/server dono-backend sh -c '
-    node --input-type=module -e "
-      import prisma from \"./lib/prisma.js\";
-      const token = process.env.DONO_FEEDBACK_AGENT_TOKEN;
-      await prisma.donor.upsert({
-        where: { email: \"feedback-agent@localhost\" },
-        update: { role: \"ADMIN\", email_verified: true, magic_token: token, is_frozen: false },
-        create: { email: \"feedback-agent@localhost\", role: \"ADMIN\", email_verified: true, magic_token: token },
-      });
-      console.log(\"feedback agent donor restored\");
-      await prisma.\$disconnect();
-    "
-  '; then
-    echo "WARN: could not restore the feedback agent donor" >&2
+  if ! $COMPOSE exec -T -e DONO_FEEDBACK_AGENT_TOKEN -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts pin-agent-donor'; then
+    echo "WARN: could not pin the feedback agent donor to DONO_FEEDBACK_AGENT_TOKEN" >&2
   fi
 else
   echo "WARN: DONO_FEEDBACK_AGENT_TOKEN unset; the feedback agent donor was NOT pinned to the distributed token (a preserved donor keeps its old one)" >&2
