@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch } from 'react-router-dom';
-import { getSchedule } from '../api/schedule';
+import { getSchedule, type ScheduleQuery } from '../api/schedule';
+import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
 import { ACK_SLOT_MS, SCHEDULE_POLL_MS } from '../config';
 import type { Schedule, ScheduleRecentDonation, ScheduleSlot } from '../types';
 
@@ -24,9 +25,10 @@ function ackLine(donation: ScheduleRecentDonation): string {
 /**
  * "Live / Up next" schedule strip (#148) with step 2's donation
  * acknowledgements (#250), mounted where GlobalProgressBar used to sit (above
- * the navbar on non-home pages). It shows the schedule of the Channel in
- * context (Crew Corner's published schedule, #286), else the single active
- * Event's primary Channel, and renders NOTHING when the state is unclear
+ * the navbar on non-home pages). It follows the donation flow's context: the
+ * Channel pinned in the path, else the Stream the donor picked, else the
+ * selected Event's primary Channel (its "default" Channel), else the single
+ * active Event's primary Channel. It renders NOTHING when the state is unclear
  * (D6/D7): no Channel, no slug, nothing scheduled, or the schedule read fails.
  *
  * Acknowledgements (D3–D7): after an ack-eligible donation is observed, the
@@ -47,9 +49,25 @@ function ackLine(donation: ScheduleRecentDonation): string {
  */
 export default function ScheduleStrip() {
   const location = useLocation();
-  // The Channel in context: the /donate stream picker's channel segment.
+  // The Event in context: the /donate path's event segment.
   const channelMatch = useMatch('/donate/:eventSlug/:channelSlug');
-  const channelSlug = channelMatch?.params.channelSlug;
+  const eventMatch = useMatch('/donate/:eventSlug');
+  const eventSlug = channelMatch?.params.eventSlug ?? eventMatch?.params.eventSlug;
+  const pathChannelSlug = channelMatch?.params.channelSlug;
+  // The Channel in context: a pinned link names it in the path; otherwise the
+  // donate flow's Stream pick is the Channel — it lives in the draft, not the
+  // URL, because picking a Stream does not rewrite the path.
+  const flow = useOptionalDraftPledge();
+  const pickedChannelSlug = flow?.selectedChannelId
+    ? flow.channels.find((c) => c.id === flow.selectedChannelId)?.slug
+    : undefined;
+  const query = useMemo<ScheduleQuery>(() => {
+    const next: ScheduleQuery = {};
+    const channel = pathChannelSlug ?? pickedChannelSlug;
+    if (channel) next.channel = channel;
+    if (eventSlug) next.event = eventSlug;
+    return next;
+  }, [pathChannelSlug, pickedChannelSlug, eventSlug]);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [ackText, setAckText] = useState<string | null>(null);
 
@@ -101,7 +119,7 @@ export default function ScheduleStrip() {
 
     const load = async () => {
       try {
-        const result = await getSchedule(channelSlug);
+        const result = await getSchedule(query);
         if (cancelled) return;
         if (failed) {
           // D9: a reconnect behaves exactly like a fresh load — nothing
@@ -124,7 +142,7 @@ export default function ScheduleStrip() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [channelSlug]);
+  }, [query]);
 
   // The homepage has its own hero; the strip only appears above the navbar on
   // the other donation pages.

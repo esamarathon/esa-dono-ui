@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.24.4'
+  version: '0.25.0'
 
 servers:
   - url: /api
@@ -145,18 +145,30 @@ paths:
         source) and, while the
         `donation-acknowledgements` feature flag is on, the Event's recent
         donations for the strip's brief acknowledgements (computed fresh per
-        request, outside the timetable cache). Unclear states — no Channel,
-        no single active Event with a primary Channel, no configured slug,
-        empty schedule or an ended/failing one — return nulls and carry no
-        acknowledgements.
+        request, outside the timetable cache). The Channel in context is
+        `channel`; with none (or one of another Event) the named `event`'s
+        primary Channel answers, so an event-pinned donate link follows that
+        Event's default Channel. Unclear states — no Channel, an unknown or
+        inactive Event, no primary Channel, no configured slug, empty schedule
+        or an ended/failing one — return nulls and carry no acknowledgements.
       parameters:
         - name: channel
           in: query
           required: false
           description: >-
-            Channel slug. When absent, the primary Channel of the single active
-            Event is used; with zero or several active Events the result is
-            nulls.
+            Channel slug: a pinned link's Channel, or the Stream the donor
+            picked in the flow. It only counts when it belongs to `event`, if
+            that is given. When absent, the Event's primary Channel is used.
+          schema:
+            type: string
+        - name: event
+          in: query
+          required: false
+          description: >-
+            Event slug in context. Its primary Channel answers when `channel`
+            is absent or names a Channel of another Event; when both are absent
+            the primary Channel of the single active Event is used, and with
+            zero or several active Events the result is nulls.
           schema:
             type: string
       responses:

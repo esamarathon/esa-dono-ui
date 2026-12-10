@@ -7,6 +7,29 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-10
+
+### Changed
+
+- **A one-Stream Event has its Stream selected already**: entering the donation
+  flow for an Event with a single Channel — at `/donate` or at an Event link
+  like `/donate/marathon` — now selects that Stream from the start, instead of
+  asking the donor to click "Stream 1" before continuing. Events with two or
+  more Streams still show the choice, a draft that already names a Stream is
+  left alone, and a link naming a Stream that is gone still warns and leaves
+  the picker open.
+
+### Fixed
+
+- **The "Live / Up next" strip follows the Event the donor picked**: a donate
+  link that names an Event but no Channel (`/donate/winter-2027`) showed no
+  schedule whenever more than one Event was active, and a Stream picked in the
+  flow never reached the strip. The strip now asks for the Channel and Event in
+  context: the pinned link's Channel, else the Stream the donor picked, else the
+  Event's primary Channel (its "default" Channel). An unknown or inactive Event
+  still renders nothing, and a Channel that belongs to another Event is ignored
+  in favour of the Event in context.
+
 ## [0.24.4] — 2026-12-09
 
 ### Changed

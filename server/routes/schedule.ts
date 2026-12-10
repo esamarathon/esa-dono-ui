@@ -23,12 +23,16 @@ export interface ScheduleRecentDonation {
 }
 
 /**
- * GET /api/schedule?channel=<channel-slug>
+ * GET /api/schedule?channel=<channel-slug>&event=<event-slug>
  *
  * The computed "Live / Up next" result for a Channel's schedule (the Crew
  * Corner published schedule since #286) plus the donation-acknowledgement
- * data (#250). `channel` is a Channel slug. When absent, the primary Channel
- * of the single active Event is used (D7).
+ * data (#250). `channel` is the Channel in context: a pinned link's Channel, or
+ * the Stream the donor picked in the flow. `event` is the Event in context: its
+ * primary Channel answers when no (matching) Channel is named, so an
+ * event-pinned link shows the Event's default Channel even when several Events
+ * are active (D7). With neither parameter, the primary Channel of the single
+ * active Event is used.
  * Every unclear state returns `{ live: null, next: null }` with 200 — no
  * Channel, ambiguous or missing active Event, no primary Channel, no
  * configured schedule, or nothing scheduled (D6). The browser never calls the
@@ -47,7 +51,11 @@ export interface ScheduleRecentDonation {
 router.get('/', async (req: Request, res: Response) => {
   try {
     const channelSlug = typeof req.query.channel === 'string' ? req.query.channel : undefined;
-    const { scheduleSlug, scheduleStreamId, eventId } = await resolveStripContext(channelSlug);
+    const eventSlug = typeof req.query.event === 'string' ? req.query.event : undefined;
+    const { scheduleSlug, scheduleStreamId, eventId } = await resolveStripContext(
+      channelSlug,
+      eventSlug,
+    );
     const schedule = await scheduleForSlug(scheduleSlug, scheduleStreamId);
     const body: ScheduleResult & { recent_donations?: ScheduleRecentDonation[] } = {
       ...schedule,
@@ -65,9 +73,17 @@ router.get('/', async (req: Request, res: Response) => {
 });
 
 /** The schedule slug/stream id and the Event of the Channel in context, else of
- *  the single active Event's primary Channel; nulls whenever the state is
- *  unclear (D6/D7). The Channel-in-context rules are unchanged (#286 D3). */
-async function resolveStripContext(channelSlug: string | undefined): Promise<{
+ *  the Event in context's primary Channel, else of the single active Event's
+ *  primary Channel; nulls whenever the state is unclear (D6/D7). The
+ *  Channel-in-context rules are unchanged (#286 D3).
+ *
+ *  The Channel only counts when it belongs to the named Event: the donate flow's
+ *  Stream pick lives in the draft, so a draft that still names another Event's
+ *  Channel must not put that Channel's schedule on this Event's page. */
+async function resolveStripContext(
+  channelSlug: string | undefined,
+  eventSlug: string | undefined,
+): Promise<{
   scheduleSlug: string | null;
   scheduleStreamId: number | null;
   eventId: string | null;
@@ -75,14 +91,43 @@ async function resolveStripContext(channelSlug: string | undefined): Promise<{
   if (channelSlug) {
     const channel = await prisma.channel.findUnique({
       where: { slug: channelSlug },
-      select: { schedule_slug: true, schedule_stream_id: true, event_id: true },
+      select: {
+        schedule_slug: true,
+        schedule_stream_id: true,
+        event_id: true,
+        event: { select: { slug: true } },
+      },
     });
+    if (!channel) return { scheduleSlug: null, scheduleStreamId: null, eventId: null };
+    if (!eventSlug || channel.event.slug === eventSlug) {
+      return {
+        scheduleSlug: channel.schedule_slug || null,
+        scheduleStreamId: channel.schedule_stream_id ?? null,
+        eventId: channel.event_id,
+      };
+    }
+  }
+
+  // The Event in context answers with its primary Channel — its "default"
+  // Channel. An unknown or inactive Event is the unclear state, not a fallback.
+  if (eventSlug) {
+    const event = await prisma.event.findUnique({
+      where: { slug: eventSlug },
+      select: {
+        id: true,
+        is_active: true,
+        primary_channel: { select: { schedule_slug: true, schedule_stream_id: true } },
+      },
+    });
+    if (!event || !event.is_active)
+      return { scheduleSlug: null, scheduleStreamId: null, eventId: null };
     return {
-      scheduleSlug: channel?.schedule_slug || null,
-      scheduleStreamId: channel?.schedule_stream_id ?? null,
-      eventId: channel?.event_id ?? null,
+      scheduleSlug: event.primary_channel?.schedule_slug || null,
+      scheduleStreamId: event.primary_channel?.schedule_stream_id ?? null,
+      eventId: event.id,
     };
   }
+
   const activeEvents = await prisma.event.findMany({
     where: { is_active: true },
     select: {
