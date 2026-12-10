@@ -88,6 +88,10 @@ async function main() {
   );
   const report = await runImport(input, opts, { apply: Boolean(v.apply) });
   console.log(formatReport(report));
+  // Committed webhook messages wake the dispatcher, whose background sockets
+  // keep this one-shot process alive long after the work is done. Flush stdout
+  // and exit; the server delivers the queued messages.
+  process.stdout.write('', () => process.exit(0));
 }
 
 main().catch((err: unknown) => {
