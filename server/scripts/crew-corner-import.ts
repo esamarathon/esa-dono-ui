@@ -10,8 +10,10 @@
 //   bidwar / open_bidwar          → Poll       (options from optionsJson;
 //                                               open_bidwar allows write-ins)
 //   naming / chain / other        → Reward     (CUSTOM, cost_cents)
-// Only `approved` and `shortlisted` proposals import; every proposal is still
-// accounted for in the report with its action or a skip reason.
+// By default only `approved` and `shortlisted` proposals import (--statuses
+// widens it, e.g. for an Event whose proposals are not curated yet); every
+// proposal is still accounted for in the report with its action or a skip
+// reason.
 //
 // Import identity: Reward/Poll/FundGoal.external_id = "crew-corner:incentive:<id>"
 // (the Donation.external_id convention). Re-runs update only rows the importer
@@ -74,6 +76,8 @@ export type ImportOptions = {
   channelName?: string;
   /** dono Event theme, only used at Event creation. */
   theme?: 'winter' | 'summer';
+  /** Proposal statuses to import; defaults to approved + shortlisted. */
+  statuses?: string[];
 };
 
 export type Line = {
@@ -109,7 +113,7 @@ export type Mapping =
       customTypeLabel: string;
     };
 
-const IMPORT_STATUSES = ['approved', 'shortlisted'];
+export const DEFAULT_STATUSES = ['approved', 'shortlisted'];
 const CUSTOM_TYPE_LABELS: Record<string, string> = {
   naming: 'Naming',
   chain: 'Chain',
@@ -125,17 +129,18 @@ function toCents(amount: number): number {
 }
 
 /**
- * One proposal → one dono incentive, or a skip reason. Every approved or
- * shortlisted proposal must reach CREATE/UPDATE/UNCHANGED; a skip is a
- * proposal the operator must resolve by hand (`notImported` marks the routine
- * status filter: proposed/rejected never import).
+ * One proposal → one dono incentive, or a skip reason. Every proposal in an
+ * imported status must reach CREATE/UPDATE/UNCHANGED; a skip is a proposal the
+ * operator must resolve by hand (`notImported` marks the routine status
+ * filter).
  */
 export function mapProposal(
   proposal: CcProposal,
+  statuses: string[] = DEFAULT_STATUSES,
 ): { mapping: Mapping; externalId: string } | { skip: string; notImported: boolean } {
-  if (!IMPORT_STATUSES.includes(proposal.status)) {
+  if (!statuses.includes(proposal.status)) {
     return {
-      skip: `status ${proposal.status} — imported statuses are ${IMPORT_STATUSES.join(', ')}`,
+      skip: `status ${proposal.status} — imported statuses are ${statuses.join(', ')}`,
       notImported: true,
     };
   }
@@ -424,8 +429,9 @@ export async function runImport(
   }
 
   // ---- Incentives: every proposal gets exactly one line ----
+  const statuses = opts.statuses ?? DEFAULT_STATUSES;
   for (const proposal of input.incentives) {
-    const mapped = mapProposal(proposal);
+    const mapped = mapProposal(proposal, statuses);
     if ('skip' in mapped) {
       if (mapped.notImported) counts.notImported += 1;
       else counts.skip += 1;
@@ -528,7 +534,7 @@ export function formatReport(report: ImportReport): string {
   const c = report.counts;
   out.push(
     `Incentives: ${c.create} create, ${c.update} update, ${c.unchanged} unchanged, ` +
-      `${c.skip} need a decision, ${c.notImported} not imported (proposed/rejected).`,
+      `${c.skip} need a decision, ${c.notImported} not imported (outside the status filter).`,
   );
   if (!report.applied) out.push('Dry run: nothing written. Re-run with --apply.');
   return out.join('\n');

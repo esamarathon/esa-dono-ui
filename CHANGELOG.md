@@ -10,11 +10,12 @@ breaking changes.
 ### Added
 
 - **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
-  a dono Event, its Crew Corner schedule Channel and the approved/shortlisted
-  incentive proposals of a Crew Corner event (goals → FundGoals, bid wars →
-  Polls, naming/chain/other → Rewards). Imported incentives start inactive and
-  are stamped with their Crew Corner id, so re-runs update only imported rows.
-  Operating procedure: `.agents/skills/crew-corner-import/SKILL.md`.
+  a dono Event, its Crew Corner schedule Channel and the incentive proposals of
+  a Crew Corner event (approved and shortlisted by default, `--statuses` widens
+  it; goals → FundGoals, bid wars → Polls, naming/chain/other → Rewards).
+  Imported incentives start inactive and are stamped with their Crew Corner id,
+  so re-runs update only imported rows. Operating procedure:
+  `.agents/skills/crew-corner-import/SKILL.md`.
 
 ### Fixed
 

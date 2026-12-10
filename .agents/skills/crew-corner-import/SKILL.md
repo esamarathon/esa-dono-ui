@@ -29,10 +29,10 @@ Dry-run is the default and prints the whole plan:
       --event <crew-corner-slug> --token-file /absolute/token.txt \
       [--stream 3] [--theme winter]
 
-Read the plan. This step is done when every approved/shortlisted proposal shows
-CREATE, UPDATE or UNCHANGED, or a SKIP line whose reason you have resolved (see
-below). Then re-run with `--apply`; its report must match the dry-run line for
-line.
+Read the plan. This step is done when every proposal in an imported status
+shows CREATE, UPDATE or UNCHANGED, or a SKIP line whose reason you have
+resolved (see below). Then re-run with `--apply`; its report must match the
+dry-run line for line.
 
 ## What the import does
 
@@ -44,6 +44,10 @@ line.
   (`external_id` on Reward/Poll/FundGoal, the Donation convention). Re-runs
   update only stamped rows, so hand-made incentives stay as they are and the
   import is safe to repeat after any Crew Corner change.
+- Scope: `approved` and `shortlisted` proposals import by default. For an Event
+  whose proposals are still uncurated, widen the filter explicitly —
+  `--statuses approved,shortlisted,proposed` — and know that imported
+  incentives are inactive until somebody activates them.
 - The Event is matched by slug (`--slug` overrides a clashing or invalid one)
   and the Channel carries the Crew Corner `schedule_slug` and
   `schedule_stream_id`, so the "Live / Up next" strip works; `--stream` picks

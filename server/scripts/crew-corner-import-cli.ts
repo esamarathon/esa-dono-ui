@@ -15,12 +15,16 @@ const usage = `Usage: tsx server/scripts/crew-corner-import-cli.ts --event SLUG 
   --stream ID             Crew Corner stream id for the Channel's schedule_stream_id (default: first stream)
   --channel-name NAME     dono Channel name (default: the stream's name)
   --theme winter|summer   dono Event theme, only used at Event creation
+  --statuses LIST         proposal statuses to import, comma-separated
+                          (default: approved,shortlisted)
   --apply                 write the plan (default: dry run, print only)
   --help
-Imports the Crew Corner Event and its approved/shortlisted incentive proposals into dono.
+Imports the Crew Corner Event and its incentive proposals into dono.
 The token is a Crew Corner bearer token with the 'incentives' scope (submissions page).
 Requires DATABASE_URL in the environment — the target database. Dry-run is default.
 Imported incentives always start inactive; is_active, ends_at and Event activation stay manual.`;
+
+const KNOWN_STATUSES = ['proposed', 'shortlisted', 'approved', 'rejected'];
 
 function absolute(value: string | undefined): string {
   if (!value || !path.isAbsolute(value)) throw Error('An absolute path is required');
@@ -39,6 +43,7 @@ async function main() {
       stream: { type: 'string' },
       'channel-name': { type: 'string' },
       theme: { type: 'string' },
+      statuses: { type: 'string' },
       apply: { type: 'boolean' },
     },
   });
@@ -64,6 +69,16 @@ async function main() {
     if (v.theme !== 'winter' && v.theme !== 'summer')
       throw Error('--theme must be winter or summer');
     opts.theme = v.theme;
+  }
+  if (v.statuses) {
+    const statuses = v.statuses
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const unknown = statuses.filter((s) => !KNOWN_STATUSES.includes(s));
+    if (!statuses.length || unknown.length)
+      throw Error(`--statuses must be a comma-separated subset of ${KNOWN_STATUSES.join(', ')}`);
+    opts.statuses = statuses;
   }
 
   const input = await fetchExport(

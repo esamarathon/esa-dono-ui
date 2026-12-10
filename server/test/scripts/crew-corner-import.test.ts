@@ -7,7 +7,7 @@
 //  - imported incentives start INACTIVE and are stamped
 //    "crew-corner:incentive:<id>"; re-runs update only stamped rows and never
 //    touch hand-made incentives;
-//  - every approved/shortlisted proposal is accounted for; skips carry a
+//  - every proposal in an imported status is accounted for; skips carry a
 //    reason the operator must resolve.
 //
 // Crew Corner proposal ids are globally unique, so every test imports its own
@@ -16,6 +16,7 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import {
+  DEFAULT_STATUSES,
   incentiveExternalId,
   mapProposal,
   runImport,
@@ -96,28 +97,44 @@ describe('mapProposal', () => {
   const rows = fixture(0);
 
   it('maps every proposal type to its dono incentive', () => {
-    expect(mapProposal(rows[0]!)).toMatchObject({ mapping: { kind: 'GOAL', targetCents: 50_000 } });
-    expect(mapProposal(rows[1]!)).toMatchObject({
+    expect(mapProposal(rows[0]!, DEFAULT_STATUSES)).toMatchObject({
+      mapping: { kind: 'GOAL', targetCents: 50_000 },
+    });
+    expect(mapProposal(rows[1]!, DEFAULT_STATUSES)).toMatchObject({
       mapping: {
         kind: 'POLL',
         allowCustomEntries: false,
         options: ['Madeline', 'Theo', 'Badeline'],
       },
     });
-    expect(mapProposal(rows[2]!)).toMatchObject({
+    expect(mapProposal(rows[2]!, DEFAULT_STATUSES)).toMatchObject({
       mapping: { kind: 'POLL', allowCustomEntries: true, maxEntryChars: 24 },
     });
-    expect(mapProposal(rows[3]!)).toMatchObject({
+    expect(mapProposal(rows[3]!, DEFAULT_STATUSES)).toMatchObject({
       mapping: { kind: 'REWARD', costCents: 2_500, customTypeLabel: 'Naming' },
     });
   });
 
   it('splits routine status filtering from decisions the operator must make', () => {
-    expect(mapProposal(rows[4]!)).toEqual({
+    expect(mapProposal(rows[4]!, DEFAULT_STATUSES)).toEqual({
       skip: 'goal without a suggested amount',
       notImported: false,
     });
-    expect(mapProposal(rows[5]!)).toMatchObject({ notImported: true });
+    expect(mapProposal(rows[5]!, DEFAULT_STATUSES)).toMatchObject({ notImported: true });
+  });
+
+  it('keeps the status filter explicit: proposed needs --statuses', () => {
+    const proposed = proposal({
+      id: 90,
+      type: 'goal',
+      name: 'Uncurated goal',
+      suggestedAmount: 100,
+      status: 'proposed',
+    });
+    expect(mapProposal(proposed, DEFAULT_STATUSES)).toMatchObject({ notImported: true });
+    expect(mapProposal(proposed, ['proposed'])).toMatchObject({
+      mapping: { kind: 'GOAL', targetCents: 10_000 },
+    });
   });
 });
 
@@ -262,5 +279,34 @@ describe('runImport', () => {
     });
     const skipped = incentiveLines.find((l) => l.action === 'SKIP' && l.kind === 'PROPOSAL');
     expect(skipped?.detail).toContain('goal without a suggested amount');
+  });
+
+  it('imports wider statuses when asked to (--statuses)', async () => {
+    const base = 500;
+    const slug = 'cc-widened';
+    const rows = [
+      ...fixture(base),
+      proposal({
+        id: base + 7,
+        type: 'goal',
+        name: 'Uncurated goal',
+        suggestedAmount: 100,
+        status: 'proposed',
+      }),
+    ];
+    const narrow = await runImport(exportWith(rows, slug), { slug }, { apply: true });
+    expect(narrow.counts).toMatchObject({ create: 4, skip: 1, notImported: 2 });
+
+    const widened = await runImport(
+      exportWith(rows, slug),
+      { slug, statuses: [...DEFAULT_STATUSES, 'proposed'] },
+      { apply: true },
+    );
+    expect(widened.counts).toMatchObject({ create: 1, unchanged: 4, skip: 1, notImported: 1 });
+
+    const goal = await prisma.fundGoal.findUniqueOrThrow({
+      where: { external_id: incentiveExternalId(base + 7) },
+    });
+    expect(goal).toMatchObject({ title: 'Uncurated goal', target_cents: 10_000, is_active: false });
   });
 });
