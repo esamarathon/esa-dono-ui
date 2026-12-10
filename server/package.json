@@ -8,6 +8,7 @@
     "dev": "tsx watch index.ts",
     "start": "tsx index.ts",
     "feedback": "tsx scripts/feedback.ts",
+    "import:crew-corner": "tsx scripts/crew-corner-import-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=junit --coverage",

@@ -151,6 +151,10 @@ model Channel {
 
 model Reward {
   id               String        @id @default(uuid())
+  /// Import provenance (server/scripts/crew-corner-import.ts), e.g.
+  /// "crew-corner:incentive:12". Null for hand-made rows — the importer only
+  /// updates rows it stamped (same convention as Donation.external_id).
+  external_id      String?       @unique
   title            String
   description      String?
   type             String        // DIGITAL | PHYSICAL | SHOUTOUT | CUSTOM
@@ -239,6 +243,8 @@ model RewardClaim {
 
 model Poll {
   id                   String       @id @default(uuid())
+  /// Import provenance (server/scripts/crew-corner-import.ts); see Reward.external_id.
+  external_id          String?      @unique
   title                String
   description          String?
   is_active            Boolean      @default(true)
@@ -312,6 +318,8 @@ model BlockedWord {
 
 model FundGoal {
   id            String             @id @default(uuid())
+  /// Import provenance (server/scripts/crew-corner-import.ts); see Reward.external_id.
+  external_id   String?            @unique
   title         String
   description   String?
   target_cents  Int

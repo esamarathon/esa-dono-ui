@@ -141,3 +141,10 @@ without version bumps. See `docs/agents/release.md`.
 ### Domain docs
 
 Single-context repo: `CONTEXT.md` + `docs/adr/` at the root. See `docs/agents/domain.md`.
+
+### Crew Corner import
+
+`npm run import:crew-corner --workspace server` imports an Event and its
+incentive proposals from Crew Corner. The operating procedure is
+`.agents/skills/crew-corner-import/SKILL.md` (fires on "import from Crew Corner",
+new dono Event setup, or re-syncing the imported incentives).
