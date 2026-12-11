@@ -45,12 +45,34 @@ export function ownerPayload(owner: IncentiveOwner) {
     : { channel_id: null, event_id: owner.event_id ?? undefined };
 }
 
-/** Staff filter: everything, or what is available on the selected Channel. */
-export function availableOnSelected(
-  row: { channel_id?: string | null; event_id?: string },
-  channels: Channel[],
-  selectedChannelId: string | null,
-) {
+/** A row that carries an incentive's owner (ADR-0012). */
+export interface ScopedRow {
+  channel_id?: string | null;
+  event_id?: string;
+}
+
+/** The moderator filter state: the Event first, then a Channel within it. */
+export interface IncentiveFilter {
+  channels: Channel[];
+  events: Event[];
+  selectedEventId: string | null;
+  selectedChannelId: string | null;
+}
+
+/**
+ * Staff filter (ADR-0012): with nothing selected the whole list shows, except
+ * the incentives of deactivated Events, which wait for an explicit Event or
+ * Channel choice. The selected Event bounds the list; the selected Channel
+ * then narrows it to what is available on that Channel (own + shared).
+ */
+export function availableOnSelected(row: ScopedRow, filter: IncentiveFilter) {
+  const { channels, events, selectedEventId, selectedChannelId } = filter;
+  if (selectedEventId) {
+    if (row.event_id !== selectedEventId) return false;
+  } else if (!selectedChannelId) {
+    const event = events.find((e) => e.id === row.event_id);
+    if (event && !event.is_active) return false;
+  }
   if (!selectedChannelId) return true;
   const channel = channels.find((c) => c.id === selectedChannelId);
   return (

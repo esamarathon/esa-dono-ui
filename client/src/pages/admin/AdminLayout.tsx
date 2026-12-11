@@ -3,7 +3,6 @@ import { useAdminKeyGate } from '../../hooks/useKeyGate';
 import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
-import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
 import {
   DashboardIcon,
   UsersIcon,
@@ -70,7 +69,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
 export default function AdminLayout() {
   // Key and session handling is shared with the moderator layout: a key is
   // validated before it is persisted and before the dashboard renders (#136).
-  const { access, error, input, setInput, pending, login, logout } = useAdminKeyGate();
+  const { access, error, input, setInput, pending, login } = useAdminKeyGate();
 
   if (access === 'checking') return null;
 
@@ -105,9 +104,6 @@ export default function AdminLayout() {
       // The site nav bar, without the draft store: staff screens never couple
       // to the browser draft (#193), so its donate call to action is plain.
       topbar={<Navbar />}
-      footer={(collapsed) => (
-        <StaffSidebarFooterBody collapsed={collapsed} logout={logout} logoutLabel="logout" />
-      )}
     />
   );
 }

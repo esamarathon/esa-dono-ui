@@ -7,6 +7,53 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-10
+
+### Added
+
+- **The moderator screens filter incentives per Event and Channel**: a new
+  "event filter" in the staff location bar bounds every moderator list
+  (rewards, goals, polls, auctions, claims, donations, unused pool money) to
+  one Event, and the channel filter narrows within it to what is available on
+  that Channel — its own incentives plus the Event's shared ones (ADR-0012).
+  With nothing selected, incentives of a deactivated Event stay hidden until
+  that Event or one of its Channels is chosen.
+
+### Removed
+
+- **The "back to home" and "log out" buttons are gone from the moderator and
+  admin sidebars**: the donor-session logout in the navbar is unchanged.
+
+### Fixed
+
+- **The Stream the donor picks shows in the address bar**: choosing a Stream in
+  the donation flow now replaces the donate URL with the pinned Channel form
+  (`/donate/<event>/<channel-slug>`), so a refresh, a bookmark and a copied
+  link carry the Channel the donor is on. A switch that waits for its
+  confirmation leaves the URL on the Channel in use, and a cancelled switch
+  leaves it there too. A link-driven selection keeps the URL its link pinned.
+- **The donate form keeps working while the 15 s incentive refresh runs**: the
+  refresh ran as a foreground operation on a timer, so every tick set the form
+  busy for as long as the request took — the fields the donor was typing in were
+  disabled (which blurs the focused one and drops the keystrokes that land while
+  it is), and the buttons from the amount presets and "Choose incentives" to
+  "Add" and "Confirm & pay" were either disabled or silently ignored a click.
+  The timer's refresh is now silent: it owns no form state and holds no lock, so
+  typing and clicking work throughout. A refresh the donor asked for (and the
+  cross-tab one) still holds the structural lock while it runs, and a local edit
+  made during any refresh drops that refresh's own result, never the donor's
+  text or selections.
+- **The demo reset's `feedback`-flag default and feedback-agent pin work on a
+  host that cannot reach the backend (#458)**: the flag PATCH is sent from
+  inside the backend now (the host cannot resolve `dono-backend` when no port
+  is published, so the step only ever warned), and the agent donor is pinned
+  through the in-container `preserve-demo-state.ts pin-agent-donor` CLI instead
+  of a `node -e` one-liner that plain `node` cannot resolve against this repo's
+  `.ts` sources.
+- **Claims no longer show another Event's shared rewards under a Channel
+  filter**: a claim is filtered by its reward's owner scope (Event first, then
+  Channel) like every other moderator list.
+
 ## [0.25.0] — 2026-12-10
 
 ### Changed

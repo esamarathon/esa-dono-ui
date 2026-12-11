@@ -5,6 +5,8 @@ import {
   exportDemoState,
   importDemoState,
   isSimulatorDonorEmail,
+  pinAgentDonor,
+  FEEDBACK_AGENT_EMAIL,
   type PreservedDemoState,
   type PreservedDonor,
 } from '../../services/demoState.js';
@@ -56,6 +58,33 @@ describe('demoState', () => {
     expect(isSimulatorDonorEmail(SIM_EMAIL)).toBe(true);
     expect(isSimulatorDonorEmail('sim-abc+x@example.test')).toBe(false);
     expect(isSimulatorDonorEmail(REAL_EMAIL)).toBe(false);
+  });
+
+  it('pins the feedback agent donor to the distributed token, creating it once', async () => {
+    await prisma.donor.deleteMany({ where: { email: FEEDBACK_AGENT_EMAIL } });
+    try {
+      await expect(pinAgentDonor(undefined)).rejects.toThrow(/DONO_FEEDBACK_AGENT_TOKEN/);
+      expect(await prisma.donor.findUnique({ where: { email: FEEDBACK_AGENT_EMAIL } })).toBeNull();
+
+      await pinAgentDonor(`agent-token-${run}`);
+      expect(
+        await prisma.donor.findUnique({ where: { email: FEEDBACK_AGENT_EMAIL } }),
+      ).toMatchObject({
+        role: 'ADMIN',
+        email_verified: true,
+        magic_token: `agent-token-${run}`,
+        is_frozen: false,
+      });
+
+      // A rotated operator token re-pins the existing row instead of adding one.
+      await pinAgentDonor(`rotated-token-${run}`);
+      expect(
+        await prisma.donor.findUnique({ where: { email: FEEDBACK_AGENT_EMAIL } }),
+      ).toMatchObject({ role: 'ADMIN', magic_token: `rotated-token-${run}` });
+      expect(await prisma.donor.count({ where: { email: FEEDBACK_AGENT_EMAIL } })).toBe(1);
+    } finally {
+      await prisma.donor.deleteMany({ where: { email: FEEDBACK_AGENT_EMAIL } });
+    }
   });
 
   it('carries flags, non-demo donors and feedback across a demo reset', async () => {

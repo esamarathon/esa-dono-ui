@@ -103,6 +103,31 @@ export function isSimulatorDonorEmail(email: string): boolean {
   return /^sim-.*@demo\.test$/i.test(email.trim());
 }
 
+/** Email of the out-of-band ADMIN donor agents use to read the feedback queue. */
+export const FEEDBACK_AGENT_EMAIL = 'feedback-agent@localhost';
+
+/**
+ * Re-create or re-token the out-of-band feedback agent donor. No seed creates
+ * it, and the operator distributes its magic token to agents (and holds it in
+ * the reset service environment as DONO_FEEDBACK_AGENT_TOKEN); this pins the
+ * row to exactly that token rather than minting one no agent can know. Without
+ * a preserved snapshot the reset would otherwise leave agents guessing; the
+ * donor itself is restored by `importDemoState` once it exists in a snapshot.
+ */
+export async function pinAgentDonor(token: string | undefined): Promise<void> {
+  if (!token) throw new Error('DONO_FEEDBACK_AGENT_TOKEN is not set');
+  await prisma.donor.upsert({
+    where: { email: FEEDBACK_AGENT_EMAIL },
+    update: { role: 'ADMIN', email_verified: true, magic_token: token, is_frozen: false },
+    create: {
+      email: FEEDBACK_AGENT_EMAIL,
+      role: 'ADMIN',
+      email_verified: true,
+      magic_token: token,
+    },
+  });
+}
+
 /** Snapshot the preservable state of the live database. */
 export async function exportDemoState(): Promise<PreservedDemoState> {
   const flags = await prisma.featureFlag.findMany({ orderBy: { name: 'asc' } });

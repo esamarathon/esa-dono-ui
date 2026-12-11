@@ -670,6 +670,8 @@ export interface AdminClaim {
     type?: string;
     cost_cents?: number;
     channel_id?: string | null;
+    /** Owning Event (ADR-0012), sent with the reward row. */
+    event_id?: string;
   } | null;
 }
 

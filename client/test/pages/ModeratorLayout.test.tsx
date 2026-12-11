@@ -149,4 +149,47 @@ describe('ModeratorLayout', () => {
     expect(localStorage.getItem('moderator_key')).toBeNull();
     expect(screen.queryByText('dashboard')).toBeNull();
   });
+
+  it('offers event and channel filters in the location bar', async () => {
+    localStorage.setItem('moderator_key', 'secret');
+    localStorage.setItem('moderator_sidebar_collapsed', '0');
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/channels'
+            ? [{ id: 'c1', name: 'Main', event_id: 'e1', is_active: true }]
+            : path === '/events'
+              ? [{ id: 'e1', name: 'Summer', is_active: true }]
+              : [],
+      }),
+    );
+
+    render(
+      <MemoryRouter>
+        <ModeratorLayout />
+      </MemoryRouter>,
+    );
+
+    const eventFilter = await screen.findByLabelText('event filter');
+    expect(screen.getByLabelText('channel filter')).toBeInTheDocument();
+    // Event selects: the selection is persisted like the Channel filter.
+    fireEvent.change(eventFilter, { target: { value: 'e1' } });
+    expect(localStorage.getItem('moderator_event_filter')).toBe('e1');
+  });
+
+  it('renders no home or logout buttons in the sidebar', async () => {
+    localStorage.setItem('moderator_key', 'secret');
+    localStorage.setItem('moderator_sidebar_collapsed', '0');
+
+    render(
+      <MemoryRouter>
+        <ModeratorLayout />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('dashboard')).toBeInTheDocument();
+    // The sidebar footer's "back to home" and "logout" buttons are gone.
+    expect(screen.queryByTitle('back to home')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('logout')).not.toBeInTheDocument();
+  });
 });
