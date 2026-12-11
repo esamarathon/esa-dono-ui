@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.26.0] — 2026-12-10
+
 ### Added
 
 - **The moderator screens filter incentives per Event and Channel**: a new
