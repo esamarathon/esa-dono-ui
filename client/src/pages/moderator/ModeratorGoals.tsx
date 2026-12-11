@@ -15,7 +15,6 @@ import {
   defaultOwner,
   ownerLabel,
   ownerPayload,
-  useStaffEvents,
 } from '../../utils/incentiveOwner';
 
 function fmt(cents: number) {
@@ -50,15 +49,16 @@ export default function ModeratorGoals() {
   const [modal, setModal] = useState<GoalModal>(null);
   const [form, setForm] = useState<GoalForm>(EMPTY);
   const [error, setError] = useState('');
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
-  const events = useStaffEvents(moderatorClient);
+  const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/goals').then((r) => setGoals(r.data));
   useEffect(() => {
     reload().finally(() => setLoading(false));
   }, []);
 
-  const filteredGoals = goals.filter((g) => availableOnSelected(g, channels, selectedChannelId));
+  const filteredGoals = goals.filter((g) =>
+    availableOnSelected(g, { channels, events, selectedEventId, selectedChannelId }),
+  );
 
   const openCreate = () => {
     setForm({ ...EMPTY, ...defaultOwner(events) });

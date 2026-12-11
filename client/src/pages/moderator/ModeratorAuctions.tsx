@@ -13,7 +13,6 @@ import {
   defaultOwner,
   ownerLabel,
   ownerPayload,
-  useStaffEvents,
 } from '../../utils/incentiveOwner';
 
 function fmt(cents: number) {
@@ -95,8 +94,7 @@ export default function ModeratorAuctions() {
   const [offers, setOffers] = useState<AuctionOffer[]>([]);
   const [bidsFor, setBidsFor] = useState<Auction | null>(null);
   const [bids, setBids] = useState<AuctionBid[]>([]);
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
-  const events = useStaffEvents(moderatorClient);
+  const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
   // Never gated for staff (#69/#96): management stays available while the
   // auctions flag is off; the notice below explains why donor bidding is quiet.
   const { flags, loading: flagsLoading } = useFeatureFlags();
@@ -107,7 +105,7 @@ export default function ModeratorAuctions() {
   }, []);
 
   const filteredAuctions = auctions.filter((a) =>
-    availableOnSelected(a, channels, selectedChannelId),
+    availableOnSelected(a, { channels, events, selectedEventId, selectedChannelId }),
   );
 
   const openCreate = () => {

@@ -58,8 +58,8 @@ it('uses the real routed staff provider for live allocations, global Channel sel
       data:
         path === '/channels'
           ? [
-              { id: 'a', name: 'Main' },
-              { id: 'b', name: 'Side' },
+              { id: 'a', name: 'Main', event_id: 'e1' },
+              { id: 'b', name: 'Side', event_id: 'e1' },
             ]
           : path === '/donations'
             ? donations
@@ -69,7 +69,12 @@ it('uses the real routed staff provider for live allocations, global Channel sel
                     id: 'claim',
                     amount_cents: 500,
                     donor_name: null,
-                    reward: { title: 'Recorded claim', cost_cents: 900, channel_id: 'a' },
+                    reward: {
+                      title: 'Recorded claim',
+                      cost_cents: 900,
+                      channel_id: 'a',
+                      event_id: 'e1',
+                    },
                   },
                 ]
               : [],
@@ -87,7 +92,7 @@ it('uses the real routed staff provider for live allocations, global Channel sel
     </MemoryRouter>,
   );
   expect(await screen.findByText('Donor B')).toBeInTheDocument();
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
+  fireEvent.change(screen.getByLabelText('channel filter'), { target: { value: 'a' } });
   expect(screen.queryByText('Donor B')).not.toBeInTheDocument();
   expect(screen.getByText(/Staff operator/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'undo' }));

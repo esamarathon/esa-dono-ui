@@ -2,7 +2,6 @@ import { useModeratorKeyGate } from '../../hooks/useKeyGate';
 import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
-import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
 import {
   DashboardIcon,
   PollIcon,
@@ -59,7 +58,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
 export default function ModeratorLayout() {
   // Key and session handling is shared with the admin layout: a key is
   // validated before it is persisted and before the dashboard renders (#136).
-  const { access, error, input, setInput, pending, key, login, logout } = useModeratorKeyGate();
+  const { access, error, input, setInput, pending, login } = useModeratorKeyGate();
 
   if (access === 'checking') return null;
 
@@ -80,33 +79,68 @@ export default function ModeratorLayout() {
 
   return (
     <ModeratorChannelFilterProvider>
-      <ModeratorLayoutInner keyValue={key} onLogout={logout} />
+      <ModeratorLayoutInner />
     </ModeratorChannelFilterProvider>
   );
 }
 
 function ChannelFilterBar() {
-  const { channels, selectedChannelId, setSelectedChannelId } = useModeratorChannelFilter();
+  const {
+    channels,
+    events,
+    selectedEventId,
+    selectedChannelId,
+    setSelectedEventId,
+    setSelectedChannelId,
+  } = useModeratorChannelFilter();
+  // Event selects, Channel narrows: the Channel list is the selected Event's.
+  const channelOptions = selectedEventId
+    ? channels.filter((c) => c.event_id === selectedEventId)
+    : channels;
   return (
-    <div className="flex items-center gap-3">
-      <label className="font-data text-sm text-off-white/55">channel filter</label>
-      <select
-        className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
-        value={selectedChannelId ?? ''}
-        onChange={(e) => setSelectedChannelId(e.target.value || null)}
-      >
-        <option value="">all channels</option>
-        {channels.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
-      </select>
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-2">
+        <label htmlFor="moderator-event-filter" className="font-data text-sm text-off-white/55">
+          event filter
+        </label>
+        <select
+          id="moderator-event-filter"
+          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          value={selectedEventId ?? ''}
+          onChange={(e) => setSelectedEventId(e.target.value || null)}
+        >
+          <option value="">all events</option>
+          {events.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+              {e.is_active ? '' : ' (inactive)'}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor="moderator-channel-filter" className="font-data text-sm text-off-white/55">
+          channel filter
+        </label>
+        <select
+          id="moderator-channel-filter"
+          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          value={selectedChannelId ?? ''}
+          onChange={(e) => setSelectedChannelId(e.target.value || null)}
+        >
+          <option value="">all channels</option>
+          {channelOptions.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
 
-function ModeratorLayoutInner({ keyValue, onLogout }: { keyValue: string; onLogout: () => void }) {
+function ModeratorLayoutInner() {
   return (
     <SidebarLayout
       title="moderator"
@@ -118,15 +152,6 @@ function ModeratorLayoutInner({ keyValue, onLogout }: { keyValue: string; onLogo
       // #238: the channel filter lives in the location bar, next to the page
       // it applies to, instead of floating above every page.
       header={<ChannelFilterBar />}
-      footer={(collapsed) => (
-        <StaffSidebarFooterBody
-          collapsed={collapsed}
-          logout={onLogout}
-          // Empty label hides the button: donor-session access has no key to
-          // clear (unchanged behaviour). Label matches the admin layout.
-          logoutLabel={keyValue ? 'logout' : ''}
-        />
-      )}
     />
   );
 }

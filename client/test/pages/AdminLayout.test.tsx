@@ -113,6 +113,21 @@ describe('AdminLayout', () => {
     expect(screen.queryByText('dashboard')).toBeNull();
   });
 
+  it('renders no home or logout buttons in the sidebar', async () => {
+    localStorage.setItem('admin_key', 'secret');
+    localStorage.setItem('admin_sidebar_collapsed', '0');
+
+    render(
+      <MemoryRouter>
+        <AdminLayout />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('dashboard')).toBeInTheDocument();
+    expect(screen.queryByTitle('back to home')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('logout')).not.toBeInTheDocument();
+  });
+
   it('clears a stored key the server rejects and shows the login form on load', async () => {
     localStorage.setItem('admin_key', 'stale-key');
     localStorage.setItem('admin_sidebar_collapsed', '0');

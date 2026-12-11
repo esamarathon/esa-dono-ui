@@ -23,6 +23,7 @@ const claim = {
 describe('ModeratorClaims', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it("shows the donor's real (human-readable) identity alongside the claimed incentive (#57)", async () => {
@@ -73,5 +74,52 @@ describe('ModeratorClaims', () => {
     );
 
     expect(await screen.findByText(/No claims yet/)).toBeInTheDocument();
+  });
+
+  it('follows the reward owner scope (ADR-0012): a shared reward of another Event and a sibling Channel are filtered out', async () => {
+    localStorage.setItem('moderator_channel_filter', 'c1');
+    const rows = [
+      {
+        ...claim,
+        id: 'cl1',
+        reward: { title: 'Shared Summer', type: 'PHYSICAL', channel_id: null, event_id: 'e1' },
+      },
+      {
+        ...claim,
+        id: 'cl2',
+        reward: { title: 'Shared Winter', type: 'PHYSICAL', channel_id: null, event_id: 'e2' },
+      },
+      {
+        ...claim,
+        id: 'cl3',
+        reward: { title: 'Side only', type: 'PHYSICAL', channel_id: 'c2', event_id: 'e1' },
+      },
+    ];
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/claims'
+            ? rows
+            : path === '/channels'
+              ? [
+                  { id: 'c1', name: 'Main', event_id: 'e1', is_active: true },
+                  { id: 'c2', name: 'Side', event_id: 'e1', is_active: true },
+                ]
+              : [
+                  { id: 'e1', name: 'Summer', is_active: true },
+                  { id: 'e2', name: 'Winter', is_active: true },
+                ],
+      }),
+    );
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorClaims />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    expect(await screen.findByText('Shared Summer')).toBeInTheDocument();
+    expect(screen.queryByText('Shared Winter')).not.toBeInTheDocument();
+    expect(screen.queryByText('Side only')).not.toBeInTheDocument();
   });
 });

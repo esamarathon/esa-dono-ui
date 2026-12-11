@@ -8,7 +8,7 @@ import ChannelPill from '../../components/ChannelPill';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
 import RewardForm, { type RewardWritePayload } from '../../components/RewardForm';
 import { apiErrorMessage, type Reward } from '../../types';
-import { availableOnSelected, ownerLabel, useStaffEvents } from '../../utils/incentiveOwner';
+import { availableOnSelected, ownerLabel } from '../../utils/incentiveOwner';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
@@ -20,8 +20,7 @@ export default function ModeratorRewards() {
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<RewardModal>(null);
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
-  const events = useStaffEvents(moderatorClient);
+  const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/rewards').then((r) => setRewards(r.data));
   useEffect(() => {
@@ -29,7 +28,7 @@ export default function ModeratorRewards() {
   }, []);
 
   const filteredRewards = rewards.filter((r) =>
-    availableOnSelected(r, channels, selectedChannelId),
+    availableOnSelected(r, { channels, events, selectedEventId, selectedChannelId }),
   );
 
   const upload = async (file: File) => {

@@ -27,6 +27,7 @@ const goal = {
 describe('ModeratorGoals', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it('lists fund goals', async () => {
@@ -104,5 +105,25 @@ describe('ModeratorGoals', () => {
     await waitFor(() =>
       expect(moderatorClient.put).toHaveBeenCalledWith('/goals/g1', expect.any(Object)),
     );
+  });
+
+  it('filters goals to the selected Event', async () => {
+    localStorage.setItem('moderator_event_filter', 'e1');
+    const rows = [
+      { ...goal, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
+      { ...goal, id: 'g2', title: 'Other Event goal', channel_id: null, event_id: 'e2' },
+    ];
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/goals' ? rows : [] }),
+    );
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorGoals />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    expect(await screen.findByText('Race entry')).toBeInTheDocument();
+    expect(screen.queryByText('Other Event goal')).not.toBeInTheDocument();
   });
 });
