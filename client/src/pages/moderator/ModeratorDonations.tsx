@@ -24,7 +24,7 @@ export default function ModeratorDonations() {
       setError(apiErrorMessage(e, 'Undo failed'));
     }
   };
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
+  const { channels, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/donations').then((r) => setDonations(r.data));
   useEffect(() => {
@@ -59,7 +59,9 @@ export default function ModeratorDonations() {
   };
 
   const filteredDonations = donations.filter(
-    (d) => !selectedChannelId || d.channel?.id === selectedChannelId || d.channel == null,
+    (d) =>
+      (!selectedEventId || d.event_id === selectedEventId) &&
+      (!selectedChannelId || d.channel?.id === selectedChannelId || d.channel == null),
   );
 
   if (loading) return <LoadingSpinner />;

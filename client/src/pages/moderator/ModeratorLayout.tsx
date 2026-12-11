@@ -86,22 +86,57 @@ export default function ModeratorLayout() {
 }
 
 function ChannelFilterBar() {
-  const { channels, selectedChannelId, setSelectedChannelId } = useModeratorChannelFilter();
+  const {
+    channels,
+    events,
+    selectedEventId,
+    selectedChannelId,
+    setSelectedEventId,
+    setSelectedChannelId,
+  } = useModeratorChannelFilter();
+  // Event selects, Channel narrows: the Channel list is the selected Event's.
+  const channelOptions = selectedEventId
+    ? channels.filter((c) => c.event_id === selectedEventId)
+    : channels;
   return (
-    <div className="flex items-center gap-3">
-      <label className="font-data text-sm text-off-white/55">channel filter</label>
-      <select
-        className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
-        value={selectedChannelId ?? ''}
-        onChange={(e) => setSelectedChannelId(e.target.value || null)}
-      >
-        <option value="">all channels</option>
-        {channels.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
-      </select>
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-2">
+        <label htmlFor="moderator-event-filter" className="font-data text-sm text-off-white/55">
+          event filter
+        </label>
+        <select
+          id="moderator-event-filter"
+          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          value={selectedEventId ?? ''}
+          onChange={(e) => setSelectedEventId(e.target.value || null)}
+        >
+          <option value="">all events</option>
+          {events.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+              {e.is_active ? '' : ' (inactive)'}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor="moderator-channel-filter" className="font-data text-sm text-off-white/55">
+          channel filter
+        </label>
+        <select
+          id="moderator-channel-filter"
+          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          value={selectedChannelId ?? ''}
+          onChange={(e) => setSelectedChannelId(e.target.value || null)}
+        >
+          <option value="">all channels</option>
+          {channelOptions.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }
