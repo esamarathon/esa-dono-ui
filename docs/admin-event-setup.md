@@ -128,8 +128,10 @@ does not cancel existing Pending pledges or payments.
 
 The first link routes to the Primary channel; the second names a specific Channel.
 These two forms are the **pinned** donate URLs: the share buttons in the donate
-flow emit them, and a visit binds the donor's flow to that Event. Use the full site
-URL when sharing either link. Old links (`/donate?channel=…`, `?reward=`, `?poll=`,
+flow emit them, and a visit binds the donor's flow to that Event. Picking a
+Stream in the flow also moves it into the address bar, so a refresh and a copied
+link name the same Channel. Use the full site URL when sharing either link. Old
+links (`/donate?channel=…`, `?reward=`, `?poll=`,
 `?goal=`, `?tab=`, and the `/rewards`, `/polls`, `/goals` pages) still work — they
 resolve to their Event and redirect to the pinned URL. A link whose reward, poll,
 goal or channel belongs to an inactive or ended Event names that Event and offers

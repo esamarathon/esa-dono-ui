@@ -24,6 +24,12 @@ breaking changes.
 
 ### Fixed
 
+- **The Stream the donor picks shows in the address bar**: choosing a Stream in
+  the donation flow now replaces the donate URL with the pinned Channel form
+  (`/donate/<event>/<channel-slug>`), so a refresh, a bookmark and a copied
+  link carry the Channel the donor is on. A switch that waits for its
+  confirmation leaves the URL on the Channel in use, and a cancelled switch
+  leaves it there too. A link-driven selection keeps the URL its link pinned.
 - **The donate form keeps working while the 15 s incentive refresh runs**: the
   refresh ran as a foreground operation on a timer, so every tick set the form
   busy for as long as the request took — the fields the donor was typing in were
