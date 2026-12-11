@@ -1,5 +1,9 @@
 name: Renovate
 
+# Cadence lives here, not in a renovate.json `schedule`: GitHub delays scheduled
+# runs by hours, and a Renovate window such as "before 5am on Monday" closes
+# before the run starts — every weekly run from 2026-11-23 to 2026-12-07 began
+# after it and created no branches. A late run must still do its work.
 on:
   schedule:
     - cron: '0 0 * * 1' # weekly
