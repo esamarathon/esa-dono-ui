@@ -2,7 +2,6 @@ import { useModeratorKeyGate } from '../../hooks/useKeyGate';
 import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
-import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
 import {
   DashboardIcon,
   PollIcon,
@@ -59,7 +58,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
 export default function ModeratorLayout() {
   // Key and session handling is shared with the admin layout: a key is
   // validated before it is persisted and before the dashboard renders (#136).
-  const { access, error, input, setInput, pending, key, login, logout } = useModeratorKeyGate();
+  const { access, error, input, setInput, pending, login } = useModeratorKeyGate();
 
   if (access === 'checking') return null;
 
@@ -80,7 +79,7 @@ export default function ModeratorLayout() {
 
   return (
     <ModeratorChannelFilterProvider>
-      <ModeratorLayoutInner keyValue={key} onLogout={logout} />
+      <ModeratorLayoutInner />
     </ModeratorChannelFilterProvider>
   );
 }
@@ -141,7 +140,7 @@ function ChannelFilterBar() {
   );
 }
 
-function ModeratorLayoutInner({ keyValue, onLogout }: { keyValue: string; onLogout: () => void }) {
+function ModeratorLayoutInner() {
   return (
     <SidebarLayout
       title="moderator"
@@ -153,15 +152,6 @@ function ModeratorLayoutInner({ keyValue, onLogout }: { keyValue: string; onLogo
       // #238: the channel filter lives in the location bar, next to the page
       // it applies to, instead of floating above every page.
       header={<ChannelFilterBar />}
-      footer={(collapsed) => (
-        <StaffSidebarFooterBody
-          collapsed={collapsed}
-          logout={onLogout}
-          // Empty label hides the button: donor-session access has no key to
-          // clear (unchanged behaviour). Label matches the admin layout.
-          logoutLabel={keyValue ? 'logout' : ''}
-        />
-      )}
     />
   );
 }

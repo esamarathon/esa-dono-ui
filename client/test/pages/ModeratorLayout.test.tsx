@@ -176,4 +176,20 @@ describe('ModeratorLayout', () => {
     fireEvent.change(eventFilter, { target: { value: 'e1' } });
     expect(localStorage.getItem('moderator_event_filter')).toBe('e1');
   });
+
+  it('renders no home or logout buttons in the sidebar', async () => {
+    localStorage.setItem('moderator_key', 'secret');
+    localStorage.setItem('moderator_sidebar_collapsed', '0');
+
+    render(
+      <MemoryRouter>
+        <ModeratorLayout />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('dashboard')).toBeInTheDocument();
+    // The sidebar footer's "back to home" and "logout" buttons are gone.
+    expect(screen.queryByTitle('back to home')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('logout')).not.toBeInTheDocument();
+  });
 });
