@@ -7,6 +7,21 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **The moderator screens filter incentives per Event and Channel**: a new
+  "event filter" in the staff location bar bounds every moderator list
+  (rewards, goals, polls, auctions, claims, donations, unused pool money) to
+  one Event, and the channel filter narrows within it to what is available on
+  that Channel — its own incentives plus the Event's shared ones (ADR-0012).
+  With nothing selected, incentives of a deactivated Event stay hidden until
+  that Event or one of its Channels is chosen.
+
+### Removed
+
+- **The "back to home" and "log out" buttons are gone from the moderator and
+  admin sidebars**: the donor-session logout in the navbar is unchanged.
+
 ### Fixed
 
 - **The donate form keeps working while the 15 s incentive refresh runs**: the
@@ -27,6 +42,9 @@ breaking changes.
   through the in-container `preserve-demo-state.ts pin-agent-donor` CLI instead
   of a `node -e` one-liner that plain `node` cannot resolve against this repo's
   `.ts` sources.
+- **Claims no longer show another Event's shared rewards under a Channel
+  filter**: a claim is filtered by its reward's owner scope (Event first, then
+  Channel) like every other moderator list.
 
 ## [0.25.0] — 2026-12-10
 
