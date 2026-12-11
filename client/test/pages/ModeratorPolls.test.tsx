@@ -29,6 +29,7 @@ const poll = {
 describe('ModeratorPolls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it('lists polls with their options', async () => {
@@ -249,5 +250,25 @@ describe('ModeratorPolls', () => {
     await waitFor(() =>
       expect(moderatorClient.patch).toHaveBeenCalledWith('/polls/options/o1', expect.any(Object)),
     );
+  });
+
+  it('filters polls to the selected Event', async () => {
+    localStorage.setItem('moderator_event_filter', 'e1');
+    const rows = [
+      { ...poll, id: 'p1', title: 'Best runner', channel_id: null, event_id: 'e1' },
+      { ...poll, id: 'p2', title: 'Other Event poll', channel_id: null, event_id: 'e2' },
+    ];
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? rows : [] }),
+    );
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorPolls />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    expect(await screen.findByText('Best runner')).toBeInTheDocument();
+    expect(screen.queryByText('Other Event poll')).not.toBeInTheDocument();
   });
 });

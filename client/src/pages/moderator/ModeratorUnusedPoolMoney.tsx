@@ -13,7 +13,7 @@ import {
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 export default function ModeratorUnusedPoolMoney() {
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
+  const { channels, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
   const [commentsOnly, setCommentsOnly] = useState(true);
   const [showEnded, setShowEnded] = useState(false);
   const [donations, setDonations] = useState<UnusedDonation[]>([]);
@@ -106,6 +106,10 @@ export default function ModeratorUnusedPoolMoney() {
       setBusy(false);
     }
   };
+  // The server narrows by Channel; the Event axis narrows the returned rows.
+  const visibleDonations = selectedEventId
+    ? donations.filter((donation) => donation.event?.id === selectedEventId)
+    : donations;
   return (
     <div>
       <h1 className="font-display text-4xl uppercase mb-6">unused pool money</h1>
@@ -142,7 +146,7 @@ export default function ModeratorUnusedPoolMoney() {
         <LoadingSpinner />
       ) : (
         <div className="space-y-4">
-          {donations.map((donation) => (
+          {visibleDonations.map((donation) => (
             <Card key={donation.id}>
               <h2 className="font-data font-bold">{donation.donor_name || 'Anonymous'}</h2>
               <p>{donation.comment}</p>
@@ -191,7 +195,7 @@ export default function ModeratorUnusedPoolMoney() {
               ))}
             </Card>
           ))}
-          {!donations.length && <p>No Unused pool money matches these filters.</p>}
+          {!visibleDonations.length && <p>No Unused pool money matches these filters.</p>}
         </div>
       )}
       {picker && (

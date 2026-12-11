@@ -233,7 +233,18 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const epoch = useRef(0);
   const paymentRequest = useRef(0);
   const mounted = useRef(true);
+  /** A user-visible operation (checkout, payment) that must block local edits. */
   const flight = useRef(false);
+  /** A catalog refresh is in flight (the timer's silent one counts). */
+  const catalogFlight = useRef(false);
+  /**
+   * A foreground refresh is in flight, so structural edits wait (#403). The
+   * timer's silent refresh holds no lock: a tick must never block a button,
+   * and a concurrent edit only drops that refresh's own result (guard below).
+   */
+  const catalogLock = useRef(false);
+  /** The newest catalog refresh, so a superseded one never applies or releases its UI. */
+  const catalogRequest = useRef(0);
   const [busy, setBusy] = useState(false);
   const [reviewReady, setReviewReady] = useState(false);
   const [externalRevision, setExternalRevision] = useState(0);
@@ -297,8 +308,13 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     (patch: Partial<DraftPledge>) => {
       const d = current.current;
       if (!d || d.pendingToken || flight.current) return;
+      // Structural edits wait for a foreground catalog refresh (#403), never for
+      // the timer's silent one: it must not drop a keystroke, disable an input
+      // (which also blurs it) or eat a button click.
+      const structural = 'selections' in patch || 'amountCents' in patch || 'channelId' in patch;
+      if (structural && catalogLock.current) return;
       setError('');
-      if ('selections' in patch || 'amountCents' in patch || 'channelId' in patch) {
+      if (structural) {
         setCorrectedPlan(null);
         setCorrected(false);
         setReviewReady(false);
@@ -310,6 +326,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const clearLocal = useCallback(() => {
     epoch.current += 1;
     flight.current = false;
+    catalogFlight.current = false;
+    catalogLock.current = false;
     setBusy(false);
     setPending(null);
     setPaymentChecking(false);
@@ -348,6 +366,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       }
       epoch.current += 1;
       flight.current = false;
+      catalogFlight.current = false;
+      catalogLock.current = false;
       setBusy(false);
       setReviewReady(false);
       setExternalRevision((v) => v + 1);
@@ -373,6 +393,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         setWallet(null);
         setReviewReady(false);
         flight.current = false;
+        catalogFlight.current = false;
+        catalogLock.current = false;
         setBusy(false);
         setExternalRevision((v) => v + 1);
       }
@@ -636,17 +658,32 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /**
+   * Refreshes the catalog and repairs the draft against it. A `silent` refresh
+   * is the timer's: it owns no UI state, so it never disables an input (which
+   * would blur a donor typing on the review), never drops a keystroke, and
+   * never hides a ready review. A user operation (`flight`) still blocks it,
+   * and the draft's own revision guard keeps typed fields out of the repair.
+   */
   const loadEditable = useCallback(
-    async (reviewing = false) => {
+    async (reviewing = false, silent = false) => {
       if (current.current?.pendingToken || flight.current) return;
+      // A foreground refresh supersedes a silent one; two of the same kind never
+      // overlap.
+      if (catalogFlight.current && (silent || catalogLock.current)) return;
       const valid = guard();
       const d = current.current;
       const loadEpoch = epoch.current;
-      setBusy(true);
-      flight.current = true;
-      if (reviewing) {
-        setReviewReady(false);
-        setError('');
+      const request = ++catalogRequest.current;
+      const stillCurrent = () => request === catalogRequest.current;
+      catalogFlight.current = true;
+      catalogLock.current = !silent;
+      if (!silent) {
+        setBusy(true);
+        if (reviewing) {
+          setReviewReady(false);
+          setError('');
+        }
       }
       try {
         const fresh = await fetchCatalog();
@@ -661,8 +698,11 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             /* explanatory, not a funding guarantee */
           }
         }
-        if (!valid()) return;
+        if (!stillCurrent()) return;
         showCatalog(fresh);
+        // A local edit while this refresh was in flight wins: the catalog above
+        // still lands, but nothing below may touch the donor's draft.
+        if (!valid()) return;
         if (reviewing) {
           setWallet(balance);
           setDefaultGoal(preview?.goal ?? null);
@@ -685,14 +725,17 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             });
         }
       } catch (e) {
-        if (valid()) {
+        if (valid() && stillCurrent()) {
           setError(apiErrorMessage(e, 'Could not refresh the review. Try again before paying.'));
           setLoading(false);
         }
       } finally {
-        if (mounted.current && epoch.current === loadEpoch) {
-          flight.current = false;
-          setBusy(false);
+        // Only the newest refresh releases the catalog lock and the UI it
+        // acquired; a silent one never acquired the UI.
+        if (request === catalogRequest.current) {
+          catalogFlight.current = false;
+          catalogLock.current = false;
+          if (!silent && mounted.current && epoch.current === loadEpoch) setBusy(false);
         }
       }
       // loadEpoch belongs to this invocation, not to a draft which repair just revised.
@@ -711,7 +754,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     void loadEditable(draft?.lastStep === 'review');
     const timer = setInterval(() => {
       if (!current.current?.pendingToken && !flight.current)
-        void loadEditable(current.current?.lastStep === 'review');
+        void loadEditable(current.current?.lastStep === 'review', true);
     }, INCENTIVES_POLL_MS);
     return () => clearInterval(timer);
     // Local edits do not restart the catalog request; cross-tab revisions do.
@@ -785,7 +828,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
 
   const selectChannel = useCallback(
     (id: string, path = '/donate', eventSlug: string | null = null) => {
-      if (current.current?.pendingToken || flight.current) return;
+      if (current.current?.pendingToken || flight.current || catalogLock.current) return;
       const next = { id, path, eventSlug };
       if (id !== channelRef.current && current.current?.selections.some((i) => !keepsOn(i, id))) {
         setPendingChannel(next);
@@ -800,7 +843,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [edit, keepsOn],
   );
   const confirmChannelSwitch = useCallback(() => {
-    if (!pendingChannel || current.current?.pendingToken || flight.current) return;
+    if (!pendingChannel || current.current?.pendingToken || flight.current || catalogLock.current)
+      return;
     const { id, path, eventSlug } = pendingChannel;
     edit({
       channelId: id,
@@ -822,7 +866,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const switchEvent = useCallback(
     (fromEventName: string) => {
       const d = current.current;
-      if (d?.pendingToken || flight.current) return false;
+      if (d?.pendingToken || flight.current || catalogLock.current) return false;
       if (!d) return true;
       const hadSelections = d.selections.length > 0;
       edit({ channelId: null, selections: [], eventSlug: null, path: '/donate' });
@@ -840,6 +884,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         amount > 2147483647 ||
         current.current?.pendingToken ||
         flight.current ||
+        catalogLock.current ||
         !channelRef.current
       )
         return;
@@ -867,7 +912,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const addSelection = useCallback(
     (item: DraftSelection) => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current) return;
+      if (!d || d.pendingToken || flight.current || catalogLock.current) return;
       const reward = allRewards.find((r) => r.id === item.target_id);
       const row = catalogRow(item);
       if (!availableOn(row, d.channelId)) return;
@@ -941,7 +986,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const prefillFromLink = useCallback(
     (params: URLSearchParams): string | null => {
       const d = current.current;
-      if (d?.pendingToken || flight.current) return null;
+      if (d?.pendingToken || flight.current || catalogLock.current) return null;
       let item: DraftSelection | null = null;
       const r = allRewards.find((r) => r.id === params.get('reward'));
       const p = allPolls.find((p) => p.id === params.get('poll'));
