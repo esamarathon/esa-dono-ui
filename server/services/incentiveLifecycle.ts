@@ -290,6 +290,7 @@ export async function createPoll(
       buildIncentiveCreatedPayload({
         ...identity('POLL', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         endsAt: created.ends_at,
       }),
     );
@@ -373,6 +374,7 @@ export async function createGoal(input: CreateInput<GoalData> & { is_complete?: 
       buildIncentiveCreatedPayload({
         ...identity('GOAL', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         targetCents: created.target_cents,
       }),
     );
@@ -683,6 +685,7 @@ export async function createReward(
       buildIncentiveCreatedPayload({
         ...identity('REWARD', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         costCents: created.cost_cents,
       }),
     );

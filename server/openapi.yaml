@@ -104,6 +104,10 @@ tags:
     description: Public feedback widget (POST, gated on the `feedback` feature flag) and the admin-only resolver queue
   - name: Tiltify
     description: Tiltify-compatible read API for kollekt and esa-layouts-v2 (PRD-0002 §R)
+  - name: Feed
+    description: >-
+      Donation feed: catch-up reads for webhook consumers (#118). Read-only, on
+      its own key. Tiltify is legacy; the native payload format is the default.
 
 paths:
   # ─── Health ───
@@ -5414,6 +5418,100 @@ paths:
             screenshot+snapshot cap before parsing
         '429': { description: Rate limited per IP }
 
+  # ─── Donation feed ───
+  /feed/donations:
+    get:
+      tags: [Feed]
+      summary: Donation feed for consumer catch-up
+      description: |
+        The **Donation feed** (CONTEXT.md): the read surface a consumer uses for
+        **catch-up** after missing webhook messages (#118). Each item is a
+        **state statement** generated on read — never a queued message — and is
+        byte-identical to the body the queue sends for that same state
+        (ADR-0013), so consumers upsert on the payload `id` exactly as they do
+        for a delivered message.
+
+        Items are Donations in creation order, each carrying its **current**
+        state, so a repair is a re-read from a point before the suspected loss.
+        `since` filters the Donation's creation time only; a state change inside
+        the window always shows. Unassigned donations are skipped, as the queue
+        skips them. Donor email is never included.
+
+        The feed reads Donations, not delivery rows, so the webhook retention
+        sweep does not bound it.
+      security: [{ FeedKey: [] }]
+      parameters:
+        - in: query
+          name: format
+          schema: { type: string, enum: [native, tiltify], default: native }
+          description: >-
+            Payload format of each item. `native` is the default and the future;
+            `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak it.
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+          description: >-
+            Start of the scan, ISO 8601, inclusive, on the Donation's creation
+            time. Required on a first call (400 without it or a cursor), so no
+            window is silently chosen for the caller.
+        - in: query
+          name: cursor
+          schema: { type: string }
+          description: >-
+            Opaque continuation token from a previous `next_cursor`. Continues a
+            scan; when present it wins and `since` is ignored.
+        - in: query
+          name: limit
+          schema: { type: integer, default: 100, minimum: 1, maximum: 500 }
+          description: Page size. Anything outside 1-500 is a 400.
+      responses:
+        '200':
+          description: >-
+            Donations after the cursor, oldest first. `next_cursor` is always
+            present: pass it back as `cursor` to continue from exactly here.
+            `server_time` lets a caller choose a fresh `since` without trusting
+            its own clock.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, has_more, server_time]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [routing_key, payload]
+                      properties:
+                        routing_key:
+                          type: string
+                          nullable: true
+                          description: >-
+                            The AMQP routing key the queued body carries
+                            (`<slug>.donation` in the Tiltify format). Null in
+                            the native format.
+                        payload:
+                          type: object
+                          additionalProperties: true
+                          description: >-
+                            The message body exactly as the queue sends it: a
+                            **state statement** whose `id` is the Donation's id.
+                  next_cursor: { type: string }
+                  has_more:
+                    type: boolean
+                    description: Another page is already waiting; drain before polling again.
+                  server_time: { type: string, format: date-time }
+        '400':
+          description: >-
+            `format` unknown, `limit` outside 1-500, `cursor` not a feed cursor,
+            `since` not ISO 8601, or neither `since` nor `cursor` given
+        '401':
+          description: Missing or wrong feed key
+        '404':
+          description: '`FEED_API_KEY` is unset (the feed is disabled)'
+        '429':
+          description: Rate limited
+
 components:
   responses:
     PaymentRefundResult:
@@ -5465,6 +5563,10 @@ components:
       type: http
       scheme: bearer
       description: '`Authorization: Bearer <magic_token>` (or `donor_<magic_token>`), for non-browser clients.'
+    FeedKey:
+      type: http
+      scheme: bearer
+      description: '`Authorization: Bearer key_feed_<FEED_API_KEY>` for the Donation feed. Read-only; never the admin or moderator key.'
   schemas:
     ScheduleSlot:
       type: object

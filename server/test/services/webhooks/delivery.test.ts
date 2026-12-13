@@ -27,6 +27,7 @@ import prisma from '../../../lib/prisma.js';
 import {
   signPayload,
   buildDonationCreatedPayload,
+  buildDonationUpdatedPayload,
   buildDonationVisibilityPayload,
   buildDonationModeratedPayload,
   buildIncentiveCreatedPayload,
@@ -78,8 +79,59 @@ describe('isWebhookMessageType', () => {
   });
 });
 
+describe('message identity (ADR-0013)', () => {
+  it('a state statement carries the entity id and the entity creation time', () => {
+    const created = buildDonationCreatedPayload(DONATION);
+    const updated = buildDonationUpdatedPayload(DONATION);
+    expect(created.id).toBe(DONATION.id);
+    expect(updated.id).toBe(DONATION.id);
+    expect(created.created_at).toBe('2026-01-01T00:00:00.000Z');
+    expect(updated.created_at).toBe('2026-01-01T00:00:00.000Z');
+  });
+
+  it('the same state produces the same body, so a consumer upserts on id', () => {
+    expect(JSON.stringify(buildDonationUpdatedPayload(DONATION))).toBe(
+      JSON.stringify(buildDonationUpdatedPayload(DONATION)),
+    );
+  });
+
+  it('a change notification is identified by occurrence, never by the entity', () => {
+    const first = buildDonationVisibilityPayload(DONATION);
+    const second = buildDonationVisibilityPayload(DONATION);
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).not.toBe(DONATION.id);
+  });
+
+  it('incentive.created is a state statement: the incentive id and its creation time', () => {
+    const payload = buildIncentiveCreatedPayload({
+      incentiveKind: 'GOAL',
+      incentiveId: 'g-1',
+      eventId: 'event-1',
+      channelId: null,
+      title: 'Goal',
+      isActive: true,
+      createdAt: new Date('2026-02-03T04:05:06.000Z'),
+      targetCents: 100,
+    });
+    expect(payload.id).toBe('g-1');
+    expect(payload.created_at).toBe('2026-02-03T04:05:06.000Z');
+  });
+
+  it('incentive.enabled stays a change notification with an occurrence id', () => {
+    const opts = {
+      incentiveKind: 'REWARD' as const,
+      incentiveId: 'r-1',
+      eventId: 'event-1',
+      channelId: null,
+      title: 'Reward',
+    };
+    expect(buildIncentiveEnabledPayload(opts).id).not.toBe(buildIncentiveEnabledPayload(opts).id);
+  });
+});
+
 const DONATION = {
   id: 'dn-1',
+  created_at: new Date('2026-01-01T00:00:00.000Z'),
   external_id: 'ext-1',
   amount_cents: 1000,
   status: 'COMPLETED',
@@ -203,6 +255,7 @@ describe('PII allowlist — incentive payloads', () => {
       channelId: null,
       title: 'Test Reward',
       isActive: true,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
       costCents: 500,
     });
     expect(findForbiddenKeys(payload)).toHaveLength(0);
@@ -216,6 +269,7 @@ describe('PII allowlist — incentive payloads', () => {
       channelId: null,
       title: 'Test Poll',
       isActive: true,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
       endsAt: null,
     });
     expect(findForbiddenKeys(payload)).toHaveLength(0);
@@ -229,6 +283,7 @@ describe('PII allowlist — incentive payloads', () => {
       channelId: null,
       title: 'Test Goal',
       isActive: true,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
       targetCents: 10000,
     });
     expect(findForbiddenKeys(payload)).toHaveLength(0);
@@ -316,7 +371,7 @@ describe('emitWebhookMessage', () => {
     });
   });
 
-  it('uses the payload id as the message id, shared by every destination row', async () => {
+  it('shares one occurrence message_id across destination rows, never the payload entity id', async () => {
     vi.mocked(prisma.webhookDestination.findMany).mockResolvedValue([
       ep('ep-1', ['donation.created']),
       ep('ep-2', ['donation.created']),
@@ -326,7 +381,12 @@ describe('emitWebhookMessage', () => {
     await emitWebhookMessage(tx, 'donation.created', () => payload);
 
     const rows = vi.mocked(prisma.webhookDelivery.create).mock.calls.map((c) => c[0].data);
-    expect(rows.map((r) => r.message_id)).toEqual([payload.id, payload.id]);
+    // One message: one occurrence id, shared by every Destination's copy…
+    const messageIds = rows.map((r) => r.message_id);
+    expect(new Set(messageIds).size).toBe(1);
+    // …which is not the state statement's entity id (ADR-0013).
+    expect(payload.id).toBe(DONATION.id);
+    expect(messageIds[0]).not.toBe(payload.id);
     expect(rows.map((r) => r.payload)).toEqual([JSON.stringify(payload), JSON.stringify(payload)]);
   });
 
