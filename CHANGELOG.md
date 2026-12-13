@@ -7,6 +7,10 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Downstream integration testing checklist**: `docs/integration-testing.md` maps every
+  producer situation — donations, moderation, rewards, poll options, goal amounts,
+  reversals, lifecycle and delivery semantics — to what Kollekt and esa-layouts-v2 must
+  do with it, with triggers and a coverage map of the existing E2E tooling.
 - **Donation feed** (`GET /api/feed/donations`, #118): a read-only catch-up surface for
   webhook consumers, on its own `FEED_API_KEY` (`key_feed_<key>`). Items are state
   statements byte-identical to the queued body, cursor-paginated on `(created_at, id)`.
