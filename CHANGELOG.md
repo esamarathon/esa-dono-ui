@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **OpenAPI accuracy pass**: `server/openapi.yaml` now documents the real response shapes
+  and status codes (donor profile, auctions, staff donations, poll options), corrects
+  claims the code does not implement (event name uniqueness, primary channel on create,
+  reward/auction `type` validation, claim `quantity` coercion, the pledge 409 body), and
+  records reset-on-omit PUT semantics for polls, rewards and auctions.
 - **Downstream integration testing checklist**: `docs/integration-testing.md` maps every
   producer situation — donations, moderation, rewards, poll options, goal amounts,
   reversals, lifecycle and delivery semantics — to what Kollekt and esa-layouts-v2 must
