@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Downstream integration testing checklist**: `docs/integration-testing.md` maps every
+  producer situation — donations, moderation, rewards, poll options, goal amounts,
+  reversals, lifecycle and delivery semantics — to what Kollekt and esa-layouts-v2 must
+  do with it, with triggers and a coverage map of the existing E2E tooling.
+
 ## [0.26.0] — 2026-12-10
 
 ### Added
