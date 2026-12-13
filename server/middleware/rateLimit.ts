@@ -58,4 +58,15 @@ const apiLimit = rateLimit({
   handler: (_req, res) => res.status(429).json({ error: 'Too many requests, please slow down.' }),
 });
 
-export { spendLimit, authLimit, metricsLimit, feedbackLimit, apiLimit };
+// The Donation feed (/api/feed) is a bulk donation export behind its own key,
+// reachable through the public proxy like /api/metrics. Throttle by IP so one
+// consumer cannot exhaust another's budget. RATE_LIMIT_EXEMPT_IPS lets an
+// internal consumer on the private network skip this limit only.
+const feedLimit = rateLimit({
+  windowMs: 60_000,
+  max: Number(process.env.RATE_LIMIT_FEED) || 60,
+  keyGenerator: (req: Request) => ipKeyGenerator(req.ip ?? ''),
+  handler: (_req, res) => res.status(429).json({ error: 'Too many requests, please slow down.' }),
+});
+
+export { spendLimit, authLimit, metricsLimit, feedbackLimit, apiLimit, feedLimit };

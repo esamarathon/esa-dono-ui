@@ -38,7 +38,10 @@ Each Destination also picks a **payload format**. Design: [ADR-0009](adr/0009-ti
   - A multi-source credit-funded reward appears once with quantity 1 under its stable oldest-source carrier donation. Donation `campaign_id`, money and ids stay source-routed even when the incentive belongs to another Channel; do not infer incentive ownership from the donation Channel.
   - A Wallet refund keeps money counted; a chargeback removes the remaining money. Totals are compared by counted amount, not just status: a Payment refund and a failed Payment refund restored as Wallet credit change totals even while status stays `COMPLETED`. Acceptance of `pending`, `requires_action` or `succeeded` lowers counted money immediately, not on final settlement. `REQUESTED` claim locking and creation rejection/restoration change native claim status only; identical Tiltify content and unchanged totals are suppressed. Later `failed`/`canceled` settlement is flagged without automatic accounting repair; only explicit Wallet-credit resolution restores item money. Shipping is never included in money, Wallet or Pool totals.
 
-**Message identity.** Each message has one UUID, `message_id`, which is the AMQP `messageId`. For the native format it is also the envelope `id`. A requeue sends the same `message_id` again. Consumers deduplicate on it, or on the donation `id` (Tiltify consumers upsert by it).
+**Message identity.** A message carries two different ids (ADR-0013):
+
+- `message_id` is the **occurrence id** — one UUID per message, the AMQP `messageId`, shared by every Destination's row and stable across retries. A requeue sends the same `message_id` again.
+- `id` on a **state statement** (`donation.created`, `donation.updated`, `incentive.created`) is the **entity id** — the Donation's or incentive's own id — and `created_at` is that entity's creation time, so the same state always produces the same body. Consumers **upsert** on it. A **change notification** (`donation.moderated`, `donation.hidden`, `donation.unhidden`, `incentive.enabled`, `incentive.disabled`, `incentive.value_changed`) carries a fresh id per occurrence, and its effect is already inside the next state statement.
 
 No environment variables are needed. Destinations, secrets and RabbitMQ URLs are set at runtime in the admin UI. One optional variable, `WEBHOOK_AMQP_CONFIRM_TIMEOUT_MS` (default `10000`), changes the publish-confirm timeout.
 
@@ -382,7 +385,7 @@ A Tiltify **campaign** is our **Channel** and the **team campaign** is our **Eve
 - **Transactional outbox.** A message is queued in the same database transaction as the change that caused it. If the change rolls back, no message is sent. If it commits, the message cannot be lost.
 - **Sent immediately.** A commit wakes the dispatcher for the Destinations that received the message. A 5 s timer is only a safety net.
 - **FIFO per Destination.** Messages go out in `seq` order. If the oldest waiting message cannot be sent, the Destination **stops and waits**. A later message never overtakes an earlier one. Each Destination has its own queue, so a failing Destination never delays another.
-- **At-least-once.** A consumer can receive the same message more than once, for example after a retry or a requeue. Deduplicate on the message id: the AMQP `messageId`, or the envelope `id` of a native payload. The `X-Webhook-Delivery` / `x-webhook-delivery` value identifies one Destination's copy of the message.
+- **At-least-once.** A consumer can receive the same message more than once, for example after a retry or a requeue. Deduplicate on `message_id`: the AMQP `messageId`. On a **state statement**, upsert on `id` — the entity id — which also makes a forced re-publication harmless. The `X-Webhook-Delivery` / `x-webhook-delivery` value identifies one Destination's copy of the message.
 - **RabbitMQ "success" means the broker accepted the message**, not that a consumer processed it.
 - **PII-safe payloads.** Serializers use an explicit allowlist. Donor email is never sent.
 
@@ -445,7 +448,23 @@ A sweep every 60 s deletes:
 
 **`PENDING` rows are never deleted.**
 
-A message that was delivered and then lost by the consumer **cannot be resent after its row is deleted**. Neither can a `FAILED` row older than 24 h. The donations themselves remain in the database. Until a reconciliation endpoint exists (#118), the only recovery is a manual database export.
+A message that was delivered and then lost by the consumer **cannot be resent after its row is deleted**. Neither can a `FAILED` row older than 24 h. The donations themselves remain in the database, and the **Donation feed** below reads them without any retention limit.
+
+### Catch-up: the Donation feed
+
+`GET /api/feed/donations` is the read surface for **catch-up** (#118): what a consumer calls after missing webhook messages. Each **feed item** is the current state of one Donation, shaped exactly like the queued message for that same state and carrying the same `id`, so the consumer's dedup/upsert rule is unchanged. It is generated on read — it is not a message, has no **Delivery**, and is never sent.
+
+```
+GET /api/feed/donations?since=2026-01-01T00:00:00Z&limit=100&format=native
+Authorization: Bearer key_feed_<FEED_API_KEY>
+```
+
+- **Credential.** Its own read-only key (`FEED_API_KEY`, sent as `key_feed_<key>`). Unset means the feed is disabled (404). Never the admin key.
+- **`format`** defaults to `native`. `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak Tiltify.
+- **`since`** is required on a first call and filters the Donation's **creation** time. A state change inside the window always shows, because every item carries current state. To repair, re-read from a point before the suspected loss; a full re-read from the start of the Event rebuilds everything, refunds and hidden donations included.
+- **`cursor`** continues a scan (opaque; `next_cursor` is always returned) and wins over `since`. `has_more` says another page is already waiting.
+- Unassigned donations are skipped, as the queue skips them. Donor email is never included.
+- Totals need no feed: a totals message follows every donation, the number is on the Tiltify-compatible REST API, and a consumer can recompute it from the items themselves. Incentives are read from the REST API.
 
 ### Metrics and alerts
 

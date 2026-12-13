@@ -215,12 +215,13 @@ export async function emitWebhookMessage(
   if (subscribed.length === 0) return [];
 
   let body = '';
-  let messageId: string = crypto.randomUUID();
+  // The occurrence id (ADR-0013): one per message, shared by every Destination's
+  // row and stable across retries. Never a payload's entity id.
+  const messageId = crypto.randomUUID();
   let buildError: string | null = null;
   try {
     const payload = build();
     body = JSON.stringify(payload);
-    messageId = payload.id;
   } catch (err) {
     buildError = `payload build failed: ${(err as Error).message}`;
     console.error(`[webhooks] ${messageType} ${buildError}`);
@@ -287,6 +288,8 @@ export async function emitTiltifyMessage(
 /** The Donation fields the native donation messages need. */
 export interface DonationForPayload {
   id: string;
+  /** The Donation's creation time, sent as the state statement's `created_at` (ADR-0013). */
+  created_at: Date;
   external_id: string;
   amount_cents: number;
   channel_id: string | null;
@@ -327,27 +330,36 @@ export function buildDonationStateData(
   };
 }
 
+/**
+ * A donation **state statement** (ADR-0013): `id` is the Donation's id and
+ * `created_at` its creation time, so the same state always produces the same
+ * body and a consumer upserts on `id` — in the queue and in a feed item alike.
+ */
 export function buildDonationCreatedPayload(
   donation: DonationForPayload,
   allocations: NativeAllocations = { reward: [], poll: [], goal: [] },
 ): WebhookPayloadDonationCreated {
   return {
-    id: crypto.randomUUID(),
+    id: donation.id,
     type: 'donation.created',
-    created_at: new Date().toISOString(),
+    created_at: donation.created_at.toISOString(),
     data: buildDonationStateData(donation, allocations),
   };
 }
 
-/** Envelopes are generated only when queued, never compared as state. */
+/**
+ * The current state of a Donation as `donation.updated` — what the queue sends
+ * after a change, and what a **feed item** carries (ADR-0013).
+ */
 export function buildDonationUpdatedPayload(
-  data: WebhookPayloadDonationCreated['data'],
+  donation: DonationForPayload,
+  allocations: NativeAllocations = { reward: [], poll: [], goal: [] },
 ): WebhookPayloadDonationUpdated {
   return {
-    id: crypto.randomUUID(),
+    id: donation.id,
     type: 'donation.updated',
-    created_at: new Date().toISOString(),
-    data,
+    created_at: donation.created_at.toISOString(),
+    data: buildDonationStateData(donation, allocations),
   };
 }
 
@@ -400,10 +412,18 @@ export function buildIncentiveCreatedPayload(opts: {
   channelId: string | null;
   title: string;
   isActive: boolean;
+  /** The incentive's creation time, sent as the statement's `created_at` (ADR-0013). */
+  createdAt: Date;
   costCents?: number;
   endsAt?: Date | null;
   targetCents?: number;
 }): WebhookPayloadIncentiveCreated {
+  // A state statement: the entity's id and creation time (ADR-0013).
+  const statement = {
+    id: opts.incentiveId,
+    type: 'incentive.created' as const,
+    created_at: opts.createdAt.toISOString(),
+  };
   const base = {
     incentive_kind: opts.incentiveKind,
     incentive_id: opts.incentiveId,
@@ -414,24 +434,18 @@ export function buildIncentiveCreatedPayload(opts: {
   };
   if (opts.incentiveKind === 'REWARD') {
     return {
-      id: crypto.randomUUID(),
-      type: 'incentive.created',
-      created_at: new Date().toISOString(),
+      ...statement,
       data: { ...base, incentive_kind: 'REWARD', cost_cents: opts.costCents ?? 0 },
     };
   }
   if (opts.incentiveKind === 'POLL') {
     return {
-      id: crypto.randomUUID(),
-      type: 'incentive.created',
-      created_at: new Date().toISOString(),
+      ...statement,
       data: { ...base, incentive_kind: 'POLL', ends_at: opts.endsAt?.toISOString() ?? null },
     };
   }
   return {
-    id: crypto.randomUUID(),
-    type: 'incentive.created',
-    created_at: new Date().toISOString(),
+    ...statement,
     data: { ...base, incentive_kind: 'GOAL', target_cents: opts.targetCents ?? 0 },
   };
 }
