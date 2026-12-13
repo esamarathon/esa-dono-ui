@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.27.0] — 2026-12-13
+
 - **OpenAPI accuracy pass**: `server/openapi.yaml` now documents the real response shapes
   and status codes (donor profile, auctions, staff donations, poll options), corrects
   claims the code does not implement (event name uniqueness, primary channel on create,
