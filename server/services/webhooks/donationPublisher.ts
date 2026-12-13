@@ -123,7 +123,9 @@ export function createDonationPublisher(
             buildDonationCreatedPayload(donation, current.native.allocations),
           );
         else if (JSON.stringify(previous?.native) !== JSON.stringify(current.native))
-          await emit('donation.updated', () => buildDonationUpdatedPayload(current.native));
+          await emit('donation.updated', () =>
+            buildDonationUpdatedPayload(donation, current.native.allocations),
+          );
         if (previous && previous.donation.moderated !== donation.moderated) {
           await emit('donation.moderated', () =>
             buildDonationModeratedPayload({
@@ -157,7 +159,9 @@ export function createDonationPublisher(
       for (const id of new Set(typeof donationIds === 'string' ? [donationIds] : donationIds)) {
         const current = await read(id);
         if (!current?.donation.channel_id) continue;
-        await emit('donation.updated', () => buildDonationUpdatedPayload(current.native));
+        await emit('donation.updated', () =>
+          buildDonationUpdatedPayload(current.donation, current.native.allocations),
+        );
         if (current.tiltify) await queueTiltify([current.tiltify]);
         affectedChannels.add(current.donation.channel_id);
       }

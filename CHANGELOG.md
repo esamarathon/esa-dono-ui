@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Donation feed** (`GET /api/feed/donations`, #118): a read-only catch-up surface for
+  webhook consumers, on its own `FEED_API_KEY` (`key_feed_<key>`). Items are state
+  statements byte-identical to the queued body, cursor-paginated on `(created_at, id)`.
+- **Webhook message identity** (ADR-0013): a state statement's `id` is now the Donation's
+  or incentive's own id and `created_at` its creation time, so the same state always
+  produces the same body and a consumer upserts on `id`. `message_id` stays the
+  occurrence id. Change notifications are unchanged.
+
 ## [0.26.0] — 2026-12-10
 
 ### Added
