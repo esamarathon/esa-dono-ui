@@ -86,6 +86,9 @@ model Donation {
   // #250: the schedule strip's donation acknowledgements read an Event's
   // donations of the last minute on every ~15 s poll (D8).
   @@index([event_id, created_at])
+  // Donation feed keyset (#118): pages in (created_at, id) order after an opaque
+  // cursor. See docs/adr/0013-webhook-message-identity.md.
+  @@index([created_at, id])
 }
 
 /// A charity event: a marathon, or a one-day stream event. Parent of Channels

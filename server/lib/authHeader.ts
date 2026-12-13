@@ -11,6 +11,7 @@ import type { Request } from 'express';
  *   Bearer key_admin_<key>    → operational admin key  (ADMIN_API_KEY)
  *   Bearer key_mod_<key>      → operational moderator key (MODERATOR_API_KEY)
  *   Bearer key_metrics_<key>  → operational metrics key (METRICS_API_KEY)
+ *   Bearer key_feed_<key>     → operational feed key    (FEED_API_KEY)
  *
  * During the deprecation window the old transports (`?token=` query param and
  * `X-Admin-Key`/`X-Moderator-Key` headers) are still honoured by the callers;
@@ -21,12 +22,14 @@ export type Credential =
   | { kind: 'donor'; token: string }
   | { kind: 'admin-key'; key: string }
   | { kind: 'moderator-key'; key: string }
-  | { kind: 'metrics-key'; key: string };
+  | { kind: 'metrics-key'; key: string }
+  | { kind: 'feed-key'; key: string };
 
 const DONOR_PREFIX = 'donor_';
 const ADMIN_KEY_PREFIX = 'key_admin_';
 const MOD_KEY_PREFIX = 'key_mod_';
 const METRICS_KEY_PREFIX = 'key_metrics_';
+const FEED_KEY_PREFIX = 'key_feed_';
 
 /** Extract the raw Bearer value from the Authorization header, if present. */
 export function bearerValue(req: Request): string | undefined {
@@ -53,6 +56,9 @@ export function parseCredential(req: Request): Credential | null {
   }
   if (value.startsWith(METRICS_KEY_PREFIX)) {
     return { kind: 'metrics-key', key: value.slice(METRICS_KEY_PREFIX.length) };
+  }
+  if (value.startsWith(FEED_KEY_PREFIX)) {
+    return { kind: 'feed-key', key: value.slice(FEED_KEY_PREFIX.length) };
   }
   if (value.startsWith(DONOR_PREFIX)) {
     return { kind: 'donor', token: value.slice(DONOR_PREFIX.length) };

@@ -19,6 +19,7 @@ import adminRouter from './routes/admin.js';
 import moderatorRouter from './routes/moderator.js';
 import auctionsRouter from './routes/auctions.js';
 import feedbackRouter from './routes/feedback.js';
+import feedRouter from './routes/feed.js';
 import tiltifyRouter from './routes/tiltify.js';
 import featureFlagsRouter from './routes/featureFlags.js';
 import bannerRouter from './routes/banner.js';
@@ -118,6 +119,8 @@ app.use('/api/moderator', moderatorRouter);
 app.use('/api/auctions', auctionsRouter);
 app.use('/api/feedback', feedbackRouter);
 app.use('/api/tiltify', tiltifyRouter);
+// The Donation feed (CONTEXT.md, #118): catch-up reads for webhook consumers.
+app.use('/api/feed', feedRouter);
 
 catchAsyncErrors(app);
 app.use(errorHandler);

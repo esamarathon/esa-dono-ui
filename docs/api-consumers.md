@@ -45,6 +45,11 @@ Paths below are relative to `/api`.
   and ADR-0010.
 - **esa-observability**: scrapes `GET /metrics` (`config/victoriametrics/promscrape.yml`, job
   `dono-backend`). Its README queries `dono_donated_cents_total`. See `docs/webhooks-and-metrics.md`.
+- **The Donation feed** (`GET /api/feed/donations`, #118): catch-up reads for webhook
+  consumers after lost messages. Read-only, on its own `FEED_API_KEY`
+  (`Authorization: Bearer key_feed_<key>`, never the admin key). No consumer calls it yet;
+  kollekt and esa-layouts-v2 are the expected first callers. Items are state statements
+  byte-identical to the queued body (ADR-0013), so a consumer's upsert rule is unchanged.
 
 Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
 endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
