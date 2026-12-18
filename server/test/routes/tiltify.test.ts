@@ -23,10 +23,10 @@ const rand = () => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /**
  * kollekt `decimal.Parse(..., InvariantCulture)` and layouts `parseFloat` both accept
- * this. A raised amount has 2 decimals; an entered one (a cost, a goal) has none when
- * whole, as on Tiltify (ADR-0014).
+ * this. A raised amount has 2 decimals; an entered one (a cost, a goal) has no
+ * trailing zeros, as on Tiltify (ADR-0014).
  */
-const DECIMAL = /^\d+(\.\d{2})?$/;
+const DECIMAL = /^\d+(\.\d{1,2})?$/;
 
 function createApp() {
   const app = express();

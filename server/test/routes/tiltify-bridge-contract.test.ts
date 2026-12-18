@@ -168,8 +168,11 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
     expectSameShape(rewards, fixture('rewards'));
     expectSameShape(polls, fixture('polls'));
     expectSameShape(poll, one('poll'));
-    // Tiltify writes an entered amount without decimals and a raised one with 2.
+    // Tiltify writes an entered amount without trailing zeros and a raised one with 2.
     expect(rewards[0].amount.value).toBe('50');
+    expect(fixture('rewards')).toContainEqual(
+      expect.objectContaining({ amount: { currency: 'USD', value: '12.5' } }),
+    );
     expect(polls[0].amount_raised.value).toMatch(/^\d+\.\d{2}$/);
   });
 

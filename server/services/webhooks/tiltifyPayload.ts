@@ -61,11 +61,11 @@ export function money(cents: number) {
 }
 
 /**
- * A Tiltify amount someone entered (a cost, a goal). Tiltify writes a whole one
- * without decimals (`"50"`); a fractional one keeps 2 places.
+ * A Tiltify amount someone entered (a cost, a goal). Tiltify writes it without
+ * trailing zeros: `"50"`, `"12.5"`, `"12.05"`.
  */
 export function enteredMoney(cents: number) {
-  const value = cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
+  const value = (cents / 100).toFixed(2).replace(/\.?0+$/, '');
   return { currency: tiltifyCurrency(), value };
 }
 

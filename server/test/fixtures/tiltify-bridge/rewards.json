@@ -26,5 +26,33 @@
     "quantity_remaining": 50,
     "starts_at": null,
     "updated_at": "2026-12-18T10:52:27Z"
+  },
+  {
+    "active": true,
+    "amount": {
+      "currency": "USD",
+      "value": "12.5"
+    },
+    "description": "A reward.",
+    "ends_at": null,
+    "fair_market_value": {
+      "currency": "USD",
+      "value": "0"
+    },
+    "highlighted": false,
+    "id": "00000000-0000-4000-8000-000000000020",
+    "image": {
+      "alt": null,
+      "src": null,
+      "height": 0,
+      "width": 0
+    },
+    "inserted_at": "2026-12-18T10:52:27Z",
+    "legacy_id": 428631,
+    "name": "Decimal reward",
+    "quantity": null,
+    "quantity_remaining": null,
+    "starts_at": null,
+    "updated_at": "2026-12-18T10:52:27Z"
   }
 ]

@@ -6757,7 +6757,7 @@ components:
           example: '12.50'
           description: |
             Decimal string. A counted amount (raised, donated) has 2 places; an entered
-            one (a cost, a goal) has none when whole (`"50"`), as on Tiltify.
+            one (a cost, a goal) has no trailing zeros (`"50"`, `"12.5"`), as on Tiltify.
     TiltifyImage:
       type: object
       description: We store no alt text or size. No image is all null and 0.
