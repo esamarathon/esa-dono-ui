@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Docs: Tiltify compatibility reproduces the bridge's output** (#491, ADR-0014). Real
+  Tiltify lists a team incentive shared with its streams under the team and every stream, as
+  we do, so the API is unchanged. The docs had named esa-layouts-v2#9 as the overlay fix, but
+  it merged without it: the overlay still shows a shared poll twice and no goals
+  (esa-layouts-v2#20). Kollekt fails its sync when two or more Channels list the same shared
+  reward or poll (kollekt#53). ADR-0014 also makes every Tiltify-compatible route
+  and message carry the bridge's full field set (esa-dono-ui#493). A contract test
+  pins the shared lists. `CONTEXT.md` defines Tiltify compatibility and native.
+
 ## [0.27.0] — 2026-12-13
 
 - **OpenAPI accuracy pass**: `server/openapi.yaml` now documents the real response shapes

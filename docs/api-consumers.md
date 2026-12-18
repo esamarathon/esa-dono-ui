@@ -118,7 +118,11 @@ cross-Channel metadata. Donation source Channel routing, money and ids never cha
 Channel lists remain own plus the shared incentives of the Channel's Event. An Event
 (team campaign) lists its shared incentives, like Tiltify team-level incentives
 (ADR-0012), and `campaign/{eventId}/polls/:poll_id` serves its shared polls. A shared
-incentive therefore appears in both lists: esa-layouts-v2#9 keeps each poll once, and
+incentive therefore appears in both lists, and a consumer that reads both must keep each id
+once. esa-layouts-v2 does not do this yet, and does not read `targets`: esa-layouts-v2#9
+merged without that change, which is pending (esa-layouts-v2#20). Kollekt does not keep each
+id once either and fails with two or more Channels (kollekt#53, ADR-0014). Real Tiltify lists a shared
+team incentive the same way, so both are consumer fixes.
 Kollekt#44 must be deployed after this step. Ordinary Channel `polls/:poll_id` remains
 scoped to that Channel's own/shared polls (404 for another Channel's poll). Nothing changes overlay list scope. The focused
 [Kollekt PR44](https://github.com/esamarathon/kollekt/pull/44) transport/ingestion fix is a

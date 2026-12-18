@@ -59,6 +59,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
   let ownRewardB = '';
   let sharedPoll = '';
   let sharedGoal = '';
+  let ownGoalA = '';
   let ownPollB = '';
   let approvedOption = '';
 
@@ -101,6 +102,11 @@ describe('Tiltify-compatible REST API (#117)', () => {
     });
     ids.goals.push(goal.id);
     sharedGoal = goal.id;
+    const ownGoal = await prisma.fundGoal.create({
+      data: { event_id: eventId, title: 'A goal', target_cents: 5_000, channel_id: channelA },
+    });
+    ownGoalA = ownGoal.id;
+    ids.goals.push(ownGoal.id);
 
     const poll = await prisma.poll.create({
       data: {
@@ -255,6 +261,44 @@ describe('Tiltify-compatible REST API (#117)', () => {
       expect(await listed('rewards')).toEqual([sharedReward]);
       expect(await listed('targets')).toEqual([sharedGoal]);
       expect(await listed('polls')).toEqual([sharedPoll]);
+    });
+
+    it('a shared reward, poll and goal are the same row in the Event list and every Channel list (ADR-0014)', async () => {
+      // Tiltify lists a team incentive shared with its streams the same way: one id, an
+      // identical body. A consumer that reads both lists keeps each id once.
+      for (const [kind, id] of [
+        ['rewards', sharedReward],
+        ['polls', sharedPoll],
+        ['targets', sharedGoal],
+      ] as const) {
+        const copies = async (campaign: string) =>
+          (await get(`/campaign/${campaign}/${kind}`)).body.filter(
+            (r: { id: string }) => r.id === id,
+          );
+        const fromEvent = await copies(eventId);
+        expect(fromEvent).toHaveLength(1);
+        expect(await copies(channelA)).toEqual(fromEvent);
+        expect(await copies(channelB)).toEqual(fromEvent);
+      }
+      // Like a Tiltify stream, every Channel serves the shared poll by id.
+      const detail = async (campaign: string) =>
+        (await get(`/campaign/${campaign}/polls/${sharedPoll}`)).body;
+      const fromEventDetail = await detail(eventId);
+      expect(await detail(channelA)).toEqual(fromEventDetail);
+      expect(await detail(channelB)).toEqual(fromEventDetail);
+    });
+
+    it("a Channel's own incentive is in its list but not in the Event list (#491)", async () => {
+      for (const [kind, channel, id] of [
+        ['rewards', channelA, ownRewardA],
+        ['polls', channelB, ownPollB],
+        ['targets', channelA, ownGoalA],
+      ] as const) {
+        const listed = async (campaign: string) =>
+          (await get(`/campaign/${campaign}/${kind}`)).body.map((r: { id: string }) => r.id);
+        expect(await listed(channel)).toContain(id);
+        expect(await listed(eventId)).not.toContain(id);
+      }
     });
 
     it('returns 404 for an unknown campaign', async () => {
