@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the frontend image scans clean at HIGH/CRITICAL again.** The nginx runner
+  base shipped `busybox` `1.37.0-r32`, whose `busybox`, `busybox-binsh` and
+  `ssl_client` packages carry two HIGH CVEs (CVE-2026-124747, CVE-2026-38754,
+  both fixed in `1.37.0-r35`); the image's CVE floor bump now installs
+  `>=1.37.0-r35` of all three.
+
 - **Feature: PATCH writes for incentives and milestones** (#549). New
   `PATCH /api/{admin|moderator}/{rewards|polls|targets|milestones}/{id}` changes only the
   fields in the body, so a `{ "is_active": … }` body toggles an incentive at its source for
@@ -170,7 +176,7 @@ breaking changes.
   Tiltify-compatible `campaign/{id}/milestones` now serves them instead of `[]` (an Event's
   under the Event only, a Channel's under that Channel only, inactive ones `active: false`).
   No webhook message is emitted for a milestone. The dev seed's "Charity Milestone — $5,000
-  Total" is now an Event milestone instead of a goal.
+  Total" is now an Event milestone instead of a goal.>>>>>>> 10cfd85 (fix(docker): bump the frontend busybox CVE floor to 1.37.0-r35 (two HIGH CVEs))
 
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
