@@ -1177,9 +1177,10 @@ paths:
       summary: Tiltify campaign (Channel) or team campaign (Event)
       description: |
         Public, read-only replacement for ESATiltifyBridge `GET /campaigns/{id}`,
-        read by kollekt and esa-layouts-v2. A Channel has `team_id` = its Event id;
-        an Event has `team_id: null`. `total_amount_raised` is the same number as
-        the `<slug>.fact.updated` message (COMPLETED + REFUNDED donations).
+        read by kollekt and esa-layouts-v2, with every field the bridge returns
+        (ADR-0014). A Channel is a stream (`team_campaign_id` = its Event id); an
+        Event is a team campaign. Both have `team_id: null`. The body is the same
+        object as the `<slug>.fact.updated` message (COMPLETED + REFUNDED donations).
         Inactive Channels and Events still resolve. Bare object (no `data` wrapper).
       parameters:
         - name: id
@@ -6751,56 +6752,117 @@ components:
       type: object
       properties:
         currency: { type: string, example: USD, description: Upper-case currency code }
-        value: { type: string, example: '12.50', description: Decimal string with 2 places }
+        value:
+          type: string
+          example: '12.50'
+          description: |
+            Decimal string. A counted amount (raised, donated) has 2 places; an entered
+            one (a cost, a goal) has none when whole (`"50"`), as on Tiltify.
+    TiltifyImage:
+      type: object
+      description: We store no alt text or size. No image is all null and 0.
+      properties:
+        alt: { type: string, nullable: true }
+        src: { type: string, nullable: true }
+        height: { type: integer }
+        width: { type: integer }
     TiltifyCampaign:
       type: object
+      description: |
+        The bridge's campaign object (ADR-0014). Fields we have no equivalent for carry
+        Tiltify's "none" value. `campaign_id`, `supporting_type` and `team_campaign_id`
+        are sent for a Channel (stream) only.
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
-        team_id:
+        description: { type: string, nullable: true }
+        team_id: { type: string, nullable: true, description: Always null; we have no Tiltify team }
+        team_campaign_id: { type: string, format: uuid, description: 'Channel only: its Event id' }
+        campaign_id: { type: string, nullable: true, description: 'Channel only: null' }
+        supporting_type: { type: string, enum: [none], description: 'Channel only' }
+        currency_code:
           {
             type: string,
-            format: uuid,
             nullable: true,
-            description: The Event id for a Channel; null for an Event,
+            description: The currency for an Event; null for a Channel,
           }
-        currency_code: { type: string }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
         total_amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        supporting_amount_raised:
+          allOf: [{ $ref: '#/components/schemas/TiltifyAmount' }]
+          nullable: true
+          description: The Event total for an Event; null for a Channel
+        goal: { $ref: '#/components/schemas/TiltifyAmount' }
+        original_goal: { $ref: '#/components/schemas/TiltifyAmount' }
+        url: { type: string, description: Our donate page }
+        donate_url: { type: string, description: Our donate page }
+        avatar: { $ref: '#/components/schemas/TiltifyImage' }
+        has_schedule: { type: boolean }
+        legacy_id: { type: integer, description: Always 0 }
         status: { type: string, enum: [published, retired] }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        published_at: { type: string, format: date-time }
+        retired_at: { type: string, format: date-time, nullable: true }
+        supportable: { type: string, nullable: true }
+        team: { type: object, nullable: true }
+        user: { type: object, nullable: true }
+        user_id: { type: string, nullable: true }
+        cause_id: { type: string, nullable: true }
+        fundraising_event_id: { type: string, nullable: true }
+        livestream: { type: object, nullable: true }
+        directed_funds: { type: object, nullable: true }
+        parent_facts:
+          type: array
+          description: For a Channel, its Event as `team_event`; empty for an Event
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              usage_type: { type: string, enum: [team_event] }
     TiltifyReward:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         description: { type: string, nullable: true }
         active: { type: boolean }
+        highlighted: { type: boolean, description: Always false }
         amount: { $ref: '#/components/schemas/TiltifyAmount' }
+        fair_market_value: { $ref: '#/components/schemas/TiltifyAmount' }
+        image: { $ref: '#/components/schemas/TiltifyImage' }
         quantity: { type: integer, nullable: true }
         quantity_remaining:
           { type: integer, nullable: true, description: null when stock is unlimited }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     TiltifyTarget:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         active: { type: boolean }
         amount: { $ref: '#/components/schemas/TiltifyAmount' }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        ends_at: { type: string, format: date-time, nullable: true }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     TiltifyPoll:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         active: { type: boolean, description: Active and not past its end time }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        goal: { type: object, nullable: true, description: Always null }
+        ends_at: { type: string, format: date-time, nullable: true }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         options:
@@ -6810,8 +6872,11 @@ components:
             type: object
             properties:
               id: { type: string, format: uuid }
+              legacy_id: { type: integer, description: Always 0 }
               name: { type: string }
               amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+              inserted_at: { type: string, format: date-time, description: The poll's }
+              updated_at: { type: string, format: date-time, description: The poll's }
     EsaDonoRewardLookup:
       type: object
       required: [campaign_id, incentive]

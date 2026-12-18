@@ -24,10 +24,10 @@ Each Destination also picks a **payload format**. Design: [ADR-0009](adr/0009-ti
   - `incentive.*` messages carry `event_id`, the Event the incentive belongs to (never null), and `channel_id`: its Channel, or null for a shared incentive, which every Channel of that Event shares (ADR-0012).
 - **Tiltify-compatible** (`TILTIFY`, RabbitMQ only). Bare Tiltify-v5 objects for kollekt and esa-layouts-v2, with no envelope. The Destination's event types and routing key are ignored. The exchange defaults to `tiltify` and is declared `topic, durable, autoDelete`.
 
-  | Routing key               | Body                                                                                                                                                                                                     | Sent when                                                                        |
-  | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-  | `<channel-slug>.donation` | the donation: `id`, `amount {currency, value, value_cents}`, `donor_name`, `donor_comment`, `created_at`, `completed_at`, `campaign_id` (Channel), `team_event_id` (Event), incentive scalars and arrays | introduced or changed public content (including reversals and write-in approval) |
-  | `<slug>.fact.updated`     | `{ id, slug, name, total_amount_raised: {currency, value} }`                                                                                                                                             | counted money changes: once per affected Channel and Event                       |
+  | Routing key               | Body                                                                                                                                                                                                                                                                       | Sent when                                                                        |
+  | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+  | `<channel-slug>.donation` | the donation: `id`, `amount {currency, value, value_cents}`, `donor_name`, `donor_comment`, `created_at`, `completed_at`, `campaign_id` (Channel), `team_event_id` (Event), `legacy_id: 0`, `sustained: false`, `fundraising_event_id: null`, incentive scalars and arrays | introduced or changed public content (including reversals and write-in approval) |
+  | `<slug>.fact.updated`     | the `campaigns/{id}` object (ADR-0014), including `id`, `slug`, `name`, `total_amount_raised: {currency, value}`                                                                                                                                                           | counted money changes: once per affected Channel and Event                       |
   - `amount.value` is a string with two decimals.
   - A hidden donation is sent as `donor_name: "Anonymous"`, `donor_comment: null`, **without `completed_at`**. The overlay removes it, and an overlay that never saw it stays silent.
   - **`"Anonymous"` consequence:** a donor without a display name is also sent as `"Anonymous"`. The overlay therefore removes an anonymous donation after **any** republish of it: hide, show again, or an admin requeue. The fix is on the overlay side (esa-layouts-v2#5).
@@ -303,6 +303,7 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
 ```json sample=tiltify:donation
 {
   "id": "ffffffff-0000-4000-8000-000000000001",
+  "legacy_id": 0,
   "amount": {
     "currency": "USD",
     "value": "15.00",
@@ -314,6 +315,8 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
   "completed_at": "2026-01-24T18:30:00.000Z",
   "campaign_id": "cccccccc-0000-4000-8000-000000000001",
   "team_event_id": "eeeeeeee-0000-4000-8000-000000000001",
+  "fundraising_event_id": null,
+  "sustained": false,
   "reward_id": "aaaaaaaa-0000-4000-8000-000000000001",
   "reward_claims": [
     {
@@ -344,17 +347,49 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
 }
 ```
 
-`<slug>.fact.updated`, sent once for the Channel and once for the Event:
+`<slug>.fact.updated`, sent once for the Channel and once for the Event. The body is the `campaigns/{id}` object, as the bridge sent it (ADR-0014). The Channel's is shown; the Event's has `currency_code`, `supporting_amount_raised` set to its total, empty `parent_facts`, and no `campaign_id`, `supporting_type` or `team_campaign_id`:
 
 ```json sample=tiltify:fact.updated
 {
+  "amount_raised": { "currency": "USD", "value": "15.00" },
+  "avatar": { "alt": null, "src": null, "height": 0, "width": 0 },
+  "currency_code": null,
+  "description": null,
+  "donate_url": "https://donate.example.org/donate/esa-winter/esa-winter-stream1",
+  "goal": { "currency": "USD", "value": "1000" },
+  "has_schedule": true,
   "id": "cccccccc-0000-4000-8000-000000000001",
-  "slug": "esa-winter-stream1",
+  "inserted_at": "2026-01-01T12:00:00.000Z",
+  "legacy_id": 0,
   "name": "Stream 1",
-  "total_amount_raised": {
-    "currency": "USD",
-    "value": "15.00"
-  }
+  "original_goal": { "currency": "USD", "value": "1000" },
+  "published_at": "2026-01-01T12:00:00.000Z",
+  "retired_at": null,
+  "slug": "esa-winter-stream1",
+  "status": "published",
+  "supportable": null,
+  "supporting_amount_raised": null,
+  "team": null,
+  "team_id": null,
+  "user": null,
+  "user_id": null,
+  "total_amount_raised": { "currency": "USD", "value": "15.00" },
+  "updated_at": "2026-01-24T18:30:00.000Z",
+  "url": "https://donate.example.org/donate/esa-winter/esa-winter-stream1",
+  "cause_id": null,
+  "fundraising_event_id": null,
+  "parent_facts": [
+    {
+      "id": "eeeeeeee-0000-4000-8000-000000000001",
+      "name": "ESA Winter",
+      "usage_type": "team_event"
+    }
+  ],
+  "livestream": null,
+  "directed_funds": null,
+  "campaign_id": null,
+  "supporting_type": "none",
+  "team_campaign_id": "eeeeeeee-0000-4000-8000-000000000001"
 }
 ```
 
@@ -369,7 +404,7 @@ kollekt and esa-layouts-v2 need two things from us: the **Tiltify-compatible mes
 - **Always empty:** milestones and matches are `[]`.
 - **Pending in esa-layouts-v2:** its Tiltify source does not yet keep each poll id once or read `targets` from the team and stream lists, so it shows a shared poll twice and no goals (esa-layouts-v2#20).
 - **Pending in Kollekt:** it looks up existing rewards and polls only within the campaign it syncs, so a shared reward or poll listed by a second Channel fails its sync on the duplicate id. Until its fix lands (kollekt#53), an Event with two or more Channels must not have shared rewards or polls (ADR-0014).
-- **Field coverage:** the routes and messages carry a subset of the bridge's fields. ADR-0014 makes them carry every field (esa-dono-ui#493). The `tracker` exchange messages are not provided.
+- **Field coverage:** every route and message carries the fields the bridge returns, with Tiltify's names and types (ADR-0014). A field we have no data for carries Tiltify's "none" value: `null`, `0`, `false` or an empty image. A Channel's `team_id` is `null`; its Event is in `team_campaign_id`. The `tracker` exchange messages are not provided.
 
 A Tiltify **campaign** is our **Channel** and the **team campaign** is our **Event**. Find their uuids and slugs at `/admin/events`. `GET /api/events` also shows them, but only for active Events and Channels.
 

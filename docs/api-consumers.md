@@ -92,16 +92,18 @@ A shared goal looked up from a Channel of its Event (`GET campaign/<channel id>/
   "campaign_id": "eeeeeeee-0000-4000-8000-000000000001",
   "incentive": {
     "id": "dddddddd-0000-4000-8000-000000000001",
+    "legacy_id": 0,
     "name": "Blindfolded run",
     "active": true,
     "amount": {
       "currency": "USD",
-      "value": "600.00"
+      "value": "600"
     },
     "amount_raised": {
       "currency": "USD",
       "value": "15.00"
     },
+    "ends_at": null,
     "inserted_at": "2026-01-24T18:30:00.000Z",
     "updated_at": "2026-01-24T18:30:00.000Z"
   }

@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
+  `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
+  field set; fields we have no data for carry Tiltify's "none" values. **Changed:** a
+  Channel's `team_id` is now `null` and its Event is in `team_campaign_id`, as on Tiltify;
+  a Channel's `currency_code` is `null`; an entered whole amount (reward cost, goal) is
+  written without decimals (`"50"`); the totals message carries the whole campaign object.
+  A contract test compares every route and message with recorded bridge responses.
+
 - **Docs: Tiltify compatibility reproduces the bridge's output** (#491, ADR-0014). Real
   Tiltify lists a team incentive shared with its streams under the team and every stream, as
   we do, so the API is unchanged. The docs had named esa-layouts-v2#9 as the overlay fix, but

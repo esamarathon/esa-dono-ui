@@ -197,22 +197,22 @@ describe('Reversal accounting on SQLite', () => {
             {
               type: 'tiltify.fact.updated',
               key: `${channel.slug}.fact.updated`,
-              payload: {
+              payload: expect.objectContaining({
                 id: channel.id,
                 slug: channel.slug,
                 name: channel.name,
                 total_amount_raised: { currency: 'USD', value: '0.00' },
-              },
+              }),
             },
             {
               type: 'tiltify.fact.updated',
               key: `${event.slug}.fact.updated`,
-              payload: {
+              payload: expect.objectContaining({
                 id: event.id,
                 slug: event.slug,
                 name: event.name,
                 total_amount_raised: { currency: 'USD', value: '0.00' },
-              },
+              }),
             },
           ]),
         );

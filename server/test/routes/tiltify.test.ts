@@ -21,8 +21,12 @@ import { buildTiltifyTotals } from '../../services/webhooks/tiltifyPayload.js';
 const prisma = createDatabaseClient();
 const rand = () => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** kollekt `decimal.Parse(..., InvariantCulture)` and layouts `parseFloat` both accept this. */
-const DECIMAL = /^\d+\.\d{2}$/;
+/**
+ * kollekt `decimal.Parse(..., InvariantCulture)` and layouts `parseFloat` both accept
+ * this. A raised amount has 2 decimals; an entered one (a cost, a goal) has none when
+ * whole, as on Tiltify (ADR-0014).
+ */
+const DECIMAL = /^\d+(\.\d{2})?$/;
 
 function createApp() {
   const app = express();
@@ -172,13 +176,17 @@ describe('Tiltify-compatible REST API (#117)', () => {
   });
 
   describe('campaigns/{id}', () => {
-    it('a Channel is a campaign whose team_id is its Event (kollekt TiltifyFact)', async () => {
+    it('a Channel is a stream whose team_campaign_id is its Event (ADR-0014)', async () => {
       const res = await get(`/campaigns/${channelA}`);
       expect(res.status).toBe(200);
       expect(res.body).not.toHaveProperty('data'); // bare, like the bridge
-      expect(res.body).toMatchObject({ id: channelA, team_id: eventId, status: 'published' });
+      expect(res.body).toMatchObject({
+        id: channelA,
+        team_id: null,
+        team_campaign_id: eventId,
+        status: 'published',
+      });
       expect(res.body.id).toMatch(UUID);
-      expect(res.body.team_id).toMatch(UUID); // kollekt Guid.Parse(team_id)
       expect(res.body.slug).toMatch(/^tapi-a-/);
       expectDate(res.body.inserted_at);
       expectDate(res.body.updated_at);
@@ -241,7 +249,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
         quantity: 10,
         quantity_remaining: 7,
       });
-      expectAmount(shared.amount, '5.00');
+      expectAmount(shared.amount, '5');
       expectDate(shared.inserted_at); // kollekt DateTime?
       for (const id of [sharedReward, ownRewardA]) expect(id).toMatch(UUID); // kollekt Guid
     });
@@ -314,7 +322,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
       expect(res.status).toBe(200);
       const target = res.body.find((t: { id: string }) => t.id === ids.goals[0]);
       expect(target).toMatchObject({ name: 'Shared goal', active: true });
-      expectAmount(target.amount, '1000.00');
+      expectAmount(target.amount, '1000');
       expectAmount(target.amount_raised, '25.50');
       expectDate(target.inserted_at);
     });
