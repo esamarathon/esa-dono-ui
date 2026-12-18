@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-18
 
-**Status:** Accepted. Implemented in esa-dono-ui#493, except the money format of a donation, which waits for a recorded Tiltify example (Decision 1).
+**Status:** Accepted. Implemented in esa-dono-ui#493, except the money format of a donation, which waits for a recorded Tiltify example (Decision 1). Amended 2026-12-18: Decision 8 (goals stay in `targets`).
 
 **Related:** [ADR-0009](0009-tiltify-compatible-messages.md) (§2 field details superseded), [ADR-0010](0010-tiltify-compatible-rest-api.md) (§2 superseded), [ADR-0012](0012-shared-incentives-belong-to-an-event.md) (Decision 4 confirmed), esamarathon/esa-dono-ui#491, esamarathon/esa-layouts-v2#20, esamarathon/kollekt#53. Vocabulary: `CONTEXT.md` (**Tiltify compatibility**, **Native**, **Shared incentive**).
 
@@ -20,6 +20,7 @@ Separately, a shared incentive was listed under its Event and under every Channe
 - **Sharing is set per incentive.** Before sharing was turned on, no stream listed any team item.
 - **A stream serves a shared team poll by id** (`campaign/{streamId}/polls/{pollId}` returns 200). It returns 404 for an unshared one.
 - **Milestones were not repeated in any stream.** No campaign that was checked had targets.
+- **Tiltify can no longer create targets** (checked in the Tiltify dashboard, 2026-12-18). It offers only milestones for goals. The API still defines `campaign/{id}/targets`, and the bridge returns `[]` there for every test campaign. A Tiltify milestone has no `amount_raised`: it is a threshold on the campaign's whole total.
 
 ## Decision
 
@@ -40,6 +41,11 @@ Separately, a shared incentive was listed under its Event and under every Channe
    - esa-layouts-v2 keeps each poll and target id once across the team and stream lists, and shows goals from both `targets` lists (esa-layouts-v2#20).
    - Kollekt looks up existing rewards and polls by id across all campaigns, as it already does for targets and single polls (kollekt#53).
 7. **Tiltify compatibility stays until both consumers have run one full Event on native.** Removing it is a separate decision. Until then it gets fixes, not features.
+8. **Goals stay in `targets`, as an ESA extension** (amended 2026-12-18). Real Tiltify no longer produces targets, so this is the one place where we serve something the bridge does not. We keep it because:
+   - A goal has its own funding (`target_contributions`, its own `amount_raised`). That is what a Tiltify target was and a milestone is not.
+   - `targets` is still a defined Tiltify route and shape, and Kollekt already reads it.
+   - `milestones` stays `[]` (ADR-0010 §4).
+   - esa-layouts-v2 reads only milestones, because that matches today's Tiltify. To show our goals on Tiltify compatibility it must also read `targets` (esa-layouts-v2#20); on native it reads goals directly.
 
 ## Considered Options
 
@@ -47,11 +53,13 @@ Separately, a shared incentive was listed under its Event and under every Channe
 - **List shared rewards and polls under the Event only** (the first version of #492). No consumer would need to change. But that is the shape of a team incentive that is _not_ shared, and both consumers would still break on real Tiltify sharing. Rejected.
 - **Serve goals as milestones.** The overlay measures a milestone against the stream's money total, not against the goal's own `amount_raised`. Rejected.
 - **Emit the `tracker` messages.** They have no current consumer. Rejected.
+- **Drop goals from Tiltify compatibility** (Decision 8), because real Tiltify no longer has targets. It would match the bridge exactly, but Kollekt's goal redeems would stop, and the overlay would show no goals until it runs on native. Rejected.
 
 ## Consequences
 
 - Until Decisions 1, 3 and 4 land, the API keeps today's field subset.
 - Decision 3 changes a visible response field. Kollekt only loses a Tiltify link that never worked for us.
 - Until esa-layouts-v2#20 lands, an overlay on Tiltify compatibility shows a shared poll twice and no goals.
+- The contract test has no recorded bridge `targets` fixture and cannot get one: target fields follow Kollekt's `TiltifyTarget` model, which was written against the bridge when targets existed (Decision 8).
 - Until Kollekt's fix lands, an Event with two or more Channels must not have shared rewards or polls: Kollekt fails its sync on the duplicate id. Shared goals are not affected.
 - A consumer on native is unaffected.
