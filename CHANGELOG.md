@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **The frontend image scans clean at HIGH/CRITICAL again**: the nginx runner
+  base shipped `busybox` `1.37.0-r32`, whose `busybox`, `busybox-binsh` and
+  `ssl_client` packages carry two HIGH CVEs (CVE-2026-124747, CVE-2026-38754,
+  both fixed by `1.37.0-r35`); the image's CVE floor bump now installs
+  `>=1.37.0-r35` of all three.
+
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
   field set; fields we have no data for carry Tiltify's "none" values. **Changed:** a
