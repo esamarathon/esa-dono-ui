@@ -1,0 +1,92 @@
+{
+  "amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "avatar": {
+    "alt": null,
+    "src": null,
+    "height": 0,
+    "width": 0
+  },
+  "currency_code": null,
+  "description": "Campaign description.",
+  "donate_url": "https://donate.tiltify.com/@streamer/example-stream",
+  "goal": {
+    "currency": "USD",
+    "value": "100"
+  },
+  "has_schedule": false,
+  "id": "082e9439-9439-4dd4-8e78-ee81099b945d",
+  "inserted_at": "2026-12-18T11:29:03.627522Z",
+  "legacy_id": 653770,
+  "name": "Example Stream",
+  "original_goal": {
+    "currency": "USD",
+    "value": "100"
+  },
+  "published_at": "2026-12-18T11:29:03Z",
+  "retired_at": null,
+  "slug": "example-stream",
+  "status": "published",
+  "supportable": null,
+  "supporting_amount_raised": null,
+  "team": null,
+  "team_id": null,
+  "user": {
+    "avatar": {
+      "alt": null,
+      "src": null,
+      "height": 0,
+      "width": 0
+    },
+    "description": "Profile.",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "legacy_id": 620277,
+    "name": null,
+    "username": "streamer",
+    "slug": "streamer",
+    "social": {
+      "twitch": null,
+      "twitter": null,
+      "facebook": null,
+      "discord": null,
+      "website": null,
+      "snapchat": null,
+      "instagram": null,
+      "youtube": null,
+      "tiktok": null
+    },
+    "total_amount_raised": {
+      "currency": "USD",
+      "value": "0.00"
+    },
+    "url": "/@streamer"
+  },
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "total_amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "updated_at": "2026-12-18T11:29:03.627522Z",
+  "url": "/@streamer/example-stream",
+  "campaign_id": null,
+  "cause_id": "62d9dc92-023c-4f5d-9371-cd75dd3d9d39",
+  "fundraising_event_id": null,
+  "supporting_type": "none",
+  "parent_facts": [
+    {
+      "id": "836764ef-e64f-49d4-9de1-b4ec47e8d522",
+      "name": "Save the Children",
+      "usage_type": "cause"
+    },
+    {
+      "id": "7077b65a-687b-42f5-b4e3-b223df510664",
+      "name": "Example Event",
+      "usage_type": "team_event"
+    }
+  ],
+  "livestream": null,
+  "directed_funds": null,
+  "team_campaign_id": "7077b65a-687b-42f5-b4e3-b223df510664"
+}

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-18
 
-**Status:** Accepted. Decision 2 holds today. Decisions 1, 3, 4 and 5 are not yet implemented (esa-dono-ui#493).
+**Status:** Accepted. Implemented in esa-dono-ui#493, except the money format of a donation, which waits for a recorded Tiltify example (Decision 1).
 
 **Related:** [ADR-0009](0009-tiltify-compatible-messages.md) (§2 field details superseded), [ADR-0010](0010-tiltify-compatible-rest-api.md) (§2 superseded), [ADR-0012](0012-shared-incentives-belong-to-an-event.md) (Decision 4 confirmed), esamarathon/esa-dono-ui#491, esamarathon/esa-layouts-v2#20, esamarathon/kollekt#53. Vocabulary: `CONTEXT.md` (**Tiltify compatibility**, **Native**, **Shared incentive**).
 
@@ -26,7 +26,7 @@ Separately, a shared incentive was listed under its Event and under every Channe
 1. **Tiltify compatibility reproduces the bridge's output.** Every route and message carries every field the bridge sends, with the same name, type and meaning.
    - Where we have an equivalent, we fill it: `url` and `donate_url` point to our donate page (`APP_BASE_URL`), and `goal` is the total of the Event's or Channel's goals.
    - Where we have no equivalent, the field gets the value Tiltify uses for "none": `null`, `0`, `false` or an empty image.
-   - Money strings use Tiltify's format, taken from a recorded donation with cents.
+   - Money strings use Tiltify's format. Recorded: a counted amount (raised) has 2 places (`"0.00"`); an entered amount (a cost, a goal) has no trailing zeros (`"50"`, `"12.5"`). A donation amount keeps 2 places until a recorded Tiltify example says otherwise.
    - We keep only the extensions that add information without changing a Tiltify field: `amount.value_cents`, `poll_votes` and `target_contributions`.
    - A contract test compares every route and message with recorded, cleaned bridge responses for field names and types.
    - This supersedes ADR-0010 §2 and the field details of ADR-0009 §2.

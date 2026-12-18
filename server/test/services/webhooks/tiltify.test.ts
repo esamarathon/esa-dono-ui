@@ -408,9 +408,9 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     expect(d.target_contributions).toEqual([
       { target_id: goal.id, amount: { currency: 'USD', value: '1.50' } },
     ]);
-    for (const k of ['cause_id', 'fundraising_event_id', 'legacy_id', 'sustained', 'email']) {
-      expect(d).not.toHaveProperty(k);
-    }
+    // Bridge fields we have no data for get Tiltify's "none" values (ADR-0014).
+    expect(d).toMatchObject({ legacy_id: 0, sustained: false, fundraising_event_id: null });
+    for (const k of ['cause_id', 'email']) expect(d).not.toHaveProperty(k);
 
     const [channelTotal, eventTotal] = [nth(msgs, 1).body, nth(msgs, 2).body];
     expect(channelTotal).toMatchObject({
