@@ -13,8 +13,9 @@ import { money, tiltifyCurrency } from './webhooks/tiltifyPayload.js';
  * A Tiltify "campaign" is our Channel; the "team campaign" is our Event. A shared
  * incentive (`channel_id = null`) belongs to its Event (ADR-0012). Like a Tiltify
  * team-level incentive, the Event (team campaign) lists it. Every Channel of that
- * Event lists it too, for consumers that read only Channel lists; layouts reads
- * both and keeps each id once (esa-layouts-v2#9).
+ * Event lists it too, with the same id and body, as Tiltify lists a team incentive
+ * shared with its streams (ADR-0014). A consumer that reads both lists must keep each
+ * id once; esa-layouts-v2 and Kollekt do not do so yet (#491).
  *
  * Optional ESA `/lookup/` routes alone return `{ campaign_id, incentive }` for any
  * incentive of the context Event, including history. `campaign_id` is the owner:

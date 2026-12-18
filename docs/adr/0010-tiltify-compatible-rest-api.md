@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-30
 
-**Status:** Accepted — §3 **amended by [ADR-0012](0012-shared-incentives-belong-to-an-event.md)**: shared incentives belong to one Event and are listed under that Event's Channels and under the Event (team campaign). The text below is retained as history.
+**Status:** Accepted — §3 **amended by [ADR-0012](0012-shared-incentives-belong-to-an-event.md)**: shared incentives belong to one Event and are listed under that Event's Channels and under the Event (team campaign), like a Tiltify team incentive shared with its streams ([ADR-0014](0014-tiltify-compatibility-reproduces-the-bridge-output.md)). §2 **superseded by ADR-0014**: responses carry every field the bridge returns, and a Channel's `team_id` is `null`. The text below is retained as history.
 
 **Related:** PRD-0002 §R, esamarathon/esa-dono-ui#117 (design comment), [ADR-0008](0008-event-channel-identity.md) (identity), [ADR-0009](0009-tiltify-compatible-messages.md) (messages), esamarathon/kollekt#36, esamarathon/esa-layouts-v2#6
 

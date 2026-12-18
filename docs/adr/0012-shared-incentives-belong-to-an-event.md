@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-17
 
-**Status:** Accepted
+**Status:** Accepted — Decision 4 **confirmed by [ADR-0014](0014-tiltify-compatibility-reproduces-the-bridge-output.md)**: real Tiltify lists a shared team incentive under the team and every stream, so the consumers are fixed instead of the lists.
 
 **Related:** [ADR-0010](0010-tiltify-compatible-rest-api.md) (§3 amended), [ADR-0011](0011-pooled-allocation-accounting.md) (Pool credit scope), [ADR-0008](0008-event-channel-identity.md) (identity), esamarathon/kollekt#44 (review: "null is never really an option"), esamarathon/kollekt#36, esamarathon/esa-dono-ui#189
 
@@ -49,6 +49,18 @@ Consumers, read at kollekt `b955b6d` (same lines on `master`) and esa-layouts-v2
    are deferred, so this release keeps the pre-ADR-0012 consumer shape: shared incentives stay
    visible through Channel lists, Event lists stay empty, and a cold cross-Channel pooled-credit
    reference stays unsupported. The deferral changes no producer contract.
+
+   **Rollout status (2026-12-17).** This replaces the 2026-10-31 status.
+   - Step 1: shipped in 0.3.0.
+   - Step 2: **not landed**. The change was on the esa-layouts-v2#9 branch, but that PR merged
+     with only the container work, and esa-layouts-v2#12 merged without it too. On
+     esa-layouts-v2 `main` (`689d1c5`), the Tiltify source joins the two poll lists without
+     removing duplicates and does not read `targets`. Pending: esa-layouts-v2#20.
+   - Step 3: shipped in 0.14.0 (#204), before step 2. Until step 2 lands, an overlay that uses
+     the Tiltify-compatible API shows a shared poll twice and no goals.
+   - Step 4: **not landed**. kollekt#44 was closed without merging on 2026-12-15. kollekt#52,
+     which includes the owner lookup, is an open draft. Until a fix lands, Kollekt fails on a
+     shared reward or poll listed by two or more Channels (kollekt#53, ADR-0014).
 
 ## Migration
 
