@@ -100,14 +100,14 @@ export default function EventRaisedTotal({
         {gain && (
           <span
             key={gain.key}
-            className="absolute left-full bottom-full ml-1 flex items-center gap-1 pointer-events-none"
+            className="absolute right-0 bottom-full flex items-center gap-1 pointer-events-none"
             aria-hidden="true"
             data-testid="event-total-gain"
           >
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow text-dark-gray font-mono font-bold text-sm shadow-md animate-coin-bounce select-none border border-d-yellow">
               🪙
             </span>
-            <span className="font-data font-bold text-sm text-yellow text-shadow animate-plus-float select-none whitespace-nowrap">
+            <span className="font-data font-bold text-sm text-d-yellow px-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-raised)] shadow-md animate-plus-float select-none whitespace-nowrap">
               +{fmt(gain.cents)}
             </span>
           </span>
