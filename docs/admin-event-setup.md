@@ -196,9 +196,10 @@ and $10 toward a goal. That is not $30 raised. Unused poll/goal selections can b
 auto-allocated; reward claims are not automatically chosen for a donor.
 
 **Money totals count money, not the sum of incentive progress.** The donation
-site shows no public total or goal (#148): the stream overlay owns the public
-fundraising display. Check Event and Channel totals in the corresponding stream
-tools rather than expecting a new Event to reset a home-page counter.
+site shows no public goal and, unless the `event-total` flag is on, no total
+(#148): the stream overlay owns the public fundraising display. Check Event and
+Channel totals in the corresponding stream tools rather than expecting a new
+Event to reset a home-page counter.
 
 ### Optional: auctions
 
@@ -245,6 +246,7 @@ until code checks them — only the flags listed here have an effect.
 | `seasonal-themes`           | Winter/Summer seasonal theme overlay on top of the light/dark mode (the Event theme first, then the calendar season; section 2). Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.                                                                                        | Disabled |
 | `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated. | Disabled |
 | `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
+| `event-total`               | The Event's money raised so far ("Raised so far: $X") beside the Event name on its donation page, refreshed every 15 seconds. Same money total as the stream overlay. Off keeps the donor site free of totals (#148).                                                                                           | Disabled |
 
 The seasonal look is the **Event theme** on the Event (section 2), behind the
 `seasonal-themes` flag above: while the flag is on, an Event without a theme
