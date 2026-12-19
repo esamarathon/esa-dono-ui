@@ -121,6 +121,7 @@ model Event {
   rewards            Reward[]
   polls              Poll[]
   goals              FundGoal[]
+  milestones         Milestone[]
   auctions           Auction[]
 }
 
@@ -146,6 +147,7 @@ model Channel {
   rewards    Reward[]
   polls      Poll[]
   goals      FundGoal[]
+  milestones Milestone[]
   donations  Donation[]
   pledges    PendingPledge[]
   auctions   Auction[]
@@ -329,6 +331,24 @@ model FundGoal {
   default_for   ChannelDefaultGoal[]
   channel       Channel?           @relation(fields: [channel_id], references: [id])
   event         Event              @relation(fields: [event_id], references: [id])
+}
+
+/// A named amount on the Money total of an Event, or of one Channel (CONTEXT.md,
+/// ADR-0014 Decision 9). Not an incentive: no funding, no Pool, never selected by a
+/// donor. Reached is computed on read (Money total >= amount_cents), never stored.
+model Milestone {
+  id           String   @id @default(uuid())
+  title        String
+  amount_cents Int
+  is_active    Boolean  @default(true)
+  event_id     String
+  channel_id   String?  // null = the Event's milestone, measured against the Event's Money total
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  event        Event    @relation(fields: [event_id], references: [id])
+  channel      Channel? @relation(fields: [channel_id], references: [id])
+
+  @@index([event_id, channel_id])
 }
 
 model FundContribution {

@@ -40,6 +40,16 @@ Paths below are relative to `/api`.
   (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
   `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
   against a non-active Event return 409 (pool-credit apply is exempt until Event end).
+- **Milestones (#499)**: new public `GET /milestones?event=<id>[&channel=<id>]`, shaped
+  like `/goals` (bare array of rows: `id`, `title`, `amount_cents`, `is_active`, `event_id`,
+  `channel_id`, timestamps), active milestones of an active Event ordered by amount. No
+  consumer calls it yet; the donor-facing display (#500) will be its first caller. The
+  Tiltify-compatible `campaign/{id}/milestones` is no longer `[]`: an Event id lists the
+  Event's milestones, a Channel id only the Channel's own. esa-layouts-v2
+  (`extension/util/tiltify.ts` `getMilestones`, `MilestoneBar.vue`) reads `id`, `name`,
+  `active` and `amount.value`, and shows only the team campaign's (the Event's) milestones.
+  Kollekt does not read milestones. New admin-only `/admin/milestones` CRUD has no external
+  caller.
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.

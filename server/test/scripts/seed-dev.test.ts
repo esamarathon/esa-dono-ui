@@ -128,6 +128,49 @@ it('the demo bootstrap creates an active public Event with both Channels before 
 // Keep in sync with the "for word in …" loop in seed-dev.sh.
 const SAMPLE_BLOCKED_WORDS = ['spoiler', 'spam', 'backseat', 'scam'];
 
+it('seeds the $5,000 charity milestone as an Event milestone, not a goal (#499)', async () => {
+  const event = await prisma.event.create({
+    data: { name: 'Seed milestones', slug: `seed-ms-${crypto.randomUUID()}` },
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin', adminRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  try {
+    const source = await readFile(new URL('../../../seed-dev.sh', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/goals[^\n]*Charity Milestone/);
+    const shell = source.slice(
+      source.indexOf('# --- Milestones ---'),
+      source.indexOf('# --- Webhook destination'),
+    );
+    const result = await exec('bash', ['-ec', shell], {
+      env: {
+        ...process.env,
+        BASE: `http://127.0.0.1:${address.port}`,
+        AUTH: 'Authorization: Bearer key_admin_test-admin-key',
+        EVENT: event.id,
+      },
+    });
+    const milestone = await prisma.milestone.findFirstOrThrow({ where: { event_id: event.id } });
+    expect(milestone).toMatchObject({
+      title: 'Charity Milestone — $5,000 Total',
+      amount_cents: 500000,
+      is_active: true,
+      channel_id: null,
+    });
+    expect(result.stdout).toContain(milestone.id);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await prisma.milestone.deleteMany({ where: { event_id: event.id } });
+    await prisma.event.delete({ where: { id: event.id } });
+  }
+});
+
 it('seeds sample blocked words idempotently (a re-seed skips existing words)', async () => {
   // Clean slate: the demo-bootstrap test above runs the same slice and leaves
   // the sample words behind.
@@ -270,7 +313,6 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     [
       { title: 'Bonus couch', target_cents: 100000, channel_id: bonus.id },
       { title: 'Pizza', target_cents: 250000 },
-      { title: 'Milestone', target_cents: 500000 },
     ].map((data) => prisma.fundGoal.create({ data: { ...data, event_id: main.event_id } })),
   );
   const app = express();
@@ -332,11 +374,10 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         OPT_NODEATH: polls[2]!.options[0]!.id,
         G1: goals[0]!.id,
         G2: goals[1]!.id,
-        G3: goals[2]!.id,
       },
     });
     expect(result.stdout).toContain('6 claims created.');
-    expect(result.stdout).toContain('6 contributions made.');
+    expect(result.stdout).toContain('5 contributions made.');
     expect(result.stdout).toContain('==> Done. Summary:');
     expect(result.stdout).toContain('Admin panel:');
     const claim = await prisma.rewardClaim.findFirstOrThrow({

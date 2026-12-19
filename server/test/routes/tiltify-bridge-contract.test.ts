@@ -20,6 +20,10 @@ import {
  * not recorded: it lists the fields of the bridge's `DonationUpdateData` (Kollekt's
  * `TiltifyDonation`) with example values. Targets are not covered: no campaign checked
  * had any.
+ *
+ * `milestones.json` is the team campaign's `campaign/{id}/milestones`, kept as returned
+ * (a milestone has no name, slug or user id to replace). The team's milestone was listed
+ * under neither stream, and a stream's own milestone was not listed under the team.
  */
 
 const prisma = createDatabaseClient();
@@ -88,6 +92,12 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
     await prisma.fundGoal.create({
       data: { event_id: eventId, channel_id: channelId, title: 'Goal', target_cents: 10000 },
     });
+    await prisma.milestone.createMany({
+      data: [
+        { event_id: eventId, title: 'do a flip', amount_cents: 50_000_000 },
+        { event_id: eventId, title: 'retired', amount_cents: 100_000_000, is_active: false },
+      ],
+    });
     const reward = await prisma.reward.create({
       data: {
         event_id: eventId,
@@ -146,6 +156,7 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
     await prisma.poll.deleteMany({ where: { event_id: eventId } });
     await prisma.reward.deleteMany({ where: { event_id: eventId } });
     await prisma.fundGoal.deleteMany({ where: { event_id: eventId } });
+    await prisma.milestone.deleteMany({ where: { event_id: eventId } });
     await prisma.channel.deleteMany({ where: { event_id: eventId } });
     await prisma.event.deleteMany({ where: { id: eventId } });
     await prisma.$disconnect();
@@ -174,6 +185,21 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
       expect.objectContaining({ amount: { currency: 'USD', value: '12.5' } }),
     );
     expect(polls[0].amount_raised.value).toMatch(/^\d+\.\d{2}$/);
+  });
+
+  it('milestones: an Event lists its own, a Channel does not repeat them', async () => {
+    const team = (await get(`/campaign/${eventId}/milestones`).expect(200)).body;
+    const stream = (await get(`/campaign/${channelId}/milestones`).expect(200)).body;
+    expectSameShape(team, fixture('milestones'));
+    // An entered amount, without trailing zeros, like the recorded "500000".
+    expect(team[0]).toMatchObject({ active: true, amount: { currency: 'USD', value: '500000' } });
+    expect(fixture('milestones')).toContainEqual(
+      expect.objectContaining({ amount: { currency: 'USD', value: '500000' } }),
+    );
+    // Unverified: the recording had no inactive milestone, so whether the bridge lists
+    // inactive ones is not known. We list them with `active: false`.
+    expect(team[1]).toMatchObject({ active: false, amount: { value: '1000000' } });
+    expect(stream).toEqual([]);
   });
 
   it('the donation message', async () => {

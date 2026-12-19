@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Seed a running esa-dono-ui backend with demo data: an Event, Channels, rewards,
-# auctions, polls, goals, donations, claims, votes, and contributions.
+# auctions, polls, goals, a milestone, donations, claims, votes, and contributions.
 #
 # Every incentive type (rewards, auctions, polls, goals) is seeded with at
 # least one SHARED item (channel_id null, visible from any channel's donate
@@ -258,8 +258,8 @@ OPT_NODEATH=$(echo $P3_JSON | jq -r '.options[] | select(.label=="The Celeste no
 echo "   Polls: $P1 (Stream 1) $P2 (Stream 2) $P3 (shared)"
 
 # --- Goals ---
-# G1 (bonus couch stream) belongs to Stream 2; G2 and G3 are left
-# shared (fed by donations to either channel).
+# G1 (bonus couch stream) belongs to Stream 2; G2 is left shared (fed by
+# donations to either channel).
 echo "==> Creating goals..."
 G1=$(curl -sf -X POST $BASE/api/admin/goals \
   -H "Content-Type: application/json" -H "$AUTH" \
@@ -269,11 +269,17 @@ G2=$(curl -sf -X POST $BASE/api/admin/goals \
   -H "Content-Type: application/json" -H "$AUTH" \
   -d '{"title":"Runner Pizza Fund","description":"Keep the runners fed throughout the event","target_cents":250000,"is_active":true}' | jq -r .id)
 
-G3=$(curl -sf -X POST $BASE/api/admin/goals \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d '{"title":"Charity Milestone — $5,000 Total","description":"Overall donation milestone for the event","target_cents":500000,"is_active":true}' | jq -r .id)
+echo "   Goals: $G1 $G2"
 
-echo "   Goals: $G1 $G2 $G3"
+# --- Milestones ---
+# An Event milestone (#499): reached when the Event's Money total reaches it.
+# Not a goal: it takes no contributions.
+echo "==> Creating milestones..."
+M1=$(curl -sf -X POST $BASE/api/admin/milestones \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Charity Milestone — \$5,000 Total\",\"amount_cents\":500000,\"event_id\":\"$EVENT\"}" | jq -er .id)
+
+echo "   Milestones: $M1 (Event)"
 
 # --- Webhook destination (optional) ---
 # Before the donations below, so they are published to it.
@@ -385,8 +391,7 @@ curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/
 curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1500}" > /dev/null
 curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
 curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G3/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_MAIN\",\"amount_cents\":2000}" > /dev/null
-echo "   6 contributions made."
+echo "   5 contributions made."
 
 # --- Summary ---
 echo ""
@@ -397,7 +402,8 @@ echo "Channels:     Stream 1 ($C_MAIN), Stream 2 ($C_BONUS)"
 echo "Rewards:      $R_THANKS (shared), $R_DISC (shared), $R_SHIRT (Stream 1), $R_GAME (Stream 1), $R_CHEATSHEET (shared), $R_ARTPRINT (shared), $R_COSTUME (shared), $R_BADGE (shared, 3 finishes as variant lines) — all with test images or reused images"
 echo "Auctions:     $A_SHARED (shared), $A_STREAM (Stream 2) — all with test images, no bids (needs verified-email donor)"
 echo "Polls:        $P1 (Stream 1), $P2 (Stream 2), $P3 (shared)"
-echo "Goals:        $G1 (Stream 2), $G2 (shared), $G3 (shared)"
+echo "Goals:        $G1 (Stream 2), $G2 (shared)"
+echo "Milestones:   $M1 (Event)"
 if [ -n "${D_MQ:-}" ]; then echo "Destination:  $D_MQ (RabbitMQ)"; fi
 # Magic links are session credentials: only show them to a person at a terminal.
 if [ -t 1 ]; then
