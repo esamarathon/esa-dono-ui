@@ -471,10 +471,65 @@ describe('PollList', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
-  it('renders a donation-impact preview from a staged amount (#52, #76)', async () => {
-    mocks.getPolls.mockResolvedValue([
-      { ...poll, options: [{ ...poll.options[0], votes_cents: 100 }], total_votes_cents: 1000 },
-    ]);
+  const threeOptionPoll = (a: number, b: number, c: number) => ({
+    ...poll,
+    options: [
+      { id: 'o1', label: 'Runner A', votes_cents: a, status: 'ACTIVE' },
+      { id: 'o2', label: 'Runner B', votes_cents: b, status: 'ACTIVE' },
+      { id: 'o3', label: 'Runner C', votes_cents: c, status: 'ACTIVE' },
+    ],
+    total_votes_cents: a + b + c,
+  });
+  const fillWidths = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="progress-fill"]')).map(
+      (el) => el.style.width,
+    );
+  const previewWidths = () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="progress-track"]')).map(
+      (track) =>
+        track.querySelector<HTMLElement>('[data-testid="progress-preview"]')?.style.width ?? null,
+    );
+
+  it('fills each option relative to the leading option (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(3000, 2000, 5000)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(fillWidths()).toEqual(['60%', '40%', '100%']);
+    // The amount label is unchanged.
+    expect(screen.getByText('$30.00')).toBeInTheDocument();
+  });
+
+  it('fills every tied leader to 100% (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(4000, 4000, 1000)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(fillWidths()).toEqual(['100%', '100%', '25%']);
+  });
+
+  it('renders an all-zero poll as empty shadowed troughs (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(0, 0, 0)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(fillWidths()).toEqual(['0%', '0%', '0%']);
+    const tracks = document.querySelectorAll<HTMLElement>('[data-testid="progress-track"]');
+    expect(tracks).toHaveLength(3);
+    tracks.forEach((t) => expect(t.style.boxShadow).toBe('var(--trough-shadow)'));
+  });
+
+  it('renders a donation-impact preview against the projected leader (#52, #76, #507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(3000, 2000, 5000)]);
     render(
       <Wrapper>
         <PollList eventSlug="marathon" />
@@ -484,9 +539,26 @@ describe('PollList', () => {
     await screen.findByText('Best Runner');
     expect(document.querySelector('[data-testid="progress-preview"]')).toBeNull();
 
-    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.00' } });
+    const inputs = screen.getAllByPlaceholderText('0.00');
+    // $10 on Runner B (non-leader): $30 of the $50 leader.
+    fireEvent.change(inputs[1]!, { target: { value: '10.00' } });
+    expect(previewWidths()).toEqual([null, '60%', null]);
+    expect(fillWidths()).toEqual(['60%', '40%', '100%']);
+  });
 
-    expect(document.querySelector('[data-testid="progress-preview"]')).not.toBeNull();
+  it('keeps the leader at 100% when a vote is staged on it (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(3000, 2000, 5000)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Best Runner');
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[2]!, { target: { value: '10.00' } });
+    // Projected leader is $60: the leader's preview stays at 100% (gated, no overlay).
+    expect(previewWidths()).toEqual([null, null, null]);
+    expect(fillWidths()[2]).toBe('100%');
   });
 
   it('defaults the write-in limit to 40 characters with a live counter (#76)', async () => {
