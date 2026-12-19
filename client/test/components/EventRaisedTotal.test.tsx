@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import EventRaisedTotal from '../../src/components/EventRaisedTotal';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
@@ -8,6 +8,7 @@ vi.mock('../../src/api/campaign', () => ({ getEventTotal: vi.fn() }));
 
 import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getEventTotal } from '../../src/api/campaign';
+import { EVENT_TOTAL_COIN_MS, EVENT_TOTAL_POLL_MS } from '../../src/config';
 
 function flags(eventTotal: boolean) {
   return {
@@ -26,8 +27,52 @@ function renderTotal() {
   );
 }
 
+/** The visible figure; the screen-reader copy holds only the settled total. */
+function visibleTotal() {
+  return screen.getByText(/^\$/, { selector: '[aria-hidden="true"]' });
+}
+
+function liveTotal() {
+  return document.querySelector('[aria-live="polite"]');
+}
+
+/** Fake timers incl. animation frames, so a count-up and the poll can be stepped. */
+function fakeTime() {
+  vi.useFakeTimers({
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'Date',
+      'performance',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+    ],
+  });
+}
+
+async function advance(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+function setReducedMotion(reduce: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({ matches: reduce && query.includes('reduce'), media: query }),
+  });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  setReducedMotion(false);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('EventRaisedTotal', () => {
@@ -44,9 +89,12 @@ describe('EventRaisedTotal', () => {
     vi.mocked(getFeatureFlags).mockResolvedValue(flags(true));
     vi.mocked(getEventTotal).mockResolvedValue(123456);
     renderTotal();
-    expect(await screen.findByText('$1234.56')).toBeInTheDocument();
+    await waitFor(() => expect(visibleTotal()).toHaveTextContent('$1234.56'));
+    expect(liveTotal()).toHaveTextContent('$1234.56');
     expect(screen.getByText(/Raised so far/)).toBeInTheDocument();
     expect(getEventTotal).toHaveBeenCalledWith('esa-winter');
+    // the first figure shows at once, without the coin
+    expect(screen.queryByTestId('event-total-gain')).not.toBeInTheDocument();
   });
 
   it('stays hidden when the total cannot be read', async () => {
@@ -55,5 +103,51 @@ describe('EventRaisedTotal', () => {
     renderTotal();
     await waitFor(() => expect(getEventTotal).toHaveBeenCalled());
     expect(screen.queryByText(/Raised so far/)).not.toBeInTheDocument();
+  });
+
+  it('counts up to a higher total with the coin and gain, then settles', async () => {
+    fakeTime();
+    vi.mocked(getFeatureFlags).mockResolvedValue(flags(true));
+    vi.mocked(getEventTotal).mockResolvedValueOnce(100000).mockResolvedValue(150000);
+    renderTotal();
+    await advance(0);
+    expect(visibleTotal()).toHaveTextContent('$1000.00');
+
+    await advance(EVENT_TOTAL_POLL_MS);
+    // the screen-reader copy jumps straight to the new total
+    expect(liveTotal()).toHaveTextContent('$1500.00');
+    expect(screen.getByTestId('event-total-gain')).toHaveTextContent('+$500.00');
+
+    await advance(300);
+    const midway = Number(visibleTotal().textContent!.replace('$', ''));
+    expect(midway).toBeGreaterThan(1000);
+    expect(midway).toBeLessThan(1500);
+
+    await advance(EVENT_TOTAL_COIN_MS);
+    expect(visibleTotal()).toHaveTextContent('$1500.00');
+    expect(screen.queryByTestId('event-total-gain')).not.toBeInTheDocument();
+  });
+
+  it('drops to a lower total at once, without the coin', async () => {
+    fakeTime();
+    vi.mocked(getFeatureFlags).mockResolvedValue(flags(true));
+    vi.mocked(getEventTotal).mockResolvedValueOnce(150000).mockResolvedValue(100000);
+    renderTotal();
+    await advance(0);
+    await advance(EVENT_TOTAL_POLL_MS);
+    expect(visibleTotal()).toHaveTextContent('$1000.00');
+    expect(screen.queryByTestId('event-total-gain')).not.toBeInTheDocument();
+  });
+
+  it('skips the count-up and coin under prefers-reduced-motion', async () => {
+    fakeTime();
+    setReducedMotion(true);
+    vi.mocked(getFeatureFlags).mockResolvedValue(flags(true));
+    vi.mocked(getEventTotal).mockResolvedValueOnce(100000).mockResolvedValue(150000);
+    renderTotal();
+    await advance(0);
+    await advance(EVENT_TOTAL_POLL_MS);
+    expect(visibleTotal()).toHaveTextContent('$1500.00');
+    expect(screen.queryByTestId('event-total-gain')).not.toBeInTheDocument();
   });
 });
