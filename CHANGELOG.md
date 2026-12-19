@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: "Change event" shows on pinned donate URLs** (#504). With two or more active
+  Events, the switch now appears on `/donate/<event>` and `/donate/<event>/<channel>` too:
+  after an Event pick, a reload, a `?tab=` redirect or a shared link. Re-picking the bound
+  Event from a pinned URL keeps the draft and URL unchanged.
+
 - **Event total on the donation page, behind the `event-total` feature flag** (default off).
   While on, "Raised so far: $X" shows in large type opposite the Event name on the donation
   page (on its own right-aligned line on narrow screens), and small on each Event picker

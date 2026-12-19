@@ -2394,4 +2394,109 @@ describe('amount-first donate through the routed flow', () => {
     expect(draft.displayName).toBe('Reader');
     expect(draft.amountCents).toBe(1000);
   });
+
+  describe('Change event on pinned URLs (#504)', () => {
+    const sideChannel = { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' };
+    const sharedReward = {
+      kind: 'REWARD' as const,
+      variant_id: null,
+      target_id: 'r1',
+      channel_id: null,
+      label: 'Digital Reward',
+      amount_cents: 500,
+      insertion_order: 0,
+      unit_price_cents: 500,
+      reward_type: 'DIGITAL' as const,
+    };
+    beforeEach(() => {
+      vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+      vi.mocked(getChannels).mockResolvedValue([channel, sideChannel]);
+    });
+
+    it.each(['/donate/marathon', '/donate/marathon/main', '/donate/winter-blast'])(
+      'shows Change event on a shared or reloaded link %s',
+      async (path) => {
+        renderAt(path);
+        expect(await screen.findByRole('button', { name: 'Change event' })).toBeEnabled();
+      },
+    );
+
+    it('shows Change event after a pick on the choose-an-event screen', async () => {
+      renderAt('/donate');
+      fireEvent.click(await screen.findByRole('button', { name: /Winter Blast/ }));
+      expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/winter-blast$/);
+      expect(await screen.findByRole('button', { name: 'Change event' })).toBeEnabled();
+    });
+
+    it('shows Change event after a ?tab= redirect', async () => {
+      sessionStorage.setItem('donation_event_v1', 'e1');
+      renderAt('/donate?tab=rewards');
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent('/donate/marathon?tab=rewards'),
+      );
+      expect(await screen.findByRole('button', { name: 'Change event' })).toBeEnabled();
+    });
+
+    it.each(['/donate', '/donate/marathon', '/donate/marathon/main'])(
+      'hides Change event at %s with one active Event',
+      async (path) => {
+        vi.mocked(getPublicEvents).mockResolvedValue([publicEvent]);
+        renderAt(path);
+        expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+        await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
+        await act(async () => {});
+        expect(screen.queryByRole('button', { name: 'Change event' })).not.toBeInTheDocument();
+      },
+    );
+
+    it('switches from a pinned URL: one notice, amount kept, new Event pinned', async () => {
+      vi.mocked(getRewards).mockResolvedValue([reward]);
+      save(saved({ amountCents: 1000, lastStep: 'browse', selections: [sharedReward] }));
+      renderAt('/donate/marathon/main?tab=rewards');
+      expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Change event' })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
+      fireEvent.click(await screen.findByRole('button', { name: /Winter Blast/ }));
+      expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/donate\/winter-blast\?tab=rewards$/,
+      );
+      expect(screen.getAllByText('Selections from Marathon were removed.')).toHaveLength(1);
+      expect(sessionStorage.getItem('donation_event_v1')).toBe('e2');
+      await waitFor(() =>
+        expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).channelId).toBe('c3'),
+      );
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toEqual([]);
+      expect(draft.amountCents).toBe(1000);
+    });
+
+    it('keeps the draft and URL when the pinned Event is re-picked', async () => {
+      vi.mocked(getRewards).mockResolvedValue([reward]);
+      save(saved({ amountCents: 1000, lastStep: 'browse', selections: [sharedReward] }));
+      renderAt('/donate/marathon/main?tab=rewards');
+      expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Change event' })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
+      expect(screen.getByText('Choose an event to donate to')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Marathon/ }));
+      expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/donate\/marathon\/main\?tab=rewards$/,
+      );
+      expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
+      expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveAttribute(
+        'aria-valuenow',
+        '500',
+      );
+      const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+      expect(draft.selections).toHaveLength(1);
+      expect(draft.channelId).toBe('c1');
+    });
+  });
 });
