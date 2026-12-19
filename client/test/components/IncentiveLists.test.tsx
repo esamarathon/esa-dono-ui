@@ -787,10 +787,11 @@ describe('GoalList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
-    // $7.50 raised + $5 added + $5 auto top-up from the unused $10 goal Pool.
+    // $7.50 raised + $5 entered; the $5 auto top-up from the unused $10 goal
+    // Pool shows at review, not here.
     const staged = screen.getByTestId('staged-total');
     expect(staged.firstElementChild).toHaveTextContent('$7.50');
-    expect(staged.lastElementChild).toHaveTextContent('$17.50');
+    expect(staged.lastElementChild).toHaveTextContent('$12.50');
   });
 
   it('allows changing the contribution amount before adding', async () => {

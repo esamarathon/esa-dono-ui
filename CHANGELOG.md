@@ -8,8 +8,9 @@ breaking changes.
 ## [Unreleased]
 
 - **Old and new totals on staged votes and goal contributions** (#507, follow-up). While the
-  donor has an amount pending for a poll option or fund goal, its total reads "$old → $new"
-  (auto top-ups included, matching the bar preview). In polls the new total sits in the same
+  donor has an amount pending for a poll option or fund goal, its total reads "$old → $new".
+  The total and the bar preview count only the amount the donor entered; the auto top-up
+  from the unused Pool is shown at review. In polls the new total sits in the same
   right-aligned column as the other options' totals, with tabular digits so they line up.
 
 - **Poll bars rescale while the donor votes** (#507, follow-up). While the donor enters votes,

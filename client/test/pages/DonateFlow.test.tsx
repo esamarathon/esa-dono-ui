@@ -792,7 +792,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('uses pooled donor plus auto amounts in poll and goal impact previews', async () => {
+  it('uses entered amounts, not auto top-ups, in poll and goal impact previews (#507)', async () => {
     save(
       saved({
         amountCents: 1000,
@@ -835,10 +835,13 @@ describe('amount-first donate through the routed flow', () => {
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 500, target_cents: 2000 },
     ]);
     renderAt('/donate');
-    // $1 + $2 staged + $8 auto top-up = $11 of the $22 leader (#507).
-    expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(50);
+    // $1 + $2 entered = $3 of the $22 leader; the $8 auto top-up shows at review (#507).
+    expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(
+      (300 / 2200) * 100,
+    );
     fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
-    expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '75%' });
+    // $5 raised + $2 entered = $7 of $20.
+    expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '35%' });
   });
 
   // o1 projects to $3 (of current $1); o2 holds $6; the write-in stages $8.

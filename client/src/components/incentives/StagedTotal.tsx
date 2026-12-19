@@ -3,7 +3,8 @@ import { fmt } from '../../utils/money';
 /**
  * A poll option's or goal's total, shown as "$old → $new" while the donor has
  * an amount pending for it (#507), so the donor sees exactly what their
- * donation adds. `projected` includes auto top-ups, matching the bar preview.
+ * entered amount adds. `projected` excludes auto top-ups (review shows them),
+ * matching the bar preview.
  * The new total comes last, so in a right-aligned column it lines up with the
  * other rows' totals; digits are tabular for the same reason.
  */
