@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-18
 
-**Status:** Accepted. Implemented in esa-dono-ui#493, except the money format of a donation, which waits for a recorded Tiltify example (Decision 1). Amended 2026-12-18: Decision 8 (goals stay in `targets`).
+**Status:** Accepted. Implemented in esa-dono-ui#493, except the money format of a donation, which waits for a recorded Tiltify example (Decision 1). Amended 2026-12-18: Decision 8 (goals stay in `targets`) and Decision 9 (milestones are served, esa-dono-ui#499).
 
-**Related:** [ADR-0009](0009-tiltify-compatible-messages.md) (§2 field details superseded), [ADR-0010](0010-tiltify-compatible-rest-api.md) (§2 superseded), [ADR-0012](0012-shared-incentives-belong-to-an-event.md) (Decision 4 confirmed), esamarathon/esa-dono-ui#491, esamarathon/esa-layouts-v2#20, esamarathon/kollekt#53. Vocabulary: `CONTEXT.md` (**Tiltify compatibility**, **Native**, **Shared incentive**).
+**Related:** [ADR-0009](0009-tiltify-compatible-messages.md) (§2 field details superseded), [ADR-0010](0010-tiltify-compatible-rest-api.md) (§2 superseded; §4 superseded for milestones), [ADR-0012](0012-shared-incentives-belong-to-an-event.md) (Decision 4 confirmed), esamarathon/esa-dono-ui#491, esamarathon/esa-layouts-v2#20, esamarathon/kollekt#53. Vocabulary: `CONTEXT.md` (**Tiltify compatibility**, **Native**, **Shared incentive**, **Milestone**).
 
 ## Context
 
@@ -46,6 +46,11 @@ Separately, a shared incentive was listed under its Event and under every Channe
    - `targets` is still a defined Tiltify route and shape, and Kollekt already reads it.
    - `milestones` stays `[]` (ADR-0010 §4).
    - esa-layouts-v2 reads only milestones, because that matches today's Tiltify. To show our goals on Tiltify compatibility it must also read `targets` (esa-layouts-v2#20); on native it reads goals directly.
+9. **Milestones are served** (amended 2026-12-18, esa-dono-ui#499). We now have **Milestones**: a named amount on the Money total of an Event or of one Channel, with no funding of its own. That is what a Tiltify milestone is, so Decision 1 applies: `campaign/{id}/milestones` serves them, and Decision 8's "`milestones` stays `[]`" no longer holds.
+   - This is the one feature added to Tiltify compatibility under Decision 7. It adds no route or shape: the route already exists, and only its contents change.
+   - An Event's milestones are listed under the Event only, never under its Channels, as the bridge showed.
+   - Fields, types and the listing of inactive milestones follow a recorded bridge fixture (`milestones.json`), like every other route.
+   - No webhook message is emitted for a milestone, in either payload format. Reached is computed from the Money total, which consumers already receive.
 
 ## Considered Options
 
@@ -53,6 +58,8 @@ Separately, a shared incentive was listed under its Event and under every Channe
 - **List shared rewards and polls under the Event only** (the first version of #492). No consumer would need to change. But that is the shape of a team incentive that is _not_ shared, and both consumers would still break on real Tiltify sharing. Rejected.
 - **Serve goals as milestones.** The overlay measures a milestone against the stream's money total, not against the goal's own `amount_raised`. Rejected.
 - **Emit the `tracker` messages.** They have no current consumer. Rejected.
+- **Keep `milestones` empty** (Decision 9), as Decision 7 asks. The overlay would show no milestones on Tiltify compatibility, although we have them. Rejected.
+- **Emit a `milestone.reached` message** (Decision 9). A refund or chargeback can drop the Money total below the amount again, so the message could later be wrong. Rejected.
 - **Drop goals from Tiltify compatibility** (Decision 8), because real Tiltify no longer has targets. It would match the bridge exactly, but Kollekt's goal redeems would stop, and the overlay would show no goals until it runs on native. Rejected.
 
 ## Consequences
@@ -62,4 +69,6 @@ Separately, a shared incentive was listed under its Event and under every Channe
 - Until esa-layouts-v2#20 lands, an overlay on Tiltify compatibility shows a shared poll twice and no goals.
 - The contract test has no recorded bridge `targets` fixture and cannot get one: target fields follow Kollekt's `TiltifyTarget` model, which was written against the bridge when targets existed (Decision 8).
 - Until Kollekt's fix lands, an Event with two or more Channels must not have shared rewards or polls: Kollekt fails its sync on the duplicate id. Shared goals are not affected.
+- Kollekt sees an Event's milestones only if its admin adds the Event's id as a campaign. It learns only Channels from donations (ADR-0010) (Decision 9).
+- esa-layouts-v2 shows only the Event's milestones, measured against the Event's Money total. A Channel's milestones are served, but the overlay does not read them (Decision 9).
 - A consumer on native is unaffected.
