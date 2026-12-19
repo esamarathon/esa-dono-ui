@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Poll bars rescale while the donor votes** (#507, follow-up). While the donor enters votes,
+  every bar in the poll scales to the projected leader: a vote that overtakes the leader becomes
+  the new 100% and the other options shrink to match. The staged vote's preview is drawn
+  stronger, with an accent edge, and the empty trough is lightly tinted on dark grounds so it
+  stays visible.
+
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed

@@ -546,7 +546,32 @@ describe('PollList', () => {
     expect(fillWidths()).toEqual(['60%', '40%', '100%']);
   });
 
-  it('keeps the leader at 100% when a vote is staged on it (#507)', async () => {
+  it('rescales every bar when a staged vote overtakes the leader (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(300, 200, 500)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Best Runner');
+    expect(fillWidths()).toEqual(['60%', '40%', '100%']);
+    // $10 on Runner A: $13 projected overtakes the $5 leader and becomes 100%.
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[0]!, { target: { value: '10.00' } });
+    const pct = (w: string | null) => parseFloat(w ?? 'NaN');
+    expect(pct(previewWidths()[0]!)).toBeCloseTo(100);
+    const fills = fillWidths().map(pct);
+    expect(fills[0]).toBeCloseTo((300 / 1300) * 100);
+    expect(fills[1]).toBeCloseTo((200 / 1300) * 100);
+    expect(fills[2]).toBeCloseTo((500 / 1300) * 100);
+
+    // Clearing the staged amount restores the live leader.
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[0]!, { target: { value: '' } });
+    expect(fillWidths()).toEqual(['60%', '40%', '100%']);
+    expect(previewWidths()).toEqual([null, null, null]);
+  });
+
+  it('keeps the leader at 100% (projected) when a vote is staged on it (#507)', async () => {
     mocks.getPolls.mockResolvedValue([threeOptionPoll(3000, 2000, 5000)]);
     render(
       <Wrapper>
@@ -556,9 +581,13 @@ describe('PollList', () => {
 
     await screen.findByText('Best Runner');
     fireEvent.change(screen.getAllByPlaceholderText('0.00')[2]!, { target: { value: '10.00' } });
-    // Projected leader is $60: the leader's preview stays at 100% (gated, no overlay).
-    expect(previewWidths()).toEqual([null, null, null]);
-    expect(fillWidths()[2]).toBe('100%');
+    // Projected leader is $60: its preview fills to 100%, and every live fill
+    // rescales to $60 (its own $50 included).
+    expect(previewWidths()).toEqual([null, null, '100%']);
+    const fills = fillWidths().map((w) => parseFloat(w));
+    expect(fills[0]).toBeCloseTo(50);
+    expect(fills[1]).toBeCloseTo((2000 / 6000) * 100);
+    expect(fills[2]).toBeCloseTo((5000 / 6000) * 100);
   });
 
   it('defaults the write-in limit to 40 characters with a live counter (#76)', async () => {

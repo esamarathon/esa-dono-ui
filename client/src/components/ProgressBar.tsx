@@ -74,7 +74,7 @@ export default function ProgressBar({
         className="relative h-4 rounded-sm overflow-visible"
         style={
           shadowedTrack
-            ? { background: 'var(--well)', boxShadow: 'var(--trough-shadow)' }
+            ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
             : { background: 'var(--well)' }
         }
         data-testid="progress-track"
@@ -84,12 +84,18 @@ export default function ProgressBar({
             only the [pct, previewPct] range visible as a translucent glow. */}
         {showPreview && (
           <div
-            className="absolute top-0 left-0 h-full rounded-sm transition-all duration-300 ease-out animate-preview-pulse"
+            className={`absolute top-0 left-0 h-full rounded-sm transition-all duration-300 ease-out ${
+              shadowedTrack ? 'animate-preview-pulse-strong' : 'animate-preview-pulse'
+            }`}
             style={{
               width: `${clampedPreviewPct}%`,
               background: 'var(--grad)',
-              opacity: 0.35,
-              boxShadow: '0 0 10px rgb(var(--accent-rgb) / 0.55)',
+              // Over a shadowed trough the default preview washes out (#507):
+              // stronger, with an accent edge so the projected end reads.
+              opacity: shadowedTrack ? 0.7 : 0.35,
+              boxShadow: shadowedTrack
+                ? 'inset 0 0 0 1px rgb(var(--accent-rgb) / 0.9), 0 0 10px rgb(var(--accent-rgb) / 0.55)'
+                : '0 0 10px rgb(var(--accent-rgb) / 0.55)',
             }}
             data-testid="progress-preview"
           />
