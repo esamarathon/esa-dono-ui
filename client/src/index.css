@@ -1189,4 +1189,20 @@ tr.border-t:hover {
   .animate-preview-pulse {
     animation: preview-pulse 1.6s ease-in-out infinite;
   }
+
+  /* Stronger pulse for a preview over a shadowed poll trough (#507): the
+   * default range washes out against the trough, worst in light themes. */
+  @keyframes preview-pulse-strong {
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 0.85;
+    }
+  }
+
+  .animate-preview-pulse-strong {
+    animation: preview-pulse-strong 1.6s ease-in-out infinite;
+  }
 }

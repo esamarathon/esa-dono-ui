@@ -109,6 +109,24 @@ describe('ProgressBar', () => {
     expect(fill.style.width).toBe('0%');
   });
 
+  it('keeps the default preview overlay without shadowedTrack', () => {
+    const { container } = render(<ProgressBar value={5000} max={10000} previewPct={75} />);
+    const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
+    expect(preview.className).toContain('animate-preview-pulse');
+    expect(preview.className).not.toContain('animate-preview-pulse-strong');
+    expect(preview.style.opacity).toBe('0.35');
+  });
+
+  it('strengthens the preview overlay over a shadowed trough (#507)', () => {
+    const { container } = render(
+      <ProgressBar value={5000} max={10000} previewPct={75} shadowedTrack />,
+    );
+    const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
+    expect(preview.className).toContain('animate-preview-pulse-strong');
+    expect(preview.style.opacity).toBe('0.7');
+    expect(preview.style.boxShadow).toContain('inset 0 0 0 1px');
+  });
+
   it('clamps previewPct to 100', () => {
     const { container } = render(<ProgressBar value={5000} max={10000} previewPct={140} />);
     const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;

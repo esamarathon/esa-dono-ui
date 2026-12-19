@@ -12,8 +12,8 @@ breaking changes.
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed
   trough in every theme and season, lightly tinted on dark grounds so it stays visible. While
   the donor enters votes, every bar scales to the projected leader: a vote that overtakes the
-  leader becomes the new 100% and the other options shrink to match. Goal and pool-credit bars
-  are unchanged.
+  leader becomes the new 100% and the other options shrink to match, and the staged vote's
+  preview is drawn stronger, with an accent edge. Goal and pool-credit bars are unchanged.
 
 - **Fix: "Change event" shows on pinned donate URLs** (#504). With two or more active
   Events, the switch now appears on `/donate/<event>` and `/donate/<event>/<channel>` too:
