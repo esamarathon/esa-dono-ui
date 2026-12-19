@@ -30,6 +30,16 @@ export default {
         data: ['"Barlow Condensed BTRL"', '"Oswald BTRL"', 'sans-serif'],
         mono: ['ui-monospace', '"SF Mono"', '"Roboto Mono"', 'Menlo', 'monospace'],
       },
+      // One step up from Tailwind's default scale: most of the UI is set in
+      // text-sm/text-xs, and the condensed families (Barlow Condensed, Bebas)
+      // read about a size smaller than their pixel value. Text only; rem-based
+      // spacing and layout widths are unchanged.
+      fontSize: {
+        xs: ['0.875rem', { lineHeight: '1.25rem' }], // 14px (was 12px)
+        sm: ['1rem', { lineHeight: '1.5rem' }], // 16px (was 14px)
+        base: ['1.125rem', { lineHeight: '1.75rem' }], // 18px (was 16px)
+        lg: ['1.25rem', { lineHeight: '1.75rem' }], // 20px (was 18px)
+      },
       borderRadius: {
         sm: '4px',
         md: '8px',

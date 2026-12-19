@@ -698,7 +698,7 @@
     font-family: var(--data);
     font-weight: 700;
     text-transform: uppercase;
-    font-size: 16px;
+    font-size: 18px; /* in step with the raised Tailwind text scale (tailwind.config.ts) */
     letter-spacing: 0.04em;
     padding: 8px 20px;
     border-radius: var(--r-sm);

@@ -740,14 +740,16 @@ export default function DonateFlow() {
           <p className="font-body text-sm text-off-white/60 mb-4">
             Your donation counts in full toward rewards, and polls, and fund goals.
           </p>
-          <div className="flex gap-2 mb-4">
+          {/* Below sm, four equal columns with tight side padding: at 375px the 18px text
+              and the default 20px padding ran the $50 button past the panel edge. */}
+          <div className="grid grid-cols-4 gap-2 mb-4 sm:flex">
             {[5, 10, 25, 50].map((value) => {
               const selected = validAmount && cents === value * 100;
               return (
                 <button
                   key={value}
                   aria-pressed={selected}
-                  className={`btrl-button btrl-button-outline${selected ? ' btrl-button-accent' : ''}`}
+                  className={`btrl-button btrl-button-outline max-sm:px-2${selected ? ' btrl-button-accent' : ''}`}
                   onClick={() => setAmount(String(value))}
                 >
                   ${value}
@@ -773,15 +775,17 @@ export default function DonateFlow() {
             </p>
           )}
           <div className="flex flex-wrap gap-3 mt-6">
+            {/* Below sm both calls to action drop to 16px text and 12px side padding, so
+                "Just donate $100.00 + message" stays on one line at 375px. */}
             <button
-              className="btrl-button"
+              className="btrl-button max-sm:px-3 max-sm:text-sm"
               disabled={!validAmount || !selectedChannelId || busy}
               onClick={() => confirm('browse')}
             >
               Choose incentives →
             </button>
             <button
-              className="btrl-button btrl-button-outline"
+              className="btrl-button btrl-button-outline max-sm:px-3 max-sm:text-sm"
               disabled={!validAmount || !selectedChannelId || busy}
               onClick={() => confirm('review')}
             >
