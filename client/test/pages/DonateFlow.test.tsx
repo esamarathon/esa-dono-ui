@@ -8,6 +8,7 @@ import PledgeReturn from '../../src/pages/PledgeReturn';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import DonateFlow, { DonateEntry } from '../../src/pages/DonateFlow';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn() }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn() }));
@@ -28,6 +29,7 @@ vi.mock('../../src/api/donor', () => ({
   getSession: vi.fn().mockResolvedValue({ authenticated: false }),
 }));
 vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn().mockResolvedValue({}) }));
+vi.mock('../../src/api/campaign', () => ({ getEventTotal: vi.fn() }));
 import { getRewards } from '../../src/api/rewards';
 import { getPolls } from '../../src/api/polls';
 import { getGoals } from '../../src/api/goals';
@@ -43,6 +45,8 @@ import {
 import { getDonor } from '../../src/api/donor';
 import { getPublicEvent, getPublicEvents } from '../../src/api/events';
 import { lookupOwningEvent } from '../../src/api/lookup';
+import { getFeatureFlags } from '../../src/api/featureFlags';
+import { getEventTotal } from '../../src/api/campaign';
 import { INCENTIVES_POLL_MS } from '../../src/config';
 
 /** Renders the current URL so tests can assert redirects (#400). */
@@ -328,6 +332,36 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
     expect(await screen.findByRole('heading', { name: 'Winter Blast' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Marathon/ })).not.toBeInTheDocument();
+  });
+
+  it("shows each Event's total on its picker card while event-total is on", async () => {
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      'event-total': true,
+      feedback: false,
+      'seasonal-themes': false,
+    });
+    vi.mocked(getEventTotal).mockImplementation((slug) =>
+      Promise.resolve(slug === winterEvent.slug ? 250000 : 100000),
+    );
+    vi.mocked(getPublicEvents).mockResolvedValue([publicEvent, winterEvent]);
+    render(
+      <FeatureFlagsProvider>
+        <MemoryRouter initialEntries={['/donate']}>
+          <CartProvider>
+            <Routes>
+              <Route path="/donate" element={<DonateEntry />} />
+            </Routes>
+          </CartProvider>
+        </MemoryRouter>
+      </FeatureFlagsProvider>,
+    );
+    expect(
+      await screen.findByRole('button', { name: /Winter Blast.*Raised so far: \$2500\.00/ }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Marathon.*Raised so far: \$1000\.00/ }),
+    ).toBeInTheDocument();
   });
 
   it('pins the URL to the picked Event, keeping the query (#399/#400)', async () => {

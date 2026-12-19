@@ -150,4 +150,18 @@ describe('EventRaisedTotal', () => {
     expect(visibleTotal()).toHaveTextContent('$1500.00');
     expect(screen.queryByTestId('event-total-gain')).not.toBeInTheDocument();
   });
+
+  it('keeps the total in the accessible name but never announces it with announce={false}', async () => {
+    vi.mocked(getFeatureFlags).mockResolvedValue(flags(true));
+    vi.mocked(getEventTotal).mockResolvedValue(123456);
+    render(
+      <FeatureFlagsProvider>
+        <button>
+          <EventRaisedTotal eventSlug="esa-winter" announce={false} />
+        </button>
+      </FeatureFlagsProvider>,
+    );
+    expect(await screen.findByRole('button', { name: /Raised so far: \$1234\.56/ })).toBeVisible();
+    expect(liveTotal()).toBeNull();
+  });
 });

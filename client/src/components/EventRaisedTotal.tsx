@@ -21,8 +21,19 @@ function prefersReducedMotion(): boolean {
  * "+$X" gain (`animate-coin-bounce` / `animate-plus-float`). The first figure
  * and any decrease (a refund or chargeback) show at once, without the coin.
  * Screen readers hear only the settled total, never the in-between figures.
+ *
+ * Rendered as a block `<span>` so it fits inside the Event picker's card
+ * buttons as well as the donation page header. `announce={false}` (the picker
+ * cards) drops the live region: the settled total stays in the card's
+ * accessible name, but several cards never announce over each other.
  */
-export default function EventRaisedTotal({ eventSlug }: { eventSlug: string }) {
+export default function EventRaisedTotal({
+  eventSlug,
+  announce = true,
+}: {
+  eventSlug: string;
+  announce?: boolean;
+}) {
   const { flags } = useFeatureFlags();
   const enabled = flags['event-total'];
   const [cents, setCents] = useState<number | null>(null);
@@ -80,7 +91,7 @@ export default function EventRaisedTotal({ eventSlug }: { eventSlug: string }) {
 
   if (!enabled || cents === null || shown === null) return null;
   return (
-    <p className="font-data text-sm">
+    <span className="block font-data text-sm">
       Raised so far:{' '}
       <span className="relative inline-block">
         <span className="text-d-yellow tabular-nums" aria-hidden="true">
@@ -101,10 +112,10 @@ export default function EventRaisedTotal({ eventSlug }: { eventSlug: string }) {
             </span>
           </span>
         )}
-        <span className="sr-only" aria-live="polite">
+        <span className="sr-only" aria-live={announce ? 'polite' : undefined}>
           {fmt(cents)}
         </span>
       </span>
-    </p>
+    </span>
   );
 }
