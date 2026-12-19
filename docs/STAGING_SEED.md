@@ -147,6 +147,31 @@ Without the opt-in, the banner line is
    then restore the preserved operator state (below). The restored flag
    toggles win over the demo default.
 
+### The host's `seed-dev.sh` is a copy
+
+The reset runs the `seed-dev.sh` in the deployment directory
+(`/home/ubuntu/projects/esa-dono-ui`), not one from the image. Pulling a new
+image does not update it. When the repo's `seed-dev.sh` changes, or the seed
+calls an endpoint only a newer image has, copy it to the host by hand. Back up
+the old copy first, as the other files there are:
+
+```bash
+ssh oci-public 'cd /home/ubuntu/projects/esa-dono-ui && cp -p seed-dev.sh seed-dev.sh.bak-$(date -u +%Y%m%dT%H%M%SZ)'
+git show origin/dev:seed-dev.sh > /tmp/seed-dev.sh
+scp /tmp/seed-dev.sh oci-public:/home/ubuntu/projects/esa-dono-ui/seed-dev.sh
+ssh oci-public 'cd /home/ubuntu/projects/esa-dono-ui && bash -n seed-dev.sh && chmod 755 seed-dev.sh'
+```
+
+The next reset uses it. The copy must not need endpoints the deployed image
+lacks: a failed `curl` aborts the seed (`set -e`).
+
+Last updated 2026-12-19 from `dev` at `dd6ab8e` (#499: the $5,000 Charity
+Milestone is an Event milestone, no longer a goal), together with the image pin
+to that commit. The copy it replaced dated from `fc70128` (2026-10-18), so
+that update also brought the Stream 1/Stream 2 Channel names, the sample
+blocked words, the Commemorative Badge reward variants and the optional
+`DEMO_SCHEDULE_*` schedule. Previous copy: `seed-dev.sh.bak-20261219T034116Z`.
+
 ### Preserved state (survives every reset)
 
 `down -v` removes demo data by design, but three kinds of state are not demo
