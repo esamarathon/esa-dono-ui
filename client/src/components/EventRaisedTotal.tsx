@@ -26,13 +26,19 @@ function prefersReducedMotion(): boolean {
  * buttons as well as the donation page header. `announce={false}` (the picker
  * cards) drops the live region: the settled total stays in the card's
  * accessible name, but several cards never announce over each other.
+ *
+ * `size="lg"` (the donation page header) sets the figure in large display type
+ * and pushes it to the far end of its flex row, opposite the Event name; on a
+ * narrow screen it wraps to its own line, still right-aligned.
  */
 export default function EventRaisedTotal({
   eventSlug,
   announce = true,
+  size = 'sm',
 }: {
   eventSlug: string;
   announce?: boolean;
+  size?: 'sm' | 'lg';
 }) {
   const { flags } = useFeatureFlags();
   const enabled = flags['event-total'];
@@ -91,10 +97,13 @@ export default function EventRaisedTotal({
 
   if (!enabled || cents === null || shown === null) return null;
   return (
-    <span className="block font-data text-sm">
+    <span className={`block font-data text-sm ${size === 'lg' ? 'ml-auto text-right' : ''}`}>
       Raised so far:{' '}
       <span className="relative inline-block">
-        <span className="text-d-yellow tabular-nums" aria-hidden="true">
+        <span
+          className={`text-d-yellow tabular-nums ${size === 'lg' ? 'font-display text-3xl leading-none' : ''}`}
+          aria-hidden="true"
+        >
           {fmt(shown)}
         </span>
         {gain && (

@@ -640,7 +640,7 @@ export default function DonateFlow() {
               Change event
             </button>
           )}
-          <EventRaisedTotal eventSlug={boundEvent.slug} />
+          <EventRaisedTotal eventSlug={boundEvent.slug} size="lg" />
         </div>
       )}
       {confirmation && confirmation === success?.receipt && (
