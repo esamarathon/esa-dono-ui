@@ -56,3 +56,9 @@ export const INCENTIVES_POLL_MS = 15000;
  * a stream without hammering the totals query.
  */
 export const EVENT_TOTAL_POLL_MS = 15000;
+
+/** How long the Event total counts up from its old figure to a higher one. */
+export const EVENT_TOTAL_COUNT_UP_MS = 1000;
+
+/** How long the coin and "+$X" gain stay up; the `coin-bounce` / `plus-float` keyframes' length. */
+export const EVENT_TOTAL_COIN_MS = 1200;

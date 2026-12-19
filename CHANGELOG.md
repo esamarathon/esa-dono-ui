@@ -9,7 +9,9 @@ breaking changes.
 
 - **Event total on the donation page, behind the `event-total` feature flag** (default off).
   While on, the donation page shows "Raised so far: $X" beside the Event name: the Event's
-  money total from `GET /api/campaign?event=<slug>`, refreshed every 15 seconds. Off keeps
+  money total from `GET /api/campaign?event=<slug>`, refreshed every 15 seconds. An increase
+  counts up to the new figure with a coin and "+$X" gain; a decrease, or prefers-reduced-motion,
+  changes it at once. Off keeps
   the donor site free of totals, as since #148. `GET /api/feature-flags` gains the
   `event-total` key.
 
