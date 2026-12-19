@@ -94,6 +94,20 @@ describe('ProgressBar', () => {
     expect(container.querySelector('[data-testid="progress-preview"]')).toBeNull();
   });
 
+  it('keeps the flat track by default (#507)', () => {
+    const { container } = render(<ProgressBar value={5000} max={10000} />);
+    const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
+    expect(track.style.boxShadow).toBe('');
+  });
+
+  it('draws a shadowed trough when shadowedTrack is set (#507)', () => {
+    const { container } = render(<ProgressBar value={0} max={0} shadowedTrack />);
+    const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
+    expect(track.style.boxShadow).toBe('var(--trough-shadow)');
+    const fill = container.querySelector('[data-testid="progress-fill"]') as HTMLElement;
+    expect(fill.style.width).toBe('0%');
+  });
+
   it('clamps previewPct to 100', () => {
     const { container } = render(<ProgressBar value={5000} max={10000} previewPct={140} />);
     const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;

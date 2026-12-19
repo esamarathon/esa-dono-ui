@@ -824,61 +824,75 @@ describe('amount-first donate through the routed flow', () => {
         event_id: 'e1',
         id: 'p1',
         title: 'Poll',
-        total_votes_cents: 1000,
-        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
+        total_votes_cents: 2300,
+        options: [
+          { id: 'o1', label: 'Runner', votes_cents: 100 },
+          { id: 'o2', label: 'Leader', votes_cents: 2200 },
+        ],
       },
     ]);
     vi.mocked(getGoals).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 500, target_cents: 2000 },
     ]);
     renderAt('/donate');
-    expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(55);
+    // $1 + $2 staged + $8 auto top-up = $11 of the $22 leader (#507).
+    expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(50);
     fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
     expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '75%' });
   });
 
-  it('includes an auto-approved write-in in the poll impact denominator', async () => {
-    save(
-      saved({
-        amountCents: 1000,
-        lastStep: 'browse',
-        tab: 'polls',
-        selections: [
-          {
-            kind: 'POLL_VOTE',
-            variant_id: null,
-            target_id: 'o1',
-            poll_id: 'p1',
-            amount_cents: 500,
-            insertion_order: 0,
-          },
-          {
-            kind: 'POLL_CUSTOM',
-            variant_id: null,
-            target_id: 'p1',
-            poll_id: 'p1',
-            amount_cents: 500,
-            insertion_order: 1,
-            data: { label: 'Write-in' },
-            label: 'Write-in',
-          },
-        ],
-      }),
-    );
-    vi.mocked(getPolls).mockResolvedValue([
-      {
-        event_id: 'e1',
-        id: 'p1',
-        title: 'Poll',
-        total_votes_cents: 1000,
-        allow_custom_entries: true,
-        auto_approve: true,
-        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
-      },
-    ]);
-    renderAt('/donate');
-    expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '30%' });
-  });
+  // o1 projects to $3 (of current $1); o2 holds $6; the write-in stages $8.
+  it.each([
+    { auto_approve: true, width: '37.5%' },
+    { auto_approve: false, width: '50%' },
+  ])(
+    'counts a write-in as a projected leader only when auto-approved ($auto_approve) (#507)',
+    async ({ auto_approve, width }) => {
+      save(
+        saved({
+          amountCents: 1000,
+          lastStep: 'browse',
+          tab: 'polls',
+          selections: [
+            {
+              kind: 'POLL_VOTE',
+              variant_id: null,
+              target_id: 'o1',
+              poll_id: 'p1',
+              amount_cents: 200,
+              insertion_order: 0,
+            },
+            {
+              kind: 'POLL_CUSTOM',
+              variant_id: null,
+              target_id: 'p1',
+              poll_id: 'p1',
+              amount_cents: 800,
+              insertion_order: 1,
+              data: { label: 'Write-in' },
+              label: 'Write-in',
+            },
+          ],
+        }),
+      );
+      vi.mocked(getPolls).mockResolvedValue([
+        {
+          event_id: 'e1',
+          id: 'p1',
+          title: 'Poll',
+          total_votes_cents: 700,
+          allow_custom_entries: true,
+          auto_approve,
+          options: [
+            { id: 'o1', label: 'Runner', votes_cents: 100 },
+            { id: 'o2', label: 'Leader', votes_cents: 600 },
+          ],
+        },
+      ]);
+      renderAt('/donate');
+      expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width });
+    },
+  );
 
   it('keeps staged poll edits out of the pool meter until the per-poll confirm (#76)', async () => {
     save(saved({ amountCents: 1000, lastStep: 'browse', tab: 'polls' }));

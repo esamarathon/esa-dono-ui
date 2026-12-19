@@ -9,12 +9,19 @@ export interface ProgressBarProps {
    * Donation-impact preview (#52): the percentage (0-100) the bar would
    * reach if the donor's currently pending cart amount for this poll
    * option/goal were included. Callers compute this themselves since the
-   * math differs (a poll option's denominator grows with the pending vote;
-   * a goal's target does not). Rendered as a translucent/glow segment
-   * layered on top of the existing fill, from the current fill out to this
-   * value. Ignored when at or below the current fill percentage.
+   * math differs (a poll option's denominator is the projected leading
+   * option, #507; a goal's target does not move). Rendered as a
+   * translucent/glow segment layered on top of the existing fill, from the
+   * current fill out to this value. Ignored when at or below the current fill
+   * percentage.
    */
   previewPct?: number;
+  /**
+   * Draw the track as an inset, shadowed trough (#507), so the unfilled
+   * remainder reads as part of a full-width bar. Opt-in: goal and pool bars
+   * keep the flat track.
+   */
+  shadowedTrack?: boolean;
 }
 
 export default function ProgressBar({
@@ -23,6 +30,7 @@ export default function ProgressBar({
   label,
   animateOnChange = true,
   previewPct,
+  shadowedTrack = false,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const clampedPreviewPct =
@@ -64,7 +72,11 @@ export default function ProgressBar({
       {/* Progress Track */}
       <div
         className="relative h-4 rounded-sm overflow-visible"
-        style={{ background: 'var(--well)' }}
+        style={
+          shadowedTrack
+            ? { background: 'var(--well)', boxShadow: 'var(--trough-shadow)' }
+            : { background: 'var(--well)' }
+        }
         data-testid="progress-track"
       >
         {/* Donation-impact preview overlay (#52) — rendered first/underneath

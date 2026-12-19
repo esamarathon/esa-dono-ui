@@ -212,20 +212,27 @@ export default function PollList({
         : p.selections[index]!.amount_cents +
             (p.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0);
     };
+    // Bars fill relative to the leading option (#507), so the preview
+    // projects against the leader after this donor's staged allocations. An
+    // auto-approved write-in goes live with the donation, so it can lead too.
+    const writeIn = p.selections.reduce(
+      (sum, s, index) =>
+        s.kind === 'POLL_CUSTOM' && s.poll_id === poll.id
+          ? sum +
+            s.amount_cents +
+            (p.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0)
+          : sum,
+      0,
+    );
     const newValue = opt.votes_cents + allocation(opt.id);
-    const newMax =
-      poll.total_votes_cents +
-      p.selections.reduce((sum, s, index) => {
-        if (s.poll_id !== poll.id || (s.kind !== 'POLL_VOTE' && s.kind !== 'POLL_CUSTOM'))
-          return sum;
-        return (
-          sum +
-          s.amount_cents +
-          (p.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0)
-        );
-      }, 0);
-    return (newValue / newMax) * 100;
+    const newMax = Math.max(
+      poll.auto_approve === false ? 0 : writeIn,
+      ...poll.options.map((o) => o.votes_cents + allocation(o.id)),
+    );
+    return newMax > 0 ? (newValue / newMax) * 100 : undefined;
   };
+
+  const leaderCents = (poll: Poll) => Math.max(0, ...poll.options.map((o) => o.votes_cents));
 
   const handleAmountChange = (poll: Poll, option: PollOption, value: string) => {
     // Staging is local state only: typing never touches the cart, so there is
@@ -448,8 +455,9 @@ export default function PollList({
                       </div>
                       <ProgressBar
                         value={opt.votes_cents}
-                        max={poll.total_votes_cents || 1}
+                        max={leaderCents(poll)}
                         previewPct={previewPctFor(poll, opt)}
+                        shadowedTrack
                       />
                     </div>
                     <div className="shrink-0">
