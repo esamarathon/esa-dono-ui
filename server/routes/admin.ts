@@ -51,6 +51,12 @@ import {
   refundPollOptionVotes,
 } from '../services/incentiveReversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../services/walletAdjust.js';
+import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+  updateMilestone,
+} from '../services/milestones.js';
 import { invalidateFlagCache } from '../services/featureFlags.js';
 import {
   applyFeedbackUpdate,
@@ -871,6 +877,33 @@ router.post('/goals/:id/refund', async (req, res) => {
     res.status(status).json({ error: (err as Error).message });
   }
 });
+
+// Milestones (#499): admin-only, unlike the incentives in routes/incentiveRoutes.ts.
+router.get(
+  '/milestones',
+  handle('[admin/milestones]', async (_req, res) => {
+    res.json(await listMilestones());
+  }),
+);
+router.post(
+  '/milestones',
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await createMilestone(req.body ?? {}));
+  }),
+);
+router.put(
+  '/milestones/:id',
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+router.delete(
+  '/milestones/:id',
+  handle('[admin/milestones]', async (req, res) => {
+    await deleteMilestone(req.params.id!);
+    res.json({ success: true });
+  }),
+);
 
 // Auctions CRUD
 router.delete('/auctions/:id', async (req, res) => {

@@ -236,6 +236,19 @@ export interface Goal extends IncentiveAllocation {
   event_id: string;
 }
 
+/** A named amount on the Money total of an Event or one Channel (#499). Not an incentive. */
+export interface Milestone {
+  id: string;
+  title: string;
+  amount_cents: number;
+  is_active: boolean;
+  /** null: the Event's own milestone, measured against the Event's Money total. */
+  channel_id: string | null;
+  event_id: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Channel {
   id: string;
   name: string;

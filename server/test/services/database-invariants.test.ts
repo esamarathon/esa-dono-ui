@@ -116,6 +116,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { event_id: { in: events } } });
   await prisma.poll.deleteMany({ where: { event_id: { in: events } } });
   await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.milestone.deleteMany({ where: { event_id: { in: events } } });
   await prisma.auction.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
@@ -617,6 +618,14 @@ describe('current-schema database invariants', () => {
         update: (id: string, owner: Partial<Ownership>) =>
           prisma.fundGoal.update({ where: { id }, data: owner }),
         read: (id: string) => prisma.fundGoal.findUnique({ where: { id } }),
+      },
+      {
+        kind: 'Milestone',
+        create: (owner: Ownership) =>
+          prisma.milestone.create({ data: { title: 'Milestone', amount_cents: 100, ...owner } }),
+        update: (id: string, owner: Partial<Ownership>) =>
+          prisma.milestone.update({ where: { id }, data: owner }),
+        read: (id: string) => prisma.milestone.findUnique({ where: { id } }),
       },
       {
         kind: 'Auction',

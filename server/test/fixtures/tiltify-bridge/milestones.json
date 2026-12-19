@@ -1,0 +1,14 @@
+[
+  {
+    "active": true,
+    "amount": {
+      "currency": "USD",
+      "value": "500000"
+    },
+    "id": "85319435-8595-4443-911e-11ed5ded9ad4",
+    "inserted_at": "2026-12-18T10:53:06Z",
+    "legacy_id": 505633,
+    "name": "do a flip",
+    "updated_at": "2026-12-18T10:53:23Z"
+  }
+]

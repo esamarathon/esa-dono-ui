@@ -897,6 +897,39 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/FundGoal' }
 
+  # ─── Milestones ───
+  /milestones:
+    get:
+      tags: [Goals]
+      summary: List active milestones of an Event or one Channel
+      description: >-
+        Milestones (#499): a named amount on the Money total of an Event or of one
+        Channel. Not an incentive. Reached (Money total at least `amount_cents`) is
+        computed by the reader. Without `channel`, the Event's own milestones; with it,
+        only that Channel's own. An Event's milestones are never listed under its Channels.
+      parameters:
+        - name: event
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: channel
+          in: query
+          required: false
+          description: A Channel of the Event. Lists that Channel's own milestones.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: >-
+            Active milestones, ordered by amount_cents then created_at. Empty for an
+            inactive Event or a Channel of another Event.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Milestone' }
+        '400':
+          description: event is missing
+
   /goals/{id}/contribute:
     post:
       tags: [Goals]
@@ -1488,9 +1521,12 @@ paths:
   /tiltify/campaign/{id}/milestones:
     get:
       tags: [Tiltify]
-      summary: Milestones (always empty)
+      summary: Milestones of the campaign
       description: |
-        We have no milestones; `[]` for a known campaign id.
+        Milestones (#499, ADR-0014 Decision 9), ordered by amount then creation, inactive
+        ones included with `active: false`. An Event id (team campaign) lists the Event's
+        own milestones; a Channel id (stream) lists only the Channel's own. An Event's
+        milestones are not repeated under its Channels, as on Tiltify.
       parameters:
         - name: id
           in: path
@@ -1525,8 +1561,7 @@ paths:
             application/json:
               schema:
                 type: array
-                maxItems: 0
-                items: { type: object }
+                items: { $ref: '#/components/schemas/TiltifyMilestone' }
         '404':
           description: Unknown Channel or Event id
         '429':
@@ -3954,6 +3989,108 @@ paths:
           description: Goal not found
         '409':
           description: A Payment refund is REQUESTED for a funding donation
+
+  /admin/milestones:
+    get:
+      tags: [Admin]
+      summary: List all milestones
+      description: Admin-only (#499). Every milestone of every Event, including inactive ones and those of ended Events.
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Milestones ordered by amount_cents, then created_at
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Milestone' }
+    post:
+      tags: [Admin]
+      summary: Create a milestone
+      description: >-
+        Admin-only (#499, ADR-0014 Decision 9). A milestone is a named amount on the Money
+        total of an Event (no `channel_id`) or of one Channel. It is not an incentive and
+        emits no webhook message.
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, amount_cents]
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id:
+                  type: string
+                  nullable: true
+                  description: A Channel of the Event. Omit or null for the Event's own milestone.
+                event_id:
+                  type: string
+                  description: |
+                    Owning Event. With channel_id it must be that Channel's Event.
+                    Without channel_id it defaults to the only Event; when two or more
+                    Events exist it is required.
+                is_active: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Milestone created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400':
+          description: Invalid input (empty title, amount not a positive integer, or a Channel of another Event)
+        '409':
+          description: The Event has ended; its milestones are read-only
+
+  /admin/milestones/{id}:
+    put:
+      tags: [Admin]
+      summary: Edit or deactivate a milestone
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    delete:
+      tags: [Admin]
+      summary: Delete a milestone
+      description: Hard delete; nothing references a milestone.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
 
   /admin/goals/{id}/refund:
     post:
@@ -6663,6 +6800,34 @@ components:
         event_id: eeeeeeee-0000-4000-8000-000000000001
         created_at: '2026-01-24T18:30:00.000Z'
         updated_at: '2026-01-24T18:30:00.000Z'
+    Milestone:
+      type: object
+      description: >-
+        A named amount on the Money total of an Event or of one Channel (#499, CONTEXT.md).
+        Not an incentive. Reached means the Money total is at least `amount_cents`;
+        readers compute it, so a refund or chargeback can un-reach it.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        amount_cents: { type: integer, minimum: 1 }
+        is_active: { type: boolean }
+        channel_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The Channel whose Money total it measures, or null for the Event's own milestone.
+        event_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      example:
+        id: 77777777-0000-4000-8000-000000000001
+        title: Charity Milestone
+        amount_cents: 500000
+        is_active: true
+        channel_id: null
+        event_id: eeeeeeee-0000-4000-8000-000000000001
+        created_at: '2026-01-24T18:30:00.000Z'
+        updated_at: '2026-01-24T18:30:00.000Z'
     Auction:
       type: object
       description: >-
@@ -6851,6 +7016,18 @@ components:
         amount: { $ref: '#/components/schemas/TiltifyAmount' }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
         ends_at: { type: string, format: date-time, nullable: true }
+        inserted_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TiltifyMilestone:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
+        name: { type: string }
+        active: { type: boolean }
+        amount:
+          allOf: [{ $ref: '#/components/schemas/TiltifyAmount' }]
+          description: An entered amount, without trailing zeros ("5000", "12.5").
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     TiltifyPoll:

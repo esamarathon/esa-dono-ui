@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Milestones** (#499, ADR-0014 Decision 9). A milestone is a named amount on the Money
+  total of an Event or of one Channel; it is not an incentive and has no funding of its own.
+  Admins create, edit, deactivate and delete them under `/admin/milestones` until the Event
+  ends. New public `GET /api/milestones?event=<id>[&channel=<id>]`. **Changed:** the
+  Tiltify-compatible `campaign/{id}/milestones` now serves them instead of `[]` (an Event's
+  under the Event only, a Channel's under that Channel only, inactive ones `active: false`).
+  No webhook message is emitted for a milestone. The dev seed's "Charity Milestone — $5,000
+  Total" is now an Event milestone instead of a goal.
+
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
   field set; fields we have no data for carry Tiltify's "none" values. **Changed:** a

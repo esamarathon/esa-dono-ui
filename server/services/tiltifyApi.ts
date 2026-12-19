@@ -1,7 +1,8 @@
-import type { FundGoal, Prisma, Reward } from '@prisma/client';
+import type { FundGoal, Milestone, Prisma, Reward } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
 import prisma from '../lib/prisma.js';
 import { incentiveOwnerId } from '@dono/shared';
+import { MILESTONE_ORDER } from './milestones.js';
 import {
   buildTiltifyCampaign,
   enteredMoney,
@@ -205,8 +206,39 @@ export async function lookupPoll(id: string, pollId: string) {
   return { campaign_id: incentiveOwnerId(poll), incentive: tiltifyPoll(poll, new Date()) };
 }
 
-/** `campaign/{id}/milestones` and `/matches`: we have neither, so `[]` for a known id. */
-export async function listMilestonesOrMatches(id: string): Promise<never[]> {
+/** A milestone has no Tiltify legacy id; 0 is Tiltify's "none" (ADR-0014 Decision 1). */
+function tiltifyMilestone(m: Milestone) {
+  return {
+    id: m.id,
+    legacy_id: 0,
+    name: m.title,
+    active: m.is_active,
+    amount: enteredMoney(m.amount_cents),
+    inserted_at: iso(m.created_at),
+    updated_at: iso(m.updated_at),
+  };
+}
+
+/**
+ * `campaign/{id}/milestones` (#499, ADR-0014 Decision 9): an Event lists its own
+ * milestones, a Channel only its own. Unlike shared incentives, an Event's milestones
+ * are not repeated under its Channels, as the bridge showed. Inactive ones are listed
+ * with `active: false`.
+ */
+export async function listMilestones(id: string) {
+  const campaign = await resolveCampaign(id);
+  const milestones = await prisma.milestone.findMany({
+    where:
+      campaign.kind === 'event'
+        ? { event_id: campaign.row.id, channel_id: null }
+        : { channel_id: campaign.row.id },
+    orderBy: MILESTONE_ORDER,
+  });
+  return milestones.map(tiltifyMilestone);
+}
+
+/** `campaign/{id}/matches`: we have none, so `[]` for a known id. */
+export async function listMatches(id: string): Promise<never[]> {
   await resolveCampaign(id);
   return [];
 }

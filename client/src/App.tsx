@@ -21,6 +21,7 @@ import AdminChannels from './pages/admin/AdminChannels';
 import AdminRewards from './pages/admin/AdminRewards';
 import AdminPolls from './pages/admin/AdminPolls';
 import AdminGoals from './pages/admin/AdminGoals';
+import AdminMilestones from './pages/admin/AdminMilestones';
 import AdminDonations from './pages/admin/AdminDonations';
 import AdminDonationDetail from './pages/admin/AdminDonationDetail';
 import AdminSimulate from './pages/admin/AdminSimulate';
@@ -68,6 +69,7 @@ export default function App() {
               <Route path="rewards" element={<AdminRewards />} />
               <Route path="polls" element={<AdminPolls />} />
               <Route path="goals" element={<AdminGoals />} />
+              <Route path="milestones" element={<AdminMilestones />} />
               <Route path="donations" element={<AdminDonations />} />
               <Route path="donations/:id" element={<AdminDonationDetail />} />
               <Route path="add-donation" element={<AdminSimulate />} />

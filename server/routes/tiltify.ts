@@ -3,7 +3,8 @@ import { handle } from '../lib/httpError.js';
 import {
   getCampaign,
   getPoll,
-  listMilestonesOrMatches,
+  listMatches,
+  listMilestones,
   listPolls,
   listRewards,
   listTargets,
@@ -48,7 +49,7 @@ router.get(
   '/campaign/:id/polls/:poll_id',
   serve((campaignId, req) => getPoll(campaignId, String(req.params.poll_id))),
 );
-router.get('/campaign/:id/milestones', serve(listMilestonesOrMatches));
-router.get('/campaign/:id/matches', serve(listMilestonesOrMatches));
+router.get('/campaign/:id/milestones', serve(listMilestones));
+router.get('/campaign/:id/matches', serve(listMatches));
 
 export default router;

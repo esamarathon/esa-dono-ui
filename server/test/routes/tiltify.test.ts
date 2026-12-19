@@ -15,7 +15,7 @@ import { buildTiltifyTotals } from '../../services/webhooks/tiltifyPayload.js';
  *   null, amounts parsed with `decimal.Parse(value, InvariantCulture)`; the poll
  *   and incentive lists are bare arrays;
  * - layouts: `total_amount_raised.value`, polls with `active`, `amount_raised.value`,
- *   `id`, `name`, `options[]`; milestones and matches arrays.
+ *   `id`, `name`, `options[]`; milestones (`amount.value`) and matches arrays.
  */
 
 const prisma = createDatabaseClient();
@@ -66,6 +66,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
   let ownGoalA = '';
   let ownPollB = '';
   let approvedOption = '';
+  const milestones: Record<string, string> = {};
 
   beforeAll(async () => {
     eventSlug = `tapi-event-${rand()}`;
@@ -142,6 +143,17 @@ describe('Tiltify-compatible REST API (#117)', () => {
     ownPollB = ended.id;
     ids.polls.push(ended.id);
 
+    for (const [key, data] of [
+      ['eventBig', { amount_cents: 500_000 }],
+      ['eventSmall', { amount_cents: 1_250, is_active: false }],
+      ['channelA', { amount_cents: 20_000, channel_id: channelA }],
+      ['channelB', { amount_cents: 30_000, channel_id: channelB }],
+    ] as const) {
+      milestones[key] = (
+        await prisma.milestone.create({ data: { title: key, event_id: eventId, ...data } })
+      ).id;
+    }
+
     const donor = await prisma.donor.create({ data: { email: `tapi-${rand()}@example.com` } });
     donorId = donor.id;
     const donate = (channel_id: string | null, amount_cents: number, status = 'COMPLETED') =>
@@ -169,6 +181,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
     await prisma.poll.deleteMany({ where: { id: { in: ids.polls } } });
     await prisma.fundGoal.deleteMany({ where: { id: { in: ids.goals } } });
     await prisma.reward.deleteMany({ where: { id: { in: ids.rewards } } });
+    await prisma.milestone.deleteMany({ where: { event_id: eventId } });
     await prisma.event.update({ where: { id: eventId }, data: { primary_channel_id: null } });
     await prisma.channel.deleteMany({ where: { event_id: eventId } });
     await prisma.event.deleteMany({ where: { id: eventId } });
@@ -366,12 +379,35 @@ describe('Tiltify-compatible REST API (#117)', () => {
     });
   });
 
-  describe('milestones and matches', () => {
+  describe('campaign/{id}/milestones (#499, ADR-0014 Decision 9)', () => {
+    const listed = async (campaign: string) =>
+      (await get(`/campaign/${campaign}/milestones?limit=100`).expect(200)).body;
+
+    it('an Event lists its own milestones, inactive ones included, by amount', async () => {
+      const body = await listed(eventId);
+      expect(body.map((m: { id: string }) => m.id)).toEqual([
+        milestones.eventSmall,
+        milestones.eventBig,
+      ]);
+      expect(body[0]).toMatchObject({ name: 'eventSmall', active: false, legacy_id: 0 });
+      // An entered amount: no trailing zeros (ADR-0014 Decision 1).
+      expectAmount(body[0].amount, '12.5');
+      expectAmount(body[1].amount, '5000');
+      expectDate(body[1].inserted_at);
+      expectDate(body[1].updated_at);
+    });
+
+    it("a Channel lists only its own, never its Event's or another Channel's", async () => {
+      const body = await listed(channelA);
+      expect(body.map((m: { id: string }) => m.id)).toEqual([milestones.channelA]);
+      expect(body[0]).toMatchObject({ name: 'channelA', active: true });
+      expectAmount(body[0].amount, '200');
+    });
+  });
+
+  describe('matches', () => {
     it('are empty arrays for a known Channel or Event', async () => {
       for (const id of [channelA, eventId]) {
-        const m = await get(`/campaign/${id}/milestones?limit=100`);
-        expect(m.status).toBe(200);
-        expect(m.body).toEqual([]);
         const x = await get(`/campaign/${id}/matches?status=active&limit=100`);
         expect(x.status).toBe(200);
         expect(x.body).toEqual([]);
