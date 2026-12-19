@@ -74,7 +74,7 @@ export default function ProgressBar({
         className="relative h-4 rounded-sm overflow-visible"
         style={
           shadowedTrack
-            ? { background: 'var(--well)', boxShadow: 'var(--trough-shadow)' }
+            ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
             : { background: 'var(--well)' }
         }
         data-testid="progress-track"

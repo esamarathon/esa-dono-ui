@@ -104,6 +104,7 @@ describe('ProgressBar', () => {
     const { container } = render(<ProgressBar value={0} max={0} shadowedTrack />);
     const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
     expect(track.style.boxShadow).toBe('var(--trough-shadow)');
+    expect(track.style.background).toBe('var(--trough-bg)');
     const fill = container.querySelector('[data-testid="progress-fill"]') as HTMLElement;
     expect(fill.style.width).toBe('0%');
   });

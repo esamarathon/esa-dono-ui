@@ -10,8 +10,10 @@ breaking changes.
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed
-  trough in every theme and season. The staged-vote preview projects against the leader after
-  the donor's staged votes. Goal and pool-credit bars are unchanged.
+  trough in every theme and season, lightly tinted on dark grounds so it stays visible. While
+  the donor enters votes, every bar scales to the projected leader: a vote that overtakes the
+  leader becomes the new 100% and the other options shrink to match. Goal and pool-credit bars
+  are unchanged.
 
 - **Fix: "Change event" shows on pinned donate URLs** (#504). With two or more active
   Events, the switch now appears on `/donate/<event>` and `/donate/<event>/<channel>` too:
