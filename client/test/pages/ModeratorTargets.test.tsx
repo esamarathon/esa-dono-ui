@@ -11,9 +11,9 @@ const moderatorClient = vi.hoisted(() => ({
 vi.mock('../../src/api/moderator', () => ({ default: moderatorClient }));
 
 import { ModeratorChannelFilterProvider } from '../../src/context/ModeratorChannelFilterContext';
-import ModeratorGoals from '../../src/pages/moderator/ModeratorGoals';
+import ModeratorTargets from '../../src/pages/moderator/ModeratorTargets';
 
-const goal = {
+const target = {
   id: 'g1',
   title: 'Race entry',
   description: null,
@@ -24,7 +24,7 @@ const goal = {
   channel_id: null,
 };
 
-describe('ModeratorGoals', () => {
+describe('ModeratorTargets', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -32,12 +32,12 @@ describe('ModeratorGoals', () => {
 
   it('lists fund goals', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
     );
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
@@ -51,7 +51,7 @@ describe('ModeratorGoals', () => {
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
@@ -64,19 +64,19 @@ describe('ModeratorGoals', () => {
     );
   });
 
-  it('deletes a goal after confirmation', async () => {
+  it('deletes a target after confirmation', async () => {
     vi.stubGlobal(
       'confirm',
       vi.fn(() => true),
     );
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
     );
     moderatorClient.delete.mockResolvedValue({ data: { success: true } });
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
@@ -88,13 +88,13 @@ describe('ModeratorGoals', () => {
 
   it('edits a goal', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
     );
-    moderatorClient.put.mockResolvedValue({ data: { ...goal, title: 'Updated' } });
+    moderatorClient.put.mockResolvedValue({ data: { ...target, title: 'Updated' } });
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
@@ -107,11 +107,11 @@ describe('ModeratorGoals', () => {
     );
   });
 
-  it('filters goals to the selected Event', async () => {
+  it('filters targets to the selected Event', async () => {
     localStorage.setItem('moderator_event_filter', 'e1');
     const rows = [
-      { ...goal, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
-      { ...goal, id: 'g2', title: 'Other Event goal', channel_id: null, event_id: 'e2' },
+      { ...target, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
+      { ...target, id: 'g2', title: 'Other Event goal', channel_id: null, event_id: 'e2' },
     ];
     moderatorClient.get.mockImplementation((path: string) =>
       Promise.resolve({ data: path === '/goals' ? rows : [] }),
@@ -119,7 +119,7 @@ describe('ModeratorGoals', () => {
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 

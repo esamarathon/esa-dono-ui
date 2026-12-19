@@ -52,8 +52,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
     rewardPrice,
     stock,
     claimed,
-    goalTarget,
-    goalCurrent,
+    targetTarget,
+    targetCurrent,
     pollTotal,
     firstApproved,
     secondApproved,
@@ -63,8 +63,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
     rewardPrice: number;
     stock: number;
     claimed: number;
-    goalTarget: number;
-    goalCurrent: number;
+    targetTarget: number;
+    targetCurrent: number;
     pollTotal: number;
     firstApproved: number;
     secondApproved: number;
@@ -127,8 +127,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
           await prisma.fundGoal.create({
             data: {
               title: 'Historical target',
-              target_cents: goalTarget,
-              current_cents: goalCurrent,
+              target_cents: targetTarget,
+              current_cents: targetCurrent,
               is_active: false,
               channel_id,
               event_id: channel_id === otherChannel ? otherEventId : eventId,
@@ -203,8 +203,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -247,8 +247,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -286,8 +286,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -325,8 +325,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -366,8 +366,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -407,8 +407,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,

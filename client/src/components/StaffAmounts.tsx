@@ -9,7 +9,7 @@ export function AllocationSources({ row }: { row: import('../types').IncentiveAl
     </p>
   );
 }
-export function GoalDefaults({
+export function TargetDefaults({
   id,
   channels,
 }: {

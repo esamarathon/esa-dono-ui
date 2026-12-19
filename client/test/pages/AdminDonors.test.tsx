@@ -292,7 +292,7 @@ describe('AdminDonors', () => {
       ...wallet,
       poll_votes: [{ id: 'v1', amount_cents: 500, reversed_at: null }],
       fund_contributions: [
-        { id: 'c1', amount_cents: 300, reversed_at: null, goal: { title: 'Goal A' } },
+        { id: 'c1', amount_cents: 300, reversed_at: null, goal: { title: 'Target A' } },
       ],
     });
 
@@ -302,7 +302,7 @@ describe('AdminDonors', () => {
 
     expect(await screen.findByText('poll votes')).toBeInTheDocument();
     expect(screen.getByText('fund contributions')).toBeInTheDocument();
-    expect(screen.getByText(/Goal A/)).toBeInTheDocument();
+    expect(screen.getByText(/Target A/)).toBeInTheDocument();
   });
 
   it('shows balance adjustments history', async () => {

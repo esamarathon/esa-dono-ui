@@ -5,7 +5,7 @@ import Modal from './Modal';
 import LoadingSpinner from './LoadingSpinner';
 import StatusBadge from './StatusBadge';
 import ShareLinkButton from './ShareLinkButton';
-import { apiErrorMessage, type Channel, type Event, type Goal } from '../types';
+import { apiErrorMessage, type Channel, type Event, type Target } from '../types';
 import { fmt } from '../utils/money';
 
 interface ChannelForm {
@@ -45,7 +45,7 @@ type ChannelModal = 'create' | Channel | null;
 export default function ChannelsManager({ client }: { client: AxiosInstance }) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [events, setEvents] = useState<Event[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [targets, setTargets] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<ChannelModal>(null);
   const [form, setForm] = useState<ChannelForm>(EMPTY);
@@ -56,7 +56,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       Promise.all([
         client.get('/channels').then((r) => setChannels(r.data)),
         client.get('/events').then((r) => setEvents(r.data)),
-        client.get('/goals').then((r) => setGoals(r.data)),
+        client.get('/goals').then((r) => setTargets(r.data)),
       ]).then(() => undefined),
     [client],
   );
@@ -113,8 +113,8 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
   };
 
   const eventName = (id: string) => events.find((e) => e.id === id)?.name ?? '—';
-  const eligible = (g: Goal | undefined) => !!g?.is_active && !g.is_complete;
-  const recipient = form.default_goals.find((id) => eligible(goals.find((g) => g.id === id)));
+  const eligible = (g: Target | undefined) => !!g?.is_active && !g.is_complete;
+  const recipient = form.default_goals.find((id) => eligible(targets.find((g) => g.id === id)));
   const move = (index: number, delta: number) =>
     setForm((f) => {
       const ids = [...f.default_goals];
@@ -270,31 +270,31 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
               <h3 className="font-display text-xl">Default target list</h3>
               <ol>
                 {form.default_goals.map((id, index) => {
-                  const goal = goals.find((g) => g.id === id);
+                  const target = targets.find((g) => g.id === id);
                   return (
                     <li key={id} className="btrl-panel p-2 font-body text-sm space-y-1">
-                      <span>{goal?.title ?? id}</span>
+                      <span>{target?.title ?? id}</span>
                       <p>
-                        {eligible(goal)
+                        {eligible(target)
                           ? 'open'
-                          : goal?.is_complete
+                          : target?.is_complete
                             ? 'complete'
                             : 'inactive / unavailable'}{' '}
-                        · allocated {fmt(goal?.current_cents ?? 0)} / target{' '}
-                        {fmt(goal?.target_cents ?? 0)}
+                        · allocated {fmt(target?.current_cents ?? 0)} / target{' '}
+                        {fmt(target?.target_cents ?? 0)}
                       </p>
                       {recipient === id && <p>receives target-Pool money now</p>}
                       <div className="flex gap-3">
                         <button
                           disabled={index === 0}
-                          aria-label={`Move ${goal?.title ?? id} up`}
+                          aria-label={`Move ${target?.title ?? id} up`}
                           onClick={() => move(index, -1)}
                         >
                           ↑
                         </button>
                         <button
                           disabled={index === form.default_goals.length - 1}
-                          aria-label={`Move ${goal?.title ?? id} down`}
+                          aria-label={`Move ${target?.title ?? id} down`}
                           onClick={() => move(index, 1)}
                         >
                           ↓
@@ -323,7 +323,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                 }}
               >
                 <option value="">Add target…</option>
-                {goals
+                {targets
                   .filter(
                     (g) =>
                       eligible(g) &&

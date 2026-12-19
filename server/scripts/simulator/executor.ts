@@ -142,7 +142,7 @@ export class Executor {
       case 'CONTRIBUTE_GOAL':
         return this.spend(
           donorRef,
-          `/api/goals/${this.ref(entry.targetRef!.goalRef!)}/contribute`,
+          `/api/goals/${this.ref(entry.targetRef!.targetRef!)}/contribute`,
           {
             channel_id: this.spendChannelId(entry),
             amount_cents: p.amountCents,
@@ -187,7 +187,7 @@ export class Executor {
               case 'GOAL':
                 return {
                   kind: item.kind,
-                  target_id: this.ref(item.goalRef),
+                  target_id: this.ref(item.targetRef),
                   amount_cents: item.amountCents,
                 };
             }
@@ -217,7 +217,7 @@ export class Executor {
         } else {
           item = {
             kind: 'GOAL',
-            target_id: this.ref(entry.targetRef!.goalRef!),
+            target_id: this.ref(entry.targetRef!.targetRef!),
             amount_cents: p.amountCents as number,
           };
         }

@@ -197,7 +197,7 @@ export function computePoolAccounting(input: PoolAccountingInput) {
     // A retained shipped claim can later be reversed after a Wallet refund.
     // Only a chargeback blocks that ordinary category-credit rule (ADR-0011 §5.3).
     const creditAvailable = pooled && ['COMPLETED', 'REFUNDED'].includes(input.status);
-    // Poll/goal raw grants survive end for Undo end, but stop reserving the
+    // Poll/target raw grants survive end for Undo end, but stop reserving the
     // assignment budget. Subtract live assignments BEFORE clamping at zero.
     const reserved = active && input.event_ended && key !== 'reward' ? 0 : outstanding;
     const unused =

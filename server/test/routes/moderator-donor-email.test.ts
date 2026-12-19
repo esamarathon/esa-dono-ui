@@ -30,7 +30,7 @@ describe('moderator routes never select/include donor.email', () => {
       }
     };
     visit(fileURLToPath(new URL('../../routes/identityRoutes.ts', import.meta.url)));
-    expect([...services].some((file) => file.endsWith('/defaultGoal.ts'))).toBe(true);
+    expect([...services].some((file) => file.endsWith('/defaultTarget.ts'))).toBe(true);
     for (const file of services) {
       const code = readFileSync(file, 'utf-8')
         .split('\n')
@@ -55,7 +55,7 @@ describe('moderator routes never select/include donor.email', () => {
     '../../services/channels.ts',
     '../../services/events.ts',
     '../../services/staffRead.ts',
-    '../../services/defaultGoal.ts',
+    '../../services/defaultTarget.ts',
   ])('has no donor.select.email pattern in %s code (comments excluded)', (file) => {
     const path = fileURLToPath(new URL(file, import.meta.url));
     const source = readFileSync(path, 'utf-8');

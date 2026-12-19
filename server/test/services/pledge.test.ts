@@ -18,21 +18,21 @@ const channels: string[] = [];
 const donors: string[] = [];
 const drafts: string[] = [];
 const rewards: string[] = [];
-const goals: string[] = [];
+const targets: string[] = [];
 const polls: string[] = [];
 afterEach(async () => {
   await dropFailTrigger(prisma, 'reject_pledge_hold');
   await prisma.pendingPledge.deleteMany({ where: { draft_id: { in: drafts } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   channels.length =
     donors.length =
     drafts.length =
     rewards.length =
-    goals.length =
+    targets.length =
     polls.length =
       0;
 });
@@ -126,17 +126,17 @@ describe('pooled pledge creation on SQLite', () => {
   it('rejects live category overage with 400, before comparing plans', async () => {
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Overdraw', target_cents: 5000 },
     });
-    goals.push(goal.id);
+    targets.push(target.id);
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
     await expect(
       createPledge({
         draft_id,
         pledge_amount_cents: 1000,
-        items: [{ kind: 'GOAL', variant_id: null, target_id: goal.id, amount_cents: 1100 }],
+        items: [{ kind: 'GOAL', variant_id: null, target_id: target.id, amount_cents: 1100 }],
         channel_id: channel.id,
         plan: planPledge({
           pledge_amount_cents: 1000,
@@ -225,15 +225,15 @@ describe('pooled pledge creation on SQLite', () => {
   it('allows corrected surviving selections to be resubmitted without losing their insertion order', async () => {
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Survivor', target_cents: 5000 },
     });
-    goals.push(goal.id);
+    targets.push(target.id);
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
     const items = [
       { kind: 'GOAL' as const, variant_id: null, target_id: 'removed', amount_cents: 100 },
-      { kind: 'GOAL' as const, variant_id: null, target_id: goal.id, amount_cents: 100 },
+      { kind: 'GOAL' as const, variant_id: null, target_id: target.id, amount_cents: 100 },
     ];
     const input = {
       draft_id,
@@ -260,7 +260,7 @@ describe('pooled pledge creation on SQLite', () => {
     });
     expect(confirmed).toMatchObject({
       format: 'POOLED',
-      plan: { selections: [{ target_id: goal.id, insertion_order: 1, reward_type: null }] },
+      plan: { selections: [{ target_id: target.id, insertion_order: 1, reward_type: null }] },
     });
     const spec = yaml.load(
       readFileSync(new URL('../../openapi.yaml', import.meta.url), 'utf8'),
@@ -296,10 +296,10 @@ describe('pooled pledge creation on SQLite', () => {
     async ({ comment, display_name, amount, message }) => {
       const channel = await createTestChannel(prisma);
       channels.push(channel.id);
-      const goal = await prisma.fundGoal.create({
+      const target = await prisma.fundGoal.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Validation', target_cents: 5000 },
       });
-      goals.push(goal.id);
+      targets.push(target.id);
       const draft_id = crypto.randomUUID();
       drafts.push(draft_id);
       await expect(
@@ -309,11 +309,11 @@ describe('pooled pledge creation on SQLite', () => {
           channel_id: channel.id,
           comment,
           display_name,
-          items: [{ kind: 'GOAL', variant_id: null, target_id: goal.id, amount_cents: amount }],
+          items: [{ kind: 'GOAL', variant_id: null, target_id: target.id, amount_cents: amount }],
           plan: planPledge({
             pledge_amount_cents: 1000,
             selections: [
-              { kind: 'GOAL', target_id: goal.id, amount_cents: 100, insertion_order: 0 },
+              { kind: 'GOAL', target_id: target.id, amount_cents: 100, insertion_order: 0 },
             ],
             available_wallet_cents: null,
           }),

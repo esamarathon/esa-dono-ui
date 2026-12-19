@@ -114,7 +114,7 @@ router.get('/stats', async (_req, res) => {
 // Channels and Events (routes/identityRoutes.ts)
 mountIdentityRoutes(router);
 
-// Rewards, polls, goals and auctions shared with admins (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with admins (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'moderator');
 
 router.get(
@@ -286,7 +286,7 @@ router.get('/donations', async (req, res) => {
   const rewardIds = [
     ...new Set(allItems.filter((i) => i.kind === 'REWARD').map((i) => i.target_id)),
   ];
-  const goalIds = [...new Set(allItems.filter((i) => i.kind === 'GOAL').map((i) => i.target_id))];
+  const targetIds = [...new Set(allItems.filter((i) => i.kind === 'GOAL').map((i) => i.target_id))];
   const optionIds = [
     ...new Set(allItems.filter((i) => i.kind === 'POLL_VOTE').map((i) => i.target_id)),
   ];
@@ -299,16 +299,16 @@ router.get('/donations', async (req, res) => {
     ),
   ];
 
-  const [rewards, goals, options, polls] = await Promise.all([
+  const [rewards, targets, options, polls] = await Promise.all([
     rewardIds.length
       ? prisma.reward.findMany({
           where: { id: { in: rewardIds } },
           select: { id: true, title: true },
         })
       : [],
-    goalIds.length
+    targetIds.length
       ? prisma.fundGoal.findMany({
-          where: { id: { in: goalIds } },
+          where: { id: { in: targetIds } },
           select: { id: true, title: true },
         })
       : [],
@@ -324,7 +324,7 @@ router.get('/donations', async (req, res) => {
   ]);
 
   const rewardMap = new Map(rewards.map((r) => [r.id, r.title]));
-  const goalMap = new Map(goals.map((g) => [g.id, g.title]));
+  const targetMap = new Map(targets.map((g) => [g.id, g.title]));
   const optionMap = new Map(options.map((o) => [o.id, o.label]));
   const pollMap = new Map(polls.map((p) => [p.id, p.title]));
 
@@ -339,7 +339,7 @@ router.get('/donations', async (req, res) => {
       const title = rewardMap.get(item.target_id) ?? 'Unknown reward';
       return item.quantity > 1 ? `${item.quantity}× ${title}` : title;
     }
-    if (item.kind === 'GOAL') return goalMap.get(item.target_id) ?? 'Unknown goal';
+    if (item.kind === 'GOAL') return targetMap.get(item.target_id) ?? 'Unknown goal';
     if (item.kind === 'POLL_VOTE') {
       const pollTitle = item.poll_id ? pollMap.get(item.poll_id) : undefined;
       const optionLabel = optionMap.get(item.target_id) ?? 'Unknown option';
@@ -435,7 +435,7 @@ router.patch('/donations/:id', async (req, res) => {
   res.json(donation);
 });
 
-// Goals CRUD
+// Targets CRUD
 router.delete('/goals/:id', async (req, res) => {
   try {
     await removeIncentive('GOAL', req.params.id);

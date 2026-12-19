@@ -10,8 +10,8 @@ import {
   createPoll,
   updatePoll,
   createPollOption,
-  createGoal,
-  updateGoal,
+  createTarget,
+  updateTarget,
   removeIncentive,
   incentiveEventId,
   keepEvent,
@@ -25,14 +25,14 @@ import {
 } from '../services/auction.js';
 
 /**
- * Incentive management (rewards, polls, goals, auctions), identical for admins
+ * Incentive management (rewards, polls, targets, auctions), identical for admins
  * and moderators, so both routers mount the same handlers. `role` only prefixes
  * the log tag of delete errors.
  *
  * Deliberately NOT here (they differ per role, or return donor email, which
  * only admin.ts may): GET /polls (moderator also includes custom entries),
  * PATCH /polls/options/:id (admin also sets image_url), DELETE
- * /polls/options/:id and DELETE /goals/:id (admin reverses spends, moderator
+ * /polls/options/:id and DELETE /targets/:id (admin reverses spends, moderator
  * removes), GET /auctions/:id/offers and /bids (admin includes donor email),
  * DELETE /auctions/:id (admin-only), and donations, claims and stats.
  */
@@ -207,7 +207,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(option);
   });
 
-  // Goals
+  // Targets
   router.get('/goals', async (_req, res) => {
     res.json(
       await prisma.$transaction(async (tx) =>
@@ -224,7 +224,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
   router.post('/goals', async (req, res) => {
     const { title, description, target_cents, is_active, channel_id, event_id, is_complete } =
       req.body;
-    const goal = await createGoal({
+    const target = await createTarget({
       is_complete,
       title,
       description,
@@ -233,13 +233,13 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
       channel_id: channel_id ?? null,
       event_id,
     });
-    res.json(goal);
+    res.json(target);
   });
 
   router.put('/goals/:id', async (req, res) => {
     const { title, description, target_cents, is_active, is_complete, channel_id, event_id } =
       req.body;
-    const goal = await updateGoal(req.params.id, {
+    const target = await updateTarget(req.params.id, {
       title,
       description,
       target_cents,
@@ -248,7 +248,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
       channel_id,
       event_id,
     });
-    res.json(goal);
+    res.json(target);
   });
 
   // Auctions

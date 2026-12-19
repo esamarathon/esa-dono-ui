@@ -20,7 +20,7 @@ export function amountToCents(amount: string | number): Cents {
 }
 
 /**
- * Minimum donor selection in a new pledge, and direct legacy poll/goal spend.
+ * Minimum donor selection in a new pledge, and direct legacy poll/target spend.
  * Automatic allocations may be smaller; the pledge planner enforces this on
  * donor selections before their proportional top-up. Moderator assignments and
  * Pool credit spends also allow any positive integer cents (PRD-0003 §P3).

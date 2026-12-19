@@ -10,7 +10,7 @@ import ShareLinkButton from '../components/ShareLinkButton';
 import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
-import GoalList from '../components/incentives/GoalList';
+import TargetList from '../components/incentives/TargetList';
 import PledgeReview from '../components/PledgeReview';
 import { sanitizeMoneyInput } from '../utils/money';
 import { CATEGORY_DISPLAY, CATEGORY_NOUN } from '../lib/categoryWords';
@@ -147,7 +147,7 @@ function StaleDonateLink({ noun, event }: { noun: string; event: LookupResult['e
 }
 
 /**
- * The /donate and legacy /rewards, /polls, /goals entries (#400). A legacy
+ * The /donate and legacy /rewards, /polls, /targets entries (#400). A legacy
  * link resolves to its Event and replace-redirects to the pinned URL
  * /donate/<event-slug>[/<channel-slug>]; a target from a non-active Event is
  * named in a small notice that offers the active Event.
@@ -234,9 +234,12 @@ export default function DonateFlow() {
    *  it is the flow's Channel — at once, or after a confirmed switch. */
   const pickIntent = useRef<string | null>(null);
   const amountCents = draft?.amountCents;
-  /** Live remaining need per goal, so the review models the target cap (#201). */
-  const goalRemaining = Object.fromEntries(
-    flow.goals.map((goal) => [goal.id, Math.max(0, goal.target_cents - goal.current_cents)]),
+  /** Live remaining need per target, so the review models the target cap (#201). */
+  const targetRemaining = Object.fromEntries(
+    flow.goals.map((target) => [
+      target.id,
+      Math.max(0, target.target_cents - target.current_cents),
+    ]),
   );
   const pendingToken = draft?.pendingToken;
   const draftChannelId = draft?.channelId;
@@ -502,9 +505,9 @@ export default function DonateFlow() {
             {pending.format === 'POOLED' ? (
               <PledgeReview
                 plan={pending.plan}
-                defaultGoal={flow.defaultGoal}
-                defaultGoalChain={flow.defaultGoalChain}
-                goalRemaining={goalRemaining}
+                defaultTarget={flow.defaultTarget}
+                defaultTargetChain={flow.defaultTargetChain}
+                targetRemaining={targetRemaining}
                 previewError={flow.previewError}
               />
             ) : (
@@ -926,7 +929,7 @@ export default function DonateFlow() {
           ) : tab === 'polls' ? (
             <PollList eventSlug={boundEvent?.slug ?? ''} onStagedChange={setPollEditsStaged} />
           ) : (
-            <GoalList eventSlug={boundEvent?.slug ?? ''} />
+            <TargetList eventSlug={boundEvent?.slug ?? ''} />
           )}
         </>
       ) : (
@@ -960,9 +963,9 @@ export default function DonateFlow() {
             <PledgeReview
               plan={plan}
               selections={draft!.selections}
-              defaultGoal={flow.defaultGoal}
-              defaultGoalChain={flow.defaultGoalChain}
-              goalRemaining={goalRemaining}
+              defaultTarget={flow.defaultTarget}
+              defaultTargetChain={flow.defaultTargetChain}
+              targetRemaining={targetRemaining}
               previewError={flow.previewError}
             />
           )}

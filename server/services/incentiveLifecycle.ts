@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
 import { resolveEventId } from './channels.js';
-import { refundGoalContributions, refundPollOptionVotes } from './incentiveReversal.js';
+import { refundTargetContributions, refundPollOptionVotes } from './incentiveReversal.js';
 import { withWebhooks, type EmitWebhook } from './webhooks/outbox.js';
 import {
   buildIncentiveCreatedPayload,
@@ -215,7 +215,7 @@ export async function reverseAndDeactivate(
     }
     const prior = await tx.fundGoal.findUnique({ where: { id } });
     if (!prior) throw httpError(404, 'Target not found');
-    const refund = await refundGoalContributions(tx, id, actor, publisher);
+    const refund = await refundTargetContributions(tx, id, actor, publisher);
     const updated = await tx.fundGoal.update({ where: { id }, data: { is_active: false } });
     await publishActivation(emit, 'GOAL', prior, updated);
     return refund;
@@ -359,12 +359,12 @@ export async function updatePollOption(id: string, label: string, image_url?: st
   return option;
 }
 
-type GoalData = Pick<
+type TargetData = Pick<
   Prisma.FundGoalUncheckedCreateInput,
   'title' | 'description' | 'target_cents' | 'is_active' | 'channel_id' | 'event_id'
 >;
 
-export async function createGoal(input: CreateInput<GoalData> & { is_complete?: unknown }) {
+export async function createTarget(input: CreateInput<TargetData> & { is_complete?: unknown }) {
   return withWebhooks(async (tx, emit) => {
     const data = { ...input };
     noManualCompletion(data);
@@ -385,7 +385,10 @@ export async function createGoal(input: CreateInput<GoalData> & { is_complete?: 
   });
 }
 
-export async function updateGoal(id: string, data: Partial<GoalData> & { is_complete?: unknown }) {
+export async function updateTarget(
+  id: string,
+  data: Partial<TargetData> & { is_complete?: unknown },
+) {
   return withWebhooks(async (tx, emit) => {
     data = { ...data };
     noManualCompletion(data);
@@ -402,7 +405,7 @@ export async function updateGoal(id: string, data: Partial<GoalData> & { is_comp
           where: { goal_id: id, channel_id: { not: data.channel_id } },
         }))
       )
-        throw httpError(409, 'Remove this goal from its Default goal lists before moving it.');
+        throw httpError(409, 'Remove this target from its Default target lists before moving it.');
     }
     const updated = await tx.fundGoal.update({
       where: { id },

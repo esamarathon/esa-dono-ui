@@ -14,14 +14,14 @@ vi.mock('../../src/api/donor', () => ({
 }));
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn().mockResolvedValue([]) }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/channels', () => ({
   getChannels: vi
     .fn()
     .mockResolvedValue([{ id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true }]),
 }));
 vi.mock('../../src/api/pledge', () => ({
-  getDefaultGoalPreview: vi.fn().mockResolvedValue({ goal: null }),
+  getDefaultTargetPreview: vi.fn().mockResolvedValue({ goal: null }),
   reconcilePledge: vi.fn(),
 }));
 vi.mock('../../src/lib/tracing', () => ({ track: vi.fn(), identifyDonor: vi.fn() }));

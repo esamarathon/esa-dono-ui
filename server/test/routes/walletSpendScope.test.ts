@@ -5,7 +5,7 @@ import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
 import rewardsRouter from '../../routes/rewards.js';
 import pollsRouter from '../../routes/polls.js';
-import goalsRouter from '../../routes/goals.js';
+import targetsRouter from '../../routes/targets.js';
 import { createTestChannel } from '../helpers/fixtures.js';
 
 // ADR-0012: a direct Wallet spend targets one Channel and may fund only an
@@ -15,7 +15,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', goalsRouter);
+app.use('/api/goals', targetsRouter);
 
 const rand = () => crypto.randomUUID().slice(0, 8);
 let here: { id: string; event_id: string };
@@ -119,12 +119,16 @@ const endpoints: Endpoint[] = [
     },
   },
   {
-    name: 'POST /api/goals/:id/contribute',
+    name: 'POST /api/targets/:id/contribute',
     async create(scope) {
-      const goal = await prisma.fundGoal.create({
+      const target = await prisma.fundGoal.create({
         data: { ...scope, title: 'Scoped goal', target_cents: 10000 },
       });
-      return { id: goal.id, path: `/api/goals/${goal.id}/contribute`, body: { amount_cents: 500 } };
+      return {
+        id: target.id,
+        path: `/api/goals/${target.id}/contribute`,
+        body: { amount_cents: 500 },
+      };
     },
     async effects(id, donorId) {
       return {

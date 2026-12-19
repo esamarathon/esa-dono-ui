@@ -21,7 +21,7 @@ const MORE_THAN_SQLITE_VARIABLE_LIMIT = 1000;
 
 describe('staff donation lists with more donations than SQLite bind variables', () => {
   let donorId: string;
-  let goalId: string;
+  let targetId: string;
 
   beforeAll(async () => {
     process.env.ADMIN_API_KEY = 'test-admin-key';
@@ -37,17 +37,17 @@ describe('staff donation lists with more donations than SQLite bind variables', 
         status: 'COMPLETED',
       })),
     });
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Many donations goal', target_cents: 1_000_000 },
     });
-    goalId = goal.id;
+    targetId = target.id;
     const donations = await prisma.donation.findMany({
       where: { donor_id: donorId },
       select: { id: true },
     });
     await prisma.fundContribution.createMany({
       data: donations.map((donation) => ({
-        goal_id: goalId,
+        goal_id: targetId,
         donor_id: donorId,
         donation_id: donation.id,
         amount_cents: 100,
@@ -56,8 +56,8 @@ describe('staff donation lists with more donations than SQLite bind variables', 
   });
 
   afterAll(async () => {
-    await prisma.fundContribution.deleteMany({ where: { goal_id: goalId } });
-    await prisma.fundGoal.delete({ where: { id: goalId } });
+    await prisma.fundContribution.deleteMany({ where: { goal_id: targetId } });
+    await prisma.fundGoal.delete({ where: { id: targetId } });
     await prisma.donation.deleteMany({ where: { donor_id: donorId } });
     await prisma.donor.delete({ where: { id: donorId } });
     await prisma.$disconnect();

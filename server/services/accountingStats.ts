@@ -27,7 +27,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
     votes,
     polls,
     contributions,
-    goals,
+    targets,
     credits,
     pendingEntries,
     activeRewards,
@@ -165,11 +165,11 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       vote.source,
       vote._sum.amount_cents ?? 0,
     );
-  const goalById = new Map(goals.map((g) => [g.id, g]));
+  const targetById = new Map(targets.map((g) => [g.id, g]));
   for (const row of contributions)
     add(
       row.donation_id,
-      goalById.get(row.goal_id)?.channel_id ?? null,
+      targetById.get(row.goal_id)?.channel_id ?? null,
       'goal',
       row.source,
       row._sum.amount_cents ?? 0,
@@ -340,7 +340,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       pending_entries: pendingEntries,
       active_polls: polls.filter((p) => p.is_active).length,
       total_rewards: activeRewards,
-      total_goals: goals.filter((g) => g.is_active).length,
+      total_goals: targets.filter((g) => g.is_active).length,
       // Per-Channel staff stats are admin-only: moderators get the Event rows alone.
       event_totals: event_totals.map(({ channels: _channels, ...event }) => event),
       unused_pool: unusedPool,

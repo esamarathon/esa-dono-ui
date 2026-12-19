@@ -15,7 +15,7 @@ beforeAll(async () => {
 const donorIds: string[] = [];
 const rewardIds: string[] = [];
 const pollIds: string[] = [];
-const goalIds: string[] = [];
+const targetIds: string[] = [];
 
 afterEach(async () => {
   await prisma.paymentRefund.deleteMany({ where: { donation: { donor_id: { in: donorIds } } } });
@@ -25,7 +25,7 @@ afterEach(async () => {
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donorIds } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: pollIds } } });
   await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goalIds } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
   await prisma.balanceAdjustment.updateMany({
     where: { donor_id: { in: donorIds } },
     data: { donation_id: null },
@@ -34,7 +34,7 @@ afterEach(async () => {
   await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: donorIds } } });
   await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
   await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
-  for (const ids of [donorIds, rewardIds, pollIds, goalIds]) ids.length = 0;
+  for (const ids of [donorIds, rewardIds, pollIds, targetIds]) ids.length = 0;
 });
 afterAll(() => prisma.$disconnect());
 
@@ -65,12 +65,12 @@ async function fixture() {
       amount_cents: 400,
     },
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundGoal.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Plan', target_cents: 1000, current_cents: 300 },
   });
-  goalIds.push(goal.id);
+  targetIds.push(target.id);
   const contribution = await prisma.fundContribution.create({
-    data: { goal_id: goal.id, donor_id: owner.id, donation_id: donation.id, amount_cents: 300 },
+    data: { goal_id: target.id, donor_id: owner.id, donation_id: donation.id, amount_cents: 300 },
   });
   const reward = await prisma.reward.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Plan', type: 'DIGITAL', cost_cents: 500 },

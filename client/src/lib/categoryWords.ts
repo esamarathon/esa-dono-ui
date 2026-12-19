@@ -1,7 +1,7 @@
 /**
  * Donor-facing words for the incentive categories (CONTEXT.md § Donor-facing
- * display). The goal category displays as "Targets" (#510); the code word stays
- * goal/FundGoal and staff screens keep "fund goals". Donor-facing surfaces take
+ * display). The target category displays as "Targets" (#510); the code word stays
+ * Target/FundGoal is code-only now; every screen shows "Targets". Surfaces take
  * the words from here, so a display-word change needs one edit, not five.
  */
 

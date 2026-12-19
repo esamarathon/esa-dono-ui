@@ -126,7 +126,7 @@ describe('Channels', () => {
   });
 
   it.each(['admin', 'moderator'])(
-    '%s sets an ordered own/shared Default goal list and preserves ineligible entries',
+    '%s sets an ordered own/shared Default target list and preserves ineligible entries',
     async (role) => {
       const own = await createTestChannel(prisma);
       createdChannelIds.push(own.id);

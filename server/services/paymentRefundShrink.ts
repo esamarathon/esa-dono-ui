@@ -289,7 +289,7 @@ export async function applyPoolShrinkTx(
           ...(after === 0 ? { reversed_at: now, reversed_by: actor } : {}),
         },
       });
-      // #167: completed goals STAY complete; do not apply the ordinary reversal policy.
+      // #167: completed targets STAY complete; do not apply the ordinary reversal policy.
       await tx.fundGoal.update({
         where: { id: row.goal_id },
         data: { current_cents: { decrement: cents } },

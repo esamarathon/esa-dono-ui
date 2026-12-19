@@ -91,7 +91,7 @@ describe('shared incentive Event migration', () => {
       await tx.$executeRaw`INSERT INTO Poll (id,title,updated_at) VALUES ('poll-shared','Shared poll',1000)`;
       await tx.$executeRaw`INSERT INTO PollOption (id,poll_id,label) VALUES ('option','poll-shared','A')`;
       await tx.$executeRaw`INSERT INTO PollVote (id,poll_id,poll_option_id,donor_id,donation_id,amount_cents) VALUES ('vote','poll-shared','option','donor','donation-b',100)`;
-      // Shared goal funded only through a Pool credit batch of event-b.
+      // Shared target funded only through a Pool credit batch of event-b.
       await tx.$executeRaw`INSERT INTO FundGoal (id,title,target_cents,updated_at) VALUES ('goal-shared','Shared goal',1000,1000)`;
       await tx.$executeRaw`INSERT INTO FundContribution (id,goal_id,donor_id,donation_id,amount_cents) VALUES ('origin','goal-shared','donor',NULL,100), ('spent','goal-shared','donor',NULL,50)`;
       await tx.$executeRaw`INSERT INTO PoolCredit (id,donation_id,category,amount_cents,remaining_cents,source_contribution_id,created_by) VALUES ('credit','donation-b','goal',100,50,'origin','admin')`;
@@ -145,7 +145,7 @@ describe('shared incentive Event migration', () => {
   it('assigns the only Event to a shared incentive without allocations', async () => {
     // Migration 20260928211407 already created the default Event: it is the only one.
     const { db, url, migrate } = await previousSchemaDatabase();
-    await db.$executeRaw`INSERT INTO FundGoal (id,title,target_cents,updated_at) VALUES ('goal','Goal',1000,1000)`;
+    await db.$executeRaw`INSERT INTO FundGoal (id,title,target_cents,updated_at) VALUES ('goal','Target',1000,1000)`;
     await db.$disconnect();
 
     migrate();

@@ -37,13 +37,13 @@ afterAll(async () => {
 });
 
 describe('pledge HTTP contract on SQLite', () => {
-  it('previews the same live default-goal chain without reserving or changing anything', async () => {
+  it('previews the same live default-target chain without reserving or changing anything', async () => {
     const event = await prisma.event.create({
       data: { name: 'Preview', slug: `preview-${crypto.randomUUID()}` },
     });
     const own = await createTestChannel(prisma, { event_id: event.id });
     const primary = await createTestChannel(prisma, { event_id: event.id });
-    const goalIds: string[] = [];
+    const targetIds: string[] = [];
     try {
       await prisma.event.update({
         where: { id: event.id },
@@ -76,7 +76,7 @@ describe('pledge HTTP contract on SQLite', () => {
           target_cents: 100,
         },
       });
-      goalIds.push(listed.id, shared.id, closest.id, foreign.id);
+      targetIds.push(listed.id, shared.id, closest.id, foreign.id);
       await prisma.channelDefaultGoal.createMany({
         data: [
           { channel_id: own.id, goal_id: listed.id, position: 0 },
@@ -109,7 +109,7 @@ describe('pledge HTTP contract on SQLite', () => {
       await prisma.channelDefaultGoal.deleteMany({
         where: { channel_id: { in: [own.id, primary.id] } },
       });
-      await prisma.fundGoal.deleteMany({ where: { id: { in: goalIds } } });
+      await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
       await prisma.event.update({ where: { id: event.id }, data: { primary_channel_id: null } });
       await prisma.channel.deleteMany({ where: { event_id: event.id } });
       await prisma.event.delete({ where: { id: event.id } });

@@ -10,19 +10,19 @@ const mocks = vi.hoisted(() => ({
     delete: vi.fn(),
   },
   refundPollOption: vi.fn(),
-  refundGoal: vi.fn(),
+  refundTarget: vi.fn(),
   getReversalPreview: vi.fn(),
 }));
 
 vi.mock('../../src/api/admin', () => ({
   default: mocks.adminClient,
   refundPollOption: mocks.refundPollOption,
-  refundGoal: mocks.refundGoal,
+  refundTarget: mocks.refundTarget,
   getReversalPreview: mocks.getReversalPreview,
 }));
 
 import AdminPolls from '../../src/pages/admin/AdminPolls';
-import AdminGoals from '../../src/pages/admin/AdminGoals';
+import AdminTargets from '../../src/pages/admin/AdminTargets';
 
 const poll = {
   id: 'poll-1',
@@ -35,7 +35,7 @@ const poll = {
   ends_at: null,
 };
 
-const goal = {
+const target = {
   id: 'goal-1',
   title: 'Race entry',
   description: null,
@@ -46,7 +46,9 @@ const goal = {
 };
 
 function renderPage(page: 'polls' | 'goals') {
-  return render(<MemoryRouter>{page === 'polls' ? <AdminPolls /> : <AdminGoals />}</MemoryRouter>);
+  return render(
+    <MemoryRouter>{page === 'polls' ? <AdminPolls /> : <AdminTargets />}</MemoryRouter>,
+  );
 }
 
 describe('admin funded removals', () => {
@@ -54,7 +56,7 @@ describe('admin funded removals', () => {
     vi.clearAllMocks();
     vi.stubGlobal('confirm', vi.fn());
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/polls' ? [poll] : [goal] }),
+      Promise.resolve({ data: path === '/polls' ? [poll] : [target] }),
     );
     mocks.adminClient.delete.mockResolvedValue({ data: { success: true } });
   });

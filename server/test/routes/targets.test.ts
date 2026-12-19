@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import crypto from 'crypto';
-import goalsRouter from '../../routes/goals.js';
+import targetsRouter from '../../routes/targets.js';
 import { DEFAULT_EVENT_ID, ensureDefaultEvent, createTestChannel } from '../helpers/fixtures.js';
 
 beforeAll(async () => {
@@ -15,7 +15,7 @@ const prisma = createDatabaseClient();
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use('/api/goals', goalsRouter);
+  app.use('/api/goals', targetsRouter);
   return app;
 }
 
@@ -33,7 +33,7 @@ async function makeDonor(balanceCents: number) {
   return { donor, token };
 }
 
-describe('Goals routes', () => {
+describe('Targets routes', () => {
   // Wallet spends target one Channel (ADR-0012); the fixtures are shared incentives of its Event.
   let channelId = '';
   // Event scoping (#395): visible catalog rows live on an active Event (the
@@ -42,7 +42,7 @@ describe('Goals routes', () => {
   let activeEventId = '';
   let inactiveEventId = '';
   const createdEventIds: string[] = [];
-  const createdGoalIds: string[] = [];
+  const createdTargetIds: string[] = [];
   const createdChannelIds: string[] = [];
 
   beforeAll(async () => {
@@ -54,7 +54,7 @@ describe('Goals routes', () => {
       const suffix = crypto.randomBytes(4).toString('hex');
       const event = await prisma.event.create({
         data: {
-          name: `Goals Scoping ${label} ${suffix}`,
+          name: `Targets Scoping ${label} ${suffix}`,
           slug: `goals-scoping-${label.toLowerCase()}-${suffix}`,
           is_active,
         },
@@ -66,7 +66,7 @@ describe('Goals routes', () => {
   });
 
   afterAll(async () => {
-    await prisma.fundGoal.deleteMany({ where: { id: { in: createdGoalIds } } });
+    await prisma.fundGoal.deleteMany({ where: { id: { in: createdTargetIds } } });
     await prisma.channel.deleteMany({ where: { id: { in: createdChannelIds } } });
     await prisma.channel.delete({ where: { id: channelId } });
     await prisma.event.deleteMany({ where: { id: { in: createdEventIds } } });
@@ -77,7 +77,7 @@ describe('Goals routes', () => {
     const active = await prisma.fundGoal.create({
       data: {
         event_id: activeEventId,
-        title: 'Active Goal',
+        title: 'Active Target',
         target_cents: 1000,
         is_active: true,
       },
@@ -85,7 +85,7 @@ describe('Goals routes', () => {
     const inactive = await prisma.fundGoal.create({
       data: {
         event_id: activeEventId,
-        title: 'Inactive Goal',
+        title: 'Inactive Target',
         target_cents: 1000,
         is_active: false,
       },
@@ -105,7 +105,7 @@ describe('Goals routes', () => {
     const shown = await prisma.fundGoal.create({
       data: {
         event_id: activeEventId,
-        title: 'Active Event Goal',
+        title: 'Active Event Target',
         target_cents: 1000,
         is_active: true,
       },
@@ -113,12 +113,12 @@ describe('Goals routes', () => {
     const hidden = await prisma.fundGoal.create({
       data: {
         event_id: inactiveEventId,
-        title: 'Inactive Event Goal',
+        title: 'Inactive Event Target',
         target_cents: 1000,
         is_active: true,
       },
     });
-    createdGoalIds.push(shown.id, hidden.id);
+    createdTargetIds.push(shown.id, hidden.id);
 
     const res = await request(createApp()).get('/api/goals');
 
@@ -132,18 +132,18 @@ describe('Goals routes', () => {
     const { donor, token } = await makeDonor(5000);
     const channel = await createTestChannel(prisma, { event_id: inactiveEventId });
     createdChannelIds.push(channel.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: {
         event_id: inactiveEventId,
-        title: 'Inactive Event Goal',
+        title: 'Inactive Event Target',
         target_cents: 1000,
         is_active: true,
       },
     });
-    createdGoalIds.push(goal.id);
+    createdTargetIds.push(target.id);
 
     const res = await request(createApp())
-      .post(`/api/goals/${goal.id}/contribute`)
+      .post(`/api/goals/${target.id}/contribute`)
       .set('Authorization', `Bearer ${token}`)
       .send({ channel_id: channel.id, amount_cents: 100 });
 
@@ -158,7 +158,7 @@ describe('Goals routes', () => {
     const suffix = crypto.randomBytes(4).toString('hex');
     const event = await prisma.event.create({
       data: {
-        name: `Goals Ended ${suffix}`,
+        name: `Targets Ended ${suffix}`,
         slug: `goals-ended-${suffix}`,
         is_active: false,
         ended_at: new Date(),
@@ -167,18 +167,18 @@ describe('Goals routes', () => {
     createdEventIds.push(event.id);
     const channel = await createTestChannel(prisma, { event_id: event.id });
     createdChannelIds.push(channel.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: {
         event_id: event.id,
-        title: 'Ended Event Goal',
+        title: 'Ended Event Target',
         target_cents: 1000,
         is_active: true,
       },
     });
-    createdGoalIds.push(goal.id);
+    createdTargetIds.push(target.id);
 
     const res = await request(createApp())
-      .post(`/api/goals/${goal.id}/contribute`)
+      .post(`/api/goals/${target.id}/contribute`)
       .set('Authorization', `Bearer ${token}`)
       .send({ channel_id: channel.id, amount_cents: 100 });
 
@@ -190,12 +190,12 @@ describe('Goals routes', () => {
 
   it('POST /:id/contribute contributes toward a goal', async () => {
     const { donor, token } = await makeDonor(5000);
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Contribute Goal', target_cents: 1000 },
+    const target = await prisma.fundGoal.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Contribute Target', target_cents: 1000 },
     });
 
     const res = await request(createApp())
-      .post(`/api/goals/${goal.id}/contribute`)
+      .post(`/api/goals/${target.id}/contribute`)
       .set('Authorization', `Bearer ${token}`)
       .send({ channel_id: channelId, amount_cents: 100 });
 
@@ -203,13 +203,13 @@ describe('Goals routes', () => {
     expect(res.body).toMatchObject({ success: true, cost: 100 });
 
     await prisma.fundContribution.deleteMany({ where: { donor_id: donor.id } });
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.fundGoal.delete({ where: { id: target.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 
-  it('POST /:id/contribute places only the last cents a goal still needs (#201)', async () => {
+  it('POST /:id/contribute places only the last cents a target still needs (#201)', async () => {
     const { donor, token } = await makeDonor(5000);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Almost complete',
@@ -219,13 +219,13 @@ describe('Goals routes', () => {
     });
 
     const res = await request(createApp())
-      .post(`/api/goals/${goal.id}/contribute`)
+      .post(`/api/goals/${target.id}/contribute`)
       .set('Authorization', `Bearer ${token}`)
       .send({ channel_id: channelId, amount_cents: 500 });
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ success: true, cost: 100 });
-    expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toMatchObject({
+    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 1000,
       is_complete: true,
     });
@@ -234,25 +234,25 @@ describe('Goals routes', () => {
     });
 
     await prisma.fundContribution.deleteMany({ where: { donor_id: donor.id } });
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.fundGoal.delete({ where: { id: target.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 
   it('POST /:id/contribute returns 400 on insufficient balance', async () => {
     const { donor, token } = await makeDonor(0);
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Expensive Goal', target_cents: 1000 },
+    const target = await prisma.fundGoal.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Expensive Target', target_cents: 1000 },
     });
 
     const res = await request(createApp())
-      .post(`/api/goals/${goal.id}/contribute`)
+      .post(`/api/goals/${target.id}/contribute`)
       .set('Authorization', `Bearer ${token}`)
       .send({ channel_id: channelId, amount_cents: 100 });
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Insufficient balance');
 
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.fundGoal.delete({ where: { id: target.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });
 });

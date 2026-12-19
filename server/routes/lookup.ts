@@ -8,7 +8,7 @@ const router = Router();
 const eventSelect = { id: true, name: true, slug: true, is_active: true } as const;
 
 /**
- * The Event a reward, poll, goal, auction or channel belongs to. A shared
+ * The Event a reward, poll, target, auction or channel belongs to. A shared
  * incentive (no Channel) belongs to its Event directly (ADR-0012). An unknown
  * kind or id resolves to null. Inactive and ended Events resolve too — naming a
  * stale link's Event is the whole point (#398).
@@ -54,7 +54,7 @@ async function findOwningEvent(kind: string, id: string) {
 
 /**
  * GET /api/lookup/:kind/:id
- * Public stale-link resolver (#398): the owning Event of a reward, poll, goal,
+ * Public stale-link resolver (#398): the owning Event of a reward, poll, target,
  * auction or channel id, as `{ kind, id, event: { id, name, slug, is_active } }`.
  * Unknown kinds and ids return 404.
  */

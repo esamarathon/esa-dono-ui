@@ -56,7 +56,7 @@ describe('Home page', () => {
     const { container } = renderHome();
 
     expect(screen.queryByText(/Raised/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/% of goal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% of target/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\$[\d,]+/)).not.toBeInTheDocument();
     expect(container.querySelector('canvas, progress, [role="progressbar"]')).toBeNull();
   });

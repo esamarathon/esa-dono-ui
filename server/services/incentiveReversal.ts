@@ -60,16 +60,16 @@ export async function moderateCustomEntryTx(
   });
 }
 
-export async function refundGoalContributions(
+export async function refundTargetContributions(
   tx: Tx,
-  goalId: string,
+  targetId: string,
   actor: string,
   publisher: DonationPublisher,
 ) {
-  const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
-  if (!goal) throw httpError(404, 'Target not found');
+  const target = await tx.fundGoal.findUnique({ where: { id: targetId } });
+  if (!target) throw httpError(404, 'Target not found');
   const contributions = await tx.fundContribution.findMany({
-    where: { goal_id: goalId, ...liveRowWhere() },
+    where: { goal_id: targetId, ...liveRowWhere() },
     orderBy: { created_at: 'asc' },
   });
   return publisher.republishSpend('goal', contributions, async () => {
@@ -89,10 +89,10 @@ export async function refundGoalContributions(
       refundedCents += contribution.amount_cents;
     }
     await tx.fundGoal.update({
-      where: { id: goal.id },
+      where: { id: target.id },
       data: {
         current_cents: { decrement: refundedCents },
-        is_complete: goal.current_cents - refundedCents >= goal.target_cents,
+        is_complete: target.current_cents - refundedCents >= target.target_cents,
       },
     });
     return { refunded_count: contributions.length, refunded_cents: refundedCents };

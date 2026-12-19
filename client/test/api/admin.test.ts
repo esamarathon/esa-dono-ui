@@ -32,7 +32,7 @@ import {
   adjustDonorBalance,
   reverseDonorSpend,
   refundPollOption,
-  refundGoal,
+  refundTarget,
   getClaims,
   updateClaimStatus,
   getDestinations,
@@ -118,11 +118,11 @@ describe('admin API helpers', () => {
     });
   });
 
-  it('refundPollOption and refundGoal hit the refund endpoints', async () => {
+  it('refundPollOption and refundTarget hit the refund endpoints', async () => {
     mocks.post.mockResolvedValue({ data: { refunded_count: 1 } });
     await expect(refundPollOption('o1')).resolves.toEqual({ refunded_count: 1 });
     expect(mocks.post).toHaveBeenCalledWith('/polls/options/o1/refund');
-    await expect(refundGoal('g1')).resolves.toEqual({ refunded_count: 1 });
+    await expect(refundTarget('g1')).resolves.toEqual({ refunded_count: 1 });
     expect(mocks.post).toHaveBeenCalledWith('/goals/g1/refund');
   });
 

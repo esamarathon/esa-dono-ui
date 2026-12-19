@@ -16,7 +16,7 @@ const event = {
 };
 function preview({
   poll,
-  goal,
+  goal: target,
   reward,
   physicalDonations,
   openPledges,
@@ -33,7 +33,7 @@ function preview({
     action: 'END',
     can_apply: true,
     blockers: [],
-    pool_credit_cents: { poll, goal, reward },
+    pool_credit_cents: { poll, goal: target, reward },
     unshipped_physical_donations: physicalDonations,
     open_pledges: openPledges,
     requested_payment_refunds: 0,

@@ -15,7 +15,7 @@ import { getSchedule } from '../../src/api/schedule';
 import { getChannels } from '../../src/api/channels';
 import { getPublicEvents, getPublicEvent } from '../../src/api/events';
 import { getDonor, getSession, requestToken } from '../../src/api/donor';
-import { getGoals } from '../../src/api/goals';
+import { getTargets } from '../../src/api/targets';
 import { getPolls } from '../../src/api/polls';
 import { getRewards } from '../../src/api/rewards';
 import { createPledge, getPledge } from '../../src/api/pledge';
@@ -90,9 +90,9 @@ describe('public API helpers', () => {
     expect(mocks.post).toHaveBeenCalledWith('/auth/request-token', { email: 'a@b.c' });
   });
 
-  it('getGoals returns the goals array', async () => {
+  it('getTargets returns the targets array', async () => {
     mocks.get.mockResolvedValue({ data: [] });
-    await expect(getGoals()).resolves.toEqual([]);
+    await expect(getTargets()).resolves.toEqual([]);
     expect(mocks.get).toHaveBeenCalledWith('/goals');
   });
 

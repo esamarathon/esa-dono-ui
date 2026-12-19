@@ -40,7 +40,7 @@ vi.mock('../../services/stripe.js', async (original) => ({
 const donors: string[] = [],
   rewards: string[] = [],
   polls: string[] = [],
-  goals: string[] = [],
+  targets: string[] = [],
   events: string[] = [],
   channels: string[] = [],
   destinations: string[] = [];
@@ -130,7 +130,7 @@ async function fixture({
       amount_cents: allocationCents,
     },
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundGoal.create({
     data: {
       event_id: event.id,
       title: 'Completed goal',
@@ -139,16 +139,16 @@ async function fixture({
       is_complete: true,
     },
   });
-  goals.push(goal.id);
+  targets.push(target.id);
   const contribution = await prisma.fundContribution.create({
     data: {
       donor_id: donor.id,
       donation_id: donation.id,
-      goal_id: goal.id,
+      goal_id: target.id,
       amount_cents: allocationCents,
     },
   });
-  return { event, channel, donor, donation, reward, claim, poll, vote, goal, contribution };
+  return { event, channel, donor, donation, reward, claim, poll, vote, goal: target, contribution };
 }
 async function messages() {
   const native = await prisma.webhookDestination.create({
@@ -218,7 +218,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
   await prisma.eventEndAudit.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
@@ -230,7 +230,7 @@ afterEach(async () => {
   donors.length =
     rewards.length =
     polls.length =
-    goals.length =
+    targets.length =
     events.length =
     channels.length =
     destinations.length =
@@ -1117,7 +1117,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
     },
   );
 
-  it('recorded item price is capped at remaining new money and a zero-funded poll/goal is retired, never a wire-visible vote', async () => {
+  it('recorded item price is capped at remaining new money and a zero-funded poll/target is retired, never a wire-visible vote', async () => {
     const f = await fixture({
       item: 1500,
       cash: 1000,

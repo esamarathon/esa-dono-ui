@@ -47,7 +47,7 @@ async function fixture(
     wallet: number;
     receipt: number;
     rewardPrice: number;
-    goalTarget: number;
+    targetTarget: number;
     vote: number;
     unlinkedVote: number;
     contribution: number;
@@ -79,7 +79,7 @@ async function fixture(
     await tx.$executeRaw`INSERT INTO Poll (id, title, updated_at) VALUES ('poll', 'History poll', 1000)`;
     await tx.$executeRaw`INSERT INTO PollOption (id, poll_id, label) VALUES ('option', 'poll', 'Choice')`;
     await tx.$executeRaw`INSERT INTO FundGoal (id, title, target_cents, updated_at)
-      VALUES ('goal', 'History goal', ${history.goalTarget}, 1000)`;
+      VALUES ('goal', 'History goal', ${history.targetTarget}, 1000)`;
     for (const [id, donationId, status] of [
       ['claim', 'stripe-REFUNDED', 'PENDING'],
       ['shipped', 'stripe-CHARGEBACK', 'FULFILLED'],
@@ -130,7 +130,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -183,7 +183,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -238,7 +238,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -330,7 +330,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -418,7 +418,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -543,7 +543,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -774,7 +774,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,
@@ -844,7 +844,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       wallet: 321,
       receipt: 1000,
       rewardPrice: 275,
-      goalTarget: 5000,
+      targetTarget: 5000,
       vote: 125,
       unlinkedVote: 20,
       contribution: 150,

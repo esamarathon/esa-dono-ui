@@ -1,25 +1,25 @@
 import type { PledgePlan } from './pledgePlan.js';
 
 /**
- * One goal-Pool ask: the donor-chosen cents and the automatic top-up that came
+ * One target-Pool ask: the donor-chosen cents and the automatic top-up that came
  * with the selection. `order` is the donor's insertion order.
  */
-export interface GoalAsk {
+export interface TargetAsk {
   goal_id: string;
   donor_cents: number;
   auto_cents: number;
   order: number;
 }
 
-export interface GoalPlacement {
+export interface TargetPlacement {
   goal_id: string;
   donor_cents: number;
   auto_cents: number;
 }
 
-export interface GoalContinuationPlan {
-  placements: GoalPlacement[];
-  /** Cents no selected goal could take; they continue at the Default goal list. */
+export interface TargetContinuationPlan {
+  placements: TargetPlacement[];
+  /** Cents no selected target could take; they continue at the Default target list. */
   unplaced_cents: number;
 }
 
@@ -56,16 +56,16 @@ function proportionalShares(
 }
 
 /**
- * Pure goal continuation (#201). Cap every ask at its goal's live remaining
+ * Pure target continuation (#201). Cap every ask at its goal's live remaining
  * need, then send the excess to the donor's other selections in proportion,
- * repeating until no selected goal has room. Money still left over leaves the
- * selection set for the Default goal list; the caller decides that. Integer
+ * repeating until no selected target has room. Money still left over leaves the
+ * selection set for the Default target list; the caller decides that. Integer
  * cents throughout, largest remainder, insertion-order ties.
  */
-export function planGoalContinuation(
-  asks: readonly GoalAsk[],
+export function planTargetContinuation(
+  asks: readonly TargetAsk[],
   capacity: Readonly<Record<string, number>>,
-): GoalContinuationPlan {
+): TargetContinuationPlan {
   const rows: Array<{ goal_id: string; donor: number; auto: number; order: number }> = [];
   for (const ask of asks) {
     if (!Number.isSafeInteger(ask.donor_cents) || ask.donor_cents < 0)
@@ -126,23 +126,23 @@ export function planGoalContinuation(
   };
 }
 
-export interface GoalCapRow extends GoalPlacement {
-  /** Cents the donor's selections intended for this goal, before the cap. */
+export interface TargetCapRow extends TargetPlacement {
+  /** Cents the donor's selections intended for this target, before the cap. */
   intended_cents: number;
-  /** Insertion order of the earliest selection for this goal. */
+  /** Insertion order of the earliest selection for this target. */
   order: number;
-  /** The goal cannot take all of the intended cents. */
+  /** The target cannot take all of the intended cents. */
   capped: boolean;
 }
 
-export interface GoalCapView {
-  rows: GoalCapRow[];
-  /** Cents that continue to the Default goal list, else Unused pool money. */
+export interface TargetCapView {
+  rows: TargetCapRow[];
+  /** Cents that continue to the Default target list, else Unused pool money. */
   continuation_cents: number;
 }
 
 /** Build the review's asks from the immutable plan (donor cents plus top-ups). */
-export function planAsks(plan: Pick<PledgePlan, 'selections' | 'top_up_rows'>): GoalAsk[] {
+export function planAsks(plan: Pick<PledgePlan, 'selections' | 'top_up_rows'>): TargetAsk[] {
   return plan.selections.flatMap((selection, index) => {
     if (selection.kind !== 'GOAL') return [];
     const auto = plan.top_up_rows.find((row) => row.selection_index === index)?.amount_cents ?? 0;
@@ -159,15 +159,15 @@ export function planAsks(plan: Pick<PledgePlan, 'selections' | 'top_up_rows'>): 
 
 /**
  * Review-only cap model (#201). No stock, eligibility or write decisions: the
- * live remaining need per goal comes from the caller, and the Default goal list
+ * live remaining need per target comes from the caller, and the Default target list
  * is summarized by `continuation_cents`.
  */
-export function previewGoalCap(
+export function previewTargetCap(
   plan: Pick<PledgePlan, 'selections' | 'top_up_rows'>,
   remaining_cents: Readonly<Record<string, number>>,
-): GoalCapView {
+): TargetCapView {
   const asks = planAsks(plan);
-  const planOutcome = planGoalContinuation(asks, remaining_cents);
+  const planOutcome = planTargetContinuation(asks, remaining_cents);
   const intended = new Map<string, { cents: number; order: number }>();
   for (const ask of asks) {
     const row = intended.get(ask.goal_id);

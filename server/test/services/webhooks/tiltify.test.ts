@@ -160,7 +160,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     return res.body.donation.id as string;
   }
 
-  /** A donation paying a pledge with 2 reward units, a poll vote and a goal contribution. */
+  /** A donation paying a pledge with 2 reward units, a poll vote and a target contribution. */
   async function donateWithIncentives() {
     const reward = await prisma.reward.create({
       data: {
@@ -182,10 +182,10 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       include: { options: true },
     });
     ids.polls.push(poll.id);
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: eventId, title: 'Goal', target_cents: 10000 },
+    const target = await prisma.fundGoal.create({
+      data: { event_id: eventId, title: 'Target', target_cents: 10000 },
     });
-    ids.goals.push(goal.id);
+    ids.goals.push(target.id);
 
     const email = `tiltify-${rand()}@example.com`;
     const pledge = await createPledge({
@@ -201,7 +201,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
           target_id: nth(poll.options, 1).id,
           amount_cents: 200,
         },
-        { kind: 'GOAL', target_id: goal.id, amount_cents: 150 },
+        { kind: 'GOAL', target_id: target.id, amount_cents: 150 },
       ],
     });
     ids.pledges.push(
@@ -216,7 +216,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       amount_cents: pledge.total_cents,
       pledge_token: pledge.pledge_token,
     });
-    return { donationId, reward, poll, goal, total: pledge.total_cents };
+    return { donationId, reward, poll, target, total: pledge.total_cents };
   }
 
   it('keeps pooled incentive amounts separate from money and combines donor/auto provenance on the existing wire', async () => {
@@ -233,10 +233,10 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       include: { options: true },
     });
     ids.polls.push(poll.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: { event_id: eventId, title: 'Pooled goal', target_cents: 10000 },
     });
-    ids.goals.push(goal.id);
+    ids.goals.push(target.id);
     const items = [
       {
         kind: 'REWARD' as const,
@@ -258,7 +258,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       {
         kind: 'GOAL' as const,
         variant_id: null,
-        target_id: goal.id,
+        target_id: target.id,
         amount_cents: 100,
         insertion_order: 2,
       },
@@ -292,7 +292,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     expect(d.reward_claims).toHaveLength(1);
     expect(d.poll_votes).toEqual([{ poll_id: poll.id, poll_option_id: poll.options[0]!.id }]);
     expect(d.target_contributions).toEqual([
-      { target_id: goal.id, amount: { currency: 'USD', value: '10.00' } },
+      { target_id: target.id, amount: { currency: 'USD', value: '10.00' } },
     ]);
     expect(JSON.stringify(d)).not.toContain('source');
     // One $10 payment backs $10 in EACH category, never $30 of money.
@@ -308,7 +308,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       .post(`/api/admin/polls/options/${poll.options[0]!.id}/refund`)
       .set(AUTH)
       .expect(200);
-    await request(createApp()).post(`/api/admin/goals/${goal.id}/refund`).set(AUTH).expect(200);
+    await request(createApp()).post(`/api/admin/goals/${target.id}/refund`).set(AUTH).expect(200);
     const corrections = await messages(tiltifyDest, afterCreation);
     expect(corrections.map((row) => row.message_type)).toEqual([
       'tiltify.donation',
@@ -353,7 +353,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
 
   it('a donation publishes the bare donation and both totals, in that order (§T4, §T7)', async () => {
     const before = await lastSeq(tiltifyDest);
-    const { donationId, reward, poll, goal, total } = await donateWithIncentives();
+    const { donationId, reward, poll, target, total } = await donateWithIncentives();
     const msgs = await messages(tiltifyDest, before);
 
     expect(msgs.map((m) => m.routing_key)).toEqual([
@@ -404,9 +404,9 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     expect(d.poll_id).toBe(poll.id);
     expect(d.poll_option_id).toBe(nth(poll.options, 1).id);
     expect(d.poll_votes).toEqual([{ poll_id: poll.id, poll_option_id: nth(poll.options, 1).id }]);
-    expect(d.target_id).toBe(goal.id);
+    expect(d.target_id).toBe(target.id);
     expect(d.target_contributions).toEqual([
-      { target_id: goal.id, amount: { currency: 'USD', value: '1.50' } },
+      { target_id: target.id, amount: { currency: 'USD', value: '1.50' } },
     ]);
     // Bridge fields we have no data for get Tiltify's "none" values (ADR-0014).
     expect(d).toMatchObject({ legacy_id: 0, sustained: false, fundraising_event_id: null });
@@ -633,7 +633,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
   });
 
   it('lists only what the donation paid for: a pledge item that failed is left out (§T4)', async () => {
-    // A sold-out reward fails at fulfilment; the goal contribution still succeeds.
+    // A sold-out reward fails at fulfilment; the target contribution still succeeds.
     const reward = await prisma.reward.create({
       data: {
         event_id: eventId,
@@ -644,17 +644,17 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       },
     });
     ids.rewards.push(reward.id);
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: eventId, title: 'Goal 2', target_cents: 5000 },
+    const target = await prisma.fundGoal.create({
+      data: { event_id: eventId, title: 'Target 2', target_cents: 5000 },
     });
-    ids.goals.push(goal.id);
+    ids.goals.push(target.id);
     const email = `skip-${rand()}@example.com`;
     const pledge = await createPledge({
       email,
       channel_id: channelId,
       items: [
         { kind: 'REWARD', target_id: reward.id },
-        { kind: 'GOAL', target_id: goal.id, amount_cents: 250 },
+        { kind: 'GOAL', target_id: target.id, amount_cents: 250 },
       ],
     });
     ids.pledges.push(
@@ -671,9 +671,9 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     const d = nth(await messages(tiltifyDest, before), 0).body;
     expect(d.reward_claims).toEqual([]);
     expect(d.reward_id).toBeNull();
-    expect(d.target_id).toBe(goal.id);
+    expect(d.target_id).toBe(target.id);
     expect(d.target_contributions).toEqual([
-      { target_id: goal.id, amount: { currency: 'USD', value: '2.50' } },
+      { target_id: target.id, amount: { currency: 'USD', value: '2.50' } },
     ]);
   });
 

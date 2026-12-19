@@ -127,18 +127,18 @@ export async function reverseContributionRowTx(
   actor: string,
   chargeback = false,
 ) {
-  const goal = await tx.fundGoal.findUniqueOrThrow({ where: { id: row.goal_id } });
+  const target = await tx.fundGoal.findUniqueOrThrow({ where: { id: row.goal_id } });
   await tx.fundContribution.update({
     where: { id: row.id },
     data: { reversed_at: new Date(), reversed_by: actor },
   });
-  const remaining = goal.current_cents - row.amount_cents;
+  const remaining = target.current_cents - row.amount_cents;
   await tx.fundGoal.update({
-    where: { id: goal.id },
+    where: { id: target.id },
     data: {
       current_cents: remaining,
-      // Approved #188 policy: recompute ordinarily, but chargebacks keep completed goals complete.
-      is_complete: (chargeback && goal.is_complete) || remaining >= goal.target_cents,
+      // Approved #188 policy: recompute ordinarily, but chargebacks keep completed targets complete.
+      is_complete: (chargeback && target.is_complete) || remaining >= target.target_cents,
     },
   });
 }

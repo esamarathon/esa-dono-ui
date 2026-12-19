@@ -1,13 +1,13 @@
 import type { UnusedCategory } from '@dono/shared';
 import type { Prisma } from '@prisma/client';
-import { isGoalOpen, isPollOpen } from '@dono/shared';
+import { isTargetOpen, isPollOpen } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
   assertPaymentRefundFreeze,
   liveRowWhere,
   readDonationAccountingTx,
 } from './poolAccounting.js';
-import { goalRemainingCents } from './spend.js';
+import { targetRemainingCents } from './spend.js';
 import { reverseSpendTx } from './spendReversal.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
 
@@ -68,7 +68,7 @@ export async function listUnusedTx(
         },
       },
     });
-    const goal = await tx.fundContribution.findMany({
+    const target = await tx.fundContribution.findMany({
       where: { donation_id: donation.id, source: 'moderator', ...liveRowWhere() },
       select: {
         id: true,
@@ -86,13 +86,13 @@ export async function listUnusedTx(
         allocated_at: row.allocated_at,
         can_undo: row.poll_option.status === 'ACTIVE' && isPollOpen(row.poll_option.poll),
       })),
-      ...goal.map((row) => ({
+      ...target.map((row) => ({
         id: row.id,
         category: 'goal' as const,
         label: row.goal.title,
         amount_cents: row.amount_cents,
         allocated_at: row.allocated_at,
-        can_undo: isGoalOpen(row.goal),
+        can_undo: isTargetOpen(row.goal),
       })),
     ];
     const unused_cents = {
@@ -163,7 +163,7 @@ export async function unusedTargetsTx(tx: Tx, donationId: string, category: Unus
             label: row.title,
             channel_id: row.channel_id,
             before_cents: row.current_cents,
-            // #201: a goal can take at most what its target still needs.
+            // #201: a target can take at most what its target still needs.
             after_cents: Math.min(row.current_cents + amount, row.target_cents),
             target_cents: row.target_cents,
           }))
@@ -172,7 +172,7 @@ export async function unusedTargetsTx(tx: Tx, donationId: string, category: Unus
 }
 
 /** Own transaction lock, reads, row, tallies and outbox form one atomic operation.
- * This is NOT initial fulfillment or a donor credit spend: ended poll/goal credit
+ * This is NOT initial fulfillment or a donor credit spend: ended poll/target credit
  * is effectively unreserved here, while raw grants remain untouched for Undo end.
  */
 export async function assignUnusedTx(
@@ -217,19 +217,19 @@ export async function assignUnusedTx(
         data: { total_votes_cents: { increment: expected } },
       });
     } else {
-      const goal = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
+      const target = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
       // #201: cap at the goal's remaining need; the remainder stays Unused pool
       // money on the donation (it is computed, so it reappears automatically).
-      const placed = Math.min(expected, goalRemainingCents(goal));
+      const placed = Math.min(expected, targetRemainingCents(target));
       if (placed <= 0) throw httpError(409, 'Target is no longer eligible');
       row = await tx.fundContribution.create({
-        data: { ...data, goal_id: goal.id, amount_cents: placed },
+        data: { ...data, goal_id: target.id, amount_cents: placed },
       });
       await tx.fundGoal.update({
-        where: { id: goal.id },
+        where: { id: target.id },
         data: {
           current_cents: { increment: placed },
-          is_complete: goal.current_cents + placed >= goal.target_cents,
+          is_complete: target.current_cents + placed >= target.target_cents,
         },
       });
     }
@@ -257,7 +257,7 @@ export async function undoUnusedTx(
     const { poll } = row.poll_option;
     if (row.poll_option.status !== 'ACTIVE' || !isPollOpen(poll))
       throw httpError(409, 'Assignment target is closed');
-  } else if (!isGoalOpen(row.goal)) throw httpError(409, 'Assignment target is closed');
+  } else if (!isTargetOpen(row.goal)) throw httpError(409, 'Assignment target is closed');
   await reverseSpendTx(
     tx,
     row.donor_id,

@@ -13,7 +13,7 @@ import {
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
-  goalEligibility,
+  targetEligibility,
   pollEligibility,
   pollOptionEligibility,
   rewardEligibility,
@@ -349,8 +349,8 @@ export async function createPledge(input: CreatePledgeInput) {
           };
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
         } else if (item.kind === 'GOAL') {
-          const goal = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
-          if (!goal || !goalEligibility(goal, channel).ok) continue;
+          const target = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
+          if (!target || !targetEligibility(target, channel).ok) continue;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);
           const poll = await tx.poll.findUnique({ where: { id: item.poll_id } });

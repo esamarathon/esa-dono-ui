@@ -19,7 +19,7 @@ const donors: string[] = [],
   events: string[] = [],
   rewards: string[] = [],
   polls: string[] = [],
-  goals: string[] = [];
+  targets: string[] = [];
 async function fixture({
   cash,
   pledge,
@@ -27,7 +27,7 @@ async function fixture({
   shipping,
   availableWallet,
   heldWallet,
-  goalTarget,
+  targetTarget,
 }: Readonly<{
   cash: number;
   pledge: number;
@@ -35,7 +35,7 @@ async function fixture({
   shipping: number;
   availableWallet: number;
   heldWallet: number;
-  goalTarget: number;
+  targetTarget: number;
 }>) {
   const donor = await prisma.donor.create({
     data: {
@@ -89,11 +89,11 @@ async function fixture({
     include: { options: true },
   });
   polls.push(poll.id);
-  const goal = await prisma.fundGoal.create({
-    data: { event_id: b.event_id, title: 'Goal B', channel_id: b.id, target_cents: goalTarget },
+  const target = await prisma.fundGoal.create({
+    data: { event_id: b.event_id, title: 'Target B', channel_id: b.id, target_cents: targetTarget },
   });
-  goals.push(goal.id);
-  return { donor, event, a, b, donation, reward, poll, goal };
+  targets.push(target.id);
+  return { donor, event, a, b, donation, reward, poll, goal: target };
 }
 async function credit(
   f: Awaited<ReturnType<typeof fixture>>,
@@ -155,10 +155,10 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
-  donors.length = events.length = rewards.length = polls.length = goals.length = 0;
+  donors.length = events.length = rewards.length = polls.length = targets.length = 0;
 });
 afterAll(() => prisma.$disconnect());
 
@@ -324,7 +324,7 @@ it('publishes the same safe aggregation through real admin/moderator stats and c
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await credit(f, 'poll', 75);
   await prisma.rewardClaim.create({
@@ -359,7 +359,7 @@ it('publishes the same safe aggregation through real admin/moderator stats and c
 });
 
 it.each(['donor', 'auto', 'moderator'])(
-  'publishes %s poll/goal cents once at current stored amounts, even with reduced redemption history',
+  'publishes %s poll/target cents once at current stored amounts, even with reduced redemption history',
   async (source) => {
     const f = await fixture({
       cash: 700,
@@ -368,7 +368,7 @@ it.each(['donor', 'auto', 'moderator'])(
       shipping: 200,
       availableWallet: 123,
       heldWallet: 456,
-      goalTarget: 1000,
+      targetTarget: 1000,
     });
     const staff = source === 'moderator' ? { allocated_by: 'staff', allocated_at: new Date() } : {};
     const vote = await prisma.pollVote.create({
@@ -392,7 +392,7 @@ it.each(['donor', 'auto', 'moderator'])(
         ...staff,
       },
     });
-    // Pending/ended polls and completed goals still reserve live allocations.
+    // Pending/ended polls and completed targets still reserve live allocations.
     await prisma.poll.update({
       where: { id: f.poll.id },
       data: { ends_at: new Date('2000-01-01') },
@@ -412,9 +412,9 @@ it.each(['donor', 'auto', 'moderator'])(
         },
       });
       const pollCredit = await credit(f, 'poll', 37),
-        goalCredit = await credit(f, 'goal', 29);
+        targetCredit = await credit(f, 'goal', 29);
       await prisma.poolCredit.updateMany({
-        where: { id: { in: [pollCredit.id, goalCredit.id] } },
+        where: { id: { in: [pollCredit.id, targetCredit.id] } },
         data: { remaining_cents: 0 },
       });
       await prisma.poolCreditRedemption.create({
@@ -428,7 +428,7 @@ it.each(['donor', 'auto', 'moderator'])(
       });
       await prisma.poolCreditRedemption.create({
         data: {
-          credit_id: goalCredit.id,
+          credit_id: targetCredit.id,
           batch_id: batch.id,
           contribution_id: contribution.id,
           amount_cents: 29,
@@ -467,7 +467,7 @@ it('counts legacy linked and unlinked live claims at recorded amounts and exclud
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await prisma.donation.update({
     where: { id: f.donation.id },
@@ -513,7 +513,7 @@ it('counts current D, not original cash, only for pooled counted statuses; Walle
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await prisma.donation.update({
     where: { id: f.donation.id },
@@ -557,7 +557,7 @@ it('groups distinct unused donations by nonblank comment without counting fully 
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   for (const [status, pledge, comment] of [
     ['COMPLETED', 200, null],
@@ -609,7 +609,7 @@ it('groups distinct unused donations by nonblank comment without counting fully 
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await prisma.event.update({ where: { id: ended.event.id }, data: { ended_at: new Date() } });
   const { moderator } = await assertPublished();
@@ -629,7 +629,7 @@ it("reads its caller's uncommitted accounting snapshot, with no global-client es
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await expect(
     prisma.$transaction(async (tx) => {
@@ -653,7 +653,7 @@ it('retains stats authentication and role boundaries', async () => {
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   const token = crypto.randomUUID();
   await prisma.donor.update({
@@ -682,7 +682,7 @@ it('reports OPEN/overdue separately from completed Sessions and all six refund r
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   const now = new Date();
   for (const [status, session, deadline] of [
@@ -789,7 +789,7 @@ it('separates source money and pledge from incentive allocations and shared rows
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await prisma.rewardClaim.create({
     data: {
@@ -864,7 +864,7 @@ it('counts one multi-source reward entitlement with effective component cents, n
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   const second = await prisma.donation.create({
     data: {
@@ -956,7 +956,7 @@ it('derives ended credit conversion before clamping Unused and excludes ended Ev
     shipping: 200,
     availableWallet: 123,
     heldWallet: 456,
-    goalTarget: 1000,
+    targetTarget: 1000,
   });
   await prisma.donation.update({
     where: { id: f.donation.id },

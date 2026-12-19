@@ -90,7 +90,7 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
     });
     channelId = channel.id;
     await prisma.fundGoal.create({
-      data: { event_id: eventId, channel_id: channelId, title: 'Goal', target_cents: 10000 },
+      data: { event_id: eventId, channel_id: channelId, title: 'Target', target_cents: 10000 },
     });
     await prisma.milestone.createMany({
       data: [

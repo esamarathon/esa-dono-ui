@@ -26,7 +26,7 @@ const options = { seed: 'entropy-regression', events: 1000, donors: 20, ratePerS
 function itemRef(item: NonNullable<DecisionEntry['items']>[number]): string {
   if (item.kind === 'REWARD') return item.rewardRef;
   if (item.kind === 'POLL_VOTE') return item.pollRef;
-  return item.goalRef;
+  return item.targetRef;
 }
 
 describe('simulator decision generation', () => {
@@ -97,11 +97,11 @@ describe('simulator decision generation', () => {
     const direct = log.filter((e) =>
       ['CLAIM_REWARD', 'VOTE_POLL', 'CONTRIBUTE_GOAL'].includes(e.action),
     );
-    const shared = direct.filter((e) => e.targetRef?.goalRef === 'g2');
+    const shared = direct.filter((e) => e.targetRef?.targetRef === 'g2');
     expect(shared.length).toBeGreaterThan(0);
     for (const entry of direct) {
       const ref =
-        entry.targetRef!.rewardRef ?? entry.targetRef!.pollRef ?? entry.targetRef!.goalRef!;
+        entry.targetRef!.rewardRef ?? entry.targetRef!.pollRef ?? entry.targetRef!.targetRef!;
       const own = catalog.channelOf[ref];
       if (own) expect(entry.targetRef!.channelRef).toBe(own);
       expect(catalog.channels).toContain(entry.targetRef!.channelRef);

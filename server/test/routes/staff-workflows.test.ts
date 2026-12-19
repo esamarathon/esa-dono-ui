@@ -16,7 +16,7 @@ import { applyPoolCreditTx } from '../../services/poolCredit.js';
 import { withWebhooks } from '../../services/webhooks/outbox.js';
 const extraDonors: string[] = [];
 const extraRewards: string[] = [];
-const extraGoals: string[] = [];
+const extraTargets: string[] = [];
 const app = express();
 app.use(express.json());
 app.use('/api/admin', admin);
@@ -136,13 +136,13 @@ afterEach(async () => {
   await prisma.rewardClaim.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.pollVote.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: ids } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: extraGoals } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: extraTargets } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.donor.deleteMany({ where: { id: { in: ids } } });
   await prisma.reward.deleteMany({ where: { id: { in: [rewardId, ...extraRewards] } } });
   await prisma.poll.delete({ where: { id: pollId } });
   await prisma.channel.delete({ where: { id: channelId } });
-  extraDonors.length = extraRewards.length = extraGoals.length = 0;
+  extraDonors.length = extraRewards.length = extraTargets.length = 0;
 });
 afterAll(() => prisma.$disconnect());
 function privateFree(value: unknown) {
@@ -239,7 +239,7 @@ it('paginates/filter pledges without changing the legacy array contract, and sho
   }
 });
 
-it('shares the actual Default goal recipient and fallback safely with moderators', async () => {
+it('shares the actual Default target recipient and fallback safely with moderators', async () => {
   await fixture({
     availableWallet: 100,
     heldWallet: 200,
@@ -250,25 +250,25 @@ it('shares the actual Default goal recipient and fallback safely with moderators
     currentPrice: 900,
     pollAllocation: 700,
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundGoal.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Shared fallback', target_cents: 1000 },
   });
   try {
     await request(app)
       .put(`/api/moderator/channels/${channelId}`)
       .set(AUTH)
-      .send({ default_goals: [goal.id] })
+      .send({ default_goals: [target.id] })
       .expect(200);
     const list = await request(app).get('/api/moderator/channels').set(AUTH).expect(200);
     expect(list.body.find((c: { id: string }) => c.id === channelId)).toMatchObject({
-      default_goals: [goal.id],
-      default_goal: { id: goal.id, title: 'Shared fallback' },
+      default_goals: [target.id],
+      default_goal: { id: target.id, title: 'Shared fallback' },
       has_eligible_default: true,
     });
     privateFree(list.body);
   } finally {
-    await prisma.channelDefaultGoal.deleteMany({ where: { goal_id: goal.id } });
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.channelDefaultGoal.deleteMany({ where: { goal_id: target.id } });
+    await prisma.fundGoal.delete({ where: { id: target.id } });
   }
 });
 
@@ -655,7 +655,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
       reversed_at: new Date(),
     },
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundGoal.create({
     data: {
       event_id: DEFAULT_EVENT_ID,
       title: 'Ended complete goal',
@@ -665,12 +665,12 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
       is_active: false,
     },
   });
-  extraGoals.push(goal.id);
+  extraTargets.push(target.id);
   const contribution = await prisma.fundContribution.create({
     data: {
       donor_id: owner.id,
       donation_id: donation.id,
-      goal_id: goal.id,
+      goal_id: target.id,
       amount_cents: 500,
       source: 'moderator',
       allocated_by: 'Staff operator',
@@ -723,7 +723,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
             category: 'goal',
             before_cents: 1000,
             after_cents: 500,
-            target_id: goal.id,
+            target_id: target.id,
             allocation_id: contribution.id,
             ended: true,
             completed: true,
@@ -734,7 +734,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
         affected_targets: [
           {
             category: 'goal',
-            target_id: goal.id,
+            target_id: target.id,
             poll_id: null,
             label: 'Ended complete goal',
             before_cents: 1000,
@@ -757,7 +757,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
       {
         payment_refund_id: record.id,
         category: 'goal',
-        target_id: goal.id,
+        target_id: target.id,
         poll_id: null,
         label: 'Ended complete goal',
         before_cents: 1000,
@@ -780,7 +780,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
     expect.arrayContaining([expect.objectContaining({ id: record.id })]),
   );
   const preview = await request(app)
-    .get(`/api/admin/goals/${goal.id}/reversal-preview`)
+    .get(`/api/admin/goals/${target.id}/reversal-preview`)
     .set(AUTH)
     .expect(200);
   expect(preview.body).toEqual({
@@ -796,8 +796,8 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
   });
   const mod = await request(app).get('/api/moderator/donations').set(AUTH).expect(200);
   expect(JSON.stringify(mod.body)).not.toContain(owner.email);
-  const goals = await request(app).get('/api/moderator/goals').set(AUTH).expect(200);
-  expect(goals.body.find((row: { id: string }) => row.id === goal.id)).toMatchObject({
+  const targets = await request(app).get('/api/moderator/goals').set(AUTH).expect(200);
+  expect(targets.body.find((row: { id: string }) => row.id === target.id)).toMatchObject({
     allocated_cents: 500,
     allocated_source_cents: { donor: 0, auto: 0, moderator: 500 },
   });

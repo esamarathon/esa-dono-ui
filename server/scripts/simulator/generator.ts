@@ -64,7 +64,7 @@ const COMMENTS = [
   'This is why I love this community.',
   'Keep the energy high!',
   'In memory of a friend. 💙',
-  'Let’s smash that goal!',
+  'Let’s smash that target!',
   'So glad to support this.',
 ];
 
@@ -238,8 +238,8 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
         break;
       }
       case 'CONTRIBUTE_GOAL': {
-        const goalRef = choose(catalog.goals, (ref) => ref);
-        targetRef = { goalRef, channelRef: spendChannel(goalRef) };
+        const target = choose(catalog.goals, (ref) => ref);
+        targetRef = { targetRef: target, channelRef: spendChannel(target) };
         params = { amountCents: spendAmount(s.voteAmount, 20) };
         break;
       }
@@ -281,7 +281,7 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
               amountCents,
             };
           }
-          return { kind, goalRef: pick(s.incentivePick, pool.goals), amountCents };
+          return { kind, targetRef: pick(s.incentivePick, pool.goals), amountCents };
         });
         break;
       }

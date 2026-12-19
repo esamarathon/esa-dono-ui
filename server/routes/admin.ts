@@ -47,7 +47,7 @@ import {
 } from '../services/spendReversal.js';
 import {
   previewIncentiveReversalTx,
-  refundGoalContributions,
+  refundTargetContributions,
   refundPollOptionVotes,
 } from '../services/incentiveReversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../services/walletAdjust.js';
@@ -94,7 +94,7 @@ router.get('/stats', async (_req, res) => {
 // Channels and Events (routes/identityRoutes.ts)
 mountIdentityRoutes(router);
 
-// Rewards, polls, goals and auctions shared with moderators (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with moderators (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'admin');
 
 // Admin-only: deliberately outside the shared identity mount.
@@ -854,7 +854,7 @@ router.delete('/blocked-words/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-// Goals CRUD
+// Targets CRUD
 router.delete('/goals/:id', async (req, res) => {
   try {
     const result = await reverseAndDeactivate('GOAL', req.params.id, 'admin');
@@ -869,7 +869,7 @@ router.delete('/goals/:id', async (req, res) => {
 router.post('/goals/:id/refund', async (req, res) => {
   try {
     const result = await withWebhooks((tx, _emit, publisher) =>
-      refundGoalContributions(tx, req.params.id, 'admin', publisher),
+      refundTargetContributions(tx, req.params.id, 'admin', publisher),
     );
     res.json({ success: true, ...result });
   } catch (err) {

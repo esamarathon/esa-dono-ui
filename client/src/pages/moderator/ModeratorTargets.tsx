@@ -6,9 +6,9 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ProgressBar from '../../components/ProgressBar';
 import StatusBadge from '../../components/StatusBadge';
 import ChannelPill from '../../components/ChannelPill';
-import { AllocationSources, GoalDefaults } from '../../components/StaffAmounts';
+import { AllocationSources, TargetDefaults } from '../../components/StaffAmounts';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
-import { apiErrorMessage, type Goal } from '../../types';
+import { apiErrorMessage, type Target } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
 import {
   availableOnSelected,
@@ -21,7 +21,7 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-interface GoalForm {
+interface TargetForm {
   id?: string;
   title: string;
   description: string;
@@ -32,7 +32,7 @@ interface GoalForm {
   event_id: string | null;
 }
 
-const EMPTY: GoalForm = {
+const EMPTY: TargetForm = {
   title: '',
   description: '',
   target_dollars: '',
@@ -41,22 +41,22 @@ const EMPTY: GoalForm = {
   event_id: null,
 };
 
-type GoalModal = 'create' | Goal | null;
+type TargetModal = 'create' | Target | null;
 
-export default function ModeratorGoals() {
-  const [goals, setGoals] = useState<Goal[]>([]);
+export default function ModeratorTargets() {
+  const [targets, setTargets] = useState<Target[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState<GoalModal>(null);
-  const [form, setForm] = useState<GoalForm>(EMPTY);
+  const [modal, setModal] = useState<TargetModal>(null);
+  const [form, setForm] = useState<TargetForm>(EMPTY);
   const [error, setError] = useState('');
   const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
-  const reload = () => moderatorClient.get('/goals').then((r) => setGoals(r.data));
+  const reload = () => moderatorClient.get('/goals').then((r) => setTargets(r.data));
   useEffect(() => {
     reload().finally(() => setLoading(false));
   }, []);
 
-  const filteredGoals = goals.filter((g) =>
+  const filteredTargets = targets.filter((g) =>
     availableOnSelected(g, { channels, events, selectedEventId, selectedChannelId }),
   );
 
@@ -65,13 +65,13 @@ export default function ModeratorGoals() {
     setModal('create');
     setError('');
   };
-  const openEdit = (g: Goal) => {
+  const openEdit = (g: Target) => {
     setForm({
       ...g,
       target_dollars: (g.target_cents / 100).toFixed(2),
       channel_id: g.channel_id ?? null,
       event_id: g.event_id,
-    } as GoalForm);
+    } as TargetForm);
     setModal(g);
     setError('');
   };
@@ -118,7 +118,7 @@ export default function ModeratorGoals() {
 
       {!modal && error && <p role="alert">{error}</p>}
       <div className="space-y-4">
-        {filteredGoals.map((g) => (
+        {filteredTargets.map((g) => (
           <Card key={g.id}>
             <div className="flex justify-between">
               <div className="flex-1">
@@ -133,7 +133,7 @@ export default function ModeratorGoals() {
                 <div className="mt-2">
                   <StatusBadge active={g.is_active} />
                 </div>
-                <GoalDefaults id={g.id} channels={channels} />
+                <TargetDefaults id={g.id} channels={channels} />
                 <AllocationSources row={g} />
                 <ProgressBar value={g.current_cents} max={g.target_cents} animateOnChange={false} />
               </div>
@@ -166,7 +166,7 @@ export default function ModeratorGoals() {
             [
               { key: 'title', label: 'Title' },
               { key: 'description', label: 'Description' },
-            ] as { key: keyof GoalForm; label: string }[]
+            ] as { key: keyof TargetForm; label: string }[]
           ).map((f) => (
             <div key={f.key} className="mb-3">
               <label className="block font-data font-bold text-sm mb-1 text-off-white">

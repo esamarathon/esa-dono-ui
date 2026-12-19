@@ -39,7 +39,7 @@ function response(body: unknown = {}, status = 200): Response {
 function pledge(): DecisionEntry {
   return decision('PLEDGE_CHECKOUT', {
     targetRef: { channelRef: 'channel' },
-    items: [{ kind: 'GOAL', goalRef: 'goal', amountCents: 500 }],
+    items: [{ kind: 'GOAL', targetRef: 'goal', amountCents: 500 }],
   });
 }
 
@@ -198,7 +198,7 @@ describe('Simulator Executor', () => {
         items: [
           { kind: 'REWARD', rewardRef: 'reward', amountCents: 100, quantity: 3 },
           { kind: 'POLL_VOTE', pollRef: 'poll', optionRef: 'option', amountCents: 200 },
-          { kind: 'GOAL', goalRef: 'goal', amountCents: 500 },
+          { kind: 'GOAL', targetRef: 'goal', amountCents: 500 },
           { kind: 'REWARD', rewardRef: 'reward2', amountCents: 200, quantity: 2 },
         ],
       }),
@@ -255,7 +255,7 @@ describe('Simulator Executor', () => {
           rewardRef: 'reward',
           pollRef: 'poll',
           optionRef: 'option',
-          goalRef: 'goal',
+          targetRef: 'goal',
         },
         params: { itemKind: kind, amountCents: 100 },
       }),
@@ -269,7 +269,7 @@ describe('Simulator Executor', () => {
     preparePledge(undefined, false, 400);
     await executor.execute(
       decision('PLEDGE_CHECKOUT', {
-        targetRef: { channelRef: 'channel', goalRef: 'goal' },
+        targetRef: { channelRef: 'channel', targetRef: 'goal' },
         params: { itemKind: 'GOAL', amountCents: 500 },
         items: [],
       }),
@@ -347,7 +347,7 @@ describe('Simulator Executor', () => {
     },
     {
       entry: decision('CONTRIBUTE_GOAL', {
-        targetRef: { goalRef: 'goal', channelRef: 'channel' },
+        targetRef: { targetRef: 'goal', channelRef: 'channel' },
         params: { amountCents: 400 },
       }),
       path: '/api/goals/goal-id/contribute',

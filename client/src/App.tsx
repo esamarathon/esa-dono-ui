@@ -20,7 +20,7 @@ import AdminEvents from './pages/admin/AdminEvents';
 import AdminChannels from './pages/admin/AdminChannels';
 import AdminRewards from './pages/admin/AdminRewards';
 import AdminPolls from './pages/admin/AdminPolls';
-import AdminGoals from './pages/admin/AdminGoals';
+import AdminTargets from './pages/admin/AdminTargets';
 import AdminMilestones from './pages/admin/AdminMilestones';
 import AdminDonations from './pages/admin/AdminDonations';
 import AdminDonationDetail from './pages/admin/AdminDonationDetail';
@@ -41,7 +41,7 @@ import ModeratorEvents from './pages/moderator/ModeratorEvents';
 import ModeratorChannels from './pages/moderator/ModeratorChannels';
 import ModeratorPolls from './pages/moderator/ModeratorPolls';
 import ModeratorRewards from './pages/moderator/ModeratorRewards';
-import ModeratorGoals from './pages/moderator/ModeratorGoals';
+import ModeratorTargets from './pages/moderator/ModeratorTargets';
 import ModeratorClaims from './pages/moderator/ModeratorClaims';
 import ModeratorUnusedPoolMoney from './pages/moderator/ModeratorUnusedPoolMoney';
 import ModeratorDonations from './pages/moderator/ModeratorDonations';
@@ -68,7 +68,7 @@ export default function App() {
               <Route path="channels" element={<AdminChannels />} />
               <Route path="rewards" element={<AdminRewards />} />
               <Route path="polls" element={<AdminPolls />} />
-              <Route path="goals" element={<AdminGoals />} />
+              <Route path="goals" element={<AdminTargets />} />
               <Route path="milestones" element={<AdminMilestones />} />
               <Route path="donations" element={<AdminDonations />} />
               <Route path="donations/:id" element={<AdminDonationDetail />} />
@@ -88,7 +88,7 @@ export default function App() {
               <Route path="channels" element={<ModeratorChannels />} />
               <Route path="polls" element={<ModeratorPolls />} />
               <Route path="rewards" element={<ModeratorRewards />} />
-              <Route path="goals" element={<ModeratorGoals />} />
+              <Route path="goals" element={<ModeratorTargets />} />
               <Route path="claims" element={<ModeratorClaims />} />
               <Route path="unused-pool-money" element={<ModeratorUnusedPoolMoney />} />
               <Route path="donations" element={<ModeratorDonations />} />

@@ -223,7 +223,7 @@ export interface CustomEntry {
   option?: { status: string; votes: { amount_cents: number }[] } | null;
 }
 
-export interface Goal extends IncentiveAllocation {
+export interface Target extends IncentiveAllocation {
   id: string;
   title: string;
   description?: string | null;
@@ -259,7 +259,7 @@ export interface Channel {
   schedule_slug?: string | null;
   /** Optional Crew Corner stream id for the donor-site schedule strip (#286). */
   schedule_stream_id?: number | null;
-  /** Ordered own/shared goal ids. Ineligible entries are preserved. */
+  /** Ordered own/shared target ids. Ineligible entries are preserved. */
   default_goals?: string[];
   default_goal?: { id: string; title: string } | null;
   fallback_goal?: { id: string; title: string } | null;

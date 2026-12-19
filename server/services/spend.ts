@@ -4,7 +4,7 @@ import {
   MIN_SPEND_CENTS,
   claimAnswerError,
   effectiveStock,
-  goalEligibility,
+  targetEligibility,
   isAvailableOn,
   pollEligibility,
   pollOptionEligibility,
@@ -62,7 +62,7 @@ export interface PoolSpend {
 export interface CreditSpend {
   mode: 'credit';
   source: 'donor';
-  /** The source donation of a poll/goal row; null for a whole reward entitlement. */
+  /** The source donation of a poll/target row; null for a whole reward entitlement. */
   donation_id: string | null;
   event_id: string;
   batch_id: string;
@@ -535,30 +535,30 @@ export async function proposeCustomEntryTx(
   return { cost: cents, option, entry, status: optionStatus };
 }
 
-/** Live money a goal can still take. Never negative, never from a stale flag (#201). */
-export function goalRemainingCents(goal: { target_cents: number; current_cents: number }) {
-  return Math.max(0, goal.target_cents - goal.current_cents);
+/** Live money a target can still take. Never negative, never from a stale flag (#201). */
+export function targetRemainingCents(target: { target_cents: number; current_cents: number }) {
+  return Math.max(0, target.target_cents - target.current_cents);
 }
 
-export interface GoalSplit {
+export interface TargetSplit {
   donor: number;
   auto: number;
 }
 
 /**
- * Write one goal contribution with an exact donor/auto split. The amount is
+ * Write one target contribution with an exact donor/auto split. The amount is
  * capped at the goal's live remaining need inside this write, so no caller can
- * overfill a goal (#201). Returns the cents actually placed; money that did not
+ * overfill a target (#201). Returns the cents actually placed; money that did not
  * fit stays with the caller (Unused pool money, Pool credit, or the chain).
  */
-export async function contributeGoalSplitTx(
+export async function contributeTargetSplitTx(
   tx: Tx,
   donorId: string,
-  goalId: string,
-  split: GoalSplit,
+  targetId: string,
+  split: TargetSplit,
   funding: SpendFunding,
 ) {
-  await beginSpendTx(tx, funding, 'goal', goalId);
+  await beginSpendTx(tx, funding, 'goal', targetId);
   const pool = pooledOf(funding);
   const donationId = donationIdOf(funding);
   const cents = split.donor + split.auto;
@@ -571,16 +571,16 @@ export async function contributeGoalSplitTx(
     throw httpError(400, 'Invalid target allocation');
   if (cents === 0) return { cost: 0, contribution_ids: [] };
   validateCents(cents, pool);
-  const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
-  // Credit batches validate the WHOLE selection against open goals before
+  const target = await tx.fundGoal.findUnique({ where: { id: targetId } });
+  // Credit batches validate the WHOLE selection against open targets before
   // mutation. An earlier source component may complete this same selection.
-  const fundable = goal && goalEligibility(goal, undefined);
+  const fundable = target && targetEligibility(target, undefined);
   if (
-    !goal ||
+    !target ||
     (fundable?.ok === false && !(fundable.reason === 'complete' && pool?.mode === 'credit'))
   )
     throw httpError(404, 'Target not found, inactive, or complete');
-  const placed = Math.min(cents, goalRemainingCents(goal));
+  const placed = Math.min(cents, targetRemainingCents(target));
   if (placed === 0) return { cost: 0, contribution_ids: [] };
   // Donor-chosen money is placed before automatic money; the dropped auto money
   // is returned to the pool, where the chain decides where it continues.
@@ -589,20 +589,20 @@ export async function contributeGoalSplitTx(
     pool?.mode === 'credit'
       ? { ...pool, funding: truncateFunding(pool.funding, placed) }
       : pool && { ...pool, auto_cents: auto };
-  await fundSpend(tx, donorId, donationId, 'goal', placed, goal, placedPool);
+  await fundSpend(tx, donorId, donationId, 'goal', placed, target, placedPool);
   const contributionIds: string[] = [];
   for (const row of allocationRows(placed, placedPool)) {
     const contribution = await tx.fundContribution.create({
-      data: { ...row, goal_id: goal.id, donor_id: donorId, donation_id: donationId },
+      data: { ...row, goal_id: target.id, donor_id: donorId, donation_id: donationId },
     });
     contributionIds.push(contribution.id);
     await linkCreditTx(tx, placedPool, { contribution_id: contribution.id });
   }
   await tx.fundGoal.update({
-    where: { id: goal.id },
+    where: { id: target.id },
     data: {
       current_cents: { increment: placed },
-      is_complete: goal.current_cents + placed >= goal.target_cents,
+      is_complete: target.current_cents + placed >= target.target_cents,
     },
   });
   return { cost: placed, contribution_ids: contributionIds };
@@ -621,14 +621,14 @@ function truncateFunding(funding: CreditSpend['funding'], cents: number) {
   return rows;
 }
 
-/** A pool or Wallet goal spend, split by its optional automatic part. */
-export async function contributeGoalTx(
+/** A pool or Wallet target spend, split by its optional automatic part. */
+export async function contributeTargetTx(
   tx: Tx,
   donorId: string,
-  goalId: string,
+  targetId: string,
   cents: number,
   funding: SpendFunding,
 ) {
   const auto = pooledOf(funding)?.auto_cents ?? 0;
-  return contributeGoalSplitTx(tx, donorId, goalId, { donor: cents - auto, auto }, funding);
+  return contributeTargetSplitTx(tx, donorId, targetId, { donor: cents - auto, auto }, funding);
 }

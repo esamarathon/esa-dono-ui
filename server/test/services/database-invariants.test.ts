@@ -53,8 +53,8 @@ async function allocations() {
   });
   const poll = await prisma.poll.create({ data: { title: 'Poll', event_id: f.event.id } });
   const option = await prisma.pollOption.create({ data: { poll_id: poll.id, label: 'Yes' } });
-  const goal = await prisma.fundGoal.create({
-    data: { title: 'Goal', target_cents: 100, event_id: f.event.id },
+  const target = await prisma.fundGoal.create({
+    data: { title: 'Target', target_cents: 100, event_id: f.event.id },
   });
   const claim = await prisma.rewardClaim.create({
     data: {
@@ -74,9 +74,9 @@ async function allocations() {
     },
   });
   const contribution = await prisma.fundContribution.create({
-    data: { donor_id: f.donor.id, donation_id: donation.id, goal_id: goal.id, amount_cents: 100 },
+    data: { donor_id: f.donor.id, donation_id: donation.id, goal_id: target.id, amount_cents: 100 },
   });
-  return { ...f, donation, reward, poll, option, goal, claim, vote, contribution };
+  return { ...f, donation, reward, poll, option, goal: target, claim, vote, contribution };
 }
 
 async function redemptionFixture() {
@@ -614,7 +614,7 @@ describe('current-schema database invariants', () => {
       {
         kind: 'FundGoal',
         create: (owner: Ownership) =>
-          prisma.fundGoal.create({ data: { title: 'Goal', target_cents: 100, ...owner } }),
+          prisma.fundGoal.create({ data: { title: 'Target', target_cents: 100, ...owner } }),
         update: (id: string, owner: Partial<Ownership>) =>
           prisma.fundGoal.update({ where: { id }, data: owner }),
         read: (id: string) => prisma.fundGoal.findUnique({ where: { id } }),

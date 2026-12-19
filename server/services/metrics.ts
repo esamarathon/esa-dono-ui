@@ -202,7 +202,7 @@ const incentiveAllocatedCents = new client.Gauge({
 });
 const poolUnusedCents = new client.Gauge({
   name: 'dono_pool_unused_cents_by_channel',
-  help: 'Unused poll/goal Pool cents, not money, scoped to the donation',
+  help: 'Unused poll/target Pool cents, not money, scoped to the donation',
   labelNames: ['event', 'channel', 'category'] as const,
   registers: [register],
 });

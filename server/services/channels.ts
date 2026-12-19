@@ -1,10 +1,10 @@
 import type { Prisma } from '@prisma/client';
-import { goalEligibility, isAvailableOn } from '@dono/shared';
+import { targetEligibility, isAvailableOn } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
 import { assertUsableSlug, availableSlugFrom } from '../lib/slugs.js';
 import { activeEventWithPrimary } from './events.js';
-import { defaultGoal } from './defaultGoal.js';
+import { defaultTarget } from './defaultTarget.js';
 import { optionalScheduleSlug, optionalScheduleStreamId } from './schedule.js';
 
 /** Live staff editor projection; uses the fulfillment resolver, never private donor data. */
@@ -13,15 +13,15 @@ export async function readStaffChannelsTx(tx: Prisma.TransactionClient) {
     orderBy: { created_at: 'asc' },
     include: { default_goals: { orderBy: { position: 'asc' }, include: { goal: true } } },
   });
-  const goal = async (id: string | null) =>
+  const target = async (id: string | null) =>
     id ? tx.fundGoal.findUnique({ where: { id }, select: { id: true, title: true } }) : null;
   return Promise.all(
     channels.map(async (channel) => ({
       ...channelResponse(channel),
-      default_goal: await goal(await defaultGoal(tx, channel.id)),
-      fallback_goal: await goal(await defaultGoal(tx, channel.id, { skipOwnList: true })),
+      default_goal: await target(await defaultTarget(tx, channel.id)),
+      fallback_goal: await target(await defaultTarget(tx, channel.id, { skipOwnList: true })),
       has_eligible_default: channel.default_goals.some(
-        ({ goal }) => goalEligibility(goal, channel).ok,
+        ({ goal }) => targetEligibility(goal, channel).ok,
       ),
     })),
   );
@@ -43,7 +43,7 @@ export interface ChannelInput {
   schedule_slug?: unknown;
   /** Optional Crew Corner stream id for the donor-site schedule strip (#286). Empty clears. */
   schedule_stream_id?: unknown;
-  /** Update only: ordered goal ids (own or shared), including ineligible entries. */
+  /** Update only: ordered target ids (own or shared), including ineligible entries. */
   default_goals?: unknown;
 }
 
@@ -204,24 +204,24 @@ export async function updateChannel(id: string, input: ChannelInput) {
         const ids = input.default_goals;
         if (
           !Array.isArray(ids) ||
-          ids.some((goalId) => typeof goalId !== 'string') ||
+          ids.some((targetId) => typeof targetId !== 'string') ||
           new Set(ids).size !== ids.length
         ) {
-          throw httpError(400, 'default_goals must be an ordered list of unique goal ids');
+          throw httpError(400, 'default_goals must be an ordered list of unique target ids');
         }
         const scope = { id, event_id: (data.event_id as string | undefined) ?? current.event_id };
-        for (const goalId of ids) {
-          const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
-          if (!goal || !isAvailableOn(goal, scope)) {
+        for (const targetId of ids) {
+          const target = await tx.fundGoal.findUnique({ where: { id: targetId } });
+          if (!target || !isAvailableOn(target, scope)) {
             throw httpError(
               400,
-              'Default goals must belong to this Channel or be shared in its event',
+              'Default targets must belong to this Channel or be shared in its event',
             );
           }
         }
         await tx.channelDefaultGoal.deleteMany({ where: { channel_id: id } });
         await tx.channelDefaultGoal.createMany({
-          data: ids.map((goalId, position) => ({ channel_id: id, goal_id: goalId, position })),
+          data: ids.map((targetId, position) => ({ channel_id: id, goal_id: targetId, position })),
         });
       }
       return channelResponse(

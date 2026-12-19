@@ -23,7 +23,7 @@ const rand = () => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /**
  * kollekt `decimal.Parse(..., InvariantCulture)` and layouts `parseFloat` both accept
- * this. A raised amount has 2 decimals; an entered one (a cost, a goal) has no
+ * this. A raised amount has 2 decimals; an entered one (a cost, a target) has no
  * trailing zeros, as on Tiltify (ADR-0014).
  */
 const DECIMAL = /^\d+(\.\d{1,2})?$/;
@@ -62,8 +62,8 @@ describe('Tiltify-compatible REST API (#117)', () => {
   let ownRewardA = '';
   let ownRewardB = '';
   let sharedPoll = '';
-  let sharedGoal = '';
-  let ownGoalA = '';
+  let sharedTarget = '';
+  let ownTargetA = '';
   let ownPollB = '';
   let approvedOption = '';
   const milestones: Record<string, string> = {};
@@ -96,7 +96,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
     ownRewardA = await reward('A only', channelA, { is_active: false });
     ownRewardB = await reward('B only', channelB);
 
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundGoal.create({
       data: {
         event_id: eventId,
         title: 'Shared goal',
@@ -105,13 +105,13 @@ describe('Tiltify-compatible REST API (#117)', () => {
         channel_id: null,
       },
     });
-    ids.goals.push(goal.id);
-    sharedGoal = goal.id;
-    const ownGoal = await prisma.fundGoal.create({
+    ids.goals.push(target.id);
+    sharedTarget = target.id;
+    const ownTarget = await prisma.fundGoal.create({
       data: { event_id: eventId, title: 'A goal', target_cents: 5_000, channel_id: channelA },
     });
-    ownGoalA = ownGoal.id;
-    ids.goals.push(ownGoal.id);
+    ownTargetA = ownTarget.id;
+    ids.goals.push(ownTarget.id);
 
     const poll = await prisma.poll.create({
       data: {
@@ -280,17 +280,17 @@ describe('Tiltify-compatible REST API (#117)', () => {
       const listed = async (kind: string) =>
         (await get(`/campaign/${eventId}/${kind}`)).body.map((r: { id: string }) => r.id);
       expect(await listed('rewards')).toEqual([sharedReward]);
-      expect(await listed('targets')).toEqual([sharedGoal]);
+      expect(await listed('targets')).toEqual([sharedTarget]);
       expect(await listed('polls')).toEqual([sharedPoll]);
     });
 
-    it('a shared reward, poll and goal are the same row in the Event list and every Channel list (ADR-0014)', async () => {
+    it('a shared reward, poll and target are the same row in the Event list and every Channel list (ADR-0014)', async () => {
       // Tiltify lists a team incentive shared with its streams the same way: one id, an
       // identical body. A consumer that reads both lists keeps each id once.
       for (const [kind, id] of [
         ['rewards', sharedReward],
         ['polls', sharedPoll],
-        ['targets', sharedGoal],
+        ['targets', sharedTarget],
       ] as const) {
         const copies = async (campaign: string) =>
           (await get(`/campaign/${campaign}/${kind}`)).body.filter(
@@ -313,7 +313,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
       for (const [kind, channel, id] of [
         ['rewards', channelA, ownRewardA],
         ['polls', channelB, ownPollB],
-        ['targets', channelA, ownGoalA],
+        ['targets', channelA, ownTargetA],
       ] as const) {
         const listed = async (campaign: string) =>
           (await get(`/campaign/${campaign}/${kind}`)).body.map((r: { id: string }) => r.id);
@@ -330,7 +330,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
   });
 
   describe('campaign/{id}/targets', () => {
-    it('lists FundGoals as targets with amount (goal) and amount_raised (kollekt TiltifyTarget)', async () => {
+    it('lists FundGoals as targets with amount (target) and amount_raised (kollekt TiltifyTarget)', async () => {
       const res = await get(`/campaign/${channelA}/targets?limit=100`);
       expect(res.status).toBe(200);
       const target = res.body.find((t: { id: string }) => t.id === ids.goals[0]);

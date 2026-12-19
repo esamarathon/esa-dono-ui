@@ -126,7 +126,7 @@ it('shows stale errors, keeps the choice for review and never retries an assignm
   expect(client.post).toHaveBeenCalledTimes(1);
 });
 
-it('states the capped goal amount instead of the whole Unused amount (#201)', async () => {
+it('states the capped target amount instead of the whole Unused amount (#201)', async () => {
   client.get.mockImplementation((path: string) =>
     Promise.resolve({
       data:

@@ -3,11 +3,11 @@ import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { planPledge } from '@dono/shared';
 import prisma from '../../lib/prisma.js';
 import { createPledge } from '../../services/pledge.js';
-import { defaultGoal } from '../../services/defaultGoal.js';
+import { defaultTarget } from '../../services/defaultTarget.js';
 import { updateChannel } from '../../services/channels.js';
 import { unusedTargetsTx } from '../../services/unusedPool.js';
 import { readPoolCreditEventTx } from '../../services/poolCredit.js';
-import { createGoal, updateGoal } from '../../services/incentiveLifecycle.js';
+import { createTarget, updateTarget } from '../../services/incentiveLifecycle.js';
 
 // ADR-0012: a shared incentive belongs to one Event and is available only there.
 const events: string[] = [];
@@ -28,10 +28,10 @@ async function twoEvents() {
     data: { name: slug(), slug: slug(), event_id: there.id },
   });
   // Same target and progress: only the Event decides which one is eligible.
-  const goal = (title: string, event_id: string) =>
+  const target = (title: string, event_id: string) =>
     prisma.fundGoal.create({ data: { title, target_cents: 5000, event_id } });
-  const sharedHere = await goal('Shared here', here.id);
-  const sharedThere = await goal('Shared there', there.id);
+  const sharedHere = await target('Shared here', here.id);
+  const sharedThere = await target('Shared there', there.id);
   return { here, there, channel, otherChannel, sharedHere, sharedThere };
 }
 
@@ -48,7 +48,7 @@ afterEach(async () => {
 afterAll(() => prisma.$disconnect());
 
 describe('shared incentive Event scope', () => {
-  it('removes another Event shared goal from a pledge review and keeps this Event one', async () => {
+  it('removes another Event shared target from a pledge review and keeps this Event one', async () => {
     const f = await twoEvents();
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
@@ -73,18 +73,20 @@ describe('shared incentive Event scope', () => {
     });
   });
 
-  it('never resolves a Default goal or fallback to another Event shared goal', async () => {
+  it('never resolves a Default target or fallback to another Event shared goal', async () => {
     const f = await twoEvents();
     await expect(
       updateChannel(f.channel.id, { default_goals: [f.sharedThere.id] }),
     ).rejects.toMatchObject({ status: 400 });
-    // No list: the fallback picks this Event's shared goal, not the other one.
-    expect(await prisma.$transaction((tx) => defaultGoal(tx, f.channel.id))).toBe(f.sharedHere.id);
+    // No list: the fallback picks this Event's shared target, not the other one.
+    expect(await prisma.$transaction((tx) => defaultTarget(tx, f.channel.id))).toBe(
+      f.sharedHere.id,
+    );
     await prisma.fundGoal.update({ where: { id: f.sharedHere.id }, data: { is_active: false } });
-    expect(await prisma.$transaction((tx) => defaultGoal(tx, f.channel.id))).toBeNull();
+    expect(await prisma.$transaction((tx) => defaultTarget(tx, f.channel.id))).toBeNull();
   });
 
-  it('offers only this Event shared goals as Unused pool and Pool credit targets', async () => {
+  it('offers only this Event shared targets as Unused pool and Pool credit targets', async () => {
     const f = await twoEvents();
     const donor = await prisma.donor.create({
       data: { email: `${crypto.randomUUID()}@scope.example` },
@@ -112,31 +114,33 @@ describe('shared incentive Event scope', () => {
 describe('incentive Event ownership', () => {
   it('takes the Channel Event, rejects a different one, and accepts an explicit shared Event', async () => {
     const f = await twoEvents();
-    const own = await createGoal({ title: 'Own', target_cents: 100, channel_id: f.channel.id });
+    const own = await createTarget({ title: 'Own', target_cents: 100, channel_id: f.channel.id });
     expect(own.event_id).toBe(f.here.id);
     await expect(
-      createGoal({
+      createTarget({
         title: 'Mismatch',
         target_cents: 100,
         channel_id: f.channel.id,
         event_id: f.there.id,
       }),
     ).rejects.toMatchObject({ status: 400, message: 'event_id must be the Event of channel_id' });
-    const shared = await createGoal({ title: 'Shared', target_cents: 100, event_id: f.there.id });
+    const shared = await createTarget({ title: 'Shared', target_cents: 100, event_id: f.there.id });
     expect(shared).toMatchObject({ channel_id: null, event_id: f.there.id });
   });
 
   it('keeps an incentive in its Event on update', async () => {
     const f = await twoEvents();
     const moved = 'An incentive cannot move to another Event. Copy it instead.';
-    await expect(updateGoal(f.sharedHere.id, { event_id: f.there.id })).rejects.toMatchObject({
+    await expect(updateTarget(f.sharedHere.id, { event_id: f.there.id })).rejects.toMatchObject({
       status: 400,
       message: moved,
     });
     await expect(
-      updateGoal(f.sharedHere.id, { channel_id: f.otherChannel.id }),
+      updateTarget(f.sharedHere.id, { channel_id: f.otherChannel.id }),
     ).rejects.toMatchObject({ status: 400, message: moved });
-    await expect(updateGoal(f.sharedHere.id, { channel_id: f.channel.id })).resolves.toMatchObject({
+    await expect(
+      updateTarget(f.sharedHere.id, { channel_id: f.channel.id }),
+    ).resolves.toMatchObject({
       channel_id: f.channel.id,
       event_id: f.here.id,
     });

@@ -7,7 +7,7 @@ import {
   stopMetricsRefresh,
   startMetricsRefresh,
 } from '../../services/metrics.js';
-import { fulfillGoalMoneyTx } from '../../services/goalAllocation.js';
+import { fulfillTargetMoneyTx } from '../../services/targetAllocation.js';
 
 const donors: string[] = [],
   events: string[] = [],
@@ -44,7 +44,7 @@ async function fixture({ cash }: Readonly<{ cash: number }>) {
   return { donor, event, channel, donation };
 }
 const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
-async function setAutoGoalFallback(enabled: boolean) {
+async function setAutoTargetFallback(enabled: boolean) {
   await prisma.featureFlag.upsert({
     where: { name: AUTO_GOAL_FALLBACK },
     update: { is_enabled: enabled },
@@ -58,7 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   stopMetricsRefresh();
   vi.restoreAllMocks();
-  await setAutoGoalFallback(true);
+  await setAutoTargetFallback(true);
   await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
@@ -142,7 +142,7 @@ describe('refreshBusinessMetrics', () => {
     expect(await value('dono_donated_cents_by_channel', { event: '', channel: '' })).toBe(12345);
   });
 
-  it('counts the auto-goal-fallback remainder as goal Unused pool cents instead of placing it', async () => {
+  it('counts the auto-goal-fallback remainder as target Unused pool cents instead of placing it', async () => {
     const setup = async (f: Awaited<ReturnType<typeof fixture>>) => {
       await prisma.donation.update({
         where: { id: f.donation.id },
@@ -174,7 +174,7 @@ describe('refreshBusinessMetrics', () => {
     await setup(on);
     const fulfill = (f: typeof off) =>
       prisma.$transaction((tx) =>
-        fulfillGoalMoneyTx(tx, {
+        fulfillTargetMoneyTx(tx, {
           donorId: f.donor.id,
           donationId: f.donation.id,
           channelId: f.channel.id,
@@ -183,11 +183,11 @@ describe('refreshBusinessMetrics', () => {
         }),
       );
     const outcomeOff = await (async () => {
-      await setAutoGoalFallback(false);
+      await setAutoTargetFallback(false);
       try {
         return await fulfill(off);
       } finally {
-        await setAutoGoalFallback(true);
+        await setAutoTargetFallback(true);
       }
     })();
     const outcomeOn = await fulfill(on);

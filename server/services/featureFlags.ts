@@ -36,7 +36,7 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
   {
     name: 'auto-goal-fallback',
     description:
-      'Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign.',
+      'Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign.',
   },
   {
     name: 'event-total',

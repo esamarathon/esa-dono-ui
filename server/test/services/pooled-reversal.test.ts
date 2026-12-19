@@ -10,7 +10,7 @@ import {
   setClaimStatusTx,
 } from '../../services/spendReversal.js';
 import {
-  refundGoalContributions,
+  refundTargetContributions,
   refundPollOptionVotes,
 } from '../../services/incentiveReversal.js';
 import { readDonationAccountingTx } from '../../services/poolAccounting.js';
@@ -24,7 +24,7 @@ vi.mock('../../services/webhooks/dispatcher.js', () => ({ wakeDispatcher: vi.fn(
 const donors: string[] = [];
 const rewards: string[] = [];
 const polls: string[] = [];
-const goals: string[] = [];
+const targets: string[] = [];
 const channels: string[] = [];
 const events: string[] = [];
 const destinations: string[] = [];
@@ -72,18 +72,18 @@ async function fixture({
   balance,
   cash,
   pollCents,
-  goalCents,
-  goalTarget,
-  goalProgress,
+  targetCents,
+  targetTarget,
+  targetProgress,
 }: Readonly<{
   pledge: number | null;
   wallet: number;
   balance: number;
   cash: number;
   pollCents: number;
-  goalCents: number;
-  goalTarget: number;
-  goalProgress: number;
+  targetCents: number;
+  targetTarget: number;
+  targetProgress: number;
 }>) {
   const donor = await prisma.donor.create({
     data: {
@@ -139,25 +139,25 @@ async function fixture({
       amount_cents: pollCents,
     },
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundGoal.create({
     data: {
       event_id: DEFAULT_EVENT_ID,
-      title: 'Goal',
-      target_cents: goalTarget,
-      current_cents: goalProgress,
+      title: 'Target',
+      target_cents: targetTarget,
+      current_cents: targetProgress,
       is_complete: true,
     },
   });
-  goals.push(goal.id);
+  targets.push(target.id);
   const contribution = await prisma.fundContribution.create({
     data: {
       donor_id: donor.id,
       donation_id: donation.id,
-      goal_id: goal.id,
-      amount_cents: goalCents,
+      goal_id: target.id,
+      amount_cents: targetCents,
     },
   });
-  return { donor, donation, reward, claim, poll, vote, goal, contribution };
+  return { donor, donation, reward, claim, poll, vote, goal: target, contribution };
 }
 function status(id: string, value: string) {
   return withWebhooks((tx, _emit, publisher) =>
@@ -181,7 +181,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   await prisma.webhookDelivery.deleteMany({ where: { destination_id: { in: destinations } } });
@@ -192,7 +192,7 @@ afterEach(async () => {
   donors.length =
     rewards.length =
     polls.length =
-    goals.length =
+    targets.length =
     channels.length =
     events.length =
     destinations.length =
@@ -237,9 +237,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance,
         cash: 1000 - wallet,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       await prisma.donation.update({
         where: { id: f.donation.id },
@@ -317,9 +317,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       await prisma.pollVote.update({
         where: { id: f.vote.id },
@@ -341,7 +341,7 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       });
       await withWebhooks(async (tx, _emit, publisher) => {
         await refundPollOptionVotes(tx, f.vote.poll_option_id, 'admin', publisher);
-        await refundGoalContributions(tx, f.goal.id, 'admin', publisher);
+        await refundTargetContributions(tx, f.goal.id, 'admin', publisher);
       });
       const state = await prisma.$transaction((tx) => readDonationAccountingTx(tx, f.donation.id));
       expect(state.pools.poll).toMatchObject({
@@ -377,9 +377,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       await prisma.donation.update({
         where: { id: f.donation.id },
@@ -443,9 +443,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       const { native, tiltify } = await route(f.donation.id);
       if (kind === 'vote')
@@ -501,9 +501,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 50,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       await prisma.rewardClaim.update({
         where: { id: f.claim.id },
@@ -535,9 +535,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       await prisma.donation.update({
         where: { id: f.donation.id },
@@ -550,7 +550,7 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         ),
       ).rejects.toMatchObject({ status: 409 });
       await withWebhooks(async (tx, _emit, publisher) => {
-        await refundGoalContributions(tx, f.goal.id, 'admin', publisher);
+        await refundTargetContributions(tx, f.goal.id, 'admin', publisher);
         await refundPollOptionVotes(tx, f.vote.poll_option_id, 'admin', publisher);
       });
       expect(await prisma.balanceAdjustment.count({ where: { donor_id: f.donor.id } })).toBe(0);
@@ -567,9 +567,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       balance: 100,
       cash: 1000,
       pollCents: 1000,
-      goalCents: 1000,
-      goalTarget: 1000,
-      goalProgress: 1100,
+      targetCents: 1000,
+      targetTarget: 1000,
+      targetProgress: 1100,
     });
     await prisma.rewardClaim.update({
       where: { id: f.claim.id },
@@ -598,9 +598,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       balance: 100,
       cash: 1000,
       pollCents: 1000,
-      goalCents: 1000,
-      goalTarget: 1000,
-      goalProgress: 1100,
+      targetCents: 1000,
+      targetTarget: 1000,
+      targetProgress: 1100,
     });
     await prisma.rewardClaim.update({ where: { id: f.claim.id }, data: { amount_cents: 400 } });
     await prisma.pollVote.update({ where: { id: f.vote.id }, data: { amount_cents: 600 } });
@@ -624,9 +624,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       balance: 100,
       cash: 1000,
       pollCents: 1000,
-      goalCents: 1000,
-      goalTarget: 1000,
-      goalProgress: 1100,
+      targetCents: 1000,
+      targetTarget: 1000,
+      targetProgress: 1100,
     });
     const { event } = await route(f.donation.id);
     await withWebhooks(async (tx, _emit, publisher) => {
@@ -668,9 +668,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       balance: 100,
       cash: 1000,
       pollCents: 1000,
-      goalCents: 1000,
-      goalTarget: 1000,
-      goalProgress: 1100,
+      targetCents: 1000,
+      targetTarget: 1000,
+      targetProgress: 1100,
     });
     await prisma.paymentRefund.create({
       data: {
@@ -710,9 +710,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       const { native, tiltify } = await route(f.donation.id);
       await prisma.pollVote.update({ where: { id: f.vote.id }, data: { source: 'auto' } });
@@ -766,9 +766,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       const results = await Promise.allSettled([
         withWebhooks((tx, _emit, publisher) =>
@@ -801,9 +801,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 600,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       const { tiltify } = await route(f.donation.id);
       // An earlier accepted Payment refund removed 200 cash and shrank the Pools.
@@ -843,9 +843,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
         balance: 100,
         cash: 1000,
         pollCents: 1000,
-        goalCents: 1000,
-        goalTarget: 1000,
-        goalProgress: 1100,
+        targetCents: 1000,
+        targetTarget: 1000,
+        targetProgress: 1100,
       });
       const { native, tiltify } = await route(f.donation.id);
       if (action === 'CHARGEBACK')
@@ -905,9 +905,9 @@ describe('ADR-0011 terminal reversals through real SQLite', () => {
       balance: 100,
       cash: 1000,
       pollCents: 1000,
-      goalCents: 1000,
-      goalTarget: 1000,
-      goalProgress: 1100,
+      targetCents: 1000,
+      targetTarget: 1000,
+      targetProgress: 1100,
     });
     const result = await status(f.donation.id, 'REFUNDED');
     expect(result).toMatchObject({
