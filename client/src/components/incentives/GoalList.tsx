@@ -124,9 +124,9 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
 
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support fund goals</h2>
+      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support targets</h2>
       <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose amounts from your goal Pool. Unused amounts top up your selections in proportion.
+        Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
       </p>
       {goals.map((g) => {
         const unavailable = g.is_active === false;
@@ -166,7 +166,7 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
                   />
                   <ShareLinkButton
                     path={`/donate/${eventSlug}?goal=${g.id}`}
-                    label="Copy a link that starts a donation with this goal selected"
+                    label="Copy a link that starts a donation with this target selected"
                   />
                 </div>
               )}
@@ -178,13 +178,13 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
             />
             <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
               <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
-              <span className="text-static-value">Goal: {fmt(g.target_cents)}</span>
+              <span className="text-static-value">Target: {fmt(g.target_cents)}</span>
             </div>
           </Card>
         );
       })}
       {goals.length === 0 && (
-        <p className="font-body text-sm text-off-white/55">No active fund goals.</p>
+        <p className="font-body text-sm text-off-white/55">No active targets.</p>
       )}
     </div>
   );

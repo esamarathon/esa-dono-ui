@@ -16,7 +16,7 @@ import RewardClaimModal from './incentives/RewardClaimModal';
 import { claimFieldsFor } from '../lib/rewardClaimFields';
 import { variantOptionsText } from '../lib/rewardVariants';
 const categories: PoolCategory[] = ['poll', 'goal', 'reward'];
-const labels = { reward: 'Rewards', poll: 'Polls', goal: 'Goals' };
+const labels = { reward: 'Rewards', poll: 'Polls', goal: 'Targets' };
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const categoryOf = (pick: CreditSelection): PoolCategory =>
   pick.kind === 'REWARD' ? 'reward' : pick.kind === 'GOAL' ? 'goal' : 'poll';
@@ -377,8 +377,8 @@ function CreditPlanner({
                 </article>
               ))}
             </section>
-            <section aria-label="Goals incentives" className="mb-8">
-              <h2 className="font-display text-3xl mb-4">Goals</h2>
+            <section aria-label="Targets incentives" className="mb-8">
+              <h2 className="font-display text-3xl mb-4">Targets</h2>
               {state.catalog.goals.map((g) => (
                 <article key={g.id} className="btrl-panel p-4 mb-3">
                   <p className="font-data font-bold text-lg">

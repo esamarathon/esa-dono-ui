@@ -137,7 +137,7 @@ const variantReward: Reward = {
     },
   ],
 };
-const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Fund goals' } as const;
+const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Targets' } as const;
 function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
   return {
     id: 'draft-one',
@@ -513,7 +513,7 @@ describe('amount-first donate through the routed flow', () => {
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 0, target_cents: 10000 },
     ]);
     renderAt();
-    const goals = await screen.findByRole('region', { name: 'Fund goals review' });
+    const goals = await screen.findByRole('region', { name: 'Targets review' });
     await waitFor(() =>
       expect(goals).toHaveTextContent(
         'Selections are subject to availability when payment completes.',
@@ -543,8 +543,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveStyle({
       color: 'var(--danger-text)',
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
@@ -592,7 +592,7 @@ describe('amount-first donate through the routed flow', () => {
       'Selections are subject to availability when payment completes.',
     );
     expect(await screen.findByText(/now: Glitch run/)).toBeInTheDocument();
-    const goals = screen.getByRole('region', { name: 'Fund goals review' });
+    const goals = screen.getByRole('region', { name: 'Targets review' });
     expect(goals).toHaveTextContent('The destination may change when your payment completes.');
     expect(goals).not.toHaveTextContent(
       /eligibility|subject to availability|ordered Default goal list/i,
@@ -625,13 +625,13 @@ describe('amount-first donate through the routed flow', () => {
       ],
     });
     renderAt();
-    const goals = await screen.findByRole('region', { name: 'Fund goals review' });
-    expect(await screen.findByLabelText('Goal target cap')).toHaveTextContent(
-      'Glitch run is capped at $3.00 of $10.00: the goal only needs $3.00 more.',
+    const goals = await screen.findByRole('region', { name: 'Targets review' });
+    expect(await screen.findByLabelText('Target cap')).toHaveTextContent(
+      'Glitch run is capped at $3.00 of $10.00: the target only needs $3.00 more.',
     );
     await waitFor(() =>
       expect(goals).toHaveTextContent(
-        "$7.00 continues to your other fund goals in proportion, then the Channel's default goal (now: Glitch run); anything no goal can take becomes Unused pool money.",
+        "$7.00 continues to your other targets in proportion, then the Channel's default target (now: Glitch run); anything no target can take becomes Unused pool money.",
       ),
     );
     // The immutable plan is unchanged: the donor still pledged the full amount.
@@ -837,7 +837,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
     // $1 + $2 staged + $8 auto top-up = $11 of the $22 leader (#507).
     expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(50);
-    fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
     expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '75%' });
   });
 
@@ -1086,11 +1086,11 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt('/');
     fireEvent.click(await screen.findByRole('link', { name: 'resume $25.00 donation' }));
-    expect(await screen.findByRole('tab', { name: 'Fund goals' })).toHaveAttribute(
+    expect(await screen.findByRole('tab', { name: 'Targets' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 
   it.each(['rewards', 'polls', 'goals'] as const)(
@@ -1516,8 +1516,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Rejected option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Deleted option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Ended poll: Poll closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Completed goal: Goal closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Deleted goal: Goal closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Completed goal: Target closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Deleted goal: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
       '2× Digital Reward$30.00',
     );
@@ -1745,9 +1745,9 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
     vi.mocked(getGoals).mockResolvedValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
-    expect(await screen.findByText('Glitch run: Goal closed or deleted')).toBeInTheDocument();
+    expect(await screen.findByText('Glitch run: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByRole('region', { name: 'Fund goals review' })).not.toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Targets review' })).not.toHaveTextContent(
       'Glitch run',
     );
   });

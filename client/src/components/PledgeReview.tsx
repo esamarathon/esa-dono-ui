@@ -4,7 +4,7 @@ import type { DraftSelection } from '../types';
 type GoalChain = Array<{ id: string; title: string; remaining_cents: number }>;
 
 const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'goal'];
-const LABELS = { reward: 'Rewards', poll: 'Polls', goal: 'Fund goals' };
+const LABELS = { reward: 'Rewards', poll: 'Polls', goal: 'Targets' };
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -99,11 +99,11 @@ export default function PledgeReview({
               row.capped ? (
                 <p
                   key={row.goal_id}
-                  aria-label="Goal target cap"
+                  aria-label="Target cap"
                   className="font-body text-sm text-off-white/55"
                 >
                   {goalTitle(row.goal_id)} is capped at {fmt(row.donor_cents + row.auto_cents)} of{' '}
-                  {fmt(row.intended_cents)}: the goal only needs{' '}
+                  {fmt(row.intended_cents)}: the target only needs{' '}
                   {fmt(goalRemaining?.[row.goal_id] ?? 0)} more. The rest continues as{' '}
                   <span aria-label="Locked auto-allocation">auto (locked)</span>.
                 </p>
@@ -111,17 +111,17 @@ export default function PledgeReview({
             )}
           {category === 'goal' && (cap?.continuation_cents ?? 0) > 0 && (
             <p className="font-body text-sm text-off-white/55">
-              {fmt(cap!.continuation_cents)} continues to your other fund goals in proportion, then
-              the Channel's default goal
+              {fmt(cap!.continuation_cents)} continues to your other targets in proportion, then the
+              Channel's default target
               {defaultGoalChain.length ? ` (now: ${defaultGoalChain[0]!.title})` : ''}; anything no
-              goal can take becomes Unused pool money.
+              target can take becomes Unused pool money.
             </p>
           )}
           {category === 'goal' && plan.usage_cents.goal === 0 && (
             <p className="font-body text-sm text-off-white/55">
               {fmt(plan.pledge_amount_cents)}{' '}
               <span aria-label="Locked auto-allocation">auto (locked)</span> — the Channel's current
-              default goal
+              default target
               {defaultGoal && defaultGoalChain.length
                 ? ` (now: ${defaultGoalChain
                     .slice(0, 2)
@@ -131,9 +131,9 @@ export default function PledgeReview({
                   ? ` (now: ${defaultGoal.title})`
                   : previewError
                     ? ' (live preview unavailable)'
-                    : ' (now: no eligible goal; Unused pool money)'}
-              . Each goal is funded only up to its target. The destination may change when your
-              payment completes.
+                    : ' (now: no eligible target; Unused pool money)'}
+              . A target is funded only up to its target amount. The destination may change when
+              your payment completes.
             </p>
           )}
           {category !== 'reward' && plan.usage_cents[category] > 0 && (

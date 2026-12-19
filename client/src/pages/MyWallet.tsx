@@ -385,9 +385,9 @@ export default function MyWallet() {
         </div>
       )}
 
-      <h2 className="font-display text-3xl uppercase mb-3">My goal donations</h2>
+      <h2 className="font-display text-3xl uppercase mb-3">My target donations</h2>
       {donor.fund_contributions.length === 0 ? (
-        <p className="font-body text-sm text-off-white/55">No goal donations yet.</p>
+        <p className="font-body text-sm text-off-white/55">No target donations yet.</p>
       ) : (
         <div className="space-y-2 mb-6">
           {donor.fund_contributions.map((c) => (

@@ -635,7 +635,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         }
       } else if (item.kind === 'GOAL') {
         const g = fresh.g.find((g) => g.id === item.target_id);
-        if (!g || !goalEligibility(asGoal(g), scope).ok) reason = 'Goal closed or deleted';
+        if (!g || !goalEligibility(asGoal(g), scope).ok) reason = 'Target closed or deleted';
         else next = { ...next, label: g.title, channel_id: g.channel_id ?? null };
       } else {
         const p = fresh.p.find((p) => p.id === item.poll_id);
@@ -1034,7 +1034,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         };
       } else if (params.has('goal')) {
         if (!g || !goalEligibility(asGoal(g), undefined).ok)
-          return 'That fund goal is no longer available.';
+          return 'That target is no longer available.';
         item = {
           kind: 'GOAL',
           target_id: g.id,

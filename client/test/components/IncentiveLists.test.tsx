@@ -657,7 +657,7 @@ describe('GoalList', () => {
     await screen.findByText('Race entry');
     expect(
       screen.getByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     ).toBeInTheDocument();
   });
@@ -672,7 +672,7 @@ describe('GoalList', () => {
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     );
     expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?goal=g1');
@@ -772,7 +772,7 @@ describe('GoalList', () => {
         <GoalList eventSlug="marathon" />
       </Wrapper>,
     );
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 });
 

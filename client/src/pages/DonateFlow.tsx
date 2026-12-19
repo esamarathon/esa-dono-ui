@@ -23,12 +23,12 @@ const TABS: IncentiveCategory[] = ['rewards', 'polls', 'goals'];
 const TAB_LABELS: Record<IncentiveCategory, string> = {
   rewards: 'Rewards',
   polls: 'Polls',
-  goals: 'Fund goals',
+  goals: 'Targets',
 };
 const POOL_LABELS = {
   reward: 'Rewards Pool',
   poll: 'Polls Pool',
-  goal: 'Fund goals Pool',
+  goal: 'Targets Pool',
 } as const;
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
@@ -40,7 +40,7 @@ const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
   channel: 'channel',
   reward: 'reward',
   poll: 'poll',
-  goal: 'fund goal',
+  goal: 'target',
 };
 
 /** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?goal= (#400). */
@@ -749,7 +749,7 @@ export default function DonateFlow() {
             1 · How much?
           </h2>
           <p className="font-body text-sm text-off-white/60 mb-4">
-            Your donation counts in full toward rewards, and polls, and fund goals.
+            Your donation counts in full toward rewards, and polls, and targets.
           </p>
           {/* Below sm, four equal columns with tight side padding: at 375px the 18px text
               and the default 20px padding ran the $50 button past the panel edge. */}
@@ -810,7 +810,11 @@ export default function DonateFlow() {
             className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
             style={{ background: 'var(--bg)' }}
           >
-            <div className="flex flex-wrap items-center gap-3">
+            {/* The two actions share the first row and the three pools take
+                equal thirds of their own row below: one shared row squeezed the
+                meters into ragged sub-100px columns where labels and amounts
+                wrapped at different points and the bars drifted apart (#510). */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 className="font-data text-d-yellow"
                 disabled={busy}
@@ -818,37 +822,6 @@ export default function DonateFlow() {
               >
                 Edit amount {fmt(draft!.amountCents)}
               </button>
-              <div className="flex gap-3 flex-1">
-                {(['reward', 'poll', 'goal'] as const).map((category) => (
-                  <div
-                    key={category}
-                    role="meter"
-                    aria-label={POOL_LABELS[category]}
-                    aria-valuemin={0}
-                    aria-valuemax={draft!.amountCents}
-                    aria-valuenow={plan?.usage_cents[category] ?? 0}
-                    className="flex-1 font-data text-sm"
-                    style={{
-                      color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
-                    }}
-                  >
-                    {POOL_LABELS[category]}
-                    <br />
-                    {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
-                    <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
-                      <div
-                        className="h-full"
-                        style={{
-                          width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
-                          background: plan?.overage_cents[category]
-                            ? 'var(--danger)'
-                            : 'var(--accent)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
               <button
                 className="btrl-button"
                 disabled={over || !plan || busy || !selectedChannelId}
@@ -865,6 +838,41 @@ export default function DonateFlow() {
                 Review →
               </button>
             </div>
+            <div className="grid grid-cols-3 gap-3 mt-3 font-data text-sm">
+              {(['reward', 'poll', 'goal'] as const).map((category) => (
+                <div
+                  key={category}
+                  role="meter"
+                  aria-label={POOL_LABELS[category]}
+                  aria-valuemin={0}
+                  aria-valuemax={draft!.amountCents}
+                  aria-valuenow={plan?.usage_cents[category] ?? 0}
+                  className="flex flex-col"
+                  style={{
+                    color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
+                  }}
+                >
+                  <div>{POOL_LABELS[category]}</div>
+                  {/* mt-auto pins the amounts and bars to one shared row even
+                      when a label wraps; nowrap keeps the amounts on one line,
+                      dropping to 14px below sm so they fit at 375px (#510). */}
+                  <div className="mt-auto whitespace-nowrap tabular-nums max-sm:text-xs">
+                    {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
+                  </div>
+                  <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
+                        background: plan?.overage_cents[category]
+                          ? 'var(--danger)'
+                          : 'var(--accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
             {over && (
               <div
                 role="alert"
@@ -875,8 +883,9 @@ export default function DonateFlow() {
                   .filter((category) => plan!.overage_cents[category] > 0)
                   .map((category) => (
                     <p key={category}>
-                      Your {category} selections add up to {fmt(plan!.usage_cents[category])}, more
-                      than your {fmt(draft!.amountCents)} donation.
+                      Your {category === 'goal' ? 'target' : category} selections add up to{' '}
+                      {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
+                      donation.
                     </p>
                   ))}
                 <button

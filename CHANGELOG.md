@@ -7,6 +7,16 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the pool meters line up on narrow screens; the goal category displays as
+  "Targets"** (#510). On the donation page's sticky pool summary, "Edit amount" and
+  "Review →" now share the top row and the Rewards, Polls and Targets pools take equal
+  thirds of their own row below. Labels, `$0.00 / $50.00` amounts and progress bars sit
+  on shared rows at every width (below 640px the amounts drop to 14px so they stay on
+  one line), instead of wrapping raggedly beside the buttons at ~560px. **Changed:** the
+  donor-facing category word is now "Targets" — it replaces "Fund goals" on the donate
+  flow and "Goals" on the pool-credit screen — matching the Tiltify wire word. Code and
+  staff screens keep "fund goals".
+
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed
