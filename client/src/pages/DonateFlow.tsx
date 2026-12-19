@@ -611,6 +611,7 @@ export default function DonateFlow() {
               <span className="font-body text-sm block">
                 {e.channels.length} {e.channels.length === 1 ? 'stream' : 'streams'}
               </span>
+              <EventRaisedTotal eventSlug={e.slug} announce={false} />
             </button>
           ))}
         </div>
