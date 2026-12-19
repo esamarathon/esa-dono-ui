@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
+import { CATEGORY_NOUN } from '../../lib/categoryWords';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ChannelPill from '../../components/ChannelPill';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
@@ -100,7 +101,7 @@ export default function ModeratorDonations() {
                 )}
                 {(['reward', 'poll', 'goal'] as const).map((category) => (
                   <section key={category} className="mt-2 font-data text-sm">
-                    <h4>{category} allocations (live)</h4>
+                    <h4>{CATEGORY_NOUN[category]} allocations (live)</h4>
                     {d.allocations?.[category].map((row) => (
                       <div key={row.id} className="flex flex-wrap gap-2">
                         <span>

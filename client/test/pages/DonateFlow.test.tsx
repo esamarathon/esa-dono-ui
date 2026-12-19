@@ -612,7 +612,7 @@ describe('amount-first donate through the routed flow', () => {
     const goals = screen.getByRole('region', { name: 'Targets review' });
     expect(goals).toHaveTextContent('The destination may change when your payment completes.');
     expect(goals).not.toHaveTextContent(
-      /eligibility|subject to availability|ordered Default goal list/i,
+      /eligibility|subject to availability|ordered Default target list/i,
     );
   });
 

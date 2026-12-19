@@ -55,8 +55,8 @@ describe('ModeratorGoals', () => {
       </ModeratorChannelFilterProvider>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ new goal' }));
-    expect(screen.getByText('new goal')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '+ new target' }));
+    expect(screen.getByText('new target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
@@ -99,7 +99,7 @@ describe('ModeratorGoals', () => {
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
-    expect(screen.getByText('edit goal')).toBeInTheDocument();
+    expect(screen.getByText('edit target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>

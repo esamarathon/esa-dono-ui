@@ -97,7 +97,7 @@ export default function AdminGoals() {
       const preview = await getReversalPreview(`/goals/${id}/reversal-preview`);
       if (
         !confirm(
-          `Reverse contributions and deactivate goal? History stays. This cannot be undone. Server preview:\n${reversalText(preview)}`,
+          `Reverse contributions and deactivate target? History stays. This cannot be undone. Server preview:\n${reversalText(preview)}`,
         )
       )
         return;
@@ -132,9 +132,9 @@ export default function AdminGoals() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="font-display text-4xl uppercase">fund goals</h1>
+        <h1 className="font-display text-4xl uppercase">targets</h1>
         <button onClick={openCreate} className="btrl-button">
-          + new goal
+          + new target
         </button>
       </div>
 
@@ -198,7 +198,10 @@ export default function AdminGoals() {
       </div>
 
       {modal && (
-        <Modal title={modal === 'create' ? 'new goal' : 'edit goal'} onClose={() => setModal(null)}>
+        <Modal
+          title={modal === 'create' ? 'new target' : 'edit target'}
+          onClose={() => setModal(null)}
+        >
           {(
             [
               { key: 'title', label: 'Title' },

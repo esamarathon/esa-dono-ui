@@ -276,7 +276,7 @@ describe('AdminDonors', () => {
       screen.getByText('poll: available $2.00 · recorded outstanding $2.00'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('goal: available $3.00 · recorded outstanding $3.00'),
+      screen.getByText('target: available $3.00 · recorded outstanding $3.00'),
     ).toBeInTheDocument();
     expect(screen.queryByText('$6.00')).not.toBeInTheDocument();
   });

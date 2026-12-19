@@ -67,7 +67,7 @@ export async function refundGoalContributions(
   publisher: DonationPublisher,
 ) {
   const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
-  if (!goal) throw httpError(404, 'Goal not found');
+  if (!goal) throw httpError(404, 'Target not found');
   const contributions = await tx.fundContribution.findMany({
     where: { goal_id: goalId, ...liveRowWhere() },
     orderBy: { created_at: 'asc' },

@@ -96,7 +96,7 @@ export default function ModeratorGoals() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete goal?')) return;
+    if (!confirm('Delete target?')) return;
     try {
       await moderatorClient.delete(`/goals/${id}`);
       await reload();
@@ -110,9 +110,9 @@ export default function ModeratorGoals() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="font-display text-4xl uppercase">fund goals</h1>
+        <h1 className="font-display text-4xl uppercase">targets</h1>
         <button onClick={openCreate} className="btrl-button">
-          + new goal
+          + new target
         </button>
       </div>
 
@@ -158,7 +158,10 @@ export default function ModeratorGoals() {
       </div>
 
       {modal && (
-        <Modal title={modal === 'create' ? 'new goal' : 'edit goal'} onClose={() => setModal(null)}>
+        <Modal
+          title={modal === 'create' ? 'new target' : 'edit target'}
+          onClose={() => setModal(null)}
+        >
           {(
             [
               { key: 'title', label: 'Title' },

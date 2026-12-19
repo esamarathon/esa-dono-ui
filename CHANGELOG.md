@@ -13,10 +13,11 @@ breaking changes.
   thirds of their own row below. Labels, `$0.00 / $50.00` amounts and progress bars sit
   on shared rows at every width (below 640px the amounts drop to 14px so they stay on
   one line), instead of wrapping raggedly beside the buttons at ~560px. **Changed:** the
-  donor-facing category word is now "Targets" — it replaces "Fund goals" and "Goals"
-  across the donate flow, help, wallet, receipt and pool-credit screens and the server
-  errors donors see. The word comes from the Tiltify `targets` list (the wire's `target`
-  amount field is unchanged). Code and staff screens keep "fund goals".
+  category word is now "Targets" on every screen — it replaces "Fund goals" and "Goals"
+  across the donate flow, help, wallet and receipt screens, the pool-credit screen, the
+  admin and moderator screens and their server errors. The word comes from the Tiltify
+  `targets` list (the wire's `target` amount field is unchanged); code identifiers and
+  the Tiltify wire keep goal/FundGoal.
 
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill

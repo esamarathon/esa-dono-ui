@@ -174,7 +174,7 @@ describe('AdminChannels', () => {
     render(<AdminChannels />);
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
     expect(screen.getByText('Closed')).toBeInTheDocument();
-    expect(screen.getByText('receives goal-Pool money now')).toBeInTheDocument();
+    expect(screen.getByText('receives target-Pool money now')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Foreign' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Move Shared up' }));
     fireEvent.click(screen.getByRole('button', { name: 'save' }));

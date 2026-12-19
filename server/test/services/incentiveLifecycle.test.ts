@@ -521,7 +521,7 @@ describe('Incentive lifecycle on SQLite', () => {
     });
     await expect(removeIncentive('GOAL', goal.id)).rejects.toMatchObject({
       status: 409,
-      message: 'Remove this goal from its Default goal lists before deleting it.',
+      message: 'Remove this target from its Default target lists before deleting it.',
     });
     expect(await updateGoal(goal.id, { channel_id: null })).toMatchObject({ channel_id: null });
     await expect(updateGoal(goal.id, { channel_id: b.id })).rejects.toMatchObject({ status: 409 });

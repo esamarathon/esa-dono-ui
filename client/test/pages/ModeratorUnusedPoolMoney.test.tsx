@@ -150,10 +150,8 @@ it('states the capped goal amount instead of the whole Unused amount (#201)', as
     }),
   );
   renderPage();
-  fireEvent.click(await screen.findByRole('button', { name: 'assign goal…' }));
-  expect(
-    await screen.findByText(/A fund goal takes only what its target still needs/),
-  ).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'assign target…' }));
+  expect(await screen.findByText(/A target takes only what it still needs/)).toBeVisible();
   expect(screen.getByText(/\$9.90 → \$10.00 of \$10.00/)).toBeInTheDocument();
   fireEvent.click(screen.getByLabelText(/Glitch run/));
   expect(screen.getByRole('button', { name: 'assign $0.10 of $0.37' })).toBeEnabled();

@@ -70,7 +70,7 @@ it('previews conversion, expiry/refund window and pledges; requires exact slug a
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: 'end Event' }));
   expect(await screen.findByText(/poll Pool credit.*\$1.23/)).toBeInTheDocument();
-  expect(screen.getByText(/goal Pool credit.*\$4.56/)).toBeInTheDocument();
+  expect(screen.getByText(/target Pool credit.*\$4.56/)).toBeInTheDocument();
   expect(screen.getByText(/reward Pool credit.*\$7.89/)).toBeInTheDocument();
   expect(screen.getByText(/2 donations/)).toBeInTheDocument();
   expect(screen.getByText(/3 open Pending pledges/)).toBeInTheDocument();

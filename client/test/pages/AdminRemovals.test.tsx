@@ -111,7 +111,7 @@ describe('admin funded removals', () => {
 
     await waitFor(() =>
       expect(window.confirm).toHaveBeenCalledWith(
-        expect.stringContaining('+$7.50 goal Pool credit of donation d1'),
+        expect.stringContaining('+$7.50 target Pool credit of donation d1'),
       ),
     );
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('This cannot be undone.'));

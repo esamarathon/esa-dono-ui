@@ -32,7 +32,7 @@ export function NotMoneyNote() {
   return (
     <p className="font-body text-xs text-off-white/55 italic">
       Incentive amounts are not money: one dollar can count once in rewards, once in polls and once
-      in goals.
+      in targets.
     </p>
   );
 }

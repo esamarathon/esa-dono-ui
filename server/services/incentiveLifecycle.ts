@@ -143,7 +143,7 @@ function normalizeOptionSets(value: unknown): string | null {
 }
 function noManualCompletion(data: { is_complete?: unknown }) {
   if (data.is_complete !== undefined)
-    throw httpError(400, 'Goal completion is derived. Deactivate the goal to close it early.');
+    throw httpError(400, 'Target completion is derived. Deactivate the target to close it early.');
 }
 
 function protectHistory(count: number) {
@@ -186,10 +186,13 @@ export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: s
       }
       case 'GOAL': {
         if (!(await tx.fundGoal.findUnique({ where: { id } })))
-          throw httpError(404, 'Goal not found');
+          throw httpError(404, 'Target not found');
         protectHistory(await tx.fundContribution.count({ where: { goal_id: id } }));
         if (await tx.channelDefaultGoal.count({ where: { goal_id: id } }))
-          throw httpError(409, 'Remove this goal from its Default goal lists before deleting it.');
+          throw httpError(
+            409,
+            'Remove this target from its Default target lists before deleting it.',
+          );
         await tx.fundGoal.delete({ where: { id } });
         return [];
       }
@@ -211,7 +214,7 @@ export async function reverseAndDeactivate(
       return refund;
     }
     const prior = await tx.fundGoal.findUnique({ where: { id } });
-    if (!prior) throw httpError(404, 'Goal not found');
+    if (!prior) throw httpError(404, 'Target not found');
     const refund = await refundGoalContributions(tx, id, actor, publisher);
     const updated = await tx.fundGoal.update({ where: { id }, data: { is_active: false } });
     await publishActivation(emit, 'GOAL', prior, updated);
@@ -389,7 +392,7 @@ export async function updateGoal(id: string, data: Partial<GoalData> & { is_comp
     await validateIdentity(tx, data);
     if (data.target_cents !== undefined) integer(data.target_cents, 'target_cents', 1);
     const prior = await tx.fundGoal.findUnique({ where: { id } });
-    if (!prior) throw httpError(404, 'Goal not found');
+    if (!prior) throw httpError(404, 'Target not found');
     await keepEvent(tx, data, prior);
     if (data.channel_id !== undefined && data.channel_id !== prior.channel_id) {
       await protectMove(tx, 'GOAL', id);

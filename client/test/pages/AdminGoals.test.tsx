@@ -52,8 +52,8 @@ describe('AdminGoals', () => {
     mocks.adminClient.get.mockResolvedValue({ data: [] });
     mocks.adminClient.post.mockResolvedValue({ data: { id: 'g2' } });
     render(<AdminGoals />);
-    fireEvent.click(await screen.findByRole('button', { name: '+ new goal' }));
-    expect(screen.getByText('new goal')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '+ new target' }));
+    expect(screen.getByText('new target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
       expect(mocks.adminClient.post).toHaveBeenCalledWith('/goals', expect.any(Object)),
@@ -67,7 +67,7 @@ describe('AdminGoals', () => {
     mocks.adminClient.put.mockResolvedValue({ data: goal });
     render(<AdminGoals />);
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
-    expect(screen.getByText('edit goal')).toBeInTheDocument();
+    expect(screen.getByText('edit target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
       expect(mocks.adminClient.put).toHaveBeenCalledWith('/goals/g1', expect.any(Object)),
@@ -143,7 +143,7 @@ describe('AdminGoals', () => {
 
     await waitFor(() => expect(mocks.refundGoal).toHaveBeenCalledWith('g1'));
     expect(window.confirm).toHaveBeenCalledWith(
-      expect.stringContaining('+$7.50 goal Pool credit of donation d1'),
+      expect.stringContaining('+$7.50 target Pool credit of donation d1'),
     );
   });
 });

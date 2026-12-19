@@ -134,9 +134,9 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       </div>
 
       <p className="font-body text-sm text-off-white/55 mb-6">
-        Every donation is routed to exactly one channel. Rewards, polls, and fund goals can be tied
-        to a specific channel or shared by every channel of one event. Deactivating a channel hides
-        it from the /donate picker without deleting its history.
+        Every donation is routed to exactly one channel. Rewards, polls, and targets can be tied to
+        a specific channel or shared by every channel of one event. Deactivating a channel hides it
+        from the /donate picker without deleting its history.
       </p>
 
       <div className="space-y-3">
@@ -153,10 +153,10 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                   <div className="mt-2">
                     <StatusBadge active={s.is_active} />
                     {s.has_eligible_default === false && (
-                      <span className="font-mono text-xs ml-2">no eligible default goal</span>
+                      <span className="font-mono text-xs ml-2">no eligible default target</span>
                     )}
                     <p className="font-body text-sm text-off-white/55">
-                      Current goal-Pool recipient: {s.default_goal?.title ?? 'none'}
+                      Current target-Pool recipient: {s.default_goal?.title ?? 'none'}
                     </p>
                   </div>
                 </div>
@@ -267,7 +267,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
           </div>
           {modal !== 'create' && (
             <section className="mb-4 space-y-2">
-              <h3 className="font-display text-xl">Default goal list</h3>
+              <h3 className="font-display text-xl">Default target list</h3>
               <ol>
                 {form.default_goals.map((id, index) => {
                   const goal = goals.find((g) => g.id === id);
@@ -283,7 +283,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                         · allocated {fmt(goal?.current_cents ?? 0)} / target{' '}
                         {fmt(goal?.target_cents ?? 0)}
                       </p>
-                      {recipient === id && <p>receives goal-Pool money now</p>}
+                      {recipient === id && <p>receives target-Pool money now</p>}
                       <div className="flex gap-3">
                         <button
                           disabled={index === 0}
@@ -315,14 +315,14 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                 })}
               </ol>
               <select
-                aria-label="Add goal"
+                aria-label="Add target"
                 value=""
                 onChange={(e) => {
                   if (e.target.value)
                     setForm((f) => ({ ...f, default_goals: [...f.default_goals, e.target.value] }));
                 }}
               >
-                <option value="">Add goal…</option>
+                <option value="">Add target…</option>
                 {goals
                   .filter(
                     (g) =>

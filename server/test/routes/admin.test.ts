@@ -362,7 +362,7 @@ describe('Admin donor management', () => {
       404,
       'Poll option not found',
     ],
-    ['/goals/g1/refund', incentiveReversal.refundGoalContributions, {}, 404, 'Goal not found'],
+    ['/goals/g1/refund', incentiveReversal.refundGoalContributions, {}, 404, 'Target not found'],
   ])('maps Reversal errors for %s', async (path, action, body, status, error) => {
     vi.mocked(action).mockRejectedValueOnce(Object.assign(new Error(error), { status }));
     const res = await request(createApp())

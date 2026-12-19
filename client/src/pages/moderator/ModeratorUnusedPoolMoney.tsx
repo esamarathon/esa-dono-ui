@@ -3,6 +3,7 @@ import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import { CATEGORY_NOUN } from '../../lib/categoryWords';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
 import {
   apiErrorMessage,
@@ -163,14 +164,15 @@ export default function ModeratorUnusedPoolMoney() {
                   donation.unused_cents[category] > 0 && (
                     <div key={category}>
                       <span>
-                        {category}: {money(donation.unused_cents[category])} unused pool money{' '}
+                        {CATEGORY_NOUN[category]}: {money(donation.unused_cents[category])} unused
+                        pool money{' '}
                       </span>
                       <button
                         disabled={busy || !donation.channel_id}
                         onClick={() => openPicker(donation, category)}
                         className="btrl-button btrl-button-outline"
                       >
-                        assign {category}…
+                        assign {CATEGORY_NOUN[category]}…
                       </button>
                     </div>
                   ),
@@ -207,8 +209,8 @@ export default function ModeratorUnusedPoolMoney() {
         >
           <p>
             Assign all {money(picker.data.amount_cents)}. Impact is computed by the server and
-            checked again on assignment. A fund goal takes only what its target still needs; the
-            rest stays Unused pool money.
+            checked again on assignment. A target takes only what it still needs; the rest stays
+            Unused pool money.
           </p>
           {picker.data.targets.map((item) => (
             <label key={item.id} className="block my-3">

@@ -109,9 +109,9 @@ export default function AdminDashboard() {
                   'Channel',
                   'Rewards allocated',
                   'Polls allocated',
-                  'Goals allocated',
-                  'Unused poll / goal',
-                  'Pool credit reward / poll / goal',
+                  'Targets allocated',
+                  'Unused poll / target',
+                  'Pool credit reward / poll / target',
                 ].map((h) => (
                   <th key={h} className="text-left p-3">
                     {h}

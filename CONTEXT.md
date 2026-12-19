@@ -59,12 +59,13 @@ reward keywords"):
 - The Channels of a live Event display as **Stream 1**, **Stream 2**, … — neutral
   ordinals, never "Main"/"Bonus". Descriptive text belongs in the channel description,
   not the name.
-- Category display words are **Rewards**, **Polls** and **Targets** (#510). "Targets"
-  takes the Tiltify wire's name for the category (its `targets` list; the wire's
-  `target` field stays the amount, `target_cents` in code). The code word stays
-  goal/FundGoal and staff screens keep "fund goals". "Fund goals" (the retired display
-  word), "bid war" and "incentives" (for the goal category) are community words the
-  help page may acknowledge but not adopt.
+- Category display words are **Rewards**, **Polls** and **Targets** on every screen,
+  donor and staff alike (#510). "Targets" takes the Tiltify wire's name for the category
+  (its `targets` list; the wire's `target` field stays the amount, `target_cents` in
+  code). The code word stays goal/FundGoal: identifiers, route paths and API field or
+  value names — and the Default goal list displays as the "Default target list". "Fund
+  goals" (the retired display word), "bid war" and "incentives" (for the goal category)
+  are community words the help page may acknowledge but not adopt.
 - A **donation acknowledgement** is the donor strip's brief note that a donation
   happened: the donor's display name and amount ("Sam donated $25.00", a blank
   name reads "Anonymous"), or an aggregate count during a burst ("3 donations in

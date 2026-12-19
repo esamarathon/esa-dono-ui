@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CATEGORY_NOUN } from '../../lib/categoryWords';
 import {
   getDonors,
   getDonorWallet,
@@ -354,9 +355,9 @@ export default function AdminDonors() {
                         </h4>
                         {(['reward', 'poll', 'goal'] as const).map((category) => (
                           <p key={category}>
-                            {category}: available {fmt(summary.available_cents[category])} ·
-                            recorded outstanding {fmt(summary.outstanding_cents[category])}{' '}
-                            {summary.reasons[category]}
+                            {CATEGORY_NOUN[category]}: available{' '}
+                            {fmt(summary.available_cents[category])} · recorded outstanding{' '}
+                            {fmt(summary.outstanding_cents[category])} {summary.reasons[category]}
                           </p>
                         ))}
                       </div>
