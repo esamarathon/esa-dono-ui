@@ -127,7 +127,7 @@ describe('database transaction serialization', () => {
       expect(fulfilled[0]!.status === 'fulfilled' && fulfilled[0]!.value.cost).toBe(100);
       const rejected = results.find((r) => r.status === 'rejected');
       expect(rejected?.status === 'rejected' && rejected.reason.message).toContain(
-        'Goal not found, inactive, or complete',
+        'Target not found, inactive, or complete',
       );
       expect(await first.fundGoal.findUniqueOrThrow({ where: { id: goal.id } })).toMatchObject({
         current_cents: 1000,

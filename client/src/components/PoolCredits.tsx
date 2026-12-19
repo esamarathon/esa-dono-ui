@@ -13,10 +13,10 @@ import { applyPoolCredits, getPoolCreditEvent, getPoolCredits } from '../api/don
 import { apiErrorMessage } from '../types';
 import ProgressBar from './ProgressBar';
 import RewardClaimModal from './incentives/RewardClaimModal';
+import { CATEGORY_DISPLAY } from '../lib/categoryWords';
 import { claimFieldsFor } from '../lib/rewardClaimFields';
 import { variantOptionsText } from '../lib/rewardVariants';
 const categories: PoolCategory[] = ['poll', 'goal', 'reward'];
-const labels = { reward: 'Rewards', poll: 'Polls', goal: 'Targets' };
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const categoryOf = (pick: CreditSelection): PoolCategory =>
   pick.kind === 'REWARD' ? 'reward' : pick.kind === 'GOAL' ? 'goal' : 'poll';
@@ -326,7 +326,7 @@ function CreditPlanner({
           >
             {categories.map((c) => (
               <span key={c}>
-                {labels[c]} {fmt(remaining[c])} left
+                {CATEGORY_DISPLAY[c]} {fmt(remaining[c])} left
               </span>
             ))}
             <button
@@ -530,10 +530,10 @@ function CreditPlanner({
           {categories.map((c) => (
             <div key={c} className="mb-4">
               <p className={remaining[c] < 0 ? 'text-red' : ''}>
-                {labels[c]} <strong>{fmt(remaining[c])}</strong> left
+                {CATEGORY_DISPLAY[c]} <strong>{fmt(remaining[c])}</strong> left
               </p>
               <meter
-                aria-label={`${labels[c]} credit remaining`}
+                aria-label={`${CATEGORY_DISPLAY[c]} credit remaining`}
                 value={Math.max(0, remaining[c])}
                 max={Math.max(1, state.available_cents[c])}
                 className="w-full"
@@ -623,7 +623,7 @@ function CreditPlanner({
         <ul>
           {state.history.map((row) => (
             <li key={row.id} className="mt-3">
-              {labels[row.category]} · {fmt(row.amount_cents)} from {row.origin.title} ·{' '}
+              {CATEGORY_DISPLAY[row.category]} · {fmt(row.amount_cents)} from {row.origin.title} ·{' '}
               {new Date(row.created_at).toLocaleDateString()} · donation {row.donation_id} ·{' '}
               {fmt(row.remaining_cents)} remaining
               {row.redemptions.map((r) => (

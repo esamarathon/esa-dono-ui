@@ -1,10 +1,10 @@
 import { previewGoalCap, type PledgePlan, type PoolCategory } from '@dono/shared';
+import { CATEGORY_DISPLAY } from '../lib/categoryWords';
 import type { DraftSelection } from '../types';
 
 type GoalChain = Array<{ id: string; title: string; remaining_cents: number }>;
 
 const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'goal'];
-const LABELS = { reward: 'Rewards', poll: 'Polls', goal: 'Targets' };
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -45,10 +45,10 @@ export default function PledgeReview({
       {CATEGORIES.map((category) => (
         <section
           key={category}
-          aria-label={`${LABELS[category]} review`}
+          aria-label={`${CATEGORY_DISPLAY[category]} review`}
           className="btrl-panel p-4 mb-3"
         >
-          <h3 className="font-data font-bold uppercase mb-2">{LABELS[category]} Pool</h3>
+          <h3 className="font-data font-bold uppercase mb-2">{CATEGORY_DISPLAY[category]} Pool</h3>
           {plan.selections.map((s, index) => {
             if (categoryFor(s.kind) !== category) return null;
             const auto =
@@ -103,8 +103,8 @@ export default function PledgeReview({
                   className="font-body text-sm text-off-white/55"
                 >
                   {goalTitle(row.goal_id)} is capped at {fmt(row.donor_cents + row.auto_cents)} of{' '}
-                  {fmt(row.intended_cents)}: the target only needs{' '}
-                  {fmt(goalRemaining?.[row.goal_id] ?? 0)} more. The rest continues as{' '}
+                  {fmt(row.intended_cents)}: it only needs {fmt(goalRemaining?.[row.goal_id] ?? 0)}{' '}
+                  more. The rest continues as{' '}
                   <span aria-label="Locked auto-allocation">auto (locked)</span>.
                 </p>
               ) : null,
@@ -132,7 +132,7 @@ export default function PledgeReview({
                   : previewError
                     ? ' (live preview unavailable)'
                     : ' (now: no eligible target; Unused pool money)'}
-              . A target is funded only up to its target amount. The destination may change when
+              . A target is never funded past the amount it needs. The destination may change when
               your payment completes.
             </p>
           )}

@@ -216,7 +216,7 @@ async function fundSpend(
   }
 }
 
-const WALLET_SPEND_TARGET = { reward: 'Reward', poll: 'Poll', goal: 'Goal' } as const;
+const WALLET_SPEND_TARGET = { reward: 'Reward', poll: 'Poll', goal: 'Target' } as const;
 
 /**
  * A direct Wallet spend targets one active Channel and may fund only an
@@ -568,7 +568,7 @@ export async function contributeGoalSplitTx(
     split.donor < 0 ||
     split.auto < 0
   )
-    throw httpError(400, 'Invalid goal allocation');
+    throw httpError(400, 'Invalid target allocation');
   if (cents === 0) return { cost: 0, contribution_ids: [] };
   validateCents(cents, pool);
   const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
@@ -579,7 +579,7 @@ export async function contributeGoalSplitTx(
     !goal ||
     (fundable?.ok === false && !(fundable.reason === 'complete' && pool?.mode === 'credit'))
   )
-    throw httpError(404, 'Goal not found, inactive, or complete');
+    throw httpError(404, 'Target not found, inactive, or complete');
   const placed = Math.min(cents, goalRemainingCents(goal));
   if (placed === 0) return { cost: 0, contribution_ids: [] };
   // Donor-chosen money is placed before automatic money; the dropped auto money

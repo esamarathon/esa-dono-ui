@@ -381,7 +381,7 @@ export async function applyPoolCreditTx(
         throw httpError(409, 'Poll option closed or changed; refresh and review');
       if (pick.kind === 'GOAL') {
         const goal = state.catalog.goals.find((g) => g.id === pick.target_id);
-        if (!goal) throw httpError(409, 'Goal closed or changed; refresh and review');
+        if (!goal) throw httpError(409, 'Target closed or changed; refresh and review');
         // Cap at the pick, before the oldest-first draw: the capped amount is
         // drawn and the remainder stays credit, never auto-allocated (#236 D2).
         goalCents.set(goal.id, Math.min(pick.amount_cents, goalRemainingCents(goal)));

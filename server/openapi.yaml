@@ -975,9 +975,9 @@ paths:
                     type: integer
                     description: Cents actually placed. 0 means the goal already reached its target; the wallet is not debited.
         '400':
-          description: Validation error / insufficient balance; `channel_id is required`; or the goal is not available on this Channel (nothing is debited or written)
+          description: Validation error / insufficient balance; `channel_id is required`; or the target is not available on this Channel (nothing is debited or written)
         '404':
-          description: Goal not found, inactive, or complete; Channel not found or inactive
+          description: Target not found, inactive, or complete; Channel not found or inactive
         '409':
           description: The Channel's Event is not active (#396)
         '401':

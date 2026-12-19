@@ -543,6 +543,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveStyle({
       color: 'var(--danger-text)',
     });
+    expect(screen.getByText(/Your reward selections add up to \$25\.00/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
@@ -551,6 +552,22 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('region', { name: 'Rewards review' })).toHaveTextContent(
       '$25.00',
     );
+  });
+
+  it('keeps the three pool meters on shared label, amount and bar rows (#510)', async () => {
+    renderAt();
+    await choose('$5');
+    // jsdom does no layout: pin the alignment mechanism instead (#510).
+    const meters = screen.getAllByRole('meter');
+    expect(meters[0]!.parentElement).toHaveClass('grid', 'grid-cols-3');
+    for (const meter of meters) {
+      expect(meter).toHaveClass('flex', 'flex-col');
+      expect(within(meter).getByText(/\$0\.00 \/ \$5\.00/)).toHaveClass(
+        'mt-auto',
+        'whitespace-nowrap',
+        'max-sm:text-xs',
+      );
+    }
   });
 
   it('shows donor base plus locked proportional auto rows and live default goal preview', async () => {
@@ -627,7 +644,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt();
     const goals = await screen.findByRole('region', { name: 'Targets review' });
     expect(await screen.findByLabelText('Target cap')).toHaveTextContent(
-      'Glitch run is capped at $3.00 of $10.00: the target only needs $3.00 more.',
+      'Glitch run is capped at $3.00 of $10.00: it only needs $3.00 more.',
     );
     await waitFor(() =>
       expect(goals).toHaveTextContent(

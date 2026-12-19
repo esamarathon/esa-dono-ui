@@ -13,6 +13,7 @@ import PollList from '../components/incentives/PollList';
 import GoalList from '../components/incentives/GoalList';
 import PledgeReview from '../components/PledgeReview';
 import { sanitizeMoneyInput } from '../utils/money';
+import { CATEGORY_DISPLAY, CATEGORY_NOUN } from '../lib/categoryWords';
 import { readBoundEventId, writeBoundEventId } from '../lib/theme';
 import type { LookupResult, PublicEvent } from '../types';
 
@@ -21,14 +22,14 @@ function fmt(cents: number) {
 }
 const TABS: IncentiveCategory[] = ['rewards', 'polls', 'goals'];
 const TAB_LABELS: Record<IncentiveCategory, string> = {
-  rewards: 'Rewards',
-  polls: 'Polls',
-  goals: 'Targets',
+  rewards: CATEGORY_DISPLAY.reward,
+  polls: CATEGORY_DISPLAY.poll,
+  goals: CATEGORY_DISPLAY.goal,
 };
 const POOL_LABELS = {
-  reward: 'Rewards Pool',
-  poll: 'Polls Pool',
-  goal: 'Targets Pool',
+  reward: `${CATEGORY_DISPLAY.reward} Pool`,
+  poll: `${CATEGORY_DISPLAY.poll} Pool`,
+  goal: `${CATEGORY_DISPLAY.goal} Pool`,
 } as const;
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
@@ -38,9 +39,9 @@ type LegacyTarget = { kind: LegacyTargetKind; id: string };
 /** Donor-facing noun per legacy link target, for the stale-link notice (#400). */
 const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
   channel: 'channel',
-  reward: 'reward',
-  poll: 'poll',
-  goal: 'target',
+  reward: CATEGORY_NOUN.reward,
+  poll: CATEGORY_NOUN.poll,
+  goal: CATEGORY_NOUN.goal,
 };
 
 /** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?goal= (#400). */
@@ -883,7 +884,7 @@ export default function DonateFlow() {
                   .filter((category) => plan!.overage_cents[category] > 0)
                   .map((category) => (
                     <p key={category}>
-                      Your {category === 'goal' ? 'target' : category} selections add up to{' '}
+                      Your {CATEGORY_NOUN[category]} selections add up to{' '}
                       {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
                       donation.
                     </p>
