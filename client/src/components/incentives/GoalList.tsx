@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Card from '../Card';
 import ProgressBar from '../ProgressBar';
+import StagedTotal from './StagedTotal';
 import AddRemoveButton from '../AddRemoveButton';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
@@ -25,7 +26,6 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
     selections: cart,
     addSelection: addToCart,
     removeSelection: removeFromCart,
-    plan,
   } = useDraftPledge();
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -55,14 +55,15 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
   const inCart = (id: string) => cart.some((i) => i.kind === 'GOAL' && i.target_id === id);
 
   // Donation-impact preview (#52): a goal's target is fixed, so a pending
-  // cart amount only grows the numerator.
-  const previewPctFor = (goal: Goal) => {
+  // cart amount only grows the numerator. It is the amount the donor entered;
+  // the auto top-up is shown at review (PledgeReview), not here (#507).
+  const projectedCentsFor = (goal: Goal) => {
     const item = cart.find((i) => i.kind === 'GOAL' && i.target_id === goal.id);
-    if (!item) return undefined;
-    const index =
-      plan?.selections.findIndex((i) => i.kind === 'GOAL' && i.target_id === goal.id) ?? -1;
-    const auto = plan?.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0;
-    return ((goal.current_cents + item.amount_cents + auto) / goal.target_cents) * 100;
+    return item ? goal.current_cents + item.amount_cents : undefined;
+  };
+  const previewPctFor = (goal: Goal) => {
+    const projected = projectedCentsFor(goal);
+    return projected === undefined ? undefined : (projected / goal.target_cents) * 100;
   };
 
   const handleAdd = (goal: Goal) => {
@@ -177,7 +178,13 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
               previewPct={previewPctFor(g)}
             />
             <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
-              <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
+              {projectedCentsFor(g) === undefined ? (
+                <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
+              ) : (
+                <span className="text-d-yellow">
+                  <StagedTotal current={g.current_cents} projected={projectedCentsFor(g)} /> raised
+                </span>
+              )}
               <span className="text-static-value">Goal: {fmt(g.target_cents)}</span>
             </div>
           </Card>
