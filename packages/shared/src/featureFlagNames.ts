@@ -10,6 +10,7 @@ export const FEATURE_FLAG_VISIBILITY = {
   'seasonal-themes': 'public',
   'donation-acknowledgements': 'private',
   'auto-goal-fallback': 'private',
+  'event-total': 'public',
 } as const;
 
 export type FeatureFlagName = keyof typeof FEATURE_FLAG_VISIBILITY;
@@ -23,6 +24,7 @@ export const FEATURE_FLAG_NAMES = Object.keys(FEATURE_FLAG_VISIBILITY) as Featur
 /** Public flags in a stable order (the response key order of `GET /api/feature-flags`). */
 export const PUBLIC_FEATURE_FLAG_NAMES = [
   'auctions',
+  'event-total',
   'feedback',
   'seasonal-themes',
 ] as const satisfies readonly PublicFeatureFlagName[];

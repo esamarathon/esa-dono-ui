@@ -7,6 +7,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
 import ShareLinkButton from '../components/ShareLinkButton';
+import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
 import GoalList from '../components/incentives/GoalList';
@@ -638,6 +639,7 @@ export default function DonateFlow() {
               Change event
             </button>
           )}
+          <EventRaisedTotal eventSlug={boundEvent.slug} />
         </div>
       )}
       {confirmation && confirmation === success?.receipt && (

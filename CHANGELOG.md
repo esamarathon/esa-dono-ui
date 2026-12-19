@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Event total on the donation page, behind the `event-total` feature flag** (default off).
+  While on, the donation page shows "Raised so far: $X" beside the Event name: the Event's
+  money total from `GET /api/campaign?event=<slug>`, refreshed every 15 seconds. Off keeps
+  the donor site free of totals, as since #148. `GET /api/feature-flags` gains the
+  `event-total` key.
+
 - **Larger text.** The Tailwind text sizes `xs`, `sm`, `base` and `lg` are one step larger
   (14, 16, 18 and 20px), and `.btrl-button` text is 18px instead of 16px. Spacing and layout
   widths are unchanged. On the donation amount step below 640px, the preset amount buttons

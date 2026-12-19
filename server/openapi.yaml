@@ -219,8 +219,9 @@ paths:
       tags: [Campaign]
       summary: Get a donation total (overall, per Event, or per Channel)
       description: >-
-        The money total for API consumers (#148 amendment). The donor site does not
-        display it; the stream overlay owns the public fundraising display. Without a
+        The money total for API consumers (#148 amendment). The stream overlay owns the
+        public fundraising display; the donor site shows an Event's total on its donation
+        page only while the `event-total` feature flag is on. Without a
         scope parameter this is the deployment-wide total. There is no goal. The
         pre-0.10.0 shape (name, description, amount_raised, goal) is gone.
       parameters:
@@ -315,11 +316,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback, seasonal-themes]
+                required: [auctions, event-total, feedback, seasonal-themes]
                 properties:
                   auctions:
                     type: boolean
                     description: Donor-facing auction system is enabled
+                  event-total:
+                    type: boolean
+                    description: The donation page shows its Event's money raised so far (read from GET /api/campaign?event=<slug>)
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled

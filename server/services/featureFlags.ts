@@ -38,6 +38,11 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
     description:
       'Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign.',
   },
+  {
+    name: 'event-total',
+    description:
+      "The Event's money raised so far on its donation page. Off keeps the donor site free of totals; the stream overlay remains the public fundraising display.",
+  },
 ];
 
 /**

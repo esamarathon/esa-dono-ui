@@ -49,3 +49,10 @@ export const BANNER_POLL_MS = 15000;
  * are in the cart, so a donor's in-progress selection is never disturbed.
  */
 export const INCENTIVES_POLL_MS = 15000;
+
+/**
+ * How often the donation page's "Raised so far" Event total (the `event-total`
+ * flag) re-reads GET /api/campaign. The incentive cadence: fresh enough during
+ * a stream without hammering the totals query.
+ */
+export const EVENT_TOTAL_POLL_MS = 15000;

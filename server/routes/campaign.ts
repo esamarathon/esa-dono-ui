@@ -8,7 +8,9 @@ const router = Router();
 // overlay owns the public fundraising display and the homepage's static
 // name/description live in the client. The total itself stays in the API for
 // external tools (#148 amendment) as a minimal integer-cents shape; there is
-// no goal (the deployment-wide goal was retired with the display, D1).
+// no goal (the deployment-wide goal was retired with the display, D1). The
+// donation page reads its Event's total here only while the `event-total`
+// feature flag is on.
 // An `event` or `channel` slug scopes the same money rule to that Event or
 // Channel (the overlay's own numbers, ADR-0010); the slugs resolve whether
 // active or not, like GET /api/tiltify/campaigns/{id}.
