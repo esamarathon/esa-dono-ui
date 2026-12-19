@@ -546,6 +546,29 @@ describe('PollList', () => {
     expect(fillWidths()).toEqual(['60%', '40%', '100%']);
   });
 
+  it('shows old and new totals on a staged option, others unchanged (#507)', async () => {
+    mocks.getPolls.mockResolvedValue([threeOptionPoll(3000, 2000, 5000)]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Best Runner');
+    expect(screen.queryByTestId('staged-total')).toBeNull();
+
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[1]!, { target: { value: '10.00' } });
+    const staged = screen.getByTestId('staged-total');
+    expect(staged).toHaveTextContent('$20.00→with your donation becomes$30.00');
+    // The new total is the last item, so it sits in the right-aligned totals column.
+    expect(staged.lastElementChild).toHaveTextContent('$30.00');
+    expect(screen.getByText('$30.00', { selector: 'span.tabular-nums' })).toBeInTheDocument();
+    expect(screen.getByText('$50.00')).toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[1]!, { target: { value: '' } });
+    expect(screen.queryByTestId('staged-total')).toBeNull();
+  });
+
   it('rescales every bar when a staged vote overtakes the leader (#507)', async () => {
     mocks.getPolls.mockResolvedValue([threeOptionPoll(300, 200, 500)]);
     render(
@@ -749,6 +772,25 @@ describe('GoalList', () => {
     await screen.findByRole('button', { name: 'Remove' });
 
     expect(document.querySelector('[data-testid="progress-preview"]')).not.toBeNull();
+  });
+
+  it('shows the goal total as old and new once the contribution is in the cart (#507)', async () => {
+    render(
+      <Wrapper>
+        <GoalList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    expect(screen.queryByTestId('staged-total')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Remove' });
+
+    // $7.50 raised + $5 added + $5 auto top-up from the unused $10 goal Pool.
+    const staged = screen.getByTestId('staged-total');
+    expect(staged.firstElementChild).toHaveTextContent('$7.50');
+    expect(staged.lastElementChild).toHaveTextContent('$17.50');
   });
 
   it('allows changing the contribution amount before adding', async () => {

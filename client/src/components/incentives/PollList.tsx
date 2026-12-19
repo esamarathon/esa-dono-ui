@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Card from '../Card';
 import Modal from '../Modal';
 import ProgressBar from '../ProgressBar';
+import StagedTotal from './StagedTotal';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
@@ -229,6 +230,11 @@ export default function PollList({
     const leader = Math.max(0, writeIn, ...projected.values());
     return {
       leader,
+      /** Projected total for an option with a pending allocation, else undefined. */
+      projectedCents: (opt: PollOption) => {
+        const cents = projected.get(opt.id) ?? opt.votes_cents;
+        return cents > opt.votes_cents ? cents : undefined;
+      },
       /** Preview percentage for an option with a pending allocation, else undefined. */
       previewPct: (opt: PollOption) => {
         const cents = projected.get(opt.id) ?? opt.votes_cents;
@@ -453,9 +459,11 @@ export default function PollList({
                         <span className="font-data font-bold text-sm text-off-white">
                           {opt.label}
                         </span>
-                        <span className="font-data text-sm text-off-white/55">
-                          {fmt(opt.votes_cents)}
-                        </span>
+                        <StagedTotal
+                          current={opt.votes_cents}
+                          projected={projection.projectedCents(opt)}
+                          className="font-data text-sm text-off-white/55"
+                        />
                       </div>
                       <ProgressBar
                         value={opt.votes_cents}
