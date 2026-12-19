@@ -221,7 +221,8 @@ export default function DonateFlow() {
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
   /** A pinned URL whose Event is not open, held by a Channel-less draft: offer the Event choice. */
   const [deadSlug, setDeadSlug] = useState(false);
-  /** Active Events for the /donate entry states: selection, direct bind, closed (#399). */
+  /** Active Events for the /donate entry states (selection, direct bind, closed; #399)
+   *  and for "Change event" on every donate URL (#403/#504). */
   const [entryEvents, setEntryEvents] = useState<PublicEvent[] | null>(null);
   const [pickedEventId, setPickedEventId] = useState<string | null>(null);
   /** "Change event" (#403) reopens the Event selection screen without touching the draft. */
@@ -294,6 +295,9 @@ export default function DonateFlow() {
     }
     let active = true;
     setLinkError(null);
+    // A new slug (a "Change event" pick from a pinned URL, #504) shows nothing
+    // of the old Event while the new one resolves.
+    setSlugEvent((prev) => (prev && prev.slug !== eventSlug ? null : prev));
     getPublicEvent(eventSlug)
       .then((e) => {
         if (!active) return;
@@ -320,9 +324,10 @@ export default function DonateFlow() {
   }, [slugEvent, pendingToken]);
   // /donate entry (#399): the active Events pick the selection screen, a direct
   // binding or the closed state. An unreadable list reads as closed. A dead
-  // pinned URL offers the same choice.
+  // pinned URL offers the same choice, and every URL needs the list for
+  // "Change event" (#504).
   useEffect(() => {
-    if ((eventSlug && !deadSlug) || pendingToken) return;
+    if (pendingToken) return;
     let active = true;
     getPublicEvents()
       .then((events) => {
@@ -558,7 +563,7 @@ export default function DonateFlow() {
   // without a bound Event (#400).
   if (eventSlug && !slugEvent && !linkWarning) return <LoadingSpinner />;
 
-  if (deadSlug || (!eventSlug && (!boundEvent || choosingEvent))) {
+  if (deadSlug || choosingEvent || (!eventSlug && !boundEvent)) {
     if (entryEvents === null) return <LoadingSpinner />;
     const warning = deadSlug && linkWarning && (
       <p role="status" className="font-data text-d-yellow mb-4">
@@ -597,6 +602,9 @@ export default function DonateFlow() {
                 if (boundEvent && boundEvent.id !== e.id && !flow.switchEvent(boundEvent.name))
                   return;
                 setChoosingEvent(false);
+                // A pinned URL already names the re-picked Event (and maybe its
+                // Channel): nothing changes (#504).
+                if (eventSlug && boundEvent?.id === e.id) return;
                 setPickedEventId(e.id);
                 // A successful pick pins the URL to the picked Event (#399/#400),
                 // keeping the query (tab/amount). The pinned flow binds the
@@ -631,7 +639,7 @@ export default function DonateFlow() {
       {boundEvent && (
         <div className="flex flex-wrap items-baseline gap-3 mb-4">
           <h2 className="font-display text-2xl">{boundEvent.name}</h2>
-          {!eventSlug && (entryEvents?.length ?? 0) > 1 && (
+          {(entryEvents?.length ?? 0) > 1 && (
             <button
               className="font-data text-sm text-d-yellow"
               disabled={busy}
