@@ -44,6 +44,7 @@ guess which concept is meant.
 | **Shared incentive**  | A reward, poll, goal or auction that belongs to an Event but to no Channel. It is available on every Channel of that Event and on no other Event. To use it in a later Event, copy it.                                                                                                                                                                                                                                                 | global incentive, unowned incentive           |
 | **Default goal list** | A Channel's ordered list of goals that receive goal-Pool money the donor did not direct, up to each goal's remaining need (a goal is never funded past its target). Polls have no default.                                                                                                                                                                                                                                             | default goal, fallback goal, catch-all        |
 | **Money total**       | The money raised by a Channel or an Event. Incentive progress is not money: the sum of incentive totals can be more than the money total.                                                                                                                                                                                                                                                                                              | amount raised (for incentives)                |
+| **Milestone**         | A named amount on the Money total of an Event or of one Channel. It is reached while that Money total is at or above the amount, so a Chargeback or Payment refund can un-reach it. It is not an incentive: it has no funding of its own, and donors never select it. An Event milestone is not listed under the Event's Channels.                                                                                                     | goal, target, stretch goal                    |
 
 ## Donor-facing display
 
@@ -168,6 +169,7 @@ Destinations with the Tiltify-compatible payload format (ADR-0009) speak Tiltify
 | reward claim                    | **RewardClaim** (one per unit)                  |
 | poll / poll option              | **Poll** / **PollOption**                       |
 | target                          | **FundGoal** (goal)                             |
+| milestone                       | **Milestone**                                   |
 | fact (`total_amount_raised`)    | the money total of a Channel or an Event        |
 | `donor_name: "Anonymous"`       | no display name, **or** hidden from the overlay |
 
