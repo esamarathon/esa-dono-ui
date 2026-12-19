@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Larger text.** The Tailwind text sizes `xs`, `sm`, `base` and `lg` are one step larger
+  (14, 16, 18 and 20px), and `.btrl-button` text is 18px instead of 16px. Spacing and layout
+  widths are unchanged. On the donation amount step below 640px, the preset amount buttons
+  share four equal columns and the two calls to action use 16px text, so nothing overflows or
+  wraps at 375px.
+
 - **Milestones** (#499, ADR-0014 Decision 9). A milestone is a named amount on the Money
   total of an Event or of one Channel; it is not an incentive and has no funding of its own.
   Admins create, edit, deactivate and delete them under `/admin/milestones` until the Event
