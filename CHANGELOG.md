@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: pool meter amounts stay inside their column on phones** (#515). Below 640px the
+  sticky pool summary puts each pool's "/ $total" on its own line under the amount
+  used, so large amounts (`$1000.00 / $1000.00`) no longer run into the next pool at
+  320–375px. The bars still share one row; 640px and wider is unchanged.
+
 - **Fix: the pool meters line up on narrow screens; the goal category displays as
   "Targets"** (#510). On the donation page's sticky pool summary, "Edit amount" and
   "Review →" now share the top row and the Rewards, Polls and Targets pools take equal

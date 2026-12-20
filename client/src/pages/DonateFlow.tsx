@@ -859,10 +859,17 @@ export default function DonateFlow() {
                 >
                   <div>{POOL_LABELS[category]}</div>
                   {/* mt-auto pins the amounts and bars to one shared row even
-                      when a label wraps; nowrap keeps the amounts on one line,
-                      dropping to 14px below sm so they fit at 375px (#510). */}
-                  <div className="mt-auto whitespace-nowrap tabular-nums max-sm:text-xs">
-                    {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
+                      when a label wraps (#510). Below sm a third of the row is
+                      too narrow for "$used / $total" on one line, so the total
+                      takes its own line; every column has both lines, so the
+                      bars stay on one row (#515). */}
+                  <div className="mt-auto tabular-nums max-sm:text-xs">
+                    <span className="whitespace-nowrap">
+                      {fmt(plan?.usage_cents[category] ?? 0)}
+                    </span>{' '}
+                    <span className="whitespace-nowrap max-sm:block">
+                      / {fmt(draft!.amountCents)}
+                    </span>
                   </div>
                   <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
                     <div

@@ -554,7 +554,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('keeps the three pool meters on shared label, amount and bar rows (#510)', async () => {
+  it('keeps the three pool meters on shared label, amount and bar rows (#510, #515)', async () => {
     renderAt();
     await choose('$5');
     // jsdom does no layout: pin the alignment mechanism instead (#510).
@@ -562,11 +562,13 @@ describe('amount-first donate through the routed flow', () => {
     expect(meters[0]!.parentElement).toHaveClass('grid', 'grid-cols-3');
     for (const meter of meters) {
       expect(meter).toHaveClass('flex', 'flex-col');
-      expect(within(meter).getByText(/\$0\.00 \/ \$5\.00/)).toHaveClass(
-        'mt-auto',
-        'whitespace-nowrap',
-        'max-sm:text-xs',
-      );
+      const used = within(meter).getByText('$0.00');
+      expect(used.parentElement).toHaveClass('mt-auto', 'max-sm:text-xs');
+      expect(used.parentElement).toHaveTextContent('$0.00 / $5.00');
+      // Below sm the total takes its own line, so the amount never runs past
+      // its third of the row (#515).
+      expect(used).toHaveClass('whitespace-nowrap');
+      expect(within(meter).getByText('/ $5.00')).toHaveClass('whitespace-nowrap', 'max-sm:block');
     }
   });
 
