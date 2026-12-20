@@ -74,14 +74,25 @@ export default function PledgeReview({
                   {auto > 0 && (
                     <>
                       {' '}
-                      + {fmt(auto)} <span aria-label="Locked auto-allocation">auto (locked)</span> —
-                      topped up in proportion
+                      + {fmt(auto)} auto ={' '}
+                      <span className="font-bold" data-testid="review-row-total">
+                        {fmt(s.amount_cents + auto)}
+                      </span>
                     </>
                   )}
                 </span>
               </div>
             );
           })}
+          {plan.top_up_rows.some(
+            (r) =>
+              r.amount_cents > 0 &&
+              categoryFor(plan.selections[r.selection_index]!.kind) === category,
+          ) && (
+            <p className="font-body text-sm text-off-white/55" data-testid="review-auto-note">
+              Auto: assigned automatically from your unused Pool, in proportion to your selections.
+            </p>
+          )}
           {category === 'reward' && (
             <p className="font-body text-sm text-off-white/55">
               Unused reward Pool:{' '}

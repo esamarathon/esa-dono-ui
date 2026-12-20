@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Review rows show the auto-topped-up total** (#507, follow-up). A selection with an auto
+  top-up reads "$entered + $auto auto = $total" at review, so the donor sees what the
+  selection receives. One note per Pool explains "auto" (assigned automatically from the
+  unused Pool, in proportion); rows drop the "(locked)" tag and per-row note.
+
 - **Old and new totals on staged votes and goal contributions** (#507, follow-up). While the
   donor has an amount pending for a poll option or fund goal, its total reads "$old → $new".
   The total and the bar preview count only the amount the donor entered; the auto top-up
