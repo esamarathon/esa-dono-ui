@@ -7,3 +7,8 @@ coverage
 package-lock.json
 nginx.conf
 *.sh
+
+# Operational E2E and staging tooling, kept byte-identical to what the runs
+# validated; scripts/check-e2e-callers.py extracts exact source spans from it.
+tests/e2e-harness/scripts/
+staging/

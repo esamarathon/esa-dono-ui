@@ -1,49 +1,33 @@
 #!/usr/bin/env python3
-"""Check private caller copies, including purchase with mocked HTTP only; no network/containers."""
+"""Check the tracked E2E caller files: shell, Python, embedded JS, strict types and the extracted assertions, with no network, browser or containers."""
 import argparse
 import ast
 import pathlib
-import shutil
 import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--parent-root', type=pathlib.Path, required=True)
 parser.add_argument('--playwright-root', type=pathlib.Path, help='Private exact-version node_modules for full browser typechecking')
 args = parser.parse_args()
 repo = pathlib.Path(__file__).resolve().parent.parent
-patch = repo / 'scripts/parent-pledge-callers.patch'
-files = ['scripts/e2e-incentives.ts', 'scripts/test-incentives.sh', 'staging/incentive-test.py',
-         'scripts/e2e-incentives-browser.ts']
-with tempfile.TemporaryDirectory(prefix='caller-patch-') as name:
+harness = repo / 'tests/e2e-harness/scripts'
+files = [harness / 'e2e-incentives.ts', harness / 'test-incentives.sh',
+         repo / 'staging/incentive-test.py', harness / 'e2e-incentives-browser.ts']
+for file in files:
+    assert file.is_file(), f'Missing tracked caller: {file.relative_to(repo)}'
+with tempfile.TemporaryDirectory(prefix='caller-check-') as name:
     root = pathlib.Path(name)
-    for file in files:
-        target = root / file
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(args.parent_root.resolve() / file, target)
-    for file in files:
-        # Independently accept original/applied files, including a mixed 3+1 state.
-        command = ['git', 'apply', f'--include={file}']
-        check = subprocess.run([*command, '--check', str(patch)], cwd=root, capture_output=True)
-        if check.returncode == 0:
-            subprocess.run([*command, str(patch)], cwd=root, check=True)
-            print(f'PRIVATE APPLY: {file}', flush=True)
-        else:
-            # Never force over unrelated edits or assume the whole patch is applied.
-            subprocess.run([*command, '--reverse', '--check', str(patch)], cwd=root, check=True)
-            print(f'ALREADY APPLIED: {file}', flush=True)
-    assert not (root / '.git').exists()
-    subprocess.run(['bash', '-n', str(root / files[1])], check=True)
-    python = ast.parse((root / files[2]).read_text())
+    subprocess.run(['bash', '-n', str(files[1])], check=True)
+    python = ast.parse(files[2].read_text())
     for statement in python.body:
         if isinstance(statement, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ['fixture', 'probe'] for t in statement.targets):
             subprocess.run(['node', '--check', '--input-type=module'], input=ast.literal_eval(statement.value), text=True, check=True)
-    subprocess.run(['python3', str(root / files[2]), '--help'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['python3', str(files[2]), '--help'], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([str(repo / 'node_modules/.bin/tsc'), '--noEmit', '--strict', '--skipLibCheck',
                     '--target', 'ES2023', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--types', 'node',
-                    '--typeRoots', str(repo / 'node_modules/@types'), str(root / files[0])], check=True)
+                    '--typeRoots', str(repo / 'node_modules/@types'), str(files[0])], check=True)
     # Execute only the actual purchase function, not the caller's top-level runtime.
-    source = (root / files[0]).read_text()
+    source = files[0].read_text()
     start = source.index('async function purchase(')
     end = source.index('\nasync function fund(', start)
     purchase = source[start:end]
@@ -160,7 +144,7 @@ console.log('PASS: actual purchase 409 -> canonical D/draft/plan -> exact-token 
     test.write_text(harness + purchase + verify)
     subprocess.run(compiler, check=True)
     subprocess.run(['node', str(test.with_suffix('.mjs'))], check=True)
-    browser = (root / files[3]).read_text()
+    browser = files[3].read_text()
     start = browser.index("      const items = label === 'donations'")
     end = browser.index("      if (label !== 'donations')", start)
     received = browser[start:end]
@@ -232,14 +216,16 @@ console.log('PASS: actual fixed-hardware containment assertions retain overflow/
     subprocess.run(compiler, check=True)
     subprocess.run(['node', str(test.with_suffix('.mjs'))], check=True)
     if args.playwright_root:
+        checked = root / 'browser-check.ts'
+        checked.write_text(files[3].read_text())
         modules = root / 'node_modules'
         modules.mkdir()
         for package in ['playwright', 'playwright-core']:
             (modules / package).symlink_to(args.playwright_root.resolve() / package, target_is_directory=True)
         subprocess.run([str(repo / 'node_modules/.bin/tsc'), '--noEmit', '--strict', '--skipLibCheck',
                         '--target', 'ES2023', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--types', 'node',
-                        '--typeRoots', str(repo / 'node_modules/@types'), str(root / files[3])], check=True)
+                        '--typeRoots', str(repo / 'node_modules/@types'), str(checked)], check=True)
         print('PASS: full browser strict typecheck with supplied real Playwright types')
     else:
         print('BOUNDARY: full browser typecheck needs --playwright-root with runtime-matching real types')
-    print('PASS: four-file private mixed-state Git apply/reverse-check, shell/Python/embedded JS/strict TS and extracted caller/browser assertions; no network, browser or container execution')
+    print('PASS: shell/Python/embedded JS/strict TS checks and extracted caller/browser assertions over the tracked E2E caller files; no network, browser or container execution')

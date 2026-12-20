@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **E2E harness and staging probes are tracked in the repo.** `tests/e2e-harness/` holds the
+  sandbox Compose stack, its runner scripts and the incentive matrix, and `staging/` holds the
+  staging-host deployment and probes. Both were an untracked folder beside the checkout, so
+  clones, worktrees and agents could not find them. `scripts/check-e2e-callers.py` replaces the
+  patch-based caller check, whose patch had already drifted from the callers it validated.
+
 - **Review rows show the auto-topped-up total** (#507, follow-up). A selection with an auto
   top-up reads "$entered + $auto auto = $total" at review, so the donor sees what the
   selection receives. One note per Pool explains "auto" (assigned automatically from the

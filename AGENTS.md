@@ -117,6 +117,9 @@ Each of these has broken before or breaks silently. Detail: `docs/architecture.m
   metrics.
 - `docs/api-consumers.md`: callers of this API in sibling repos. Check it before changing an
   endpoint or a response field.
+- `tests/e2e-harness/`: the tracked sandbox stack, runner scripts and incentive matrix;
+  `staging/` holds the staging-host deployment and probes; `tests/e2e/` is the manual Compose
+  form of the same stack.
 - `server/openapi.yaml` + `server/test/openapi-coverage.test.ts`: a new or changed server
   route needs a matching OpenAPI entry; the test enforces exact two-way parity.
 

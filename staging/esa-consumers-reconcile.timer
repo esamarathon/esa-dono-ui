@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore staging consumer configuration after donation-app resets
+
+[Timer]
+OnBootSec=60
+OnUnitInactiveSec=30
+AccuracySec=5
+Unit=esa-consumers-reconcile.service
+
+[Install]
+WantedBy=timers.target
