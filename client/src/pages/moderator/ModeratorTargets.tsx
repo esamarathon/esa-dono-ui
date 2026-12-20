@@ -51,7 +51,7 @@ export default function ModeratorTargets() {
   const [error, setError] = useState('');
   const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
-  const reload = () => moderatorClient.get('/goals').then((r) => setTargets(r.data));
+  const reload = () => moderatorClient.get('/targets').then((r) => setTargets(r.data));
   useEffect(() => {
     reload().finally(() => setLoading(false));
   }, []);
@@ -86,8 +86,8 @@ export default function ModeratorTargets() {
       target_cents: Math.round(parseFloat(String(form.target_dollars)) * 100),
     };
     try {
-      if (modal === 'create') await moderatorClient.post('/goals', data);
-      else if (modal) await moderatorClient.put(`/goals/${modal.id}`, data);
+      if (modal === 'create') await moderatorClient.post('/targets', data);
+      else if (modal) await moderatorClient.put(`/targets/${modal.id}`, data);
       await reload();
       setModal(null);
     } catch (e) {
@@ -98,7 +98,7 @@ export default function ModeratorTargets() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete target?')) return;
     try {
-      await moderatorClient.delete(`/goals/${id}`);
+      await moderatorClient.delete(`/targets/${id}`);
       await reload();
     } catch (e) {
       setError(apiErrorMessage(e, 'Delete failed'));
@@ -205,11 +205,11 @@ export default function ModeratorTargets() {
           <div className="mb-3 flex items-center gap-2">
             <input
               type="checkbox"
-              id="modgoal_active"
+              id="modtarget_active"
               checked={form.is_active}
               onChange={(e) => setForm((d) => ({ ...d, is_active: e.target.checked }))}
             />
-            <label htmlFor="modgoal_active" className="font-data text-sm text-off-white">
+            <label htmlFor="modtarget_active" className="font-data text-sm text-off-white">
               active
             </label>
           </div>

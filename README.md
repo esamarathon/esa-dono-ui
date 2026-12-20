@@ -1,6 +1,6 @@
 # Dono-UI — ESA Charity Donation Platform
 
-A donation platform for ESA charity events integrating with Stripe for payment processing. Donors are credited balances via the Stripe `checkout.session.completed` webhook and spend them on rewards, polls, and pooled fund goals. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
+A donation platform for ESA charity events integrating with Stripe for payment processing. Donors are credited balances via the Stripe `checkout.session.completed` webhook and spend them on rewards, polls, and pooled fund targets. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
 
 ## Prerequisites
 

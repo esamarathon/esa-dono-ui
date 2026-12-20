@@ -159,7 +159,7 @@ export default function ModeratorUnusedPoolMoney() {
               {donation.event?.ended_at && (
                 <p>ended {new Date(donation.event.ended_at).toLocaleDateString()}</p>
               )}
-              {(['poll', 'goal'] as const).map(
+              {(['poll', 'target'] as const).map(
                 (category) =>
                   donation.unused_cents[category] > 0 && (
                     <div key={category}>

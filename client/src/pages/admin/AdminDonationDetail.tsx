@@ -14,7 +14,7 @@ import {
   type DonationReversalPreview,
   type PoolCategory,
 } from '../../types';
-const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'goal'];
+const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'target'];
 const TABS = ['pools', 'payment refunds', 'flags & ended targets', 'details'];
 export default function AdminDonationDetail() {
   const { id } = useParams();

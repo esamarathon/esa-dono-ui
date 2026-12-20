@@ -14,7 +14,8 @@ import type { DonationPublisher } from './webhooks/donationPublisher.js';
 type Tx = Prisma.TransactionClient;
 export type { UnusedCategory };
 export function unusedCategory(value: unknown): UnusedCategory {
-  if (value !== 'poll' && value !== 'goal') throw httpError(400, 'Category must be poll or goal');
+  if (value !== 'poll' && value !== 'target')
+    throw httpError(400, 'Category must be poll or target');
   return value;
 }
 async function sourceTx(tx: Tx, id: string) {
@@ -74,7 +75,7 @@ export async function listUnusedTx(
         id: true,
         amount_cents: true,
         allocated_at: true,
-        goal: { select: { title: true, is_active: true, is_complete: true } },
+        target: { select: { title: true, is_active: true, is_complete: true } },
       },
     });
     const assignments = [
@@ -88,18 +89,18 @@ export async function listUnusedTx(
       })),
       ...target.map((row) => ({
         id: row.id,
-        category: 'goal' as const,
-        label: row.goal.title,
+        category: 'target' as const,
+        label: row.target.title,
         amount_cents: row.amount_cents,
         allocated_at: row.allocated_at,
-        can_undo: isTargetOpen(row.goal),
+        can_undo: isTargetOpen(row.target),
       })),
     ];
     const unused_cents = {
       poll: state.pools.poll.unused_cents,
-      goal: state.pools.goal.unused_cents,
+      target: state.pools.target.unused_cents,
     };
-    if (unused_cents.poll || unused_cents.goal || assignments.length)
+    if (unused_cents.poll || unused_cents.target || assignments.length)
       result.push({ ...donation, unused_cents, assignments });
   }
   return result;
@@ -146,7 +147,7 @@ export async function unusedTargetsTx(tx: Tx, donationId: string, category: Unus
           target_cents: null as number | null,
         }))
       : (
-          await tx.fundGoal.findMany({
+          await tx.fundTarget.findMany({
             where: { ...scope, is_active: true, is_complete: false },
             orderBy: { id: 'asc' },
             select: {
@@ -217,15 +218,15 @@ export async function assignUnusedTx(
         data: { total_votes_cents: { increment: expected } },
       });
     } else {
-      const target = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
-      // #201: cap at the goal's remaining need; the remainder stays Unused pool
+      const target = await tx.fundTarget.findUniqueOrThrow({ where: { id: targetId } });
+      // #201: cap at the target's remaining need; the remainder stays Unused pool
       // money on the donation (it is computed, so it reappears automatically).
       const placed = Math.min(expected, targetRemainingCents(target));
       if (placed <= 0) throw httpError(409, 'Target is no longer eligible');
       row = await tx.fundContribution.create({
-        data: { ...data, goal_id: target.id, amount_cents: placed },
+        data: { ...data, target_id: target.id, amount_cents: placed },
       });
-      await tx.fundGoal.update({
+      await tx.fundTarget.update({
         where: { id: target.id },
         data: {
           current_cents: { increment: placed },
@@ -250,14 +251,14 @@ export async function undoUnusedTx(
           where: { id: rowId },
           include: { poll_option: { include: { poll: true } } },
         })
-      : await tx.fundContribution.findUnique({ where: { id: rowId }, include: { goal: true } });
+      : await tx.fundContribution.findUnique({ where: { id: rowId }, include: { target: true } });
   if (!row || row.source !== 'moderator' || !row.donation_id)
     throw httpError(404, 'Moderator assignment not found');
   if ('poll_option' in row) {
     const { poll } = row.poll_option;
     if (row.poll_option.status !== 'ACTIVE' || !isPollOpen(poll))
       throw httpError(409, 'Assignment target is closed');
-  } else if (!isTargetOpen(row.goal)) throw httpError(409, 'Assignment target is closed');
+  } else if (!isTargetOpen(row.target)) throw httpError(409, 'Assignment target is closed');
   await reverseSpendTx(
     tx,
     row.donor_id,

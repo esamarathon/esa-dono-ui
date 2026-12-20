@@ -10,7 +10,7 @@ export interface ProgressBarProps {
    * reach if the donor's currently pending cart amount for this poll
    * option/target were included. Callers compute this themselves since the
    * math differs (a poll option's denominator is the projected leading
-   * option, #507; a goal's target does not move). Rendered as a
+   * option, #507; a target's target does not move). Rendered as a
    * translucent/glow segment layered on top of the existing fill, from the
    * current fill out to this value. Ignored when at or below the current fill
    * percentage.

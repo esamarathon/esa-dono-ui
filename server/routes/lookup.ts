@@ -26,9 +26,9 @@ async function findOwningEvent(kind: string, id: string) {
       return (
         await prisma.poll.findUnique({ where: { id }, select: { event: { select: eventSelect } } })
       )?.event;
-    case 'goal':
+    case 'target':
       return (
-        await prisma.fundGoal.findUnique({
+        await prisma.fundTarget.findUnique({
           where: { id },
           select: { event: { select: eventSelect } },
         })

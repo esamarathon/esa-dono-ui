@@ -16,20 +16,20 @@ Paths below are relative to `/api`.
 ## Message and read-API consumers
 
 - **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
-  that resolves a reward, poll, goal, auction or channel id to its owning Event —
+  that resolves a reward, poll, target, auction or channel id to its owning Event —
   `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and ended
   Events, so a dead deep link can name the Event it belonged to. Shared incentives resolve
   to their Event (ADR-0012). Unknown kinds and ids return 404. It exposes nothing else:
   no donor data, no staff data, no amounts. No sibling consumer exists yet; the donate
   page's stale-link naming (a later issue) will be its first caller.
 
-- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/goals`, `/auctions`)
+- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/targets`, `/auctions`)
   (#395): these lists now return only rows of an **active Event** — rows of an inactive
   Event are absent. Staff (admin/moderator) lists are unchanged and still see every
   Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
   Consumers of these lists confirmed with the sibling search above: `staging/reconcile.py`
   and `staging/smoke-test.py` (`GET /channels`), `scripts/e2e-incentives.ts` (`/polls`,
-  `/goals`, `/rewards`), and the planned esamarathon.com integration
+  `/targets`, `/rewards`), and the planned esamarathon.com integration
   (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
   All of them run against active-Event fixtures, so no caller change is required.
 - **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
@@ -41,7 +41,7 @@ Paths below are relative to `/api`.
   `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
   against a non-active Event return 409 (pool-credit apply is exempt until Event end).
 - **Milestones (#499)**: new public `GET /milestones?event=<id>[&channel=<id>]`, shaped
-  like `/goals` (bare array of rows: `id`, `title`, `amount_cents`, `is_active`, `event_id`,
+  like `/targets` (bare array of rows: `id`, `title`, `amount_cents`, `is_active`, `event_id`,
   `channel_id`, timestamps), active milestones of an active Event ordered by amount. No
   consumer calls it yet; the donor-facing display (#500) will be its first caller. The
   Tiltify-compatible `campaign/{id}/milestones` is no longer `[]`: an Event id lists the
@@ -63,11 +63,11 @@ Paths below are relative to `/api`.
 
 Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
 endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
-public lists (`/channels`, `/rewards`, `/polls`, `/goals`, `/auctions`),
+public lists (`/channels`, `/rewards`, `/polls`, `/targets`, `/auctions`),
 `simulate-donation`, `/admin/stats` and `/moderator/stats`. The scoping entries above
 (#395, #396, #398) are accurate and their consumer set is unchanged:
 `staging/reconcile.py` and `staging/smoke-test.py` read `GET /channels`,
-`scripts/e2e-incentives.ts` reads `/polls`, `/goals` and `/rewards`,
+`scripts/e2e-incentives.ts` reads `/polls`, `/targets` and `/rewards`,
 `scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
 esamarathon.com integration
 (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
@@ -95,7 +95,7 @@ another Event (shared ones included), returns 404. Lookup reads current amounts,
 and approved poll options through the same builders as the existing lists/detail.
 No donor email, staff information, claim answers or other private data is returned.
 
-A shared goal looked up from a Channel of its Event (`GET campaign/<channel id>/lookup/targets/<goal id>`) names the Event as its owner. The test `docs-samples.test.ts` keeps this sample in step with the real response:
+A shared target looked up from a Channel of its Event (`GET campaign/<channel id>/lookup/targets/<target id>`) names the Event as its owner. The test `docs-samples.test.ts` keeps this sample in step with the real response:
 
 ```json sample=lookup:targets
 {
@@ -147,15 +147,15 @@ use pinned source/image revisions without prewarming, list widening or donation 
 
 ## Test and staging tooling (parent folder)
 
-| Caller                      | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                            |
-| --------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging/reconcile.py`      | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                           |
-| `scripts/e2e-incentives.ts` | `scripts/test-incentives.sh`                                   | `POST /pledge`, `GET /pledge/:token`, public poll/goal/reward spend routes, `POST /admin/{polls,goals,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
-| `scripts/e2e-overlay.ts`    | `scripts/e2e-common.sh`                                        | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                 |
-| `scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                 |
-| `scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                        |
-| `staging/smoke-test.py`     | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                |
-| `staging/incentive-test.py` | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly; after applying the tracked #194 patch it uses explicit D/draft/plan and `pledge.new_money_cents`.                                                                              |
+| Caller                      | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging/reconcile.py`      | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                               |
+| `scripts/e2e-incentives.ts` | `scripts/test-incentives.sh`                                   | `POST /pledge`, `GET /pledge/:token`, public poll/target/reward spend routes, `POST /admin/{polls,targets,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
+| `scripts/e2e-overlay.ts`    | `scripts/e2e-common.sh`                                        | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                     |
+| `scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                     |
+| `scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                            |
+| `staging/smoke-test.py`     | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                    |
+| `staging/incentive-test.py` | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly; after applying the tracked #194 patch it uses explicit D/draft/plan and `pledge.new_money_cents`.                                                                                  |
 
 ## Amount-first pledge contract (#185)
 
@@ -180,18 +180,18 @@ No donor email or session token is exposed by this read endpoint.
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled
-donor/auto rows are combined per option/goal and allocations remain distinct from money.
+donor/auto rows are combined per option/target and allocations remain distinct from money.
 
 **Coordinated rollout (#194):** apply the tracked `scripts/parent-pledge-callers.patch`
 from the ESA parent root as described in `docs/deployment.md`. The parent is not a Git
 repository; the patch is the version-controlled delivery artifact. Until applied, those
 external files still use the obsolete contract and must not run against this release.
 The public caller confirms a real corrected-409 plan and independently tests D1500:
-reward1500, polls500+1000, goals643+857 (money1500, not category sum4500). The direct
+reward1500, polls500+1000, targets643+857 (money1500, not category sum4500). The direct
 staging caller uses the shared planner. Both settle through admin simulated intake,
 preserving optional pledge token and external id; neither claims Stripe Checkout or
 exact-Session coverage. Physical direct-Wallet claims must reject without side effects.
-Direct Wallet claims, votes, write-ins and goal contributions send the test Channel as
+Direct Wallet claims, votes, write-ins and target contributions send the test Channel as
 `channel_id` (ADR-0012).
 The matrix requires a dedicated fresh sandbox; the staging probe has no live defaults.
 
@@ -272,8 +272,8 @@ shipped flag, recording actor/time without changing stock or credit.
 
 Pooled row reversals create category Pool credit (donor/auto) or computed Unused pool money
 (moderator), never Wallet credit. Legacy rows retain one-to-one Wallet refunds at recorded
-prices. Goal completion is recomputed against its target after ordinary reversals; chargebacks
-keep completed goals complete. Shared services and moderator responses never include donor email.
+prices. Target completion is recomputed against its target after ordinary reversals; chargebacks
+keep completed targets complete. Shared services and moderator responses never include donor email.
 
 Pool credit is combined per category across the donor's source donations in one Event,
 with own-Event/all-Channel and shared targets. Draws use oldest donation first. Canonical
@@ -285,5 +285,5 @@ Reversal restores original grants. This does not widen ordinary incentive list s
 
 Native `donation.created` adds status, pledge amount, Wallet funding and live `allocations`
 with source. New `donation.updated` carries the same full safe data and requires explicit
-Destination opt-in. Tiltify keeps money/scalars/lists/goal-amount contracts with no source;
+Destination opt-in. Tiltify keeps money/scalars/lists/target-amount contracts with no source;
 changed allocations replace the donation under the same id. See `docs/outbound-events.md`.

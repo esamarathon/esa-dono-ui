@@ -216,7 +216,7 @@ async function fundSpend(
   }
 }
 
-const WALLET_SPEND_TARGET = { reward: 'Reward', poll: 'Poll', goal: 'Target' } as const;
+const WALLET_SPEND_TARGET = { reward: 'Reward', poll: 'Poll', target: 'Target' } as const;
 
 /**
  * A direct Wallet spend targets one active Channel and may fund only an
@@ -241,7 +241,7 @@ async function assertWalletSpendScopeTx(
       ? await tx.reward.findUnique(where)
       : kind === 'poll'
         ? await tx.poll.findUnique(where)
-        : await tx.fundGoal.findUnique(where);
+        : await tx.fundTarget.findUnique(where);
   if (incentive && !isAvailableOn(incentive, channel))
     throw httpError(400, `${WALLET_SPEND_TARGET[kind]} is not available on this Channel`);
 }
@@ -547,7 +547,7 @@ export interface TargetSplit {
 
 /**
  * Write one target contribution with an exact donor/auto split. The amount is
- * capped at the goal's live remaining need inside this write, so no caller can
+ * capped at the target's live remaining need inside this write, so no caller can
  * overfill a target (#201). Returns the cents actually placed; money that did not
  * fit stays with the caller (Unused pool money, Pool credit, or the chain).
  */
@@ -558,7 +558,7 @@ export async function contributeTargetSplitTx(
   split: TargetSplit,
   funding: SpendFunding,
 ) {
-  await beginSpendTx(tx, funding, 'goal', targetId);
+  await beginSpendTx(tx, funding, 'target', targetId);
   const pool = pooledOf(funding);
   const donationId = donationIdOf(funding);
   const cents = split.donor + split.auto;
@@ -571,7 +571,7 @@ export async function contributeTargetSplitTx(
     throw httpError(400, 'Invalid target allocation');
   if (cents === 0) return { cost: 0, contribution_ids: [] };
   validateCents(cents, pool);
-  const target = await tx.fundGoal.findUnique({ where: { id: targetId } });
+  const target = await tx.fundTarget.findUnique({ where: { id: targetId } });
   // Credit batches validate the WHOLE selection against open targets before
   // mutation. An earlier source component may complete this same selection.
   const fundable = target && targetEligibility(target, undefined);
@@ -589,16 +589,16 @@ export async function contributeTargetSplitTx(
     pool?.mode === 'credit'
       ? { ...pool, funding: truncateFunding(pool.funding, placed) }
       : pool && { ...pool, auto_cents: auto };
-  await fundSpend(tx, donorId, donationId, 'goal', placed, target, placedPool);
+  await fundSpend(tx, donorId, donationId, 'target', placed, target, placedPool);
   const contributionIds: string[] = [];
   for (const row of allocationRows(placed, placedPool)) {
     const contribution = await tx.fundContribution.create({
-      data: { ...row, goal_id: target.id, donor_id: donorId, donation_id: donationId },
+      data: { ...row, target_id: target.id, donor_id: donorId, donation_id: donationId },
     });
     contributionIds.push(contribution.id);
     await linkCreditTx(tx, placedPool, { contribution_id: contribution.id });
   }
-  await tx.fundGoal.update({
+  await tx.fundTarget.update({
     where: { id: target.id },
     data: {
       current_cents: { increment: placed },

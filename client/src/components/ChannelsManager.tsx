@@ -16,7 +16,7 @@ interface ChannelForm {
   is_active: boolean;
   schedule_slug: string;
   schedule_stream_id: string;
-  default_goals: string[];
+  default_targets: string[];
 }
 
 const EMPTY: ChannelForm = {
@@ -26,7 +26,7 @@ const EMPTY: ChannelForm = {
   is_active: true,
   schedule_slug: '',
   schedule_stream_id: '',
-  default_goals: [],
+  default_targets: [],
 };
 
 const SLUG_HELP =
@@ -56,7 +56,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       Promise.all([
         client.get('/channels').then((r) => setChannels(r.data)),
         client.get('/events').then((r) => setEvents(r.data)),
-        client.get('/goals').then((r) => setTargets(r.data)),
+        client.get('/targets').then((r) => setTargets(r.data)),
       ]).then(() => undefined),
     [client],
   );
@@ -78,7 +78,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       is_active: s.is_active,
       schedule_slug: s.schedule_slug ?? '',
       schedule_stream_id: s.schedule_stream_id != null ? String(s.schedule_stream_id) : '',
-      default_goals: s.default_goals ?? [],
+      default_targets: s.default_targets ?? [],
     });
     setModal(s);
     setError('');
@@ -93,7 +93,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
       is_active: form.is_active,
       schedule_slug: form.schedule_slug.trim(),
       schedule_stream_id: form.schedule_stream_id.trim(),
-      ...(modal !== 'create' ? { default_goals: form.default_goals } : {}),
+      ...(modal !== 'create' ? { default_targets: form.default_targets } : {}),
     };
     try {
       if (modal === 'create') await client.post('/channels', payload);
@@ -114,12 +114,12 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
 
   const eventName = (id: string) => events.find((e) => e.id === id)?.name ?? '—';
   const eligible = (g: Target | undefined) => !!g?.is_active && !g.is_complete;
-  const recipient = form.default_goals.find((id) => eligible(targets.find((g) => g.id === id)));
+  const recipient = form.default_targets.find((id) => eligible(targets.find((g) => g.id === id)));
   const move = (index: number, delta: number) =>
     setForm((f) => {
-      const ids = [...f.default_goals];
+      const ids = [...f.default_targets];
       [ids[index], ids[index + delta]] = [ids[index + delta]!, ids[index]!];
-      return { ...f, default_goals: ids };
+      return { ...f, default_targets: ids };
     });
 
   if (loading) return <LoadingSpinner />;
@@ -156,7 +156,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                       <span className="font-mono text-xs ml-2">no eligible default target</span>
                     )}
                     <p className="font-body text-sm text-off-white/55">
-                      Current target-Pool recipient: {s.default_goal?.title ?? 'none'}
+                      Current target-Pool recipient: {s.default_target?.title ?? 'none'}
                     </p>
                   </div>
                 </div>
@@ -269,7 +269,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
             <section className="mb-4 space-y-2">
               <h3 className="font-display text-xl">Default target list</h3>
               <ol>
-                {form.default_goals.map((id, index) => {
+                {form.default_targets.map((id, index) => {
                   const target = targets.find((g) => g.id === id);
                   return (
                     <li key={id} className="btrl-panel p-2 font-body text-sm space-y-1">
@@ -293,7 +293,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                           ↑
                         </button>
                         <button
-                          disabled={index === form.default_goals.length - 1}
+                          disabled={index === form.default_targets.length - 1}
                           aria-label={`Move ${target?.title ?? id} down`}
                           onClick={() => move(index, 1)}
                         >
@@ -303,7 +303,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                           onClick={() =>
                             setForm((f) => ({
                               ...f,
-                              default_goals: f.default_goals.filter((entry) => entry !== id),
+                              default_targets: f.default_targets.filter((entry) => entry !== id),
                             }))
                           }
                         >
@@ -319,7 +319,10 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                 value=""
                 onChange={(e) => {
                   if (e.target.value)
-                    setForm((f) => ({ ...f, default_goals: [...f.default_goals, e.target.value] }));
+                    setForm((f) => ({
+                      ...f,
+                      default_targets: [...f.default_targets, e.target.value],
+                    }));
                 }}
               >
                 <option value="">Add target…</option>
@@ -328,7 +331,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                     (g) =>
                       eligible(g) &&
                       (g.channel_id == null || g.channel_id === form.id) &&
-                      !form.default_goals.includes(g.id),
+                      !form.default_targets.includes(g.id),
                   )
                   .map((g) => (
                     <option key={g.id} value={g.id}>
@@ -339,7 +342,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
               {!recipient && (
                 <p role="note">
                   No eligible list entry. Automatic fallback now:{' '}
-                  {modal.fallback_goal?.title ?? 'none'}. The live recipient is checked again at
+                  {modal.fallback_target?.title ?? 'none'}. The live recipient is checked again at
                   payment completion.
                 </p>
               )}

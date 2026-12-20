@@ -16,13 +16,13 @@ const event = {
 };
 function preview({
   poll,
-  goal: target,
+  target,
   reward,
   physicalDonations,
   openPledges,
 }: Readonly<{
   poll: number;
-  goal: number;
+  target: number;
   reward: number;
   physicalDonations: number;
   openPledges: number;
@@ -33,7 +33,7 @@ function preview({
     action: 'END',
     can_apply: true,
     blockers: [],
-    pool_credit_cents: { poll, goal: target, reward },
+    pool_credit_cents: { poll, target, reward },
     unshipped_physical_donations: physicalDonations,
     open_pledges: openPledges,
     requested_payment_refunds: 0,
@@ -57,7 +57,7 @@ beforeEach(() => {
 it('previews conversion, expiry/refund window and pledges; requires exact slug and posts only on confirmation', async () => {
   const conversion = preview({
     poll: 123,
-    goal: 456,
+    target: 456,
     reward: 789,
     physicalDonations: 2,
     openPledges: 3,
@@ -95,7 +95,7 @@ it('ended Events cannot activate; only admins see Undo end and blocked preview c
             : {
                 ...preview({
                   poll: 123,
-                  goal: 456,
+                  target: 456,
                   reward: 789,
                   physicalDonations: 2,
                   openPledges: 3,
@@ -130,7 +130,7 @@ it('keeps server errors visible and supports Undo end confirmation', async () =>
             : {
                 ...preview({
                   poll: 123,
-                  goal: 456,
+                  target: 456,
                   reward: 789,
                   physicalDonations: 2,
                   openPledges: 3,

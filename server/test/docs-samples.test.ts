@@ -27,7 +27,7 @@ app.use('/api/moderator', moderatorRouter);
 app.use('/api/tiltify', tiltifyRouter);
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', targetsRouter);
+app.use('/api/targets', targetsRouter);
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 // Images exclude docs/ (.dockerignore); the checkout-based CI test job runs this file.
 const docsPresent = existsSync(new URL('../../docs/outbound-events.md', import.meta.url));
@@ -71,10 +71,10 @@ const created = {
   pledgeToken: '',
 };
 const real = new Map<string, unknown>();
-const publicRows: Record<'Reward' | 'Poll' | 'FundGoal', unknown> = {
+const publicRows: Record<'Reward' | 'Poll' | 'FundTarget', unknown> = {
   Reward: null,
   Poll: null,
-  FundGoal: null,
+  FundTarget: null,
 };
 
 beforeAll(async () => {
@@ -126,12 +126,12 @@ beforeAll(async () => {
     options: [{ label: 'Celeste' }],
     event_id: event.id,
   });
-  const target = await post('/api/admin/goals', {
+  const target = await post('/api/admin/targets', {
     title: 'Blindfolded run',
     target_cents: 50000,
     event_id: event.id,
   });
-  await put(`/api/admin/goals/${target.id}`, { target_cents: 60000, event_id: event.id });
+  await put(`/api/admin/targets/${target.id}`, { target_cents: 60000, event_id: event.id });
   const rewardBody = { title: 'Signed poster', type: 'DIGITAL', cost_cents: 1000 };
   await put(`/api/admin/rewards/${reward.id}`, {
     ...rewardBody,
@@ -163,7 +163,7 @@ beforeAll(async () => {
       insertion_order: 1,
     },
     {
-      kind: 'GOAL' as const,
+      kind: 'TARGET' as const,
       variant_id: null,
       target_id: target.id,
       amount_cents: 400,
@@ -228,7 +228,7 @@ beforeAll(async () => {
     (await request(app).get(path)).body.find((r: { id: string }) => r.id === id);
   publicRows.Reward = await row('/api/rewards', reward.id);
   publicRows.Poll = await row('/api/polls', poll.id);
-  publicRows.FundGoal = await row('/api/goals', target.id);
+  publicRows.FundTarget = await row('/api/targets', target.id);
 });
 
 afterAll(async () => {
@@ -249,7 +249,7 @@ afterAll(async () => {
   await prisma.reward.deleteMany({ where: byEvent });
   await prisma.pollOption.deleteMany({ where: { poll: byEvent } });
   await prisma.poll.deleteMany({ where: byEvent });
-  await prisma.fundGoal.deleteMany({ where: byEvent });
+  await prisma.fundTarget.deleteMany({ where: byEvent });
   await prisma.channel.deleteMany({ where: byEvent });
   await prisma.event.deleteMany({ where: { id: created.eventId } });
   await prisma.$disconnect();
@@ -272,7 +272,7 @@ describe.skipIf(!docsPresent)('documented samples', () => {
       [
         ...native,
         'native:incentive.created:REWARD',
-        'native:incentive.created:GOAL',
+        'native:incentive.created:TARGET',
         'tiltify:donation',
         'tiltify:fact.updated',
         'lookup:targets',
@@ -302,7 +302,7 @@ describe.skipIf(!docsPresent)('documented samples', () => {
     const spec = yaml.load(read('server/openapi.yaml')) as {
       components: { schemas: Record<string, { example: unknown }> };
     };
-    for (const name of ['Reward', 'Poll', 'FundGoal'] as const) {
+    for (const name of ['Reward', 'Poll', 'FundTarget'] as const) {
       expect(publicRows[name], name).toBeTruthy();
       expect(shapeDiff(spec.components.schemas[name]!.example, publicRows[name]), name).toEqual([]);
     }

@@ -52,7 +52,7 @@ describe('Home page', () => {
     localStorage.removeItem('dono_theme_variant');
   });
 
-  it('shows no raised amount, progress bar or "% of goal" (#148)', () => {
+  it('shows no raised amount, progress bar or "% of target" (#148)', () => {
     const { container } = renderHome();
 
     expect(screen.queryByText(/Raised/)).not.toBeInTheDocument();

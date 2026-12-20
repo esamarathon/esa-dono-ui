@@ -121,7 +121,7 @@ async function actionError(req: Request, res: Response, error: unknown) {
 }
 
 /** Live explanatory preview only; never reserves funding or creates a pledge. */
-router.get('/default-goal/:channelId', async (req, res) => {
+router.get('/default-target/:channelId', async (req, res) => {
   try {
     res.json(await defaultTargetPreview(req.params.channelId));
   } catch (error) {

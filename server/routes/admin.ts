@@ -486,7 +486,7 @@ router.get('/donors/:id', async (req, res) => {
         include: { reward: true, variant: { select: { options: true } } },
       },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
-      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
+      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { target: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },
     },
   });
@@ -632,10 +632,10 @@ router.get(
   }),
 );
 router.get(
-  '/goals/:id/reversal-preview',
+  '/targets/:id/reversal-preview',
   handle('[admin/reversal-preview]', async (req, res) => {
     res.json(
-      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'goal', req.params.id!)),
+      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'target', req.params.id!)),
     );
   }),
 );
@@ -855,9 +855,9 @@ router.delete('/blocked-words/:id', async (req, res) => {
 });
 
 // Targets CRUD
-router.delete('/goals/:id', async (req, res) => {
+router.delete('/targets/:id', async (req, res) => {
   try {
-    const result = await reverseAndDeactivate('GOAL', req.params.id, 'admin');
+    const result = await reverseAndDeactivate('TARGET', req.params.id, 'admin');
 
     res.json({ success: true, ...result });
   } catch (err) {
@@ -866,7 +866,7 @@ router.delete('/goals/:id', async (req, res) => {
   }
 });
 
-router.post('/goals/:id/refund', async (req, res) => {
+router.post('/targets/:id/refund', async (req, res) => {
   try {
     const result = await withWebhooks((tx, _emit, publisher) =>
       refundTargetContributions(tx, req.params.id, 'admin', publisher),

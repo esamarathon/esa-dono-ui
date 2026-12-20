@@ -48,7 +48,7 @@ async function fixture({ cents, targetTarget }: Readonly<{ cents: number; target
     include: { options: true },
   });
   polls.push(poll.id);
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: {
       event_id: channel.event_id,
       title: 'Target',
@@ -57,9 +57,9 @@ async function fixture({ cents, targetTarget }: Readonly<{ cents: number; target
     },
   });
   targets.push(target.id);
-  return { event, channel, donor, donation, poll, goal: target };
+  return { event, channel, donor, donation, poll, target };
 }
-function assign(id: string, category: 'poll' | 'goal', target: string, cents: number) {
+function assign(id: string, category: 'poll' | 'target', target: string, cents: number) {
   return withWebhooks((tx, _emit, publisher) =>
     assignUnusedTx(tx, id, category, target, cents, 'staff@example.com', publisher),
   );
@@ -73,7 +73,7 @@ afterEach(async () => {
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.eventEndAudit.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
@@ -143,7 +143,10 @@ it('reserves live rows, raw credit and the failed Payment refund gap; defaults c
     (await prisma.$transaction((tx) => listUnusedTx(tx, {}))).some((d) => d.id === f.donation.id),
   ).toBe(false);
   const rows = await prisma.$transaction((tx) => listUnusedTx(tx, { comments_only: false }));
-  expect(rows.find((d) => d.id === f.donation.id)?.unused_cents).toEqual({ poll: 400, goal: 900 });
+  expect(rows.find((d) => d.id === f.donation.id)?.unused_cents).toEqual({
+    poll: 400,
+    target: 900,
+  });
   await assign(f.donation.id, 'poll', f.poll.options[0]!.id, 400);
 });
 it('allows old donations and shared targets but excludes pending, ended, inactive and other-Channel targets', async () => {
@@ -185,25 +188,25 @@ it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
 );
 it('undoes an open target assignment back to derived Unused without a grant', async () => {
   const f = await fixture({ cents: 37, targetTarget: 10 });
-  await prisma.fundGoal.update({ where: { id: f.goal.id }, data: { target_cents: 1000 } });
-  const row = await assign(f.donation.id, 'goal', f.goal.id, 37);
+  await prisma.fundTarget.update({ where: { id: f.target.id }, data: { target_cents: 1000 } });
+  const row = await assign(f.donation.id, 'target', f.target.id, 37);
   await withWebhooks((tx, _emit, publisher) =>
-    undoUnusedTx(tx, 'goal', row.id, 'staff', publisher),
+    undoUnusedTx(tx, 'target', row.id, 'staff', publisher),
   );
   expect(
     (await prisma.$transaction((tx) => listUnusedTx(tx, {}))).find((d) => d.id === f.donation.id),
-  ).toMatchObject({ unused_cents: { goal: 37 }, assignments: [] });
+  ).toMatchObject({ unused_cents: { target: 37 }, assignments: [] });
   expect(await prisma.poolCredit.count({ where: { donation_id: f.donation.id } })).toBe(0);
   expect(
-    (await prisma.fundGoal.findUniqueOrThrow({ where: { id: f.goal.id } })).current_cents,
+    (await prisma.fundTarget.findUniqueOrThrow({ where: { id: f.target.id } })).current_cents,
   ).toBe(0);
 });
 
 it('blocks unassigned sources and refuses Undo once a target completes', async () => {
   const f = await fixture({ cents: 37, targetTarget: 10 });
-  const row = await assign(f.donation.id, 'goal', f.goal.id, 37);
+  const row = await assign(f.donation.id, 'target', f.target.id, 37);
   await expect(
-    withWebhooks((tx, _emit, publisher) => undoUnusedTx(tx, 'goal', row.id, 'staff', publisher)),
+    withWebhooks((tx, _emit, publisher) => undoUnusedTx(tx, 'target', row.id, 'staff', publisher)),
   ).rejects.toMatchObject({ status: 409 });
   await prisma.donation.update({ where: { id: f.donation.id }, data: { channel_id: null } });
   await expect(assign(f.donation.id, 'poll', f.poll.options[0]!.id, 37)).rejects.toMatchObject({
@@ -276,10 +279,10 @@ it.each(['tally', 'outbox'])(
 
 it('assigns all positive sub-dollar unused to a poll, caps the target preview at its target, and undoes without donor credit', async () => {
   const f = await fixture({ cents: 37, targetTarget: 10 });
-  const targets = await prisma.$transaction((tx) => unusedTargetsTx(tx, f.donation.id, 'goal'));
+  const targets = await prisma.$transaction((tx) => unusedTargetsTx(tx, f.donation.id, 'target'));
   expect(targets).toMatchObject({
     amount_cents: 37,
-    targets: [{ id: f.goal.id, before_cents: 0, after_cents: 10, target_cents: 10 }],
+    targets: [{ id: f.target.id, before_cents: 0, after_cents: 10, target_cents: 10 }],
   });
   const row = await assign(f.donation.id, 'poll', f.poll.options[0]!.id, 37);
   expect(row).toMatchObject({
@@ -296,7 +299,7 @@ it('assigns all positive sub-dollar unused to a poll, caps the target preview at
   );
   const listed = await prisma.$transaction((tx) => listUnusedTx(tx, {}));
   expect(listed.find((d) => d.id === f.donation.id)).toMatchObject({
-    unused_cents: { poll: 37, goal: 37 },
+    unused_cents: { poll: 37, target: 37 },
   });
   expect(await prisma.poolCredit.count({ where: { donation_id: f.donation.id } })).toBe(0);
   expect(
@@ -306,15 +309,15 @@ it('assigns all positive sub-dollar unused to a poll, caps the target preview at
 
 it('caps a moderator target assignment at the remaining need and keeps the rest Unused', async () => {
   const f = await fixture({ cents: 37, targetTarget: 10 });
-  const row = await assign(f.donation.id, 'goal', f.goal.id, 37);
+  const row = await assign(f.donation.id, 'target', f.target.id, 37);
   expect(row).toMatchObject({ source: 'moderator', amount_cents: 10 });
-  expect(await prisma.fundGoal.findUnique({ where: { id: f.goal.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: f.target.id } })).toMatchObject({
     current_cents: 10,
     is_complete: true,
   });
   const listed = await prisma.$transaction((tx) => listUnusedTx(tx, {}));
   expect(listed.find((d) => d.id === f.donation.id)).toMatchObject({
-    unused_cents: { goal: 27 },
+    unused_cents: { target: 27 },
     assignments: [{ id: row.id, amount_cents: 10 }],
   });
   expect(await prisma.poolCredit.count({ where: { donation_id: f.donation.id } })).toBe(0);

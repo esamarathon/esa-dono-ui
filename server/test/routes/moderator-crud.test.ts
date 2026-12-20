@@ -52,7 +52,7 @@ describe('Moderator CRUD routes', () => {
     await prisma.pollCustomEntry.deleteMany({ where: { poll_id: { in: pollIds } } });
     await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
     await prisma.$disconnect();
   });
 
@@ -196,32 +196,32 @@ describe('Moderator CRUD routes', () => {
     });
   });
 
-  describe('goals CRUD', () => {
-    it('creates, lists, updates, and deletes a goal', async () => {
+  describe('targets CRUD', () => {
+    it('creates, lists, updates, and deletes a target', async () => {
       const { token, donor } = await makeModerator();
       donorIds.push(donor.id);
 
       const createRes = await request(createApp())
-        .post('/api/moderator/goals')
+        .post('/api/moderator/targets')
         .set('Authorization', `Bearer ${token}`)
         .send({ title: 'Mod Target', target_cents: 5000, event_id: DEFAULT_EVENT_ID });
       expect(createRes.status).toBe(200);
       targetIds.push(createRes.body.id);
 
       const listRes = await request(createApp())
-        .get('/api/moderator/goals')
+        .get('/api/moderator/targets')
         .set('Authorization', `Bearer ${token}`);
       expect(listRes.status).toBe(200);
 
       const updateRes = await request(createApp())
-        .put(`/api/moderator/goals/${createRes.body.id}`)
+        .put(`/api/moderator/targets/${createRes.body.id}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ title: 'Renamed Target' });
       expect(updateRes.status).toBe(200);
       expect(updateRes.body.title).toBe('Renamed Target');
 
       const delRes = await request(createApp())
-        .delete(`/api/moderator/goals/${createRes.body.id}`)
+        .delete(`/api/moderator/targets/${createRes.body.id}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
     });

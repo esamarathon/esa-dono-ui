@@ -49,7 +49,7 @@ describe('pledge HTTP contract on SQLite', () => {
         where: { id: event.id },
         data: { primary_channel_id: primary.id },
       });
-      const listed = await prisma.fundGoal.create({
+      const listed = await prisma.fundTarget.create({
         data: {
           event_id: own.event_id,
           title: 'Own list',
@@ -57,10 +57,10 @@ describe('pledge HTTP contract on SQLite', () => {
           target_cents: 10000,
         },
       });
-      const shared = await prisma.fundGoal.create({
+      const shared = await prisma.fundTarget.create({
         data: { event_id: event.id, title: 'Primary list', target_cents: 5000 },
       });
-      const closest = await prisma.fundGoal.create({
+      const closest = await prisma.fundTarget.create({
         data: {
           event_id: own.event_id,
           title: 'Closest own',
@@ -68,7 +68,7 @@ describe('pledge HTTP contract on SQLite', () => {
           target_cents: 200,
         },
       });
-      const foreign = await prisma.fundGoal.create({
+      const foreign = await prisma.fundTarget.create({
         data: {
           event_id: primary.event_id,
           title: 'Foreign',
@@ -77,39 +77,39 @@ describe('pledge HTTP contract on SQLite', () => {
         },
       });
       targetIds.push(listed.id, shared.id, closest.id, foreign.id);
-      await prisma.channelDefaultGoal.createMany({
+      await prisma.channelDefaultTarget.createMany({
         data: [
-          { channel_id: own.id, goal_id: listed.id, position: 0 },
-          { channel_id: primary.id, goal_id: foreign.id, position: 0 },
-          { channel_id: primary.id, goal_id: shared.id, position: 1 },
+          { channel_id: own.id, target_id: listed.id, position: 0 },
+          { channel_id: primary.id, target_id: foreign.id, position: 0 },
+          { channel_id: primary.id, target_id: shared.id, position: 1 },
         ],
       });
-      const preview = () => request(app()).get(`/api/pledge/default-goal/${own.id}`);
+      const preview = () => request(app()).get(`/api/pledge/default-target/${own.id}`);
       const chain = async () => (await preview()).body.chain.map((row: { id: string }) => row.id);
-      expect((await preview()).body.goal).toEqual({ id: listed.id, title: 'Own list' });
+      expect((await preview()).body.target).toEqual({ id: listed.id, title: 'Own list' });
       expect(await chain()).toEqual([listed.id, shared.id, closest.id]);
-      await prisma.fundGoal.update({ where: { id: listed.id }, data: { is_complete: true } });
-      expect((await preview()).body.goal).toEqual({ id: shared.id, title: 'Primary list' });
-      await prisma.channelDefaultGoal.deleteMany({ where: { channel_id: primary.id } });
-      expect((await preview()).body.goal).toEqual({ id: closest.id, title: 'Closest own' });
+      await prisma.fundTarget.update({ where: { id: listed.id }, data: { is_complete: true } });
+      expect((await preview()).body.target).toEqual({ id: shared.id, title: 'Primary list' });
+      await prisma.channelDefaultTarget.deleteMany({ where: { channel_id: primary.id } });
+      expect((await preview()).body.target).toEqual({ id: closest.id, title: 'Closest own' });
       expect(await chain()).toEqual([closest.id, shared.id]);
-      await prisma.fundGoal.update({ where: { id: closest.id }, data: { is_active: false } });
-      expect((await preview()).body.goal).toEqual({ id: shared.id, title: 'Primary list' });
-      await prisma.fundGoal.update({ where: { id: shared.id }, data: { is_active: false } });
+      await prisma.fundTarget.update({ where: { id: closest.id }, data: { is_active: false } });
+      expect((await preview()).body.target).toEqual({ id: shared.id, title: 'Primary list' });
+      await prisma.fundTarget.update({ where: { id: shared.id }, data: { is_active: false } });
       const response = await preview();
       expect(response.status).toBe(200);
-      expect(response.body).toEqual({ goal: null, chain: [] });
-      expect(await prisma.fundGoal.findUnique({ where: { id: closest.id } })).toMatchObject({
+      expect(response.body).toEqual({ target: null, chain: [] });
+      expect(await prisma.fundTarget.findUnique({ where: { id: closest.id } })).toMatchObject({
         current_cents: 0,
       });
       await prisma.channel.update({ where: { id: own.id }, data: { is_active: false } });
       expect((await preview()).status).toBe(404);
-      expect((await request(app()).get('/api/pledge/default-goal/missing')).status).toBe(404);
+      expect((await request(app()).get('/api/pledge/default-target/missing')).status).toBe(404);
     } finally {
-      await prisma.channelDefaultGoal.deleteMany({
+      await prisma.channelDefaultTarget.deleteMany({
         where: { channel_id: { in: [own.id, primary.id] } },
       });
-      await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
+      await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
       await prisma.event.update({ where: { id: event.id }, data: { primary_channel_id: null } });
       await prisma.channel.deleteMany({ where: { event_id: event.id } });
       await prisma.event.delete({ where: { id: event.id } });

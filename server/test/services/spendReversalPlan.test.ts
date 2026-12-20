@@ -25,7 +25,7 @@ afterEach(async () => {
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donorIds } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: pollIds } } });
   await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
   await prisma.balanceAdjustment.updateMany({
     where: { donor_id: { in: donorIds } },
     data: { donation_id: null },
@@ -65,12 +65,12 @@ async function fixture() {
       amount_cents: 400,
     },
   });
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Plan', target_cents: 1000, current_cents: 300 },
   });
   targetIds.push(target.id);
   const contribution = await prisma.fundContribution.create({
-    data: { goal_id: target.id, donor_id: owner.id, donation_id: donation.id, amount_cents: 300 },
+    data: { target_id: target.id, donor_id: owner.id, donation_id: donation.id, amount_cents: 300 },
   });
   const reward = await prisma.reward.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Plan', type: 'DIGITAL', cost_cents: 500 },

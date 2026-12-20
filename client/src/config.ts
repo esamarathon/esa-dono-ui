@@ -9,7 +9,7 @@ export { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS };
 export const DEFAULT_VOTE_AMOUNT = '1.00';
 
 /** Prefilled amount for a new fund-target contribution input. */
-export const DEFAULT_GOAL_AMOUNT = '5.00';
+export const DEFAULT_TARGET_AMOUNT = '5.00';
 
 /**
  * Delay before an edited amount for an already-in-cart item (poll option or

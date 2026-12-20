@@ -70,7 +70,7 @@ function renderAt(path = '/donate?channel=c1') {
           <Route path="/wallet" element={<div>Wallet page</div>} />
           <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
           <Route path="/polls" element={<DonateEntry tab="polls" />} />
-          <Route path="/goals" element={<DonateEntry tab="goals" />} />
+          <Route path="/targets" element={<DonateEntry tab="targets" />} />
         </Routes>
       </CartProvider>
     </MemoryRouter>,
@@ -137,7 +137,7 @@ const variantReward: Reward = {
     },
   ],
 };
-const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Targets' } as const;
+const tabLabel = { rewards: 'Rewards', polls: 'Polls', targets: 'Targets' } as const;
 function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
   return {
     id: 'draft-one',
@@ -234,7 +234,7 @@ describe('amount-first donate through the routed flow', () => {
       const event = owningEvents[id];
       return event ? Promise.resolve({ kind, id, event }) : Promise.reject(new Error('Not found'));
     });
-    vi.mocked(getDefaultTargetPreview).mockResolvedValue({ goal: null, chain: [] });
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
     vi.mocked(reconcilePledge).mockReset();
     vi.mocked(cancelPledge).mockReset();
     vi.mocked(createPledge).mockReset();
@@ -499,7 +499,7 @@ describe('amount-first donate through the routed flow', () => {
       saved({
         selections: [
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -597,7 +597,7 @@ describe('amount-first donate through the routed flow', () => {
       },
     ]);
     vi.mocked(getDefaultTargetPreview).mockResolvedValue({
-      goal: { id: 'g1', title: 'Glitch run' },
+      target: { id: 'g1', title: 'Glitch run' },
       chain: [{ id: 'g1', title: 'Glitch run', remaining_cents: 5000 }],
     });
     renderAt();
@@ -621,7 +621,7 @@ describe('amount-first donate through the routed flow', () => {
       saved({
         selections: [
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -635,10 +635,10 @@ describe('amount-first donate through the routed flow', () => {
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 700, target_cents: 1000 },
     ]);
     vi.mocked(getDefaultTargetPreview).mockResolvedValue({
-      goal: { id: 'g1', title: 'Glitch run' },
+      target: { id: 'g1', title: 'Glitch run' },
       chain: [
         { id: 'g1', title: 'Glitch run', remaining_cents: 300 },
-        { id: 'g2', title: 'Second goal', remaining_cents: 5000 },
+        { id: 'g2', title: 'Second target', remaining_cents: 5000 },
       ],
     });
     renderAt();
@@ -826,7 +826,7 @@ describe('amount-first donate through the routed flow', () => {
             insertion_order: 0,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -1087,7 +1087,7 @@ describe('amount-first donate through the routed flow', () => {
     save(
       saved({
         lastStep: 'browse',
-        tab: 'goals',
+        tab: 'targets',
         path: '/donate/marathon/main',
         eventSlug: 'marathon',
         amountCents: 2500,
@@ -1110,7 +1110,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 
-  it.each(['rewards', 'polls', 'goals'] as const)(
+  it.each(['rewards', 'polls', 'targets'] as const)(
     'redirects old %s links with their query to the matching free tab',
     async (tab) => {
       renderAt(`/${tab}?channel=c1&amount=3`);
@@ -1476,18 +1476,18 @@ describe('amount-first donate through the routed flow', () => {
             insertion_order: 5,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
-            label: 'Completed goal',
+            label: 'Completed target',
             amount_cents: 500,
             insertion_order: 6,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'missing',
-            label: 'Deleted goal',
+            label: 'Deleted target',
             amount_cents: 500,
             insertion_order: 7,
           },
@@ -1519,7 +1519,7 @@ describe('amount-first donate through the routed flow', () => {
       {
         event_id: 'e1',
         id: 'g1',
-        title: 'Completed goal',
+        title: 'Completed target',
         current_cents: 500,
         target_cents: 500,
         is_complete: true,
@@ -1533,8 +1533,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Rejected option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Deleted option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Ended poll: Poll closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Completed goal: Target closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Deleted goal: Target closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Completed target: Target closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Deleted target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
       '2× Digital Reward$30.00',
     );
@@ -1757,7 +1757,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getTargets).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 0, target_cents: 10000 },
     ]);
-    renderAt('/goals?goal=g1&amount=3&channel=c1');
+    renderAt('/targets?target=g1&amount=3&channel=c1');
     await choose();
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
     vi.mocked(getTargets).mockResolvedValue([]);
@@ -1984,7 +1984,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('redirects legacy /polls and /goals page links to their pinned Event URL (#400)', async () => {
+  it('redirects legacy /polls and /targets page links to their pinned Event URL (#400)', async () => {
     const polls = renderAt('/polls?poll=p1');
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
@@ -1992,10 +1992,10 @@ describe('amount-first donate through the routed flow', () => {
       ),
     );
     polls.unmount();
-    renderAt('/goals?goal=g1&amount=3');
+    renderAt('/targets?target=g1&amount=3');
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/donate/marathon?goal=g1&amount=3&tab=goals',
+        '/donate/marathon?target=g1&amount=3&tab=targets',
       ),
     );
   });

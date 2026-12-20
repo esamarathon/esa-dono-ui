@@ -162,7 +162,7 @@ export async function refundPollOption(id: string): Promise<RefundResult> {
 }
 
 export async function refundTarget(id: string): Promise<RefundResult> {
-  const { data } = await adminClient.post(`/goals/${id}/refund`);
+  const { data } = await adminClient.post(`/targets/${id}/refund`);
   return data;
 }
 

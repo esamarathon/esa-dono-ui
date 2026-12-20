@@ -123,21 +123,21 @@ export default function AdminDashboard() {
               {stats.channels?.map((c) => (
                 <tr key={c.id} className="border-t border-off-white/10">
                   <th className="p-3 text-left">{c.name}</th>
-                  {(['reward', 'poll', 'goal'] as const).map((category) => (
+                  {(['reward', 'poll', 'target'] as const).map((category) => (
                     <td key={category}>{fmt(c.allocated_cents?.[category] ?? 0)}</td>
                   ))}
                   <td>
-                    {fmt(c.unused_pool_cents?.poll ?? 0)} / {fmt(c.unused_pool_cents?.goal ?? 0)}
+                    {fmt(c.unused_pool_cents?.poll ?? 0)} / {fmt(c.unused_pool_cents?.target ?? 0)}
                   </td>
                   <td>
                     {fmt(c.pool_credit_cents?.reward ?? 0)} / {fmt(c.pool_credit_cents?.poll ?? 0)}{' '}
-                    / {fmt(c.pool_credit_cents?.goal ?? 0)}
+                    / {fmt(c.pool_credit_cents?.target ?? 0)}
                   </td>
                 </tr>
               ))}
               <tr>
                 <th className="text-left p-3">Shared incentives</th>
-                {(['reward', 'poll', 'goal'] as const).map((category) => (
+                {(['reward', 'poll', 'target'] as const).map((category) => (
                   <td key={category}>{fmt(stats.shared?.allocated_cents[category] ?? 0)}</td>
                 ))}
                 <td>—</td>

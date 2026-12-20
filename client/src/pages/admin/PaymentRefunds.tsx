@@ -27,7 +27,7 @@ export function PoolShrink({ plan }: { plan: PaymentRefundShrink }) {
         Pledge amount: {fmt(plan.pledge_before_cents)} → {fmt(plan.pledge_after_cents)}
       </p>
       <p>Wallet credit applied (unchanged): {fmt(plan.wallet_applied_cents)}</p>
-      {(['reward', 'poll', 'goal'] as const).map((category) => (
+      {(['reward', 'poll', 'target'] as const).map((category) => (
         <p key={category}>
           {CATEGORY_NOUN[category]} Pool: {fmt(plan.categories[category].before_cents)} →{' '}
           {fmt(plan.categories[category].after_cents)}; slack consumed{' '}

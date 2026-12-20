@@ -6,7 +6,7 @@ import { targetRemainingCents } from './spend.js';
 import { isFeatureFlagEnabledTx } from './featureFlags.js';
 
 /** Owns exactly the step past the Default target lists (#161). */
-const AUTO_GOAL_FALLBACK = 'auto-goal-fallback' satisfies FeatureFlagName;
+const AUTO_TARGET_FALLBACK = 'auto-target-fallback' satisfies FeatureFlagName;
 
 export interface DefaultTargetOptions {
   /** Skip the Channel's own list, for the primary Channel's fallback lookup. */
@@ -29,7 +29,7 @@ function canReceive(target: {
  * One live policy shared by fulfillment, Pool credit and the read-only donate
  * preview. Order: the Channel's Default target list, the primary Channel's list,
  * then the eligible target closest to completion (that last step only while
- * `auto-goal-fallback` is on, #161). A full target is never returned, even when
+ * `auto-target-fallback` is on, #161). A full target is never returned, even when
  * its complete flag is stale (#201).
  */
 export async function defaultTarget(
@@ -46,24 +46,24 @@ export async function defaultTarget(
     [channelId, channel.event.primary_channel_id].filter((id): id is string => id !== null),
   )) {
     if (options.skipOwnList && listChannel === channelId) continue;
-    const entries = await tx.channelDefaultGoal.findMany({
+    const entries = await tx.channelDefaultTarget.findMany({
       where: { channel_id: listChannel },
       orderBy: { position: 'asc' },
-      include: { goal: true },
+      include: { target: true },
     });
     const entry = entries.find(
-      ({ goal }) => canReceive(goal) && !skip.has(goal.id) && isAvailableOn(goal, channel),
+      ({ target }) => canReceive(target) && !skip.has(target.id) && isAvailableOn(target, channel),
     );
-    if (entry) return entry.goal_id;
+    if (entry) return entry.target_id;
   }
   // The Default target lists end here. The closest-to-completion step below is
-  // exactly the `auto-goal-fallback` flag's scope (#161): off, target-Pool money
+  // exactly the `auto-target-fallback` flag's scope (#161): off, target-Pool money
   // past the lists stays Unused pool money for a moderator to assign. Every
   // caller walks this same resolver, so the fulfillment write, the preview
   // chain and the staff projections agree either way.
-  if (!(await isFeatureFlagEnabledTx(tx, AUTO_GOAL_FALLBACK))) return null;
+  if (!(await isFeatureFlagEnabledTx(tx, AUTO_TARGET_FALLBACK))) return null;
   for (const scope of [channelId, null]) {
-    const targets = await tx.fundGoal.findMany({
+    const targets = await tx.fundTarget.findMany({
       where: { channel_id: scope, event_id: channel.event_id, is_active: true, is_complete: false },
       orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
     });
@@ -95,7 +95,7 @@ export async function defaultTargetChain(
   while (chain.length < max) {
     const id = await defaultTarget(tx, channelId, { exclude });
     if (!id) break;
-    const target = await tx.fundGoal.findUniqueOrThrow({ where: { id } });
+    const target = await tx.fundTarget.findUniqueOrThrow({ where: { id } });
     chain.push({
       id: target.id,
       title: target.title,
@@ -113,6 +113,6 @@ export async function defaultTargetPreview(channelId: string) {
     if (!channel?.is_active) throw httpError(404, 'Channel not found or inactive');
     const chain = await defaultTargetChain(tx, channelId);
     const target = chain[0] ? { id: chain[0].id, title: chain[0].title } : null;
-    return { goal: target, chain };
+    return { target, chain };
   });
 }

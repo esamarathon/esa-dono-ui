@@ -76,12 +76,12 @@ beforeAll(async () => {
   uploadsDir = await mkdtemp(join(tmpdir(), 'dono-async-errors-'));
   const donor = await prisma.donor.create({ data: { email: `async-${randomUUID()}@example.com` } });
   donorId = donor.id;
-  const target = await prisma.fundGoal.create({
-    data: { event_id: DEFAULT_EVENT_ID, title: 'Funded goal', target_cents: 500 },
+  const target = await prisma.fundTarget.create({
+    data: { event_id: DEFAULT_EVENT_ID, title: 'Funded target', target_cents: 500 },
   });
   targetId = target.id;
   await prisma.fundContribution.create({
-    data: { donor_id: donorId, goal_id: targetId, amount_cents: 500 },
+    data: { donor_id: donorId, target_id: targetId, amount_cents: 500 },
   });
   const poll = await prisma.poll.create({
     data: {
@@ -100,7 +100,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await prisma.fundContribution.deleteMany({ where: { donor_id: donorId } });
-  await prisma.fundGoal.deleteMany({ where: { id: targetId } });
+  await prisma.fundTarget.deleteMany({ where: { id: targetId } });
   await prisma.pollVote.deleteMany({ where: { donor_id: donorId } });
   await prisma.poll.deleteMany({ where: { id: pollId } });
   await prisma.donor.deleteMany({ where: { id: donorId } });
@@ -110,7 +110,7 @@ afterAll(async () => {
 
 describe('async route errors keep the backend running (#175)', () => {
   it.each([
-    { label: 'moderator funded goal', path: '/api/moderator/goals/', id: () => targetId },
+    { label: 'moderator funded target', path: '/api/moderator/targets/', id: () => targetId },
     {
       label: 'moderator voted poll option',
       path: '/api/moderator/polls/options/',
@@ -133,18 +133,18 @@ describe('async route errors keep the backend running (#175)', () => {
   );
 
   it('still deletes a target with no contributions', async () => {
-    const target = await prisma.fundGoal.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Empty goal', target_cents: 500 },
+    const target = await prisma.fundTarget.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Empty target', target_cents: 500 },
     });
     try {
-      const { stdout } = await runDelete(`/api/moderator/goals/${target.id}`);
+      const { stdout } = await runDelete(`/api/moderator/targets/${target.id}`);
       expect(JSON.parse(stdout.split('RESULT ')[1]!)).toEqual({
         status: 200,
         body: { success: true },
         health: 200,
       });
     } finally {
-      await prisma.fundGoal.deleteMany({ where: { id: target.id } });
+      await prisma.fundTarget.deleteMany({ where: { id: target.id } });
     }
   });
 });

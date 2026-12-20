@@ -49,7 +49,7 @@ afterEach(async () => {
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: pollIds } } });
   await prisma.pollCustomEntry.deleteMany({ where: { donor_id: { in: donorIds } } });
   await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
   await prisma.balanceAdjustment.updateMany({
     where: { donor_id: { in: donorIds } },
     data: { donation_id: null },
@@ -117,7 +117,7 @@ describe('Reversal accounting on SQLite', () => {
     );
   });
   it('a per-target reversal recomputes completion even with no live rows', async () => {
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Manual completion',
@@ -132,7 +132,7 @@ describe('Reversal accounting on SQLite', () => {
         refundTargetContributions(tx, target.id, 'admin', publisher),
       ),
     ).toEqual({ refunded_count: 0, refunded_cents: 0 });
-    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 0,
       is_complete: false,
     });
@@ -230,7 +230,7 @@ describe('Reversal accounting on SQLite', () => {
     'manual',
     'sweep',
     'poll-option',
-    'goal',
+    'target',
   ])('%s rolls back every change if the ledger write fails', async (action) => {
     const owner = await donor(2000);
     const donation = await prisma.donation.create({
@@ -249,7 +249,7 @@ describe('Reversal accounting on SQLite', () => {
     const claim = await prisma.rewardClaim.create({
       data: { donor_id: owner.id, reward_id: reward.id },
     });
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Target',
@@ -260,7 +260,7 @@ describe('Reversal accounting on SQLite', () => {
     });
     targetIds.push(target.id);
     const contribution = await prisma.fundContribution.create({
-      data: { donor_id: owner.id, goal_id: target.id, amount_cents: 700 },
+      data: { donor_id: owner.id, target_id: target.id, amount_cents: 700 },
     });
     const poll = await prisma.poll.create({
       data: {
@@ -318,7 +318,7 @@ describe('Reversal accounting on SQLite', () => {
             return sweepWalletCreditsTx(tx, { id: owner.id }, true, 'admin');
           case 'poll-option':
             return refundPollOptionVotes(tx, option.id, 'admin', publisher);
-          case 'goal':
+          case 'target':
             return refundTargetContributions(tx, target.id, 'admin', publisher);
           default:
             throw new Error('Unknown test action');
@@ -339,7 +339,7 @@ describe('Reversal accounting on SQLite', () => {
     expect(
       await prisma.fundContribution.findUnique({ where: { id: contribution.id } }),
     ).toMatchObject({ reversed_at: null });
-    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 700,
       is_complete: true,
     });
@@ -363,7 +363,7 @@ describe('Reversal accounting on SQLite', () => {
     expect(await prisma.balanceAdjustment.count({ where: { donor_id: owner.id } })).toBe(0);
   });
 
-  it.each(['poll-option', 'goal', 'sweep'])(
+  it.each(['poll-option', 'target', 'sweep'])(
     '%s rolls back earlier credits when a later donor ledger write fails',
     async (action) => {
       const first = await donor(100);
@@ -379,7 +379,7 @@ describe('Reversal accounting on SQLite', () => {
       });
       pollIds.push(poll.id);
       const option = poll.options[0]!;
-      const target = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
           title: 'Target',
@@ -411,13 +411,13 @@ describe('Reversal accounting on SQLite', () => {
         data: [
           {
             donor_id: first.id,
-            goal_id: target.id,
+            target_id: target.id,
             amount_cents: 250,
             created_at: new Date('2026-01-01'),
           },
           {
             donor_id: second.id,
-            goal_id: target.id,
+            target_id: target.id,
             amount_cents: 500,
             created_at: new Date('2026-01-02'),
           },
@@ -434,7 +434,7 @@ describe('Reversal accounting on SQLite', () => {
         withWebhooks(async (tx, _emit, publisher) => {
           if (action === 'poll-option')
             return refundPollOptionVotes(tx, option.id, 'admin', publisher);
-          if (action === 'goal')
+          if (action === 'target')
             return refundTargetContributions(tx, target.id, 'admin', publisher);
           return sweepWalletCreditsTx(tx, { id: { in: [first.id, second.id] } }, true, 'admin');
         }),
@@ -452,7 +452,7 @@ describe('Reversal accounting on SQLite', () => {
         2,
       );
       expect(
-        await prisma.fundContribution.count({ where: { goal_id: target.id, reversed_at: null } }),
+        await prisma.fundContribution.count({ where: { target_id: target.id, reversed_at: null } }),
       ).toBe(2);
       expect(await prisma.pollOption.findUnique({ where: { id: option.id } })).toMatchObject({
         votes_cents: 750,
@@ -460,7 +460,7 @@ describe('Reversal accounting on SQLite', () => {
       expect(await prisma.poll.findUnique({ where: { id: poll.id } })).toMatchObject({
         total_votes_cents: 750,
       });
-      expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+      expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
         current_cents: 750,
         is_complete: true,
       });
@@ -842,7 +842,7 @@ describe('Reversal accounting on SQLite', () => {
     'per-target reversal recomputes completion at $remaining cents and credits live contributions only',
     async ({ current, remaining, complete }) => {
       const owner = await donor(100);
-      const target = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
           title: 'Target',
@@ -854,9 +854,9 @@ describe('Reversal accounting on SQLite', () => {
       targetIds.push(target.id);
       await prisma.fundContribution.createMany({
         data: [
-          { goal_id: target.id, donor_id: owner.id, amount_cents: 250 },
-          { goal_id: target.id, donor_id: owner.id, amount_cents: 500 },
-          { goal_id: target.id, donor_id: owner.id, amount_cents: 900, reversed_at: new Date() },
+          { target_id: target.id, donor_id: owner.id, amount_cents: 250 },
+          { target_id: target.id, donor_id: owner.id, amount_cents: 500 },
+          { target_id: target.id, donor_id: owner.id, amount_cents: 900, reversed_at: new Date() },
         ],
       });
       const results = await Promise.all(
@@ -878,7 +878,7 @@ describe('Reversal accounting on SQLite', () => {
           refundTargetContributions(tx, target.id, 'admin', publisher),
         ),
       ).toEqual({ refunded_count: 0, refunded_cents: 0 });
-      expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+      expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
         current_cents: remaining,
         is_complete: complete,
       });
@@ -886,7 +886,7 @@ describe('Reversal accounting on SQLite', () => {
         balance_remaining: 850,
       });
       expect(
-        await prisma.fundContribution.count({ where: { goal_id: target.id, reversed_at: null } }),
+        await prisma.fundContribution.count({ where: { target_id: target.id, reversed_at: null } }),
       ).toBe(0);
       expect(
         await prisma.balanceAdjustment.findMany({
@@ -897,7 +897,7 @@ describe('Reversal accounting on SQLite', () => {
         expect.objectContaining({
           amount_cents: 250,
           balance_after_cents: 350,
-          reason: 'Refunded removed fundraising goal',
+          reason: 'Refunded removed fundraising target',
           created_by: 'admin',
         }),
         expect.objectContaining({ amount_cents: 500, balance_after_cents: 850 }),
@@ -988,10 +988,10 @@ describe('Reversal accounting on SQLite', () => {
       const donation = await prisma.donation.create({
         data: { external_id: crypto.randomUUID(), donor_id: owner.id, amount_cents: 1000 },
       });
-      const target = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
-          title: 'Completed goal',
+          title: 'Completed target',
           target_cents: 500,
           current_cents: 700,
           is_complete: true,
@@ -1000,7 +1000,7 @@ describe('Reversal accounting on SQLite', () => {
       targetIds.push(target.id);
       const contribution = await prisma.fundContribution.create({
         data: {
-          goal_id: target.id,
+          target_id: target.id,
           donor_id: owner.id,
           amount_cents: 700,
           donation_id: donation.id,
@@ -1028,7 +1028,7 @@ describe('Reversal accounting on SQLite', () => {
       expect(
         await prisma.fundContribution.findUnique({ where: { id: contribution.id } }),
       ).toMatchObject({ reversed_at: expect.any(Date) });
-      expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+      expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
         current_cents: 0,
         is_complete: status === 'CHARGEBACK',
       });
@@ -1048,10 +1048,10 @@ describe('Reversal accounting on SQLite', () => {
 
   it('single contribution reversal reopens a target below target and remains safe to repeat', async () => {
     const owner = await donor(100);
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
-        title: 'Complete goal',
+        title: 'Complete target',
         target_cents: 1000,
         current_cents: 1200,
         is_complete: true,
@@ -1059,16 +1059,16 @@ describe('Reversal accounting on SQLite', () => {
     });
     targetIds.push(target.id);
     const first = await prisma.fundContribution.create({
-      data: { goal_id: target.id, donor_id: owner.id, amount_cents: 500 },
+      data: { target_id: target.id, donor_id: owner.id, amount_cents: 500 },
     });
     const second = await prisma.fundContribution.create({
-      data: { goal_id: target.id, donor_id: owner.id, amount_cents: 700 },
+      data: { target_id: target.id, donor_id: owner.id, amount_cents: 700 },
     });
 
     await withWebhooks((tx, _emit, publisher) =>
       reverseSpendTx(tx, owner.id, 'contribution', first.id, 'admin', publisher),
     );
-    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 700,
       is_complete: false,
     });
@@ -1083,14 +1083,14 @@ describe('Reversal accounting on SQLite', () => {
     expect(results.find((r) => r.status === 'rejected')).toMatchObject({
       reason: { status: 409, message: 'Contribution already reversed' },
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 0,
       is_complete: false,
     });
     expect(await prisma.donor.findUnique({ where: { id: owner.id } })).toMatchObject({
       balance_remaining: 1300,
     });
-    expect(await prisma.fundContribution.findMany({ where: { goal_id: target.id } })).toEqual([
+    expect(await prisma.fundContribution.findMany({ where: { target_id: target.id } })).toEqual([
       expect.objectContaining({
         id: first.id,
         reversed_at: expect.any(Date),

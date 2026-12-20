@@ -4,12 +4,12 @@ import type { DraftSelection } from '../types';
 
 type TargetChain = Array<{ id: string; title: string; remaining_cents: number }>;
 
-const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'goal'];
+const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'target'];
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 function categoryFor(kind: string): PoolCategory {
-  return kind === 'REWARD' ? 'reward' : kind === 'GOAL' ? 'goal' : 'poll';
+  return kind === 'REWARD' ? 'reward' : kind === 'TARGET' ? 'target' : 'poll';
 }
 
 /** Pending review uses only the immutable server plan, never live catalog prices. */
@@ -29,15 +29,15 @@ export default function PledgeReview({
   targetRemaining?: Record<string, number>;
   previewError?: boolean;
 }) {
-  // Only model the cap when every selected goal's live need is known; a stale
+  // Only model the cap when every selected target's live need is known; a stale
   // or empty catalog must not read as "this target is full".
   const cap =
     targetRemaining &&
-    plan.selections.every((s) => s.kind !== 'GOAL' || s.target_id in targetRemaining)
+    plan.selections.every((s) => s.kind !== 'TARGET' || s.target_id in targetRemaining)
       ? previewTargetCap(plan, targetRemaining)
       : null;
   const targetTitle = (id: string) =>
-    selections.find((item) => item.kind === 'GOAL' && item.target_id === id)?.label ??
+    selections.find((item) => item.kind === 'TARGET' && item.target_id === id)?.label ??
     defaultTargetChain.find((row) => row.id === id)?.title ??
     defaultTarget?.title ??
     id;
@@ -95,22 +95,22 @@ export default function PledgeReview({
               Unused poll money: {fmt(plan.pledge_amount_cents)}. Polls have no default.
             </p>
           )}
-          {category === 'goal' &&
+          {category === 'target' &&
             cap?.rows.map((row) =>
               row.capped ? (
                 <p
-                  key={row.goal_id}
+                  key={row.target_id}
                   aria-label="Target cap"
                   className="font-body text-sm text-off-white/55"
                 >
-                  {targetTitle(row.goal_id)} is capped at {fmt(row.donor_cents + row.auto_cents)} of{' '}
-                  {fmt(row.intended_cents)}: it only needs{' '}
-                  {fmt(targetRemaining?.[row.goal_id] ?? 0)} more. The rest continues as{' '}
+                  {targetTitle(row.target_id)} is capped at {fmt(row.donor_cents + row.auto_cents)}{' '}
+                  of {fmt(row.intended_cents)}: it only needs{' '}
+                  {fmt(targetRemaining?.[row.target_id] ?? 0)} more. The rest continues as{' '}
                   <span aria-label="Locked auto-allocation">auto (locked)</span>.
                 </p>
               ) : null,
             )}
-          {category === 'goal' && (cap?.continuation_cents ?? 0) > 0 && (
+          {category === 'target' && (cap?.continuation_cents ?? 0) > 0 && (
             <p className="font-body text-sm text-off-white/55">
               {fmt(cap!.continuation_cents)} continues to your other targets in proportion, then the
               Channel's default target
@@ -118,7 +118,7 @@ export default function PledgeReview({
               no target can take becomes Unused pool money.
             </p>
           )}
-          {category === 'goal' && plan.usage_cents.goal === 0 && (
+          {category === 'target' && plan.usage_cents.target === 0 && (
             <p className="font-body text-sm text-off-white/55">
               {fmt(plan.pledge_amount_cents)}{' '}
               <span aria-label="Locked auto-allocation">auto (locked)</span> — the Channel's current

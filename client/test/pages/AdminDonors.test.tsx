@@ -257,9 +257,9 @@ describe('AdminDonors', () => {
         events: [
           {
             event: { id: 'e1', name: 'Summer', ended_at: null },
-            available_cents: { reward: 100, poll: 200, goal: 300 },
-            outstanding_cents: { reward: 100, poll: 200, goal: 300 },
-            reasons: { reward: null, poll: null, goal: null },
+            available_cents: { reward: 100, poll: 200, target: 300 },
+            outstanding_cents: { reward: 100, poll: 200, target: 300 },
+            reasons: { reward: null, poll: null, target: null },
           },
         ],
       },
@@ -292,7 +292,7 @@ describe('AdminDonors', () => {
       ...wallet,
       poll_votes: [{ id: 'v1', amount_cents: 500, reversed_at: null }],
       fund_contributions: [
-        { id: 'c1', amount_cents: 300, reversed_at: null, goal: { title: 'Target A' } },
+        { id: 'c1', amount_cents: 300, reversed_at: null, target: { title: 'Target A' } },
       ],
     });
 

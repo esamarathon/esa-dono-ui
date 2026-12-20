@@ -38,7 +38,7 @@ vi.mock('../../lib/prisma.js', () => ({
       findMany: vi.fn(),
       update: vi.fn(),
     },
-    fundGoal: {
+    fundTarget: {
       findUnique: vi.fn(),
       update: vi.fn(),
     },
@@ -144,7 +144,11 @@ describe('Admin donor management', () => {
     vi.clearAllMocks();
     process.env.ADMIN_API_KEY = 'test-key';
     px.poll.findUnique?.mockResolvedValue({ id: 'p1', is_active: true, title: 'Test Poll' });
-    px.fundGoal.findUnique?.mockResolvedValue({ id: 'g1', is_active: true, title: 'Test Target' });
+    px.fundTarget.findUnique?.mockResolvedValue({
+      id: 'g1',
+      is_active: true,
+      title: 'Test Target',
+    });
   });
 
   const auth = { Authorization: 'Bearer key_admin_test-key' };
@@ -362,7 +366,13 @@ describe('Admin donor management', () => {
       404,
       'Poll option not found',
     ],
-    ['/goals/g1/refund', incentiveReversal.refundTargetContributions, {}, 404, 'Target not found'],
+    [
+      '/targets/g1/refund',
+      incentiveReversal.refundTargetContributions,
+      {},
+      404,
+      'Target not found',
+    ],
   ])('maps Reversal errors for %s', async (path, action, body, status, error) => {
     vi.mocked(action).mockRejectedValueOnce(Object.assign(new Error(error), { status }));
     const res = await request(createApp())
@@ -375,7 +385,7 @@ describe('Admin donor management', () => {
 
   it.each([
     ['/polls/options/o1/refund', incentiveReversal.refundPollOptionVotes],
-    ['/goals/g1/refund', incentiveReversal.refundTargetContributions],
+    ['/targets/g1/refund', incentiveReversal.refundTargetContributions],
   ])('preserves the refund summary for %s', async (path, action) => {
     vi.mocked(action).mockResolvedValueOnce({ refunded_count: 2, refunded_cents: 750 });
     const res = await request(createApp())

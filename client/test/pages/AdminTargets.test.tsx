@@ -40,15 +40,15 @@ describe('AdminTargets', () => {
     vi.unstubAllGlobals();
   });
 
-  it('lists goals', async () => {
+  it('lists targets', async () => {
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     render(<AdminTargets />);
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
   });
 
-  it('creates a goal', async () => {
+  it('creates a target', async () => {
     mocks.adminClient.get.mockResolvedValue({ data: [] });
     mocks.adminClient.post.mockResolvedValue({ data: { id: 'g2' } });
     render(<AdminTargets />);
@@ -56,13 +56,13 @@ describe('AdminTargets', () => {
     expect(screen.getByText('new target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
-      expect(mocks.adminClient.post).toHaveBeenCalledWith('/goals', expect.any(Object)),
+      expect(mocks.adminClient.post).toHaveBeenCalledWith('/targets', expect.any(Object)),
     );
   });
 
-  it('edits a goal', async () => {
+  it('edits a target', async () => {
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     mocks.adminClient.put.mockResolvedValue({ data: target });
     render(<AdminTargets />);
@@ -70,7 +70,7 @@ describe('AdminTargets', () => {
     expect(screen.getByText('edit target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
-      expect(mocks.adminClient.put).toHaveBeenCalledWith('/goals/g1', expect.any(Object)),
+      expect(mocks.adminClient.put).toHaveBeenCalledWith('/targets/g1', expect.any(Object)),
     );
   });
 
@@ -79,7 +79,7 @@ describe('AdminTargets', () => {
       destinations: [
         {
           destination: 'Pool credit',
-          category: 'goal',
+          category: 'target',
           donation_id: 'd1',
           credit_id: null,
           amount_cents: 750,
@@ -87,17 +87,17 @@ describe('AdminTargets', () => {
       ],
     });
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     mocks.adminClient.delete.mockResolvedValue({ data: { success: true } });
     render(<AdminTargets />);
     fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
-    await waitFor(() => expect(mocks.adminClient.delete).toHaveBeenCalledWith('/goals/g1'));
+    await waitFor(() => expect(mocks.adminClient.delete).toHaveBeenCalledWith('/targets/g1'));
   });
 
-  it('does not offer or send a manual completion override when editing a goal', async () => {
+  it('does not offer or send a manual completion override when editing a target', async () => {
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     mocks.adminClient.put.mockResolvedValue({ data: target });
     render(<AdminTargets />);
@@ -108,20 +108,20 @@ describe('AdminTargets', () => {
     expect(mocks.adminClient.put.mock.calls[0]![1]).not.toHaveProperty('is_complete');
   });
 
-  it('shows the complete badge for a finished goal', async () => {
+  it('shows the complete badge for a finished target', async () => {
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [{ ...target, is_complete: true }] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [{ ...target, is_complete: true }] : [] }),
     );
     render(<AdminTargets />);
     expect(await screen.findByText('complete')).toBeInTheDocument();
   });
 
-  it('refunds contributions to a goal', async () => {
+  it('refunds contributions to a target', async () => {
     mocks.getReversalPreview.mockResolvedValue({
       destinations: [
         {
           destination: 'Pool credit',
-          category: 'goal',
+          category: 'target',
           donation_id: 'd1',
           credit_id: null,
           amount_cents: 750,
@@ -129,7 +129,7 @@ describe('AdminTargets', () => {
       ],
     });
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     mocks.refundTarget.mockResolvedValue({
       success: true,

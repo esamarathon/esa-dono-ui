@@ -94,7 +94,7 @@ export async function buildTiltifyCampaign(tx: Tx, campaign: TiltifyCampaignSour
   const isChannel = campaign.kind === 'channel';
   const [raisedCents, targets] = await Promise.all([
     isChannel ? channelTotalCents(tx, row.id) : eventTotalCents(tx, row.id),
-    tx.fundGoal.aggregate({
+    tx.fundTarget.aggregate({
       where: isChannel
         ? { channel_id: row.id, is_active: true }
         : { event_id: row.id, is_active: true },
@@ -196,10 +196,13 @@ export async function buildTiltifyDonation(
       : [...new Map(votes.map((vote) => [vote.poll_option_id, vote])).values()];
   const targetAmounts = new Map<string, number>();
   for (const row of donation.contributions)
-    targetAmounts.set(row.goal_id, (targetAmounts.get(row.goal_id) ?? 0) + row.amount_cents);
+    targetAmounts.set(row.target_id, (targetAmounts.get(row.target_id) ?? 0) + row.amount_cents);
   const contributions =
     donation.pledge_amount_cents === null
-      ? donation.contributions.map((c) => ({ target_id: c.goal_id, amount: money(c.amount_cents) }))
+      ? donation.contributions.map((c) => ({
+          target_id: c.target_id,
+          amount: money(c.amount_cents),
+        }))
       : [...targetAmounts].map(([target_id, cents]) => ({ target_id, amount: money(cents) }));
   const creditClaims = await tx.rewardClaim.findMany({
     where: liveCreditBackedClaimWhere(donationId),

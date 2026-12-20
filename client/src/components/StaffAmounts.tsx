@@ -19,10 +19,10 @@ export function TargetDefaults({
   return (
     <div className="flex flex-wrap gap-2">
       {channels
-        .filter((c) => c.default_goals?.includes(id))
+        .filter((c) => c.default_targets?.includes(id))
         .map((c) => (
           <span key={c.id} className="font-mono text-xs text-off-white/55">
-            {c.name} default #{c.default_goals!.indexOf(id) + 1}
+            {c.name} default #{c.default_targets!.indexOf(id) + 1}
           </span>
         ))}
     </div>

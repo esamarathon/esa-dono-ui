@@ -40,10 +40,10 @@ async function extraCredits(
     include: { options: true },
   });
   polls.push(poll.id);
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: {
       event_id: foreign.event_id,
-      title: 'Foreign goal',
+      title: 'Foreign target',
       channel_id: foreign.id,
       target_cents: targetTarget,
     },
@@ -64,7 +64,7 @@ async function extraCredits(
       data: {
         donor_id: f.donor.id,
         donation_id: donation.id,
-        goal_id: target.id,
+        target_id: target.id,
         amount_cents: donation.amount_cents,
         reversed_at: new Date(),
       },
@@ -82,7 +82,7 @@ async function extraCredits(
     await prisma.poolCredit.create({
       data: {
         donation_id: donation.id,
-        category: 'goal',
+        category: 'target',
         amount_cents: donation.amount_cents,
         remaining_cents: donation.amount_cents,
         source_contribution_id: contribution.id,
@@ -90,7 +90,7 @@ async function extraCredits(
       },
     });
   }
-  return { poll, goal: target, foreign };
+  return { poll, target, foreign };
 }
 async function fixture({
   sourceGrants,
@@ -172,7 +172,7 @@ async function fixture({
     selections: Extract<CreditSelection, { kind: 'REWARD' }>[];
   } = {
     idempotency_key: crypto.randomUUID(),
-    reviewed_credit_cents: { reward: reviewedRewardCents, poll: 0, goal: 0 },
+    reviewed_credit_cents: { reward: reviewedRewardCents, poll: 0, target: 0 },
     selections: [
       {
         kind: 'REWARD',
@@ -211,7 +211,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.webhookDelivery.deleteMany({ where: { destination_id: { in: destinations } } });
   await prisma.webhookDestinationSeq.deleteMany({
     where: { destination_id: { in: destinations } },
@@ -297,7 +297,7 @@ it('HTTP reads/writes are owner-scoped, safe and preserve one whole donor entitl
   const summary = await requestHttp(app).get('/api/donor/pool-credits').set(auth);
   expect(summary.body).toMatchObject({
     wallet_credit_cents: 123,
-    events: [{ available_cents: { reward: 1000, poll: 0, goal: 0 } }],
+    events: [{ available_cents: { reward: 1000, poll: 0, target: 0 } }],
   });
   const catalog = await requestHttp(app).get(`/api/donor/pool-credits/${f.event.id}`).set(auth);
   expect(catalog.body.history).toHaveLength(2);
@@ -325,7 +325,7 @@ it('HTTP reads/writes are owner-scoped, safe and preserve one whole donor entitl
     .set('Authorization', `Bearer ${other.magic_token}`);
   expect(none.body).toMatchObject({
     history: [],
-    available_cents: { reward: 0, poll: 0, goal: 0 },
+    available_cents: { reward: 0, poll: 0, target: 0 },
   });
   expect(
     (
@@ -418,12 +418,12 @@ it.each([
     availableWallet: 123,
     reviewedRewardCents: 1000,
   });
-  const { poll, goal: target } = await extraCredits(f, { targetTarget: 1 });
+  const { poll, target } = await extraCredits(f, { targetTarget: 1 });
   const reviewed: CreditApplyRequest = {
     ...f.request,
-    reviewed_credit_cents: { reward: 1000, poll: 1000, goal: 1000 },
+    reviewed_credit_cents: { reward: 1000, poll: 1000, target: 1000 },
     selections: [
-      { kind: 'GOAL', target_id: target.id, amount_cents: 100 },
+      { kind: 'TARGET', target_id: target.id, amount_cents: 100 },
       ...f.request.selections,
     ],
   };
@@ -486,7 +486,7 @@ it.each([
   ).rejects.toMatchObject({ status: change === 'fractional' ? 400 : 409 });
   expect(await f.read()).toEqual(before);
   expect(await prisma.poolCreditBatch.count({ where: { donor_id: f.donor.id } })).toBe(0);
-  expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
     current_cents: 0,
   });
 });
@@ -500,13 +500,13 @@ it.each(['PoolCreditRedemption', 'WebhookDelivery'])(
       availableWallet: 123,
       reviewedRewardCents: 1000,
     });
-    const { goal: target } = await extraCredits(f, { targetTarget: 1 });
+    const { target } = await extraCredits(f, { targetTarget: 1 });
     const messages = await subscribers();
     const reviewed: CreditApplyRequest = {
       ...f.request,
-      reviewed_credit_cents: { reward: 1000, poll: 1000, goal: 1000 },
+      reviewed_credit_cents: { reward: 1000, poll: 1000, target: 1000 },
       selections: [
-        { kind: 'GOAL', target_id: target.id, amount_cents: 601 },
+        { kind: 'TARGET', target_id: target.id, amount_cents: 601 },
         ...f.request.selections,
       ],
     };
@@ -527,7 +527,7 @@ it.each(['PoolCreditRedemption', 'WebhookDelivery'])(
     expect(await prisma.reward.findUnique({ where: { id: f.reward.id } })).toMatchObject({
       quantity_claimed: 0,
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       current_cents: 0,
       is_complete: false,
     });
@@ -969,10 +969,10 @@ it('caps a target credit pick at its target and keeps the remainder as credit; r
     availableWallet: 123,
     reviewedRewardCents: 1000,
   });
-  const { poll, goal: target } = await extraCredits(f, { targetTarget: 1 });
+  const { poll, target } = await extraCredits(f, { targetTarget: 1 });
   const request = {
     ...f.request,
-    reviewed_credit_cents: { reward: 1000, poll: 1000, goal: 1000 },
+    reviewed_credit_cents: { reward: 1000, poll: 1000, target: 1000 },
     selections: [
       {
         kind: 'POLL_VOTE' as const,
@@ -980,21 +980,23 @@ it('caps a target credit pick at its target and keeps the remainder as credit; r
         poll_id: poll.id,
         amount_cents: 601,
       },
-      { kind: 'GOAL' as const, target_id: target.id, amount_cents: 1000 },
+      { kind: 'TARGET' as const, target_id: target.id, amount_cents: 1000 },
     ],
   };
   const result = await withWebhooks((tx, _emit, publisher) =>
     applyPoolCreditTx(tx, f.donor.id, f.event.id, request, publisher),
   );
-  expect(result).toMatchObject({ spent_cents: { reward: 0, poll: 601, goal: 1 } });
-  expect(await f.read()).toMatchObject({ available_cents: { reward: 1000, poll: 399, goal: 999 } });
+  expect(result).toMatchObject({ spent_cents: { reward: 0, poll: 601, target: 1 } });
+  expect(await f.read()).toMatchObject({
+    available_cents: { reward: 1000, poll: 399, target: 999 },
+  });
   await withWebhooks(async (tx, _emit, publisher) => {
     for (const id of result.vote_ids)
       await reverseSpendTx(tx, f.donor.id, 'vote', id, 'admin', publisher);
     for (const id of result.contribution_ids)
       await reverseSpendTx(tx, f.donor.id, 'contribution', id, 'admin', publisher);
   });
-  expect(await f.read()).toMatchObject({ available_cents: { poll: 1000, goal: 1000 } });
+  expect(await f.read()).toMatchObject({ available_cents: { poll: 1000, target: 1000 } });
   expect(await prisma.poolCredit.count({ where: { donation: { donor_id: f.donor.id } } })).toBe(6);
 });
 it('caps a target that filled after review instead of a changed-state 409, keeping the rest as credit', async () => {
@@ -1005,25 +1007,25 @@ it('caps a target that filled after review instead of a changed-state 409, keepi
     availableWallet: 0,
     reviewedRewardCents: 1000,
   });
-  const { goal: target } = await extraCredits(f, { targetTarget: 500 });
-  f.request.reviewed_credit_cents = { reward: 1000, poll: 1000, goal: 1000 };
+  const { target } = await extraCredits(f, { targetTarget: 500 });
+  f.request.reviewed_credit_cents = { reward: 1000, poll: 1000, target: 1000 };
   f.request.selections = [
-    { kind: 'GOAL', target_id: target.id, amount_cents: 1000 },
+    { kind: 'TARGET', target_id: target.id, amount_cents: 1000 },
   ] as unknown as typeof f.request.selections;
   // Another contribution filled $400 of the target between review and apply.
-  await prisma.fundGoal.update({ where: { id: target.id }, data: { current_cents: 400 } });
+  await prisma.fundTarget.update({ where: { id: target.id }, data: { current_cents: 400 } });
   const result = await f.apply();
-  expect(result.spent_cents).toMatchObject({ goal: 100 });
-  expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+  expect(result.spent_cents).toMatchObject({ target: 100 });
+  expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
     current_cents: 500,
     is_complete: true,
   });
   // The unspent $900 stays credit; it is never auto-allocated.
-  expect(await f.read()).toMatchObject({ available_cents: { goal: 900 } });
+  expect(await f.read()).toMatchObject({ available_cents: { target: 900 } });
   expect(
     (
       await prisma.fundContribution.findMany({
-        where: { goal_id: target.id, reversed_at: null, source: { in: ['donor', 'auto'] } },
+        where: { target_id: target.id, reversed_at: null, source: { in: ['donor', 'auto'] } },
       })
     ).reduce((sum, row) => sum + row.amount_cents, 0),
   ).toBe(100);

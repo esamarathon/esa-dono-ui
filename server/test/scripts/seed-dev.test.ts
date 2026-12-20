@@ -313,7 +313,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     [
       { title: 'Bonus couch', target_cents: 100000, channel_id: bonus.id },
       { title: 'Pizza', target_cents: 250000 },
-    ].map((data) => prisma.fundGoal.create({ data: { ...data, event_id: main.event_id } })),
+    ].map((data) => prisma.fundTarget.create({ data: { ...data, event_id: main.event_id } })),
   );
   const app = express();
   app.use(express.json());
@@ -321,7 +321,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
   app.use('/api/pledge', pledgeRouter);
   app.use('/api/rewards', rewardsRouter);
   app.use('/api/polls', pollsRouter);
-  app.use('/api/goals', targetsRouter);
+  app.use('/api/targets', targetsRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
@@ -401,7 +401,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
       balance_remaining: 3000,
     });
     expect(
-      await prisma.fundGoal.findUniqueOrThrow({ where: { id: targets[1]!.id } }),
+      await prisma.fundTarget.findUniqueOrThrow({ where: { id: targets[1]!.id } }),
     ).toMatchObject({
       current_cents: 5500,
     });
@@ -422,7 +422,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewards.map((r) => r.id) } } });
     await prisma.poll.deleteMany({ where: { id: { in: polls.map((p) => p.id) } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: targets.map((g) => g.id) } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targets.map((g) => g.id) } } });
     await prisma.channel.deleteMany({ where: { id: { in: [main.id, bonus.id] } } });
   }
 });

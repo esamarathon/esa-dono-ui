@@ -30,7 +30,9 @@ export async function fulfillTargetMoneyTx(
   },
 ): Promise<TargetFulfillment> {
   const targets = input.asks.length
-    ? await tx.fundGoal.findMany({ where: { id: { in: input.asks.map((ask) => ask.goal_id) } } })
+    ? await tx.fundTarget.findMany({
+        where: { id: { in: input.asks.map((ask) => ask.target_id) } },
+      })
     : [];
   const capacity: Record<string, number> = {};
   for (const target of targets)
@@ -43,7 +45,7 @@ export async function fulfillTargetMoneyTx(
     await contributeTargetSplitTx(
       tx,
       input.donorId,
-      placement.goal_id,
+      placement.target_id,
       { donor: placement.donor_cents, auto: placement.auto_cents },
       { mode: 'pool', donation_id: input.donationId, source: 'donor' },
     );
@@ -55,12 +57,12 @@ export async function fulfillTargetMoneyTx(
   const filled = new Set(
     plan.placements
       .filter((placement) => placement.donor_cents + placement.auto_cents > 0)
-      .map((placement) => placement.goal_id),
+      .map((placement) => placement.target_id),
   );
   while (remaining > 0) {
     const targetId = await defaultTarget(tx, input.channelId, { exclude: filled });
     if (!targetId) break;
-    const target = await tx.fundGoal.findUniqueOrThrow({ where: { id: targetId } });
+    const target = await tx.fundTarget.findUniqueOrThrow({ where: { id: targetId } });
     const take = Math.min(remaining, targetRemainingCents(target));
     if (take <= 0) {
       filled.add(targetId);
@@ -73,7 +75,7 @@ export async function fulfillTargetMoneyTx(
       { donor: 0, auto: take },
       { mode: 'pool', donation_id: input.donationId, source: 'auto' },
     );
-    placements.push({ goal_id: targetId, donor_cents: 0, auto_cents: take });
+    placements.push({ target_id: targetId, donor_cents: 0, auto_cents: take });
     remaining -= take;
     filled.add(targetId);
   }

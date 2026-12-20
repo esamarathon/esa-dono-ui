@@ -400,16 +400,16 @@ async function fulfillPooledPledge(
         select: { id: true, event_id: true },
       })
     : null;
-  for (const category of ['poll', 'goal'] as const) {
+  for (const category of ['poll', 'target'] as const) {
     const all = groups.filter(({ item }) =>
-      category === 'goal' ? item.kind === 'GOAL' : item.kind !== 'GOAL',
+      category === 'target' ? item.kind === 'TARGET' : item.kind !== 'TARGET',
     );
     const eligible: typeof all = [];
     for (const group of all) {
       const { item } = group;
       let valid = false;
-      if (category === 'goal') {
-        const target = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
+      if (category === 'target') {
+        const target = await tx.fundTarget.findUnique({ where: { id: item.target_id } });
         valid = !!target && !!pledgeChannel && targetEligibility(target, pledgeChannel).ok;
       } else {
         const poll = await tx.poll.findUnique({ where: { id: item.poll_id! } });
@@ -475,7 +475,7 @@ async function fulfillPooledPledge(
         previous.auto += group.auto;
       } else writes.set(key, { ...group });
     }
-    if (category === 'goal') {
+    if (category === 'target') {
       // #201: cap at live remaining need and continue the excess through the
       // donor's other target selections, then the Default target list. Money with
       // no target selection at all starts at the Default target list.
@@ -484,7 +484,7 @@ async function fulfillPooledPledge(
         donationId,
         channelId: pledge.channel_id!,
         asks: [...writes.values()].map(({ item, donor, auto, order }) => ({
-          goal_id: item.target_id,
+          target_id: item.target_id,
           donor_cents: donor,
           auto_cents: auto,
           order,
@@ -494,7 +494,7 @@ async function fulfillPooledPledge(
       if (eligible.length === 0) totalSpent += outcome.placedCents;
       else {
         const placedByTarget = new Map(
-          outcome.placements.map((row) => [row.goal_id, row.donor_cents + row.auto_cents]),
+          outcome.placements.map((row) => [row.target_id, row.donor_cents + row.auto_cents]),
         );
         for (const { item } of writes.values()) {
           const cost = placedByTarget.get(item.target_id) ?? 0;
@@ -569,7 +569,7 @@ async function fulfillPledge(
             item.amount_cents,
             funding,
           );
-        } else if (item.kind === 'GOAL') {
+        } else if (item.kind === 'TARGET') {
           result = await contributeTargetTx(
             tx,
             donorId,

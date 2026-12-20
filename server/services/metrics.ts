@@ -301,9 +301,9 @@ export async function refreshBusinessMetrics(): Promise<void> {
       const labels = { event: row.event, channel: row.channel };
       donatedCentsByChannel.set(labels, row.money_cents);
       donationsByChannel.set(labels, row.donations);
-      for (const category of ['poll', 'goal'] as const)
+      for (const category of ['poll', 'target'] as const)
         poolUnusedCents.set({ ...labels, category }, row.unused_cents[category]);
-      for (const category of ['reward', 'poll', 'goal'] as const)
+      for (const category of ['reward', 'poll', 'target'] as const)
         poolCreditCents.set({ ...labels, category }, row.credit_cents[category]);
     }
     incentiveAllocatedCents.reset();

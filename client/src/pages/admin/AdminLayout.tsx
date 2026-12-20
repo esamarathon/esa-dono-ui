@@ -40,7 +40,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/admin/channels', label: 'channels', icon: ShareIcon },
       { to: '/admin/rewards', label: 'rewards', icon: GiftIcon },
       { to: '/admin/polls', label: 'polls', icon: PollIcon },
-      { to: '/admin/goals', label: 'targets', icon: TargetIcon },
+      { to: '/admin/targets', label: 'targets', icon: TargetIcon },
       { to: '/admin/milestones', label: 'milestones', icon: CheckBadgeIcon },
       { to: '/admin/auctions', label: 'auctions', icon: AuctionIcon },
     ],

@@ -101,7 +101,7 @@ server-side DB lookup, and de-risk credential holding.
    - Pros: credential unreadable by JS — the only option that actually defends
      against XSS token theft; browser attaches it automatically.
    - Cons: cookie transport, not a `Bearer` header, so it does not satisfy the
-     "single `Authorization` header" goal for the browser; requires CSRF
+     "single `Authorization` header" target for the browser; requires CSRF
      protection; larger change.
    - Deferred: strongest security answer, but out of scope. Recommended as the
      follow-up if XSS token theft enters the threat model. Bearer keys still

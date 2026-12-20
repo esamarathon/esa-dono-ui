@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from './components/Navbar';
 import ScheduleStrip from './components/ScheduleStrip';
@@ -68,7 +68,9 @@ export default function App() {
               <Route path="channels" element={<AdminChannels />} />
               <Route path="rewards" element={<AdminRewards />} />
               <Route path="polls" element={<AdminPolls />} />
-              <Route path="goals" element={<AdminTargets />} />
+              <Route path="targets" element={<AdminTargets />} />
+              {/* Deprecated #510 path aliases. */}
+              <Route path="goals" element={<Navigate to="/admin/targets" replace />} />
               <Route path="milestones" element={<AdminMilestones />} />
               <Route path="donations" element={<AdminDonations />} />
               <Route path="donations/:id" element={<AdminDonationDetail />} />
@@ -88,7 +90,8 @@ export default function App() {
               <Route path="channels" element={<ModeratorChannels />} />
               <Route path="polls" element={<ModeratorPolls />} />
               <Route path="rewards" element={<ModeratorRewards />} />
-              <Route path="goals" element={<ModeratorTargets />} />
+              <Route path="targets" element={<ModeratorTargets />} />
+              <Route path="goals" element={<Navigate to="/moderate/targets" replace />} />
               <Route path="claims" element={<ModeratorClaims />} />
               <Route path="unused-pool-money" element={<ModeratorUnusedPoolMoney />} />
               <Route path="donations" element={<ModeratorDonations />} />
@@ -116,7 +119,8 @@ export default function App() {
                         <Route path="/help" element={<Help />} />
                         <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
                         <Route path="/polls" element={<DonateEntry tab="polls" />} />
-                        <Route path="/goals" element={<DonateEntry tab="goals" />} />
+                        <Route path="/targets" element={<DonateEntry tab="targets" />} />
+                        <Route path="/goals" element={<Navigate to="/targets" replace />} />
                         <Route path="/auctions" element={<Auctions />} />
                       </Routes>
                     </div>

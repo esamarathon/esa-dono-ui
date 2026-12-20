@@ -70,7 +70,7 @@ async function insertEvents(db: PrismaClient, ids: string[]) {
 const incentiveEvents = (db: PrismaClient) =>
   db.$queryRawUnsafe<Array<{ id: string; event_id: string }>>(
     `SELECT id, event_id FROM Reward UNION ALL SELECT id, event_id FROM Poll
-     UNION ALL SELECT id, event_id FROM FundGoal UNION ALL SELECT id, event_id FROM Auction
+     UNION ALL SELECT id, event_id FROM FundTarget UNION ALL SELECT id, event_id FROM Auction
      ORDER BY id`,
   );
 
@@ -92,8 +92,8 @@ describe('shared incentive Event migration', () => {
       await tx.$executeRaw`INSERT INTO PollOption (id,poll_id,label) VALUES ('option','poll-shared','A')`;
       await tx.$executeRaw`INSERT INTO PollVote (id,poll_id,poll_option_id,donor_id,donation_id,amount_cents) VALUES ('vote','poll-shared','option','donor','donation-b',100)`;
       // Shared target funded only through a Pool credit batch of event-b.
-      await tx.$executeRaw`INSERT INTO FundGoal (id,title,target_cents,updated_at) VALUES ('goal-shared','Shared goal',1000,1000)`;
-      await tx.$executeRaw`INSERT INTO FundContribution (id,goal_id,donor_id,donation_id,amount_cents) VALUES ('origin','goal-shared','donor',NULL,100), ('spent','goal-shared','donor',NULL,50)`;
+      await tx.$executeRaw`INSERT INTO FundGoal (id,title,target_cents,updated_at) VALUES ('pledge-shared-target','Shared target',1000,1000)`;
+      await tx.$executeRaw`INSERT INTO FundContribution (id,goal_id,donor_id,donation_id,amount_cents) VALUES ('origin','pledge-shared-target','donor',NULL,100), ('spent','pledge-shared-target','donor',NULL,50)`;
       await tx.$executeRaw`INSERT INTO PoolCredit (id,donation_id,category,amount_cents,remaining_cents,source_contribution_id,created_by) VALUES ('credit','donation-b','goal',100,50,'origin','admin')`;
       await tx.$executeRaw`INSERT INTO PoolCreditBatch (id,donor_id,event_id,idempotency_key,request_data) VALUES ('batch','donor','event-b','key','{}')`;
       await tx.$executeRaw`INSERT INTO PoolCreditRedemption (id,credit_id,batch_id,amount_cents,contribution_id) VALUES ('redemption','credit','batch',50,'spent')`;
@@ -107,7 +107,7 @@ describe('shared incentive Event migration', () => {
     cleanups.push(() => after.$disconnect());
     expect(await incentiveEvents(after)).toEqual([
       { id: 'auction-channel', event_id: 'event-b' },
-      { id: 'goal-shared', event_id: 'event-b' },
+      { id: 'pledge-shared-target', event_id: 'event-b' },
       { id: 'poll-shared', event_id: 'event-b' },
       { id: 'reward-channel', event_id: 'event-b' },
       { id: 'reward-shared', event_id: 'event-a' },
@@ -129,7 +129,10 @@ describe('shared incentive Event migration', () => {
       ),
     ).rejects.toThrow(/event_id must be the Event of channel_id/);
     await expect(
-      after.fundGoal.update({ where: { id: 'goal-shared' }, data: { channel_id: 'channel-b' } }),
+      after.fundTarget.update({
+        where: { id: 'pledge-shared-target' },
+        data: { channel_id: 'channel-b' },
+      }),
     ).resolves.toMatchObject({ channel_id: 'channel-b', event_id: 'event-b' });
     await expect(
       after.$executeRawUnsafe(`UPDATE Channel SET event_id = 'event-a' WHERE id = 'channel-b'`),

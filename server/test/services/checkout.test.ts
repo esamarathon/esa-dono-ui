@@ -69,7 +69,7 @@ async function pending({
   const selections = targetId
     ? [
         {
-          kind: 'GOAL' as const,
+          kind: 'TARGET' as const,
           variant_id: null,
           target_id: targetId,
           amount_cents: targetCents,
@@ -113,7 +113,7 @@ afterEach(async () => {
   await prisma.pendingPledge.deleteMany({ where: { pledge_token: { in: tokens } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   channels.length = donors.length = tokens.length = targets.length = destinations.length = 0;
   vi.unstubAllEnvs();
@@ -652,7 +652,7 @@ describe('checkout lifecycle on real SQLite', () => {
         pledgeCents: 1000,
         targetCents: 0,
       });
-      const target = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Old incentive', target_cents: 10000 },
       });
       targets.push(target.id);
@@ -667,7 +667,7 @@ describe('checkout lifecycle on real SQLite', () => {
           comment: 'Old comment',
           display_name: 'Old name',
           checkout_session_id: bound ? 'cs_old' : null,
-          items: { create: [{ kind: 'GOAL', target_id: target.id, amount_cents: 1000 }] },
+          items: { create: [{ kind: 'TARGET', target_id: target.id, amount_cents: 1000 }] },
         },
       });
       tokens.push(old.pledge_token);
@@ -744,7 +744,7 @@ describe('checkout lifecycle on real SQLite', () => {
       pledgeCents: 1000,
       targetCents: 0,
     });
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Originally fulfilled incentive',
@@ -759,7 +759,7 @@ describe('checkout lifecycle on real SQLite', () => {
         total_cents: 1000,
         channel_id: channel.id,
         checkout_session_id: 'cs_historical',
-        items: { create: [{ kind: 'GOAL', target_id: target.id, amount_cents: 1000 }] },
+        items: { create: [{ kind: 'TARGET', target_id: target.id, amount_cents: 1000 }] },
       },
     });
     tokens.push(old.pledge_token);
@@ -787,7 +787,7 @@ describe('checkout lifecycle on real SQLite', () => {
       await prisma.fundContribution.findMany({
         where: { donation_id: history.fulfilled_by_donation_id! },
       }),
-    ).toMatchObject([{ goal_id: target.id, amount_cents: 1000 }]);
+    ).toMatchObject([{ target_id: target.id, amount_cents: 1000 }]);
   });
 
   it('keeps a previously stored dev LEGACY_PAID receipt readable and idempotent', async () => {
@@ -839,7 +839,7 @@ describe('checkout lifecycle on real SQLite', () => {
   it.each(['held', 'released-available', 'released-spent'] as const)(
     'handles a literal D1000/W950/cash50 late payment safely (%s)',
     async (funding) => {
-      const target = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Original incentive', target_cents: 10000 },
       });
       targets.push(target.id);

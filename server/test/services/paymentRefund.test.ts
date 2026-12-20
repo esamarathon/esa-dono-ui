@@ -130,10 +130,10 @@ async function fixture({
       amount_cents: allocationCents,
     },
   });
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: {
       event_id: event.id,
-      title: 'Completed goal',
+      title: 'Completed target',
       target_cents: allocationCents,
       current_cents: allocationCents,
       is_complete: true,
@@ -144,11 +144,11 @@ async function fixture({
     data: {
       donor_id: donor.id,
       donation_id: donation.id,
-      goal_id: target.id,
+      target_id: target.id,
       amount_cents: allocationCents,
     },
   });
-  return { event, channel, donor, donation, reward, claim, poll, vote, goal: target, contribution };
+  return { event, channel, donor, donation, reward, claim, poll, vote, target, contribution };
 }
 async function messages() {
   const native = await prisma.webhookDestination.create({
@@ -218,7 +218,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.eventEndAudit.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
@@ -1004,7 +1004,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
         f.event.id,
         {
           idempotency_key: crypto.randomUUID(),
-          reviewed_credit_cents: { reward: 300, poll: 0, goal: 0 },
+          reviewed_credit_cents: { reward: 300, poll: 0, target: 0 },
           selections: [
             {
               kind: 'REWARD',
@@ -1133,12 +1133,12 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
     ).toMatchObject({
       amount_cents: 0,
       pledge_amount_cents: 0,
-      allocations: { reward: [], poll: [], goal: [] },
+      allocations: { reward: [], poll: [], target: [] },
     });
     expect((await queued(native.id)).at(-1)!.payload.data.allocations).toEqual({
       reward: [],
       poll: [],
-      goal: [],
+      target: [],
     });
     expect((await queued(tiltify.id))[0]!.payload).toMatchObject({
       poll_votes: [],
@@ -1188,19 +1188,19 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
       where: { id: f.contribution.id },
       data: { amount_cents: 400 },
     });
-    await prisma.fundGoal.update({ where: { id: f.goal.id }, data: { current_cents: 400 } });
+    await prisma.fundTarget.update({ where: { id: f.target.id }, data: { current_cents: 400 } });
     const record = await requestPaymentRefund(f.claim.id, 'admin');
     if (!record?.pool_shrink_data) throw new Error('No audit');
     expect(JSON.parse(record.pool_shrink_data).categories).toMatchObject({
       poll: { unused_consumed_cents: 334, reduced_cents: 167 },
-      goal: { unused_consumed_cents: 501, reduced_cents: 0 },
+      target: { unused_consumed_cents: 501, reduced_cents: 0 },
     });
     expect(
       await prisma.$transaction((tx) => readDonationAccountingTx(tx, f.donation.id)),
     ).toMatchObject({
       pools: {
         poll: { live_cents: 249, outstanding_credit_cents: 250, unused_cents: 0 },
-        goal: { live_cents: 400, unused_cents: 99 },
+        target: { live_cents: 400, unused_cents: 99 },
       },
     });
     expect(await prisma.poolCredit.findUniqueOrThrow({ where: { id: credit.id } })).toMatchObject({
@@ -1209,7 +1209,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
     });
   });
 
-  it.each(['poll', 'goal'] as const)(
+  it.each(['poll', 'target'] as const)(
     'shrunk consumed %s credit restores only effective original grant funding after a later ordinary reversal',
     async (category) => {
       const f = await fixture({
@@ -1234,7 +1234,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
         where: { id: f.poll.id },
         data: { is_active: true, ends_at: null },
       });
-      await prisma.fundGoal.update({ where: { id: f.goal.id }, data: { is_complete: false } });
+      await prisma.fundTarget.update({ where: { id: f.target.id }, data: { is_complete: false } });
       const applied = await withWebhooks((tx, _emit, pub) =>
         applyPoolCreditTx(
           tx,
@@ -1245,7 +1245,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
             reviewed_credit_cents: {
               reward: 0,
               poll: category === 'poll' ? 1000 : 0,
-              goal: category === 'goal' ? 1000 : 0,
+              target: category === 'target' ? 1000 : 0,
             },
             selections:
               category === 'poll'
@@ -1257,7 +1257,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
                       amount_cents: 1000,
                     },
                   ]
-                : [{ kind: 'GOAL', target_id: f.goal.id, amount_cents: 1000 }],
+                : [{ kind: 'TARGET', target_id: f.target.id, amount_cents: 1000 }],
           },
           pub,
         ),
@@ -1405,7 +1405,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
         f.event.id,
         {
           idempotency_key: crypto.randomUUID(),
-          reviewed_credit_cents: { reward: 700, poll: 0, goal: 0 },
+          reviewed_credit_cents: { reward: 700, poll: 0, target: 0 },
           selections: [
             {
               kind: 'REWARD',
@@ -1653,9 +1653,9 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
           ended: true,
         }),
         expect.objectContaining({
-          category: 'goal',
-          target_id: f.goal.id,
-          label: 'Completed goal',
+          category: 'target',
+          target_id: f.target.id,
+          label: 'Completed target',
           before_cents: 1000,
           after_cents: 700,
           completed: true,
@@ -1685,7 +1685,7 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
       pools: {
         reward: { live_cents: 0, pool_credit_cents: 0 },
         poll: { live_cents: 700 },
-        goal: { live_cents: 700 },
+        target: { live_cents: 700 },
       },
     });
     expect(await prisma.rewardClaim.findUniqueOrThrow({ where: { id: f.claim.id } })).toMatchObject(
@@ -1701,10 +1701,12 @@ describe('physical Payment refund public interface / real SQLite and outbox', ()
       total_donated: 500,
       balance_remaining: 50,
     });
-    expect(await prisma.fundGoal.findUniqueOrThrow({ where: { id: f.goal.id } })).toMatchObject({
-      current_cents: 700,
-      is_complete: true,
-    });
+    expect(await prisma.fundTarget.findUniqueOrThrow({ where: { id: f.target.id } })).toMatchObject(
+      {
+        current_cents: 700,
+        is_complete: true,
+      },
+    );
     expect(await prisma.poll.findUniqueOrThrow({ where: { id: f.poll.id } })).toMatchObject({
       total_votes_cents: 700,
       is_active: false,

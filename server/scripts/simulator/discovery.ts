@@ -63,7 +63,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     getJson<HasId[]>(baseUrl, '/api/channels'),
     getJson<RewardShape[]>(baseUrl, '/api/rewards'),
     getJson<PollShape[]>(baseUrl, '/api/polls'),
-    getJson<TargetShape[]>(baseUrl, '/api/goals'),
+    getJson<TargetShape[]>(baseUrl, '/api/targets'),
     getJsonOptional<HasId>(baseUrl, '/api/auctions'),
   ]);
 
@@ -73,7 +73,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     channels: [],
     rewards: [],
     polls: [],
-    goals: [],
+    targets: [],
     auctions: [],
     resolve,
     channelOf,
@@ -121,7 +121,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
   });
   targets.forEach((g, i) => {
     const ref = `g${i + 1}`;
-    cat.goals.push(ref);
+    cat.targets.push(ref);
     resolve[ref] = g.id;
     channelOf[ref] = g.channel_id ? (channelIdToRef.get(g.channel_id) ?? null) : undefined;
   });

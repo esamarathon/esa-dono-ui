@@ -71,7 +71,7 @@ const COMMENTS = [
 const SPEND_WEIGHTS: readonly (readonly [ActionType, number])[] = [
   ['CLAIM_REWARD', 3],
   ['VOTE_POLL', 3],
-  ['CONTRIBUTE_GOAL', 2],
+  ['CONTRIBUTE_TARGET', 2],
   ['BID_AUCTION', 1],
   ['PLEDGE_CHECKOUT', 3],
 ];
@@ -85,7 +85,7 @@ const TRAFFIC_RATE: Record<TrafficPhase, number> = { quiet: 0.5, normal: 1, busy
 
 /**
  * PLEDGE_CHECKOUT amounts are deliberately small ($1–$5, vs the $1–$20 range
- * plain VOTE_POLL/CONTRIBUTE_GOAL use) to raise the odds a donor's already-
+ * plain VOTE_POLL/CONTRIBUTE_TARGET use) to raise the odds a donor's already-
  * donated wallet balance fully covers the cart — this sim never drives a real
  * Stripe checkout, so a pledge that isn't wallet-fully-covered just sits OPEN
  * until it expires, never becoming a visible fulfilled donation (#58).
@@ -93,7 +93,7 @@ const TRAFFIC_RATE: Record<TrafficPhase, number> = { quiet: 0.5, normal: 1, busy
 const PLEDGE_ITEM_WEIGHTS: readonly (readonly [PledgeItemKind, number])[] = [
   ['REWARD', 3],
   ['POLL_VOTE', 3],
-  ['GOAL', 2],
+  ['TARGET', 2],
 ];
 
 export interface GenerateOptions {
@@ -161,7 +161,7 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
         ...catalog,
         pledgeableRewards: catalog.pledgeableRewards.filter((ref) => matchesChannel(ref, channel)),
         polls: validPolls.filter((p) => matchesChannel(p.pollRef, channel)),
-        goals: catalog.goals.filter((ref) => matchesChannel(ref, channel)),
+        targets: catalog.targets.filter((ref) => matchesChannel(ref, channel)),
       },
     ]),
   );
@@ -237,8 +237,8 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
         params = { amountCents: spendAmount(s.voteAmount, 20) };
         break;
       }
-      case 'CONTRIBUTE_GOAL': {
-        const target = choose(catalog.goals, (ref) => ref);
+      case 'CONTRIBUTE_TARGET': {
+        const target = choose(catalog.targets, (ref) => ref);
         targetRef = { targetRef: target, channelRef: spendChannel(target) };
         params = { amountCents: spendAmount(s.voteAmount, 20) };
         break;
@@ -281,7 +281,7 @@ export function generate(opts: GenerateOptions): DecisionEntry[] {
               amountCents,
             };
           }
-          return { kind, targetRef: pick(s.incentivePick, pool.goals), amountCents };
+          return { kind, targetRef: pick(s.incentivePick, pool.targets), amountCents };
         });
         break;
       }
@@ -305,7 +305,7 @@ function preferenceWeight(profile: DonorProfile, action: ActionType): number {
   if (profile === 'collector' && (action === 'CLAIM_REWARD' || action === 'PLEDGE_CHECKOUT'))
     return 3;
   if (profile === 'voter' && action === 'VOTE_POLL') return 4;
-  if (profile === 'regular' && action === 'CONTRIBUTE_GOAL') return 2;
+  if (profile === 'regular' && action === 'CONTRIBUTE_TARGET') return 2;
   return 1;
 }
 
@@ -368,12 +368,12 @@ function availableSpends(catalog: Catalog): readonly (readonly [ActionType, numb
     DONATE: true,
     CLAIM_REWARD: catalog.pledgeableRewards.length > 0,
     VOTE_POLL: catalog.polls.some((p) => p.options.length > 0),
-    CONTRIBUTE_GOAL: catalog.goals.length > 0,
+    CONTRIBUTE_TARGET: catalog.targets.length > 0,
     BID_AUCTION: catalog.auctions.length > 0,
     PLEDGE_CHECKOUT:
       catalog.pledgeableRewards.length > 0 ||
       catalog.polls.some((p) => p.options.length > 0) ||
-      catalog.goals.length > 0,
+      catalog.targets.length > 0,
   };
   const available = SPEND_WEIGHTS.filter(([a]) => has[a]);
   // If no incentives exist at all, fall back to more donations.
@@ -387,7 +387,7 @@ function availablePledgeItemKinds(
   const has: Record<PledgeItemKind, boolean> = {
     REWARD: catalog.pledgeableRewards.length > 0,
     POLL_VOTE: catalog.polls.some((p) => p.options.length > 0),
-    GOAL: catalog.goals.length > 0,
+    TARGET: catalog.targets.length > 0,
   };
   return PLEDGE_ITEM_WEIGHTS.filter(([k]) => has[k]);
 }

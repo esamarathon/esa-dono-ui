@@ -15,11 +15,11 @@ afterAll(() => prisma.$disconnect());
 
 it('pays a pledge that needs new money through the real admin intake', async () => {
   const channel = await createTestChannel(prisma);
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: {
       event_id: DEFAULT_EVENT_ID,
       channel_id: channel.id,
-      title: 'Simulator goal',
+      title: 'Simulator target',
       target_cents: 100000,
     },
   });
@@ -41,7 +41,7 @@ it('pays a pledge that needs new money through the real admin intake', async () 
     rewardCustomLabel: {},
     rewardVariants: {},
     polls: [],
-    goals: ['g'],
+    targets: ['g'],
     auctions: [],
     channelOf: { g: 'c' },
     resolve: { c: channel.id, g: target.id },
@@ -70,7 +70,7 @@ it('pays a pledge that needs new money through the real admin intake', async () 
       action: 'PLEDGE_CHECKOUT',
       params: { pledgeAmountCents: 2000 },
       targetRef: { channelRef: 'c' },
-      items: [{ kind: 'GOAL', targetRef: 'g', amountCents: 2000 }],
+      items: [{ kind: 'TARGET', targetRef: 'g', amountCents: 2000 }],
     });
     expect(outcome).toMatchObject({ accepted: true });
 
@@ -94,7 +94,7 @@ it('pays a pledge that needs new money through the real admin intake', async () 
     await prisma.pendingPledge.deleteMany({ where: { channel_id: channel.id } });
     await prisma.donation.deleteMany({ where: { donor_id: { in: donorIds } } });
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
-    await prisma.fundGoal.delete({ where: { id: target.id } });
+    await prisma.fundTarget.delete({ where: { id: target.id } });
     await prisma.channel.delete({ where: { id: channel.id } });
   }
 });
@@ -137,7 +137,7 @@ it('carries a picked variant through CLAIM_REWARD and PLEDGE_CHECKOUT (#67)', as
     rewardCustomLabel: { r1: null },
     rewardVariants: { r1: ['r1v1'] },
     polls: [],
-    goals: [],
+    targets: [],
     auctions: [],
     channelOf: { r1: 'c' },
     resolve: { c: channel.id, r1: reward.id, r1v1: variant.id },

@@ -30,9 +30,9 @@ describe('ModeratorTargets', () => {
     localStorage.clear();
   });
 
-  it('lists fund goals', async () => {
+  it('lists fund targets', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
 
     render(
@@ -45,7 +45,7 @@ describe('ModeratorTargets', () => {
     expect(screen.getByText('$7.50 allocated / target $20.00')).toBeInTheDocument();
   });
 
-  it('creates a goal', async () => {
+  it('creates a target', async () => {
     moderatorClient.get.mockResolvedValue({ data: [] });
     moderatorClient.post.mockResolvedValue({ data: { id: 'g2' } });
 
@@ -60,7 +60,7 @@ describe('ModeratorTargets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
-      expect(moderatorClient.post).toHaveBeenCalledWith('/goals', expect.any(Object)),
+      expect(moderatorClient.post).toHaveBeenCalledWith('/targets', expect.any(Object)),
     );
   });
 
@@ -70,7 +70,7 @@ describe('ModeratorTargets', () => {
       vi.fn(() => true),
     );
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     moderatorClient.delete.mockResolvedValue({ data: { success: true } });
 
@@ -82,13 +82,13 @@ describe('ModeratorTargets', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
 
-    await waitFor(() => expect(moderatorClient.delete).toHaveBeenCalledWith('/goals/g1'));
+    await waitFor(() => expect(moderatorClient.delete).toHaveBeenCalledWith('/targets/g1'));
     vi.unstubAllGlobals();
   });
 
-  it('edits a goal', async () => {
+  it('edits a target', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [target] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     moderatorClient.put.mockResolvedValue({ data: { ...target, title: 'Updated' } });
 
@@ -103,7 +103,7 @@ describe('ModeratorTargets', () => {
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
-      expect(moderatorClient.put).toHaveBeenCalledWith('/goals/g1', expect.any(Object)),
+      expect(moderatorClient.put).toHaveBeenCalledWith('/targets/g1', expect.any(Object)),
     );
   });
 
@@ -111,10 +111,10 @@ describe('ModeratorTargets', () => {
     localStorage.setItem('moderator_event_filter', 'e1');
     const rows = [
       { ...target, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
-      { ...target, id: 'g2', title: 'Other Event goal', channel_id: null, event_id: 'e2' },
+      { ...target, id: 'g2', title: 'Other Event target', channel_id: null, event_id: 'e2' },
     ];
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? rows : [] }),
+      Promise.resolve({ data: path === '/targets' ? rows : [] }),
     );
 
     render(
@@ -124,6 +124,6 @@ describe('ModeratorTargets', () => {
     );
 
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
-    expect(screen.queryByText('Other Event goal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other Event target')).not.toBeInTheDocument();
   });
 });

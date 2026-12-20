@@ -166,7 +166,7 @@ The next reset uses it. The copy must not need endpoints the deployed image
 lacks: a failed `curl` aborts the seed (`set -e`).
 
 Last updated 2026-12-19 from `dev` at `dd6ab8e` (#499: the $5,000 Charity
-Milestone is an Event milestone, no longer a goal), together with the image pin
+Milestone is an Event milestone, no longer a target), together with the image pin
 to that commit. The copy it replaced dated from `fc70128` (2026-10-18), so
 that update also brought the Stream 1/Stream 2 Channel names, the sample
 blocked words, the Commemorative Badge reward variants and the optional

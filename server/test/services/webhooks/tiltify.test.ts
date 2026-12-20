@@ -115,7 +115,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     await prisma.pollCustomEntry.deleteMany({ where: { donor_id: { in: ids.donors } } });
     await prisma.pollVote.deleteMany({ where: { poll_id: { in: ids.polls } } });
     await prisma.pollOption.deleteMany({ where: { poll_id: { in: ids.polls } } });
-    await prisma.fundContribution.deleteMany({ where: { goal_id: { in: ids.goals } } });
+    await prisma.fundContribution.deleteMany({ where: { target_id: { in: ids.goals } } });
     await prisma.pledgeItem.deleteMany({ where: { pledge_id: { in: ids.pledges } } });
     await prisma.pendingPledge.deleteMany({ where: { id: { in: ids.pledges } } });
     await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: ids.donors } } });
@@ -123,7 +123,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
     await prisma.donor.deleteMany({ where: { id: { in: ids.donors } } });
     await prisma.reward.deleteMany({ where: { id: { in: ids.rewards } } });
     await prisma.poll.deleteMany({ where: { id: { in: ids.polls } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: ids.goals } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: ids.goals } } });
     await prisma.channel.deleteMany({ where: { id: channelId } });
     await prisma.event.deleteMany({ where: { id: eventId } });
     await prisma.$disconnect();
@@ -182,7 +182,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       include: { options: true },
     });
     ids.polls.push(poll.id);
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: eventId, title: 'Target', target_cents: 10000 },
     });
     ids.goals.push(target.id);
@@ -201,7 +201,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
           target_id: nth(poll.options, 1).id,
           amount_cents: 200,
         },
-        { kind: 'GOAL', target_id: target.id, amount_cents: 150 },
+        { kind: 'TARGET', target_id: target.id, amount_cents: 150 },
       ],
     });
     ids.pledges.push(
@@ -233,7 +233,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       include: { options: true },
     });
     ids.polls.push(poll.id);
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: eventId, title: 'Pooled goal', target_cents: 10000 },
     });
     ids.goals.push(target.id);
@@ -256,7 +256,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
         insertion_order: 1,
       },
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: target.id,
         amount_cents: 100,
@@ -308,7 +308,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       .post(`/api/admin/polls/options/${poll.options[0]!.id}/refund`)
       .set(AUTH)
       .expect(200);
-    await request(createApp()).post(`/api/admin/goals/${target.id}/refund`).set(AUTH).expect(200);
+    await request(createApp()).post(`/api/admin/targets/${target.id}/refund`).set(AUTH).expect(200);
     const corrections = await messages(tiltifyDest, afterCreation);
     expect(corrections.map((row) => row.message_type)).toEqual([
       'tiltify.donation',
@@ -644,7 +644,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       },
     });
     ids.rewards.push(reward.id);
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: eventId, title: 'Target 2', target_cents: 5000 },
     });
     ids.goals.push(target.id);
@@ -654,7 +654,7 @@ describe('Tiltify messages (PRD-0002 §T)', () => {
       channel_id: channelId,
       items: [
         { kind: 'REWARD', target_id: reward.id },
-        { kind: 'GOAL', target_id: target.id, amount_cents: 250 },
+        { kind: 'TARGET', target_id: target.id, amount_cents: 250 },
       ],
     });
     ids.pledges.push(

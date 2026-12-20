@@ -139,10 +139,10 @@ export class Executor {
           amount_cents: p.amountCents,
         });
 
-      case 'CONTRIBUTE_GOAL':
+      case 'CONTRIBUTE_TARGET':
         return this.spend(
           donorRef,
-          `/api/goals/${this.ref(entry.targetRef!.targetRef!)}/contribute`,
+          `/api/targets/${this.ref(entry.targetRef!.targetRef!)}/contribute`,
           {
             channel_id: this.spendChannelId(entry),
             amount_cents: p.amountCents,
@@ -184,7 +184,7 @@ export class Executor {
                   poll_id: this.ref(item.pollRef),
                   amount_cents: item.amountCents,
                 };
-              case 'GOAL':
+              case 'TARGET':
                 return {
                   kind: item.kind,
                   target_id: this.ref(item.targetRef),
@@ -196,7 +196,7 @@ export class Executor {
         }
 
         // V1 replay: one cart line stored in params + targetRef.
-        const itemKind = p.itemKind as 'REWARD' | 'POLL_VOTE' | 'GOAL';
+        const itemKind = p.itemKind as 'REWARD' | 'POLL_VOTE' | 'TARGET';
         let item: CheckoutItem;
         if (itemKind === 'REWARD') {
           const variantRef = entry.targetRef!.variantRef;
@@ -216,7 +216,7 @@ export class Executor {
           };
         } else {
           item = {
-            kind: 'GOAL',
+            kind: 'TARGET',
             target_id: this.ref(entry.targetRef!.targetRef!),
             amount_cents: p.amountCents as number,
           };

@@ -58,7 +58,7 @@ describe('proposeCustomEntryTx', () => {
     const reward = await prisma.reward.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Locked', type: 'PHYSICAL', cost_cents: 2000 },
     });
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Overshoot', target_cents: 100 },
     });
     const poll = await prisma.poll.create({
@@ -120,7 +120,7 @@ describe('proposeCustomEntryTx', () => {
       await prisma.fundContribution.deleteMany({ where: { donation_id: donation.id } });
       await prisma.donation.delete({ where: { id: donation.id } });
       await prisma.reward.delete({ where: { id: reward.id } });
-      await prisma.fundGoal.delete({ where: { id: target.id } });
+      await prisma.fundTarget.delete({ where: { id: target.id } });
       await cleanup(donor.id, poll.id);
     }
   });

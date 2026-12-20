@@ -8,7 +8,7 @@ import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { sanitizeMoneyInput } from '../../utils/money';
 import {
   CART_SYNC_DEBOUNCE_MS,
-  DEFAULT_GOAL_AMOUNT,
+  DEFAULT_TARGET_AMOUNT,
   MIN_SPEND_CENTS,
   MIN_SPEND_DOLLARS,
 } from '../../config';
@@ -20,7 +20,7 @@ function fmt(cents: number) {
 
 export default function TargetList({ eventSlug }: { eventSlug: string }) {
   const {
-    goals: targets,
+    targets: targets,
     loading,
     selections: cart,
     addSelection: addToCart,
@@ -46,31 +46,31 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
   if (loading) return <LoadingSpinner />;
 
   const getAmount = (targetId: string) => {
-    const selected = cart.find((i) => i.kind === 'GOAL' && i.target_id === targetId);
+    const selected = cart.find((i) => i.kind === 'TARGET' && i.target_id === targetId);
     return (
       amounts[targetId] ??
-      (selected ? (selected.amount_cents / 100).toFixed(2) : DEFAULT_GOAL_AMOUNT)
+      (selected ? (selected.amount_cents / 100).toFixed(2) : DEFAULT_TARGET_AMOUNT)
     );
   };
 
-  const inCart = (id: string) => cart.some((i) => i.kind === 'GOAL' && i.target_id === id);
+  const inCart = (id: string) => cart.some((i) => i.kind === 'TARGET' && i.target_id === id);
 
-  // Donation-impact preview (#52): a goal's target is fixed, so a pending
+  // Donation-impact preview (#52): a target's target is fixed, so a pending
   // cart amount only grows the numerator.
   const previewPctFor = (target: Target) => {
-    const item = cart.find((i) => i.kind === 'GOAL' && i.target_id === target.id);
+    const item = cart.find((i) => i.kind === 'TARGET' && i.target_id === target.id);
     if (!item) return undefined;
     const index =
-      plan?.selections.findIndex((i) => i.kind === 'GOAL' && i.target_id === target.id) ?? -1;
+      plan?.selections.findIndex((i) => i.kind === 'TARGET' && i.target_id === target.id) ?? -1;
     const auto = plan?.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0;
     return ((target.current_cents + item.amount_cents + auto) / target.target_cents) * 100;
   };
 
   const handleAdd = (target: Target) => {
-    const cents = Math.round(parseFloat(amounts[target.id] ?? DEFAULT_GOAL_AMOUNT) * 100);
+    const cents = Math.round(parseFloat(amounts[target.id] ?? DEFAULT_TARGET_AMOUNT) * 100);
     if (isNaN(cents) || cents < MIN_SPEND_CENTS) return;
     addToCart({
-      kind: 'GOAL',
+      kind: 'TARGET',
       target_id: target.id,
       variant_id: null,
       amount_cents: cents,
@@ -85,7 +85,7 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
     const cents = Math.round(parseFloat(value) * 100);
     if (!isNaN(cents) && cents >= MIN_SPEND_CENTS) {
       addToCart({
-        kind: 'GOAL',
+        kind: 'TARGET',
         target_id: target.id,
         variant_id: null,
         amount_cents: cents,
@@ -114,12 +114,12 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       clearTimeout(cartSyncTimers.current[target.id]);
       delete cartSyncTimers.current[target.id];
       if (inCart(target.id)) {
-        syncCartAmount(target, amounts[target.id] ?? DEFAULT_GOAL_AMOUNT);
+        syncCartAmount(target, amounts[target.id] ?? DEFAULT_TARGET_AMOUNT);
       }
     }
 
     if (!amounts[target.id] || !amounts[target.id]!.trim()) {
-      setAmounts((a) => ({ ...a, [target.id]: DEFAULT_GOAL_AMOUNT }));
+      setAmounts((a) => ({ ...a, [target.id]: DEFAULT_TARGET_AMOUNT }));
     }
   };
 
@@ -162,11 +162,11 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
                   <AddRemoveButton
                     added={inCart(g.id)}
                     onAdd={() => handleAdd(g)}
-                    onRemove={() => removeFromCart('GOAL', g.id)}
+                    onRemove={() => removeFromCart('TARGET', g.id)}
                     flash={flashId === g.id}
                   />
                   <ShareLinkButton
-                    path={`/donate/${eventSlug}?goal=${g.id}`}
+                    path={`/donate/${eventSlug}?target=${g.id}`}
                     label="Copy a link that starts a donation with this target selected"
                   />
                 </div>

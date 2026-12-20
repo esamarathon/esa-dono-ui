@@ -124,7 +124,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
     for (const channel_id of [channelA, null, channelB, otherChannel]) {
       targets.push(
         (
-          await prisma.fundGoal.create({
+          await prisma.fundTarget.create({
             data: {
               title: 'Historical target',
               target_cents: targetTarget,
@@ -189,7 +189,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
     await prisma.rewardClaim.deleteMany({ where: { donor_id: donorId } });
     await prisma.donor.deleteMany({ where: { id: donorId } });
     await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
     await prisma.poll.deleteMany({ where: { id: { in: polls.map((p) => p.id) } } });
     await prisma.channel.deleteMany({ where: { id: { in: [channelA, channelB, otherChannel] } } });
     await prisma.event.deleteMany({ where: { id: { in: [eventId, otherEventId] } } });
@@ -430,7 +430,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
           updated_at: new Date(refreshedAt),
         },
       });
-      await prisma.fundGoal.update({
+      await prisma.fundTarget.update({
         where: { id: targets[2] },
         data: { current_cents: 12_000, is_active: true, updated_at: new Date(refreshedAt) },
       });
@@ -502,7 +502,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
         where: { id: rewards[2] },
         data: { cost_cents: 725, quantity_claimed: 12, is_active: false, ...timestamps },
       });
-      await prisma.fundGoal.update({
+      await prisma.fundTarget.update({
         where: { id: targets[2] },
         data: { current_cents: 6_789, is_active: false, ...timestamps },
       });

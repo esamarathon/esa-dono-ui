@@ -60,7 +60,7 @@ describe('Wallet funding scope', () => {
       },
       include: { options: true },
     });
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         channel_id: other.id,
@@ -68,7 +68,7 @@ describe('Wallet funding scope', () => {
         target_cents: 5000,
       },
     });
-    return { donor, channel, reward, poll, goal: target };
+    return { donor, channel, reward, poll, target };
   }
 
   async function cleanup(s: Awaited<ReturnType<typeof setup>>) {
@@ -78,7 +78,7 @@ describe('Wallet funding scope', () => {
     await prisma.fundContribution.deleteMany({ where: { donor_id: s.donor.id } });
     await prisma.reward.delete({ where: { id: s.reward.id } });
     await prisma.poll.delete({ where: { id: s.poll.id } });
-    await prisma.fundGoal.delete({ where: { id: s.goal.id } });
+    await prisma.fundTarget.delete({ where: { id: s.target.id } });
     await prisma.donor.delete({ where: { id: s.donor.id } });
   }
 
@@ -95,7 +95,7 @@ describe('Wallet funding scope', () => {
         (tx: Prisma.TransactionClient) =>
           proposeCustomEntryTx(tx, s.donor.id, s.poll.id, 'Idea', 100, wallet),
         (tx: Prisma.TransactionClient) =>
-          contributeTargetTx(tx, s.donor.id, s.goal.id, 100, wallet),
+          contributeTargetTx(tx, s.donor.id, s.target.id, 100, wallet),
       ];
       for (const spend of spends)
         await expect(prisma.$transaction(spend)).rejects.toMatchObject({
@@ -117,7 +117,7 @@ describe('Wallet funding scope', () => {
       for (const channel_id of [undefined, 42, 'missing', inactive.id])
         await expect(
           prisma.$transaction((tx) =>
-            contributeTargetTx(tx, s.donor.id, s.goal.id, 100, { mode: 'wallet', channel_id }),
+            contributeTargetTx(tx, s.donor.id, s.target.id, 100, { mode: 'wallet', channel_id }),
           ),
         ).rejects.toMatchObject({
           status: channel_id === 'missing' || channel_id === inactive.id ? 404 : 400,
@@ -133,13 +133,13 @@ describe('Wallet funding scope', () => {
       const channelWallet = { mode: 'wallet' as const, channel_id: s.reward.channel_id };
       await prisma.$transaction(async (tx) => {
         await claimRewardTx(tx, s.donor.id, s.reward.id, null, {}, 1, channelWallet);
-        await contributeTargetTx(tx, s.donor.id, s.goal.id, 100, channelWallet);
+        await contributeTargetTx(tx, s.donor.id, s.target.id, 100, channelWallet);
       });
       expect(await prisma.donor.findUnique({ where: { id: s.donor.id } })).toMatchObject({
         balance_remaining: 5000 - 500 - 100,
       });
       // A shared incentive (no Channel) is available on any Channel of its Event.
-      const shared = await prisma.fundGoal.create({
+      const shared = await prisma.fundTarget.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Shared', target_cents: 1000 },
       });
       await prisma.$transaction((tx) =>
@@ -148,8 +148,8 @@ describe('Wallet funding scope', () => {
           channel_id: s.channel.id,
         }),
       );
-      await prisma.fundContribution.deleteMany({ where: { goal_id: shared.id } });
-      await prisma.fundGoal.delete({ where: { id: shared.id } });
+      await prisma.fundContribution.deleteMany({ where: { target_id: shared.id } });
+      await prisma.fundTarget.delete({ where: { id: shared.id } });
     } finally {
       await cleanup(s);
     }
@@ -174,7 +174,7 @@ describe('Pool funding and the Payment refund freeze', () => {
     const claim = await prisma.rewardClaim.create({
       data: { reward_id: reward.id, donor_id: donor.id, donation_id: donation.id, amount_cents: 0 },
     });
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 5000 },
     });
     const poll = await prisma.poll.create({
@@ -186,17 +186,17 @@ describe('Pool funding and the Payment refund freeze', () => {
       },
       include: { options: true },
     });
-    return { donor, donation, reward, claim, goal: target, poll };
+    return { donor, donation, reward, claim, target, poll };
   }
 
   async function cleanup(s: Awaited<ReturnType<typeof setup>>) {
     await prisma.paymentRefund.deleteMany({ where: { donation_id: s.donation.id } });
     await prisma.pollVote.deleteMany({ where: { donation_id: s.donation.id } });
-    await prisma.fundContribution.deleteMany({ where: { goal_id: s.goal.id } });
+    await prisma.fundContribution.deleteMany({ where: { target_id: s.target.id } });
     await prisma.rewardClaim.deleteMany({ where: { donor_id: s.donor.id } });
     await prisma.donation.delete({ where: { id: s.donation.id } });
     await prisma.reward.delete({ where: { id: s.reward.id } });
-    await prisma.fundGoal.delete({ where: { id: s.goal.id } });
+    await prisma.fundTarget.delete({ where: { id: s.target.id } });
     await prisma.poll.delete({ where: { id: s.poll.id } });
     await prisma.donor.delete({ where: { id: s.donor.id } });
   }
@@ -220,7 +220,7 @@ describe('Pool funding and the Payment refund freeze', () => {
         ),
       ).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Payment refund') });
       await expect(
-        prisma.$transaction((tx) => contributeTargetTx(tx, s.donor.id, s.goal.id, 100, pool)),
+        prisma.$transaction((tx) => contributeTargetTx(tx, s.donor.id, s.target.id, 100, pool)),
       ).rejects.toMatchObject({ status: 409 });
       await expect(
         prisma.$transaction((tx) =>
@@ -248,12 +248,14 @@ describe('Pool funding and the Payment refund freeze', () => {
     await prisma.donor.update({ where: { id: s.donor.id }, data: { balance_remaining: 500 } });
     try {
       await prisma.$transaction((tx) =>
-        contributeTargetTx(tx, s.donor.id, s.goal.id, 100, {
+        contributeTargetTx(tx, s.donor.id, s.target.id, 100, {
           mode: 'legacy_pledge',
           donation_id: s.donation.id,
         }),
       );
-      await prisma.$transaction((tx) => contributeTargetTx(tx, s.donor.id, s.goal.id, 100, wallet));
+      await prisma.$transaction((tx) =>
+        contributeTargetTx(tx, s.donor.id, s.target.id, 100, wallet),
+      );
       expect(await prisma.donor.findUnique({ where: { id: s.donor.id } })).toMatchObject({
         balance_remaining: 300,
       });

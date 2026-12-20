@@ -15,7 +15,7 @@ const app = express();
 app.use(express.json());
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', targetsRouter);
+app.use('/api/targets', targetsRouter);
 
 const rand = () => crypto.randomUUID().slice(0, 8);
 let here: { id: string; event_id: string };
@@ -121,24 +121,24 @@ const endpoints: Endpoint[] = [
   {
     name: 'POST /api/targets/:id/contribute',
     async create(scope) {
-      const target = await prisma.fundGoal.create({
-        data: { ...scope, title: 'Scoped goal', target_cents: 10000 },
+      const target = await prisma.fundTarget.create({
+        data: { ...scope, title: 'Scoped target', target_cents: 10000 },
       });
       return {
         id: target.id,
-        path: `/api/goals/${target.id}/contribute`,
+        path: `/api/targets/${target.id}/contribute`,
         body: { amount_cents: 500 },
       };
     },
     async effects(id, donorId) {
       return {
         contributions: await prisma.fundContribution.count({ where: { donor_id: donorId } }),
-        current: (await prisma.fundGoal.findUniqueOrThrow({ where: { id } })).current_cents,
+        current: (await prisma.fundTarget.findUniqueOrThrow({ where: { id } })).current_cents,
       };
     },
     async cleanup(id, donorId) {
       await prisma.fundContribution.deleteMany({ where: { donor_id: donorId } });
-      await prisma.fundGoal.delete({ where: { id } });
+      await prisma.fundTarget.delete({ where: { id } });
     },
   },
 ];

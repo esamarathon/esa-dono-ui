@@ -36,7 +36,7 @@ const poll = {
 };
 
 const target = {
-  id: 'goal-1',
+  id: 'target-1',
   title: 'Race entry',
   description: null,
   current_cents: 750,
@@ -45,7 +45,7 @@ const target = {
   is_complete: false,
 };
 
-function renderPage(page: 'polls' | 'goals') {
+function renderPage(page: 'polls' | 'targets') {
   return render(
     <MemoryRouter>{page === 'polls' ? <AdminPolls /> : <AdminTargets />}</MemoryRouter>,
   );
@@ -94,12 +94,12 @@ describe('admin funded removals', () => {
     });
   });
 
-  it('requires confirmation and warns before removing a funded goal', async () => {
+  it('requires confirmation and warns before removing a funded target', async () => {
     mocks.getReversalPreview.mockResolvedValue({
       destinations: [
         {
           destination: 'Pool credit',
-          category: 'goal',
+          category: 'target',
           donation_id: 'd1',
           credit_id: null,
           amount_cents: 750,
@@ -107,7 +107,7 @@ describe('admin funded removals', () => {
       ],
     });
     vi.mocked(window.confirm).mockReturnValue(false);
-    renderPage('goals');
+    renderPage('targets');
 
     fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
 
@@ -123,7 +123,7 @@ describe('admin funded removals', () => {
     fireEvent.click(screen.getByRole('button', { name: 'delete' }));
 
     await waitFor(() => {
-      expect(mocks.adminClient.delete).toHaveBeenCalledWith('/goals/goal-1');
+      expect(mocks.adminClient.delete).toHaveBeenCalledWith('/targets/target-1');
     });
   });
 });

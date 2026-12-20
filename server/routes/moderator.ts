@@ -279,14 +279,16 @@ router.get('/donations', async (req, res) => {
   // (#58) — e.g. "Best Runner: Runner A" or "T-shirt", never a raw
   // target_id/uuid — so a moderator can see at a glance what a donor
   // selected/pledged toward. target_id is polymorphic by kind (reward_id |
-  // poll_option_id | goal_id | poll_id for a POLL_CUSTOM write-in), so there's
+  // poll_option_id | target_id | poll_id for a POLL_CUSTOM write-in), so there's
   // no direct Prisma relation to include — resolve it via a few batched
   // lookups instead of one query per item.
   const allItems = donations.flatMap((d) => d.pledge?.items ?? []);
   const rewardIds = [
     ...new Set(allItems.filter((i) => i.kind === 'REWARD').map((i) => i.target_id)),
   ];
-  const targetIds = [...new Set(allItems.filter((i) => i.kind === 'GOAL').map((i) => i.target_id))];
+  const targetIds = [
+    ...new Set(allItems.filter((i) => i.kind === 'TARGET').map((i) => i.target_id)),
+  ];
   const optionIds = [
     ...new Set(allItems.filter((i) => i.kind === 'POLL_VOTE').map((i) => i.target_id)),
   ];
@@ -307,7 +309,7 @@ router.get('/donations', async (req, res) => {
         })
       : [],
     targetIds.length
-      ? prisma.fundGoal.findMany({
+      ? prisma.fundTarget.findMany({
           where: { id: { in: targetIds } },
           select: { id: true, title: true },
         })
@@ -339,7 +341,7 @@ router.get('/donations', async (req, res) => {
       const title = rewardMap.get(item.target_id) ?? 'Unknown reward';
       return item.quantity > 1 ? `${item.quantity}× ${title}` : title;
     }
-    if (item.kind === 'GOAL') return targetMap.get(item.target_id) ?? 'Unknown goal';
+    if (item.kind === 'TARGET') return targetMap.get(item.target_id) ?? 'Unknown target';
     if (item.kind === 'POLL_VOTE') {
       const pollTitle = item.poll_id ? pollMap.get(item.poll_id) : undefined;
       const optionLabel = optionMap.get(item.target_id) ?? 'Unknown option';
@@ -436,12 +438,12 @@ router.patch('/donations/:id', async (req, res) => {
 });
 
 // Targets CRUD
-router.delete('/goals/:id', async (req, res) => {
+router.delete('/targets/:id', async (req, res) => {
   try {
-    await removeIncentive('GOAL', req.params.id);
+    await removeIncentive('TARGET', req.params.id);
     res.json({ success: true });
   } catch (err) {
-    sendError(res, err, '[moderator/goals]');
+    sendError(res, err, '[moderator/targets]');
   }
 });
 

@@ -675,7 +675,7 @@ describe('TargetList', () => {
         name: 'Copy a link that starts a donation with this target selected',
       }),
     );
-    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?goal=g1');
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?target=g1');
   });
 
   it('renders the AddRemoveButton label at text-sm, never text-xs (#80 D2)', async () => {
@@ -737,7 +737,7 @@ describe('TargetList', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it('does not show an add button for completed goals', async () => {
+  it('does not show an add button for completed targets', async () => {
     mocks.getTargets.mockResolvedValue([{ ...target, is_complete: true }]);
     render(
       <Wrapper>

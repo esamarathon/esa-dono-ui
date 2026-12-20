@@ -8,7 +8,7 @@ import { contributeTargetTx } from '../services/spend.js';
 const router = Router();
 
 router.get('/', async (req: Request, res: Response) => {
-  const targets = await prisma.fundGoal.findMany({
+  const targets = await prisma.fundTarget.findMany({
     where: { is_active: true, event: { is_active: true } },
     orderBy: { created_at: 'desc' },
   });

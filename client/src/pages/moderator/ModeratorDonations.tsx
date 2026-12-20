@@ -16,7 +16,7 @@ export default function ModeratorDonations() {
   const [donations, setDonations] = useState<AdminDonation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const undo = async (category: 'poll' | 'goal', id: string) => {
+  const undo = async (category: 'poll' | 'target', id: string) => {
     setError('');
     try {
       await moderatorClient.post(`/unused-pool-money/${category}/${id}/undo`);
@@ -99,7 +99,7 @@ export default function ModeratorDonations() {
                     &ldquo;{d.comment}&rdquo;
                   </p>
                 )}
-                {(['reward', 'poll', 'goal'] as const).map((category) => (
+                {(['reward', 'poll', 'target'] as const).map((category) => (
                   <section key={category} className="mt-2 font-data text-sm">
                     <h4>{CATEGORY_NOUN[category]} allocations (live)</h4>
                     {d.allocations?.[category].map((row) => (

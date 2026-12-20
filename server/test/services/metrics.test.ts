@@ -43,12 +43,12 @@ async function fixture({ cash }: Readonly<{ cash: number }>) {
   });
   return { donor, event, channel, donation };
 }
-const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
+const AUTO_TARGET_FALLBACK = 'auto-target-fallback';
 async function setAutoTargetFallback(enabled: boolean) {
   await prisma.featureFlag.upsert({
-    where: { name: AUTO_GOAL_FALLBACK },
+    where: { name: AUTO_TARGET_FALLBACK },
     update: { is_enabled: enabled },
-    create: { name: AUTO_GOAL_FALLBACK, is_enabled: enabled },
+    create: { name: AUTO_TARGET_FALLBACK, is_enabled: enabled },
   });
 }
 beforeEach(() => {
@@ -63,8 +63,10 @@ afterEach(async () => {
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.channelDefaultGoal.deleteMany({ where: { channel: { event_id: { in: events } } } });
-  await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.channelDefaultTarget.deleteMany({
+    where: { channel: { event_id: { in: events } } },
+  });
+  await prisma.fundTarget.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinations } } });
@@ -142,13 +144,13 @@ describe('refreshBusinessMetrics', () => {
     expect(await value('dono_donated_cents_by_channel', { event: '', channel: '' })).toBe(12345);
   });
 
-  it('counts the auto-goal-fallback remainder as target Unused pool cents instead of placing it', async () => {
+  it('counts the auto-target-fallback remainder as target Unused pool cents instead of placing it', async () => {
     const setup = async (f: Awaited<ReturnType<typeof fixture>>) => {
       await prisma.donation.update({
         where: { id: f.donation.id },
         data: { pledge_amount_cents: 1000 },
       });
-      const listed = await prisma.fundGoal.create({
+      const listed = await prisma.fundTarget.create({
         data: {
           event_id: f.event.id,
           channel_id: f.channel.id,
@@ -156,7 +158,7 @@ describe('refreshBusinessMetrics', () => {
           target_cents: 200,
         },
       });
-      await prisma.fundGoal.create({
+      await prisma.fundTarget.create({
         data: {
           event_id: f.event.id,
           channel_id: f.channel.id,
@@ -164,8 +166,8 @@ describe('refreshBusinessMetrics', () => {
           target_cents: 1000,
         },
       });
-      await prisma.channelDefaultGoal.create({
-        data: { channel_id: f.channel.id, goal_id: listed.id, position: 0 },
+      await prisma.channelDefaultTarget.create({
+        data: { channel_id: f.channel.id, target_id: listed.id, position: 0 },
       });
     };
     const off = await fixture({ cash: 1000 });
@@ -199,13 +201,13 @@ describe('refreshBusinessMetrics', () => {
     expect(
       await value('dono_pool_unused_cents_by_channel', {
         channel: off.channel.slug,
-        category: 'goal',
+        category: 'target',
       }),
     ).toBe(800);
     expect(
       await value('dono_pool_unused_cents_by_channel', {
         channel: on.channel.slug,
-        category: 'goal',
+        category: 'target',
       }),
     ).toBe(0);
   });

@@ -34,7 +34,7 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
       'Brief donation acknowledgements in the donor-site schedule strip (name and amount, or a burst count). The schedule itself is not gated.',
   },
   {
-    name: 'auto-goal-fallback',
+    name: 'auto-target-fallback',
     description:
       'Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign.',
   },

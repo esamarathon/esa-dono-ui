@@ -47,7 +47,7 @@ export default function AdminTargets() {
   const [form, setForm] = useState<TargetForm>(EMPTY);
   const [error, setError] = useState('');
 
-  const reload = () => adminClient.get('/goals').then((r) => setTargets(r.data));
+  const reload = () => adminClient.get('/targets').then((r) => setTargets(r.data));
   useEffect(() => {
     Promise.all([reload(), adminClient.get('/channels').then((r) => setChannels(r.data))]).finally(
       () => setLoading(false),
@@ -81,9 +81,9 @@ export default function AdminTargets() {
         target_cents: Math.round(parseFloat(String(form.target_dollars)) * 100),
       };
       if (modal === 'create') {
-        await adminClient.post('/goals', data);
+        await adminClient.post('/targets', data);
       } else if (modal) {
-        await adminClient.put(`/goals/${modal.id}`, data);
+        await adminClient.put(`/targets/${modal.id}`, data);
       }
       await reload();
       setModal(null);
@@ -94,14 +94,14 @@ export default function AdminTargets() {
 
   const handleDelete = async (id: string) => {
     try {
-      const preview = await getReversalPreview(`/goals/${id}/reversal-preview`);
+      const preview = await getReversalPreview(`/targets/${id}/reversal-preview`);
       if (
         !confirm(
           `Reverse contributions and deactivate target? History stays. This cannot be undone. Server preview:\n${reversalText(preview)}`,
         )
       )
         return;
-      await adminClient.delete(`/goals/${id}`);
+      await adminClient.delete(`/targets/${id}`);
       await reload();
     } catch (e) {
       setError(apiErrorMessage(e, 'Remove failed'));
@@ -110,7 +110,7 @@ export default function AdminTargets() {
 
   const handleRefund = async (id: string, title: string) => {
     try {
-      const preview = await getReversalPreview(`/goals/${id}/reversal-preview`);
+      const preview = await getReversalPreview(`/targets/${id}/reversal-preview`);
       if (
         !confirm(
           `Reverse all contributions to "${title}"? Server preview:\n${reversalText(preview)}`,
@@ -232,11 +232,11 @@ export default function AdminTargets() {
           <div className="mb-3 flex items-center gap-2">
             <input
               type="checkbox"
-              id="goal_active"
+              id="target_active"
               checked={form.is_active}
               onChange={(e) => setForm((d) => ({ ...d, is_active: e.target.checked }))}
             />
-            <label htmlFor="goal_active" className="font-data text-sm text-off-white">
+            <label htmlFor="target_active" className="font-data text-sm text-off-white">
               active
             </label>
           </div>

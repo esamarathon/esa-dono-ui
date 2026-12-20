@@ -37,7 +37,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/moderate/channels', label: 'channels', icon: ShareIcon },
       { to: '/moderate/polls', label: 'polls', icon: PollIcon },
       { to: '/moderate/rewards', label: 'rewards', icon: GiftIcon },
-      { to: '/moderate/goals', label: 'targets', icon: TargetIcon },
+      { to: '/moderate/targets', label: 'targets', icon: TargetIcon },
       { to: '/moderate/auctions', label: 'auctions', icon: AuctionIcon },
     ],
   },

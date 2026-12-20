@@ -26,7 +26,7 @@ async function walletDonor(balance: number) {
 }
 
 async function target(target: number, current = 0, channelId: string | null = null) {
-  const row = await prisma.fundGoal.create({
+  const row = await prisma.fundTarget.create({
     data: {
       event_id: DEFAULT_EVENT_ID,
       title: `Target ${crypto.randomUUID()}`,
@@ -40,15 +40,15 @@ async function target(target: number, current = 0, channelId: string | null = nu
 }
 
 function ask(targetId: string, donor: number, auto: number, order: number): TargetAsk {
-  return { goal_id: targetId, donor_cents: donor, auto_cents: auto, order };
+  return { target_id: targetId, donor_cents: donor, auto_cents: auto, order };
 }
 
-const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
+const AUTO_TARGET_FALLBACK = 'auto-target-fallback';
 async function setAutoTargetFallback(enabled: boolean) {
   await prisma.featureFlag.upsert({
-    where: { name: AUTO_GOAL_FALLBACK },
+    where: { name: AUTO_TARGET_FALLBACK },
     update: { is_enabled: enabled },
-    create: { name: AUTO_GOAL_FALLBACK, is_enabled: enabled },
+    create: { name: AUTO_TARGET_FALLBACK, is_enabled: enabled },
   });
 }
 
@@ -58,8 +58,8 @@ afterEach(async () => {
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { id: { in: donations } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.channelDefaultGoal.deleteMany({ where: { channel_id: { in: channels } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.channelDefaultTarget.deleteMany({ where: { channel_id: { in: channels } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   donors.length = donations.length = events.length = channels.length = targets.length = 0;
@@ -69,14 +69,14 @@ afterAll(() => prisma.$disconnect());
 it('leaves a below-cap selection untouched', () => {
   const plan = planTargetContinuation([ask('a', 800, 200, 0)], { a: 1000 });
   expect(plan).toEqual({
-    placements: [{ goal_id: 'a', donor_cents: 800, auto_cents: 200 }],
+    placements: [{ target_id: 'a', donor_cents: 800, auto_cents: 200 }],
     unplaced_cents: 0,
   });
 });
 
 it('places an exactly-at-cap selection and continues an above-cap one in proportion', () => {
   expect(planTargetContinuation([ask('a', 100, 0, 0)], { a: 100 })).toEqual({
-    placements: [{ goal_id: 'a', donor_cents: 100, auto_cents: 0 }],
+    placements: [{ target_id: 'a', donor_cents: 100, auto_cents: 0 }],
     unplaced_cents: 0,
   });
   const plan = planTargetContinuation([ask('a', 600, 0, 0), ask('b', 400, 0, 1)], {
@@ -84,15 +84,15 @@ it('places an exactly-at-cap selection and continues an above-cap one in proport
     b: 1000,
   });
   expect(plan.placements).toEqual([
-    { goal_id: 'a', donor_cents: 300, auto_cents: 0 },
-    { goal_id: 'b', donor_cents: 400, auto_cents: 300 },
+    { target_id: 'a', donor_cents: 300, auto_cents: 0 },
+    { target_id: 'b', donor_cents: 400, auto_cents: 300 },
   ]);
   expect(plan.unplaced_cents).toBe(0);
 });
 
 it('sends money no selection can take to the Default target list', () => {
   const plan = planTargetContinuation([ask('a', 1000, 0, 0)], { a: 250 });
-  expect(plan.placements).toEqual([{ goal_id: 'a', donor_cents: 250, auto_cents: 0 }]);
+  expect(plan.placements).toEqual([{ target_id: 'a', donor_cents: 250, auto_cents: 0 }]);
   expect(plan.unplaced_cents).toBe(750);
 });
 
@@ -108,9 +108,9 @@ it('repeats the proportional pass until every selected target is full', () => {
     },
   );
   expect(plan.placements).toEqual([
-    { goal_id: 'a', donor_cents: 100, auto_cents: 0 },
-    { goal_id: 'b', donor_cents: 50, auto_cents: 150 },
-    { goal_id: 'c', donor_cents: 50, auto_cents: 650 },
+    { target_id: 'a', donor_cents: 100, auto_cents: 0 },
+    { target_id: 'b', donor_cents: 50, auto_cents: 150 },
+    { target_id: 'c', donor_cents: 50, auto_cents: 650 },
   ]);
   expect(plan.unplaced_cents).toBe(0);
 });
@@ -122,9 +122,9 @@ it('skips a target whose remaining need is zero and keeps proportional ties in i
   );
   // A full target contributes nothing; its $100 excess splits evenly.
   expect(plan.placements).toEqual([
-    { goal_id: 'full', donor_cents: 0, auto_cents: 0 },
-    { goal_id: 'b', donor_cents: 400, auto_cents: 50 },
-    { goal_id: 'c', donor_cents: 400, auto_cents: 50 },
+    { target_id: 'full', donor_cents: 0, auto_cents: 0 },
+    { target_id: 'b', donor_cents: 400, auto_cents: 50 },
+    { target_id: 'c', donor_cents: 400, auto_cents: 50 },
   ]);
   const odd = planTargetContinuation(
     [ask('a', 701, 0, 0), ask('b', 150, 0, 1), ask('c', 150, 0, 2)],
@@ -132,9 +132,9 @@ it('skips a target whose remaining need is zero and keeps proportional ties in i
   );
   // $101 excess over equal weights: the largest-remainder cent follows order.
   expect(odd.placements).toEqual([
-    { goal_id: 'a', donor_cents: 600, auto_cents: 0 },
-    { goal_id: 'b', donor_cents: 150, auto_cents: 51 },
-    { goal_id: 'c', donor_cents: 150, auto_cents: 50 },
+    { target_id: 'a', donor_cents: 600, auto_cents: 0 },
+    { target_id: 'b', donor_cents: 150, auto_cents: 51 },
+    { target_id: 'c', donor_cents: 150, auto_cents: 50 },
   ]);
 });
 
@@ -150,11 +150,11 @@ it.each([700, 100, 900])(
     );
     const placed = Math.min(cents, 100);
     expect(result.cost).toBe(placed);
-    expect(await prisma.fundGoal.findUnique({ where: { id: row.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: row.id } })).toMatchObject({
       current_cents: 900 + placed,
       is_complete: true,
     });
-    expect(await prisma.fundContribution.findMany({ where: { goal_id: row.id } })).toMatchObject([
+    expect(await prisma.fundContribution.findMany({ where: { target_id: row.id } })).toMatchObject([
       { amount_cents: placed, source: 'donor' },
     ]);
     expect(await prisma.donor.findUnique({ where: { id: donor.id } })).toMatchObject({
@@ -172,7 +172,7 @@ it('drops the automatic part first when a combined write is capped', async () =>
     contributeTargetSplitTx(tx, donor.id, row.id, { donor: 700, auto: 300 }, wallet),
   );
   expect(result.cost).toBe(500);
-  expect(await prisma.fundContribution.findMany({ where: { goal_id: row.id } })).toMatchObject([
+  expect(await prisma.fundContribution.findMany({ where: { target_id: row.id } })).toMatchObject([
     { amount_cents: 500, source: 'donor' },
   ]);
   expect(await prisma.donor.findUnique({ where: { id: donor.id } })).toMatchObject({
@@ -199,8 +199,8 @@ it('continues target-Pool money through the Default target list and leaves the r
   const selected = await target(100, 0, channel.id);
   const listed = await target(200, 0, channel.id);
   const closest = await target(100, 0, channel.id);
-  await prisma.channelDefaultGoal.create({
-    data: { channel_id: channel.id, goal_id: listed.id, position: 0 },
+  await prisma.channelDefaultTarget.create({
+    data: { channel_id: channel.id, target_id: listed.id, position: 0 },
   });
   const outcome = await prisma.$transaction((tx) =>
     fulfillTargetMoneyTx(tx, {
@@ -214,21 +214,21 @@ it('continues target-Pool money through the Default target list and leaves the r
   // the last $100 has no eligible target and stays Unused pool money.
   expect(outcome.placedCents).toBe(400);
   expect(outcome.unplacedCents).toBe(100);
-  expect(await prisma.fundGoal.findUnique({ where: { id: selected.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: selected.id } })).toMatchObject({
     current_cents: 100,
     is_complete: true,
   });
-  expect(await prisma.fundGoal.findUnique({ where: { id: listed.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: listed.id } })).toMatchObject({
     current_cents: 200,
     is_complete: true,
   });
-  expect(await prisma.fundGoal.findUnique({ where: { id: closest.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: closest.id } })).toMatchObject({
     current_cents: 100,
     is_complete: true,
   });
   const rows = await prisma.fundContribution.findMany({ where: { donation_id: donation.id } });
   expect(rows).toHaveLength(3);
-  const byTarget = new Map(rows.map((row) => [row.goal_id, row]));
+  const byTarget = new Map(rows.map((row) => [row.target_id, row]));
   // Only the donor's original cents keep the donor mark; the chain is auto.
   expect(byTarget.get(selected.id)).toMatchObject({ amount_cents: 100, source: 'donor' });
   expect(byTarget.get(listed.id)).toMatchObject({ amount_cents: 200, source: 'auto' });
@@ -266,8 +266,8 @@ it('flag on: the fallback fills the closest-to-completion target, own Channel be
   // Own Channel targets drain first even though the shared target is closer;
   // the shared target takes the rest and the last $50 has nowhere to go.
   expect(outcome.placements).toEqual([
-    { goal_id: ownFar.id, donor_cents: 0, auto_cents: 900 },
-    { goal_id: sharedClose.id, donor_cents: 0, auto_cents: 50 },
+    { target_id: ownFar.id, donor_cents: 0, auto_cents: 900 },
+    { target_id: sharedClose.id, donor_cents: 0, auto_cents: 50 },
   ]);
   expect(outcome.unplacedCents).toBe(50);
 });
@@ -293,8 +293,8 @@ it('flag off: Default target list entries still take money but the closest-to-co
     const selected = await target(100, 0, channel.id);
     const listed = await target(200, 0, channel.id);
     const closest = await target(100, 0, channel.id);
-    await prisma.channelDefaultGoal.create({
-      data: { channel_id: channel.id, goal_id: listed.id, position: 0 },
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
     });
     const outcome = await prisma.$transaction((tx) =>
       fulfillTargetMoneyTx(tx, {
@@ -308,13 +308,13 @@ it('flag off: Default target list entries still take money but the closest-to-co
     // $200 the fallback would spread over `closest` stays Unused instead.
     expect(outcome.placedCents).toBe(300);
     expect(outcome.unplacedCents).toBe(200);
-    expect(await prisma.fundGoal.findUnique({ where: { id: closest.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: closest.id } })).toMatchObject({
       current_cents: 0,
       is_complete: false,
     });
     const rows = await prisma.fundContribution.findMany({ where: { donation_id: donation.id } });
     expect(rows).toHaveLength(2);
-    expect(rows.some((row) => row.goal_id === closest.id)).toBe(false);
+    expect(rows.some((row) => row.target_id === closest.id)).toBe(false);
   } finally {
     await setAutoTargetFallback(true);
   }
@@ -353,7 +353,7 @@ it('flag off: shared targets take nothing; the whole fallback remainder stays Un
     expect(await prisma.fundContribution.findMany({ where: { donation_id: donation.id } })).toEqual(
       [],
     );
-    expect(await prisma.fundGoal.findUnique({ where: { id: shared.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: shared.id } })).toMatchObject({
       current_cents: 0,
     });
   } finally {

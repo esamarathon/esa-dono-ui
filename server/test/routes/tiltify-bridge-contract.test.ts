@@ -89,7 +89,7 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
       data: { name: `Bridge ${rand()}`, slug: `bridge-${rand()}`, event_id: eventId },
     });
     channelId = channel.id;
-    await prisma.fundGoal.create({
+    await prisma.fundTarget.create({
       data: { event_id: eventId, channel_id: channelId, title: 'Target', target_cents: 10000 },
     });
     await prisma.milestone.createMany({
@@ -155,7 +155,7 @@ describe('Tiltify compatibility matches the bridge (ADR-0014)', () => {
     await prisma.donor.deleteMany({ where: { id: donorId } });
     await prisma.poll.deleteMany({ where: { event_id: eventId } });
     await prisma.reward.deleteMany({ where: { event_id: eventId } });
-    await prisma.fundGoal.deleteMany({ where: { event_id: eventId } });
+    await prisma.fundTarget.deleteMany({ where: { event_id: eventId } });
     await prisma.milestone.deleteMany({ where: { event_id: eventId } });
     await prisma.channel.deleteMany({ where: { event_id: eventId } });
     await prisma.event.deleteMany({ where: { id: eventId } });

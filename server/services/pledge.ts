@@ -259,7 +259,7 @@ export async function createPledge(input: CreatePledgeInput) {
       const quantities = new Map<string, number>();
       const variantQuantities = new Map<string, number>();
       for (const [index, item] of input.items.entries()) {
-        if (!item || !['REWARD', 'POLL_VOTE', 'GOAL', 'POLL_CUSTOM'].includes(item.kind)) {
+        if (!item || !['REWARD', 'POLL_VOTE', 'TARGET', 'POLL_CUSTOM'].includes(item.kind)) {
           throw httpError(400, 'Invalid item kind');
         }
         if (typeof item.target_id !== 'string') throw httpError(400, 'target_id is required');
@@ -348,8 +348,8 @@ export async function createPledge(input: CreatePledgeInput) {
             amount_cents: reward.cost_cents * quantity,
           };
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
-        } else if (item.kind === 'GOAL') {
-          const target = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
+        } else if (item.kind === 'TARGET') {
+          const target = await tx.fundTarget.findUnique({ where: { id: item.target_id } });
           if (!target || !targetEligibility(target, channel).ok) continue;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);

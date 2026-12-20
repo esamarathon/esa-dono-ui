@@ -393,7 +393,7 @@ export default function MyWallet() {
           {donor.fund_contributions.map((c) => (
             <Card key={c.id} className="flex justify-between items-center">
               <div>
-                <p className="font-data font-bold text-off-white">{c.goal.title}</p>
+                <p className="font-data font-bold text-off-white">{c.target.title}</p>
                 <p className="font-data text-sm text-off-white/55">{fmt(c.amount_cents)}</p>
               </div>
               <StatusBadge status={c.reversed_at ? 'REVERSED' : 'ACTIVE'} />

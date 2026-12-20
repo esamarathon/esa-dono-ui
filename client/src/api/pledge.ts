@@ -36,10 +36,10 @@ export const cancelPledge = (token: string): Promise<Pledge> =>
 export const continuePledge = (token: string): Promise<Pledge> =>
   client.post(`/pledge/${token}/continue`).then((r) => r.data);
 export interface DefaultTargetPreview {
-  goal: { id: string; title: string } | null;
+  target: { id: string; title: string } | null;
   /** The next targets that would take target-Pool money, in order (#201 preview). */
   chain: Array<{ id: string; title: string; remaining_cents: number }>;
 }
 /** Read-only live default-target chain. Rechecked at fulfillment, not a reservation. */
 export const getDefaultTargetPreview = (channelId: string): Promise<DefaultTargetPreview> =>
-  client.get(`/pledge/default-goal/${channelId}`).then((r) => r.data);
+  client.get(`/pledge/default-target/${channelId}`).then((r) => r.data);

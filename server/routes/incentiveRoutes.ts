@@ -208,20 +208,20 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
   });
 
   // Targets
-  router.get('/goals', async (_req, res) => {
+  router.get('/targets', async (_req, res) => {
     res.json(
       await prisma.$transaction(async (tx) =>
         Promise.all(
-          (await tx.fundGoal.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
+          (await tx.fundTarget.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
             ...row,
-            ...(await incentiveAllocationTx(tx, 'goal', row.id)),
+            ...(await incentiveAllocationTx(tx, 'target', row.id)),
           })),
         ),
       ),
     );
   });
 
-  router.post('/goals', async (req, res) => {
+  router.post('/targets', async (req, res) => {
     const { title, description, target_cents, is_active, channel_id, event_id, is_complete } =
       req.body;
     const target = await createTarget({
@@ -236,7 +236,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(target);
   });
 
-  router.put('/goals/:id', async (req, res) => {
+  router.put('/targets/:id', async (req, res) => {
     const { title, description, target_cents, is_active, is_complete, channel_id, event_id } =
       req.body;
     const target = await updateTarget(req.params.id, {

@@ -21,7 +21,7 @@ describe('database transaction serialization', () => {
     const donor = await first.donor.create({
       data: { email: `${randomUUID()}@example.com`, balance_remaining: 1000 },
     });
-    const target = await first.fundGoal.create({
+    const target = await first.fundTarget.create({
       data: { event_id: event.id, title: 'Wallet race', target_cents: 10000 },
     });
     try {
@@ -37,13 +37,13 @@ describe('database transaction serialization', () => {
       expect(await first.donor.findUniqueOrThrow({ where: { id: donor.id } })).toMatchObject({
         balance_remaining: 300,
       });
-      expect(await first.fundGoal.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
+      expect(await first.fundTarget.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
         current_cents: 700,
       });
-      expect(await first.fundContribution.count({ where: { goal_id: target.id } })).toBe(1);
+      expect(await first.fundContribution.count({ where: { target_id: target.id } })).toBe(1);
     } finally {
-      await first.fundContribution.deleteMany({ where: { goal_id: target.id } });
-      await first.fundGoal.delete({ where: { id: target.id } });
+      await first.fundContribution.deleteMany({ where: { target_id: target.id } });
+      await first.fundTarget.delete({ where: { id: target.id } });
       await first.donor.delete({ where: { id: donor.id } });
       await first.channel.deleteMany({ where: { event_id: event.id } });
       await first.event.delete({ where: { id: event.id } });
@@ -112,7 +112,7 @@ describe('database transaction serialization', () => {
         }),
       ),
     );
-    const target = await first.fundGoal.create({
+    const target = await first.fundTarget.create({
       data: { event_id: event.id, title: 'Target cap', target_cents: 1000, current_cents: 900 },
     });
     try {
@@ -129,13 +129,13 @@ describe('database transaction serialization', () => {
       expect(rejected?.status === 'rejected' && rejected.reason.message).toContain(
         'Target not found, inactive, or complete',
       );
-      expect(await first.fundGoal.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
+      expect(await first.fundTarget.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
         current_cents: 1000,
       });
       expect(
         (
           await first.fundContribution.aggregate({
-            where: { goal_id: target.id },
+            where: { target_id: target.id },
             _sum: { amount_cents: true },
           })
         )._sum.amount_cents,
@@ -146,8 +146,8 @@ describe('database transaction serialization', () => {
           .sort((a, b) => a - b),
       ).toEqual([900, 1000]);
     } finally {
-      await first.fundContribution.deleteMany({ where: { goal_id: target.id } });
-      await first.fundGoal.delete({ where: { id: target.id } });
+      await first.fundContribution.deleteMany({ where: { target_id: target.id } });
+      await first.fundTarget.delete({ where: { id: target.id } });
       await first.donor.deleteMany({ where: { id: { in: donors.map((d) => d.id) } } });
       await first.channel.deleteMany({ where: { event_id: event.id } });
       await first.event.delete({ where: { id: event.id } });

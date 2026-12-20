@@ -61,7 +61,7 @@ export async function previewPoolShrinkTx(
   });
   const contributions = await tx.fundContribution.findMany({
     where: { donation_id: donationId, ...liveRowWhere() },
-    include: { goal: true, credit_redemptions: true },
+    include: { target: true, credit_redemptions: true },
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
   });
   for (const row of votes)
@@ -82,12 +82,12 @@ export async function previewPoolShrinkTx(
       add({
         kind: 'contribution',
         id: row.id,
-        category: 'goal',
+        category: 'target',
         before_cents: row.amount_cents,
-        target_id: row.goal_id,
+        target_id: row.target_id,
         allocation_id: row.id,
-        ended: !row.goal.is_active,
-        completed: row.goal.is_complete,
+        ended: !row.target.is_active,
+        completed: row.target.is_complete,
         reduced_before_cents: 0,
       });
   const redemptions = await tx.poolCreditRedemption.findMany({
@@ -99,7 +99,7 @@ export async function previewPoolShrinkTx(
       credit: true,
       claim: true,
       vote: { include: { poll: true } },
-      contribution: { include: { goal: true } },
+      contribution: { include: { target: true } },
     },
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
   });
@@ -110,15 +110,15 @@ export async function previewPoolShrinkTx(
       category: row.credit.category as PoolCategory,
       before_cents: row.amount_cents - row.reduced_cents,
       target_id:
-        row.claim?.reward_id ?? row.vote?.poll_option_id ?? row.contribution?.goal_id ?? null,
+        row.claim?.reward_id ?? row.vote?.poll_option_id ?? row.contribution?.target_id ?? null,
       allocation_id: row.claim_id ?? row.vote_id ?? row.contribution_id,
       ended: row.vote
         ? !row.vote.poll.is_active ||
           !!(row.vote.poll.ends_at && row.vote.poll.ends_at <= new Date())
         : row.contribution
-          ? !row.contribution.goal.is_active
+          ? !row.contribution.target.is_active
           : false,
-      completed: row.contribution?.goal.is_complete ?? false,
+      completed: row.contribution?.target.is_complete ?? false,
       reduced_before_cents: row.reduced_cents,
     });
   const credits = await tx.poolCredit.findMany({
@@ -147,7 +147,7 @@ export async function previewPoolShrinkTx(
       reduced_cents: number;
     }
   >;
-  for (const category of ['reward', 'poll', 'goal'] as const) {
+  for (const category of ['reward', 'poll', 'target'] as const) {
     const rows = components.filter((row) => row.category === category);
     const total = rows.reduce((sum, row) => sum + row.before_cents, 0);
     const reduction = Math.max(0, total - Math.max(0, budget));
@@ -177,7 +177,7 @@ export async function previewPoolShrinkTx(
   const targets = new Map<
     string,
     {
-      category: 'poll' | 'goal';
+      category: 'poll' | 'target';
       target_id: string;
       poll_id: string | null;
       label: string;
@@ -196,15 +196,15 @@ export async function previewPoolShrinkTx(
         ? votes.find((row) => row.id === component.allocation_id)
         : undefined;
     const contribution =
-      component.category === 'goal'
+      component.category === 'target'
         ? contributions.find((row) => row.id === component.allocation_id)
         : undefined;
-    const before = vote?.poll_option.votes_cents ?? contribution!.goal.current_cents;
+    const before = vote?.poll_option.votes_cents ?? contribution!.target.current_cents;
     const target = targets.get(key) ?? {
       category: component.category,
       target_id: component.target_id!,
       poll_id: vote?.poll_id ?? null,
-      label: vote ? `${vote.poll.title}: ${vote.poll_option.label}` : contribution!.goal.title,
+      label: vote ? `${vote.poll.title}: ${vote.poll_option.label}` : contribution!.target.title,
       before_cents: before,
       after_cents: before,
       ended: component.ended,
@@ -290,8 +290,8 @@ export async function applyPoolShrinkTx(
         },
       });
       // #167: completed targets STAY complete; do not apply the ordinary reversal policy.
-      await tx.fundGoal.update({
-        where: { id: row.goal_id },
+      await tx.fundTarget.update({
+        where: { id: row.target_id },
         data: { current_cents: { decrement: cents } },
       });
     }

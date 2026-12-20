@@ -54,10 +54,10 @@ beforeAll(async () => {
 afterEach(async () => {
   await prisma.rewardClaim.deleteMany({ where: { reward_id: { in: rewardIds } } });
   await prisma.pollVote.deleteMany({ where: { poll_id: { in: pollIds } } });
-  await prisma.fundContribution.deleteMany({ where: { goal_id: { in: targetIds } } });
+  await prisma.fundContribution.deleteMany({ where: { target_id: { in: targetIds } } });
   await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
   await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targetIds } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinationIds } } });
   rewardIds.length = pollIds.length = targetIds.length = destinationIds.length = 0;
 });
@@ -93,7 +93,7 @@ const inputs = {
     event_id: DEFAULT_EVENT_ID,
     options: [{ label: 'A', votes_cents: 99 }],
   },
-  goals: {
+  targets: {
     title: 'Target',
     description: 'Description',
     target_cents: 1000,
@@ -106,7 +106,7 @@ const inputs = {
 
 for (const role of ['admin', 'moderator']) {
   describe(`${role} incentive lifecycle mappings`, () => {
-    it.each(['rewards', 'polls', 'goals'] as const)(
+    it.each(['rewards', 'polls', 'targets'] as const)(
       'maps %s input and queues the same lifecycle messages',
       async (category) => {
         const target = await prisma.webhookDestination.create({
@@ -122,7 +122,9 @@ for (const role of ['admin', 'moderator']) {
           .set('Authorization', auth(role))
           .send(inputs[category]);
         expect(created.status).toBe(200);
-        ({ rewards: rewardIds, polls: pollIds, goals: targetIds })[category].push(created.body.id);
+        ({ rewards: rewardIds, polls: pollIds, targets: targetIds })[category].push(
+          created.body.id,
+        );
         expect(created.body).toMatchObject({
           title: inputs[category].title,
           description: 'Description',
@@ -146,7 +148,7 @@ for (const role of ['admin', 'moderator']) {
             max_entry_chars: 40,
             options: [expect.objectContaining({ label: 'A', votes_cents: 0 })],
           });
-        if (category === 'goals')
+        if (category === 'targets')
           expect(created.body).toMatchObject({
             target_cents: 1000,
             current_cents: 0,
@@ -187,7 +189,7 @@ for (const role of ['admin', 'moderator']) {
             auto_approve: true,
             options: [expect.objectContaining({ label: 'A' })],
           });
-        if (category === 'goals')
+        if (category === 'targets')
           expect(updated.body).toMatchObject({
             target_cents: 2000,
             current_cents: 0,
@@ -208,33 +210,33 @@ for (const role of ['admin', 'moderator']) {
     it('rejects manual completion on create and update and invalid prices for either role', async () => {
       for (const is_complete of [true, false, null]) {
         await request(app)
-          .post(`/api/${role}/goals`)
+          .post(`/api/${role}/targets`)
           .set('Authorization', auth(role))
           .send({ title: 'Target', target_cents: 100, is_complete, event_id: DEFAULT_EVENT_ID })
           .expect(400);
       }
       const created = await request(app)
-        .post(`/api/${role}/goals`)
+        .post(`/api/${role}/targets`)
         .set('Authorization', auth(role))
         .send({ title: ' Trimmed ', target_cents: 100, event_id: DEFAULT_EVENT_ID })
         .expect(200);
       targetIds.push(created.body.id);
       expect(created.body.title).toBe('Trimmed');
       await request(app)
-        .put(`/api/${role}/goals/${created.body.id}`)
+        .put(`/api/${role}/targets/${created.body.id}`)
         .set('Authorization', auth(role))
         .send({ is_complete: false })
         .expect(400);
       for (const target_cents of [0, -1, 1.5, 2147483648]) {
         await request(app)
-          .put(`/api/${role}/goals/${created.body.id}`)
+          .put(`/api/${role}/targets/${created.body.id}`)
           .set('Authorization', auth(role))
           .send({ target_cents })
           .expect(400);
       }
       for (const channel_id of ['', false, 0, 'missing']) {
         await request(app)
-          .put(`/api/${role}/goals/${created.body.id}`)
+          .put(`/api/${role}/targets/${created.body.id}`)
           .set('Authorization', auth(role))
           .send({ channel_id })
           .expect(400);
@@ -280,19 +282,19 @@ for (const role of ['admin', 'moderator']) {
       });
       const paths = [`rewards/${reward.id}`, `polls/${poll.id}`];
       if (role === 'moderator') {
-        const target = await prisma.fundGoal.create({
+        const target = await prisma.fundTarget.create({
           data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 1000 },
         });
         targetIds.push(target.id);
         await prisma.fundContribution.create({
           data: {
-            goal_id: target.id,
+            target_id: target.id,
             donor_id: ownerId,
             amount_cents: 500,
             reversed_at: new Date(),
           },
         });
-        paths.push(`goals/${target.id}`, `polls/options/${poll.options[0]!.id}`);
+        paths.push(`targets/${target.id}`, `polls/options/${poll.options[0]!.id}`);
       }
       for (const path of paths) {
         const response = await request(app)
@@ -306,7 +308,7 @@ for (const role of ['admin', 'moderator']) {
     });
 
     it('does not let an ordinary donor mutate incentives', async () => {
-      for (const category of ['rewards', 'polls', 'goals'] as const) {
+      for (const category of ['rewards', 'polls', 'targets'] as const) {
         const response = await request(app)
           .post(`/api/${role}/${category}`)
           .set('Authorization', `Bearer ${userToken}`)
@@ -318,7 +320,7 @@ for (const role of ['admin', 'moderator']) {
 }
 
 it('keeps target and poll-option reverse-and-deactivate wire responses admin-only', async () => {
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 1000, current_cents: 400 },
   });
   targetIds.push(target.id);
@@ -333,7 +335,7 @@ it('keeps target and poll-option reverse-and-deactivate wire responses admin-onl
   });
   pollIds.push(poll.id);
   await prisma.fundContribution.create({
-    data: { goal_id: target.id, donor_id: ownerId, amount_cents: 400 },
+    data: { target_id: target.id, donor_id: ownerId, amount_cents: 400 },
   });
   await prisma.pollVote.create({
     data: {
@@ -343,7 +345,7 @@ it('keeps target and poll-option reverse-and-deactivate wire responses admin-onl
       amount_cents: 400,
     },
   });
-  for (const path of [`goals/${target.id}`, `polls/options/${poll.options[0]!.id}`]) {
+  for (const path of [`targets/${target.id}`, `polls/options/${poll.options[0]!.id}`]) {
     expect(
       (await request(app).delete(`/api/admin/${path}`).set('Authorization', auth('moderator')))
         .status,
@@ -354,7 +356,7 @@ it('keeps target and poll-option reverse-and-deactivate wire responses admin-onl
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, refunded_count: 1, refunded_cents: 400 });
   }
-  expect(await prisma.fundGoal.findUnique({ where: { id: target.id } })).toMatchObject({
+  expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
     is_active: false,
   });
   expect(await prisma.pollOption.findUnique({ where: { id: poll.options[0]!.id } })).toMatchObject({
@@ -363,7 +365,7 @@ it('keeps target and poll-option reverse-and-deactivate wire responses admin-onl
   expect(
     (
       await request(app)
-        .post(`/api/moderator/goals/${target.id}/refund`)
+        .post(`/api/moderator/targets/${target.id}/refund`)
         .set('Authorization', auth('moderator'))
     ).status,
   ).toBe(404);

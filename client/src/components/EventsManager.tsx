@@ -238,7 +238,7 @@ export default function EventsManager({
               ? 'Poll and target Pool credit becomes Unused pool money; reward Pool credit expires.'
               : 'Pool credit is restored. The Event stays inactive and the Payment refund window reopens.'}
           </p>
-          {(['poll', 'goal', 'reward'] as const).map((category) => (
+          {(['poll', 'target', 'reward'] as const).map((category) => (
             <p key={category}>
               {CATEGORY_NOUN[category]} Pool credit: $
               {(endPreview.pool_credit_cents[category] / 100).toFixed(2)}

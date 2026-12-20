@@ -15,7 +15,7 @@ function donation(unused: number, assigned: number) {
     comment: 'runner choice',
     channel_id: 'main',
     event: { id: 'e1', name: 'Marathon', ended_at: null },
-    unused_cents: { poll: unused, goal: 0 },
+    unused_cents: { poll: unused, target: 0 },
     assignments: [
       {
         id: 'a1',
@@ -137,7 +137,7 @@ it('states the capped target amount instead of the whole Unused amount (#201)', 
                 amount_cents: 37,
                 targets: [
                   {
-                    id: 'goal-1',
+                    id: 'target-1',
                     label: 'Glitch run',
                     channel_id: null,
                     before_cents: 990,
@@ -146,7 +146,7 @@ it('states the capped target amount instead of the whole Unused amount (#201)', 
                   },
                 ],
               }
-            : [{ ...donation(0, 0), unused_cents: { poll: 0, goal: 37 }, assignments: [] }],
+            : [{ ...donation(0, 0), unused_cents: { poll: 0, target: 37 }, assignments: [] }],
     }),
   );
   renderPage();

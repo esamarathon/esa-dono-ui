@@ -219,7 +219,7 @@ describe('OpenAPI route coverage', () => {
           '/moderator/rewards/{id}',
           '/moderator/polls/{id}',
           '/moderator/polls/options/{id}',
-          '/moderator/goals/{id}',
+          '/moderator/targets/{id}',
         ].map((path) => [
           path,
           {
@@ -340,7 +340,7 @@ describe('OpenAPI route coverage', () => {
     app.use('/api/donor', donorRouter);
     app.use('/api/rewards', rewardsRouter);
     app.use('/api/polls', pollsRouter);
-    app.use('/api/goals', targetsRouter);
+    app.use('/api/targets', targetsRouter);
     app.use('/api/milestones', milestonesRouter);
     app.use('/api/channels', channelsRouter);
     app.use('/api/events', eventsRouter);

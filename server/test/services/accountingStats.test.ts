@@ -89,15 +89,15 @@ async function fixture({
     include: { options: true },
   });
   polls.push(poll.id);
-  const target = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: { event_id: b.event_id, title: 'Target B', channel_id: b.id, target_cents: targetTarget },
   });
   targets.push(target.id);
-  return { donor, event, a, b, donation, reward, poll, goal: target };
+  return { donor, event, a, b, donation, reward, poll, target };
 }
 async function credit(
   f: Awaited<ReturnType<typeof fixture>>,
-  category: 'reward' | 'poll' | 'goal',
+  category: 'reward' | 'poll' | 'target',
   cents: number,
 ) {
   const data = {
@@ -125,7 +125,7 @@ async function credit(
           }
         : {
             source_contribution_id: (
-              await prisma.fundContribution.create({ data: { ...data, goal_id: f.goal.id } })
+              await prisma.fundContribution.create({ data: { ...data, target_id: f.target.id } })
             ).id,
           };
   return prisma.poolCredit.create({
@@ -155,7 +155,7 @@ afterEach(async () => {
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.pollOption.deleteMany({ where: { poll_id: { in: polls } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   donors.length = events.length = rewards.length = polls.length = targets.length = 0;
@@ -216,11 +216,11 @@ async function assertPublished() {
     if (!scope) continue;
     const labels = { event: scope.event, channel: scope.channel };
     expect(value('dono_donated_cents_by_channel', labels)).toBe(channel.raised_cents);
-    for (const category of ['reward', 'poll', 'goal'] as const)
+    for (const category of ['reward', 'poll', 'target'] as const)
       expect(value('dono_pool_credit_cents_by_channel', { ...labels, category })).toBe(
         channel.pool_credit_cents[category],
       );
-    for (const category of ['poll', 'goal'] as const)
+    for (const category of ['poll', 'target'] as const)
       expect(value('dono_pool_unused_cents_by_channel', { ...labels, category })).toBe(
         channel.unused_pool_cents[category],
       );
@@ -350,7 +350,7 @@ it('publishes the same safe aggregation through real admin/moderator stats and c
   expect(admin.body).not.toHaveProperty('unallocated_credits_cents');
   expect(moderator.body.unused_pool.with_comment).toEqual({
     donations: 1,
-    cents: { poll: 625, goal: 1000 },
+    cents: { poll: 625, target: 1000 },
   });
   expect(scrape.text).toContain(
     `dono_incentive_allocated_cents_by_channel{event="${f.event.slug}",channel="${f.b.slug}",category="reward",source="donor"} 200`,
@@ -386,7 +386,7 @@ it.each(['donor', 'auto', 'moderator'])(
       data: {
         donor_id: f.donor.id,
         donation_id: f.donation.id,
-        goal_id: f.goal.id,
+        target_id: f.target.id,
         amount_cents: 19,
         source,
         ...staff,
@@ -401,7 +401,7 @@ it.each(['donor', 'auto', 'moderator'])(
       where: { id: f.poll.options[0]!.id },
       data: { status: 'PENDING_APPROVAL' },
     });
-    await prisma.fundGoal.update({ where: { id: f.goal.id }, data: { is_complete: true } });
+    await prisma.fundTarget.update({ where: { id: f.target.id }, data: { is_complete: true } });
     if (source === 'donor') {
       const batch = await prisma.poolCreditBatch.create({
         data: {
@@ -412,7 +412,7 @@ it.each(['donor', 'auto', 'moderator'])(
         },
       });
       const pollCredit = await credit(f, 'poll', 37),
-        targetCredit = await credit(f, 'goal', 29);
+        targetCredit = await credit(f, 'target', 29);
       await prisma.poolCredit.updateMany({
         where: { id: { in: [pollCredit.id, targetCredit.id] } },
         data: { remaining_cents: 0 },
@@ -439,7 +439,7 @@ it.each(['donor', 'auto', 'moderator'])(
     const { admin, value } = await assertPublished();
     expect(admin.body.shared.allocated_cents.poll).toBe(27);
     expect(
-      admin.body.channels.find((c: { id: string }) => c.id === f.b.id).allocated_cents.goal,
+      admin.body.channels.find((c: { id: string }) => c.id === f.b.id).allocated_cents.target,
     ).toBe(19);
     expect(
       value('dono_incentive_allocated_cents_by_channel', {
@@ -452,7 +452,7 @@ it.each(['donor', 'auto', 'moderator'])(
     expect(
       value('dono_incentive_allocated_cents_by_channel', {
         channel: f.b.slug,
-        category: 'goal',
+        category: 'target',
         source,
       }),
     ).toBe(19);
@@ -497,11 +497,11 @@ it('counts legacy linked and unlinked live claims at recorded amounts and exclud
     claims: 3,
     pledged_cents: 0,
     total_raised_cents: 700,
-    shared: { allocated_cents: { reward: 180, poll: 0, goal: 0 } },
+    shared: { allocated_cents: { reward: 180, poll: 0, target: 0 } },
   });
   expect(
     admin.body.channels.find((c: { id: string }) => c.id === f.a.id).unused_pool_cents,
-  ).toEqual({ poll: 0, goal: 0 });
+  ).toEqual({ poll: 0, target: 0 });
   expect(value('dono_reward_claims_by_channel', { event: '', channel: '' })).toBe(3);
 });
 
@@ -545,7 +545,7 @@ it('counts current D, not original cash, only for pooled counted statuses; Walle
     raised_cents: 800,
     pledged_cents: 1400,
     donations: 5,
-    unused_pool_cents: { poll: 1000, goal: 1000 },
+    unused_pool_cents: { poll: 1000, target: 1000 },
   });
 });
 
@@ -600,7 +600,7 @@ it('groups distinct unused donations by nonblank comment without counting fully 
     },
   });
   await prisma.fundContribution.create({
-    data: { donor_id: f.donor.id, donation_id: full.id, goal_id: f.goal.id, amount_cents: 50 },
+    data: { donor_id: f.donor.id, donation_id: full.id, target_id: f.target.id, amount_cents: 50 },
   });
   const ended = await fixture({
     cash: 700,
@@ -614,8 +614,8 @@ it('groups distinct unused donations by nonblank comment without counting fully 
   await prisma.event.update({ where: { id: ended.event.id }, data: { ended_at: new Date() } });
   const { moderator } = await assertPublished();
   expect(moderator.body.unused_pool).toEqual({
-    with_comment: { donations: 1, cents: { poll: 1000, goal: 1000 } },
-    all: { donations: 3, cents: { poll: 1500, goal: 1500 } },
+    with_comment: { donations: 1, cents: { poll: 1000, target: 1000 } },
+    all: { donations: 3, cents: { poll: 1500, target: 1500 } },
   });
   expect(JSON.stringify(moderator.body)).not.toContain(f.donor.email);
   expect(JSON.stringify(moderator.body)).not.toContain(ended.donor.email);
@@ -814,7 +814,7 @@ it('separates source money and pledge from incentive allocations and shared rows
     data: {
       donor_id: f.donor.id,
       donation_id: f.donation.id,
-      goal_id: f.goal.id,
+      target_id: f.target.id,
       amount_cents: 400,
       source: 'moderator',
       allocated_by: 'staff',
@@ -827,18 +827,18 @@ it('separates source money and pledge from incentive allocations and shared rows
     pledged_cents: 1000,
     claims: 1,
     wallet_credit_cents: { available: 123, held: 456 },
-    shared: { allocated_cents: { reward: 0, poll: 300, goal: 0 } },
+    shared: { allocated_cents: { reward: 0, poll: 300, target: 0 } },
   });
   expect(stats.admin.channels.find((c) => c.id === f.a.id)).toMatchObject({
     raised_cents: 700,
     pledged_cents: 1000,
-    allocated_cents: { reward: 0, poll: 0, goal: 0 },
-    unused_pool_cents: { poll: 700, goal: 600 },
+    allocated_cents: { reward: 0, poll: 0, target: 0 },
+    unused_pool_cents: { poll: 700, target: 600 },
   });
   expect(stats.admin.channels.find((c) => c.id === f.b.id)).toMatchObject({
     raised_cents: 0,
     pledged_cents: 0,
-    allocated_cents: { reward: 200, poll: 0, goal: 400 },
+    allocated_cents: { reward: 200, poll: 0, target: 400 },
   });
   expect(stats.allocations).toContainEqual({
     event: f.event.slug,
@@ -964,7 +964,7 @@ it('derives ended credit conversion before clamping Unused and excludes ended Ev
   });
   await credit(f, 'reward', 150);
   await credit(f, 'poll', 400);
-  await credit(f, 'goal', 250);
+  await credit(f, 'target', 250);
   await prisma.pollVote.create({
     data: {
       donor_id: f.donor.id,
@@ -978,32 +978,32 @@ it('derives ended credit conversion before clamping Unused and excludes ended Ev
     data: {
       donor_id: f.donor.id,
       donation_id: f.donation.id,
-      goal_id: f.goal.id,
+      target_id: f.target.id,
       amount_cents: 100,
     },
   });
   let stats = await read();
   expect(stats.admin.channels.find((c) => c.id === f.a.id)).toMatchObject({
-    unused_pool_cents: { poll: 300, goal: 550 },
-    pool_credit_cents: { reward: 150, poll: 400, goal: 250 },
+    unused_pool_cents: { poll: 300, target: 550 },
+    pool_credit_cents: { reward: 150, poll: 400, target: 250 },
   });
   expect(stats.moderator.unused_pool).toEqual({
-    with_comment: { donations: 1, cents: { poll: 300, goal: 550 } },
-    all: { donations: 1, cents: { poll: 300, goal: 550 } },
+    with_comment: { donations: 1, cents: { poll: 300, target: 550 } },
+    all: { donations: 1, cents: { poll: 300, target: 550 } },
   });
   await prisma.event.update({ where: { id: f.event.id }, data: { ended_at: new Date() } });
   stats = await read();
   expect(stats.admin.channels.find((c) => c.id === f.a.id)).toMatchObject({
-    unused_pool_cents: { poll: 700, goal: 800 },
-    pool_credit_cents: { reward: 0, poll: 0, goal: 0 },
+    unused_pool_cents: { poll: 700, target: 800 },
+    pool_credit_cents: { reward: 0, poll: 0, target: 0 },
   });
-  expect(stats.moderator.unused_pool.all).toEqual({ donations: 0, cents: { poll: 0, goal: 0 } });
+  expect(stats.moderator.unused_pool.all).toEqual({ donations: 0, cents: { poll: 0, target: 0 } });
   await assertPublished();
   await prisma.event.update({ where: { id: f.event.id }, data: { ended_at: null } });
   const restored = await assertPublished();
   expect(restored.admin.body.channels.find((c: { id: string }) => c.id === f.a.id)).toMatchObject({
-    unused_pool_cents: { poll: 300, goal: 550 },
-    pool_credit_cents: { reward: 150, poll: 400, goal: 250 },
+    unused_pool_cents: { poll: 300, target: 550 },
+    pool_credit_cents: { reward: 150, poll: 400, target: 250 },
   });
   await prisma.event.update({ where: { id: f.event.id }, data: { ended_at: new Date() } });
   await prisma.pollVote.create({

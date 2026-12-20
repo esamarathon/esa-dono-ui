@@ -123,7 +123,7 @@ describe('admin API helpers', () => {
     await expect(refundPollOption('o1')).resolves.toEqual({ refunded_count: 1 });
     expect(mocks.post).toHaveBeenCalledWith('/polls/options/o1/refund');
     await expect(refundTarget('g1')).resolves.toEqual({ refunded_count: 1 });
-    expect(mocks.post).toHaveBeenCalledWith('/goals/g1/refund');
+    expect(mocks.post).toHaveBeenCalledWith('/targets/g1/refund');
   });
 
   it('getClaims and updateClaimStatus work', async () => {

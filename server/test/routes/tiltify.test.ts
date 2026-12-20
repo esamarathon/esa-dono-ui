@@ -96,7 +96,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
     ownRewardA = await reward('A only', channelA, { is_active: false });
     ownRewardB = await reward('B only', channelB);
 
-    const target = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: eventId,
         title: 'Shared goal',
@@ -107,7 +107,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
     });
     ids.goals.push(target.id);
     sharedTarget = target.id;
-    const ownTarget = await prisma.fundGoal.create({
+    const ownTarget = await prisma.fundTarget.create({
       data: { event_id: eventId, title: 'A goal', target_cents: 5_000, channel_id: channelA },
     });
     ownTargetA = ownTarget.id;
@@ -179,7 +179,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
     await prisma.donor.deleteMany({ where: { id: donorId } });
     await prisma.pollOption.deleteMany({ where: { poll_id: { in: ids.polls } } });
     await prisma.poll.deleteMany({ where: { id: { in: ids.polls } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: ids.goals } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: ids.goals } } });
     await prisma.reward.deleteMany({ where: { id: { in: ids.rewards } } });
     await prisma.milestone.deleteMany({ where: { event_id: eventId } });
     await prisma.event.update({ where: { id: eventId }, data: { primary_channel_id: null } });
@@ -330,7 +330,7 @@ describe('Tiltify-compatible REST API (#117)', () => {
   });
 
   describe('campaign/{id}/targets', () => {
-    it('lists FundGoals as targets with amount (target) and amount_raised (kollekt TiltifyTarget)', async () => {
+    it('lists FundTargets as targets with amount (target) and amount_raised (kollekt TiltifyTarget)', async () => {
       const res = await get(`/campaign/${channelA}/targets?limit=100`);
       expect(res.status).toBe(200);
       const target = res.body.find((t: { id: string }) => t.id === ids.goals[0]);

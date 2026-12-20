@@ -37,7 +37,7 @@ import {
   type DefaultTargetPreview,
 } from '../api/pledge';
 import { isSessionActive } from '../utils/authToken';
-import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_GOAL_AMOUNT } from '../config';
+import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_TARGET_AMOUNT } from '../config';
 import {
   apiErrorMessage,
   type DraftSelection,
@@ -69,7 +69,7 @@ const asPoll = (p: Poll) => ({
 });
 
 export type DraftStep = 'amount' | 'browse' | 'review';
-export type IncentiveCategory = 'rewards' | 'polls' | 'goals';
+export type IncentiveCategory = 'rewards' | 'polls' | 'targets';
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -103,7 +103,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.amountCents > 2147483647 ||
       !Array.isArray(d.selections) ||
       !['amount', 'browse', 'review'].includes(d.lastStep) ||
-      !['rewards', 'polls', 'goals'].includes(d.tab) ||
+      !['rewards', 'polls', 'targets'].includes(d.tab) ||
       typeof d.path !== 'string' ||
       !/^\/donate(?:\/[a-z0-9-]+){0,2}$/.test(d.path) ||
       typeof d.comment !== 'string' ||
@@ -117,7 +117,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.selections.some(
         (i) =>
           !i ||
-          !['REWARD', 'GOAL', 'POLL_VOTE', 'POLL_CUSTOM'].includes(i.kind) ||
+          !['REWARD', 'TARGET', 'POLL_VOTE', 'POLL_CUSTOM'].includes(i.kind) ||
           typeof i.target_id !== 'string' ||
           !Number.isSafeInteger(i.amount_cents) ||
           i.amount_cents < 100 ||
@@ -170,7 +170,7 @@ interface DraftContextValue {
   selections: DraftSelection[];
   rewards: Reward[];
   polls: Poll[];
-  goals: Target[];
+  targets: Target[];
   channels: Channel[];
   loading: boolean;
   selectedChannelId: string | null;
@@ -542,7 +542,11 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   }, [draft?.id, draft?.updatedAt, draft?.pendingToken, externalRevision, guard, applyPayment]);
 
   useEffect(() => {
-    if (pending?.format !== 'POOLED' || !pending.channel_id || pending.plan.usage_cents.goal !== 0)
+    if (
+      pending?.format !== 'POOLED' ||
+      !pending.channel_id ||
+      pending.plan.usage_cents.target !== 0
+    )
       return;
     const valid = guard();
     let active = true;
@@ -552,7 +556,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     getDefaultTargetPreview(pending.channel_id)
       .then((preview) => {
         if (active && valid()) {
-          setDefaultTarget(preview.goal);
+          setDefaultTarget(preview.target);
           setDefaultTargetChain(preview.chain);
           setPreviewError(false);
         }
@@ -633,7 +637,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             if (next.amount_cents < 100) reason = 'Below the $1 selection minimum';
           }
         }
-      } else if (item.kind === 'GOAL') {
+      } else if (item.kind === 'TARGET') {
         const g = fresh.g.find((g) => g.id === item.target_id);
         if (!g || !targetEligibility(asTarget(g), scope).ok) reason = 'Target closed or deleted';
         else next = { ...next, label: g.title, channel_id: g.channel_id ?? null };
@@ -705,7 +709,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         if (!valid()) return;
         if (reviewing) {
           setWallet(balance);
-          setDefaultTarget(preview?.goal ?? null);
+          setDefaultTarget(preview?.target ?? null);
           setDefaultTargetChain(preview?.chain ?? []);
           setPreviewError(!!previewChannel && !preview);
           setReviewReady(true);
@@ -794,7 +798,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     (item: DraftSelection) =>
       item.kind === 'REWARD'
         ? allRewards.find((r) => r.id === item.target_id)
-        : item.kind === 'GOAL'
+        : item.kind === 'TARGET'
           ? allTargets.find((g) => g.id === item.target_id)
           : allPolls.find((p) => p.id === item.poll_id),
     [allRewards, allTargets, allPolls],
@@ -990,7 +994,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       let item: DraftSelection | null = null;
       const r = allRewards.find((r) => r.id === params.get('reward'));
       const p = allPolls.find((p) => p.id === params.get('poll'));
-      const g = allTargets.find((g) => g.id === params.get('goal'));
+      const g = allTargets.find((g) => g.id === (params.get('target') ?? params.get('goal')));
       if (params.has('reward')) {
         if (!r || !rewardEligibility(asReward(r), undefined).ok)
           return 'That reward is no longer available.';
@@ -1032,14 +1036,14 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           label: o.label,
           channel_id: p.channel_id,
         };
-      } else if (params.has('goal')) {
+      } else if (params.has('target') || params.has('goal')) {
         if (!g || !targetEligibility(asTarget(g), undefined).ok)
           return 'That target is no longer available.';
         item = {
-          kind: 'GOAL',
+          kind: 'TARGET',
           target_id: g.id,
           variant_id: null,
-          amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_GOAL_AMOUNT) * 100),
+          amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_TARGET_AMOUNT) * 100),
           label: g.title,
           channel_id: g.channel_id,
         };
@@ -1179,7 +1183,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     selections,
     rewards,
     polls,
-    goals: targets,
+    targets: targets,
     channels,
     loading,
     selectedChannelId,

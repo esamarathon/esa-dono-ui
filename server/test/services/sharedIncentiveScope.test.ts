@@ -29,7 +29,7 @@ async function twoEvents() {
   });
   // Same target and progress: only the Event decides which one is eligible.
   const target = (title: string, event_id: string) =>
-    prisma.fundGoal.create({ data: { title, target_cents: 5000, event_id } });
+    prisma.fundTarget.create({ data: { title, target_cents: 5000, event_id } });
   const sharedHere = await target('Shared here', here.id);
   const sharedThere = await target('Shared there', there.id);
   return { here, there, channel, otherChannel, sharedHere, sharedThere };
@@ -39,8 +39,10 @@ afterEach(async () => {
   await prisma.pendingPledge.deleteMany({ where: { draft_id: { in: drafts } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.channelDefaultGoal.deleteMany({ where: { channel: { event_id: { in: events } } } });
-  await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.channelDefaultTarget.deleteMany({
+    where: { channel: { event_id: { in: events } } },
+  });
+  await prisma.fundTarget.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   events.length = donors.length = drafts.length = 0;
@@ -53,8 +55,8 @@ describe('shared incentive Event scope', () => {
     const draft_id = crypto.randomUUID();
     drafts.push(draft_id);
     const items = [
-      { kind: 'GOAL' as const, variant_id: null, target_id: f.sharedThere.id, amount_cents: 300 },
-      { kind: 'GOAL' as const, variant_id: null, target_id: f.sharedHere.id, amount_cents: 200 },
+      { kind: 'TARGET' as const, variant_id: null, target_id: f.sharedThere.id, amount_cents: 300 },
+      { kind: 'TARGET' as const, variant_id: null, target_id: f.sharedHere.id, amount_cents: 200 },
     ];
     const input = {
       draft_id,
@@ -69,20 +71,20 @@ describe('shared incentive Event scope', () => {
     };
     await expect(createPledge(input)).rejects.toMatchObject({
       status: 409,
-      items: [{ kind: 'GOAL', target_id: f.sharedHere.id, amount_cents: 200 }],
+      items: [{ kind: 'TARGET', target_id: f.sharedHere.id, amount_cents: 200 }],
     });
   });
 
-  it('never resolves a Default target or fallback to another Event shared goal', async () => {
+  it('never resolves a Default target or fallback to another Event shared target', async () => {
     const f = await twoEvents();
     await expect(
-      updateChannel(f.channel.id, { default_goals: [f.sharedThere.id] }),
+      updateChannel(f.channel.id, { default_targets: [f.sharedThere.id] }),
     ).rejects.toMatchObject({ status: 400 });
     // No list: the fallback picks this Event's shared target, not the other one.
     expect(await prisma.$transaction((tx) => defaultTarget(tx, f.channel.id))).toBe(
       f.sharedHere.id,
     );
-    await prisma.fundGoal.update({ where: { id: f.sharedHere.id }, data: { is_active: false } });
+    await prisma.fundTarget.update({ where: { id: f.sharedHere.id }, data: { is_active: false } });
     expect(await prisma.$transaction((tx) => defaultTarget(tx, f.channel.id))).toBeNull();
   });
 
@@ -102,12 +104,12 @@ describe('shared incentive Event scope', () => {
         event_id: f.here.id,
       },
     });
-    const unused = await prisma.$transaction((tx) => unusedTargetsTx(tx, donation.id, 'goal'));
+    const unused = await prisma.$transaction((tx) => unusedTargetsTx(tx, donation.id, 'target'));
     expect(unused.targets.map((t) => t.id)).toEqual([f.sharedHere.id]);
     const credit = await prisma.$transaction((tx) =>
       readPoolCreditEventTx(tx, donor.id, f.here.id),
     );
-    expect(credit.catalog.goals.map((g: { id: string }) => g.id)).toEqual([f.sharedHere.id]);
+    expect(credit.catalog.targets.map((g: { id: string }) => g.id)).toEqual([f.sharedHere.id]);
   });
 });
 
@@ -151,7 +153,7 @@ describe('incentive Event ownership', () => {
     await expect(updateChannel(f.otherChannel.id, { event_id: f.here.id })).resolves.toMatchObject({
       event_id: f.here.id,
     });
-    await prisma.fundGoal.update({
+    await prisma.fundTarget.update({
       where: { id: f.sharedHere.id },
       data: { channel_id: f.channel.id },
     });

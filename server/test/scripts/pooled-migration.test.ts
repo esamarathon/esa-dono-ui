@@ -375,7 +375,7 @@ describe('pooled accounting migration on populated SQLite', () => {
     ).rejects.toThrow();
     const assigned = await db.fundContribution.create({
       data: {
-        goal_id: 'goal',
+        target_id: 'goal',
         donor_id: 'donor',
         amount_cents: 50,
         source: 'moderator',
@@ -755,16 +755,16 @@ describe('pooled accounting migration on populated SQLite', () => {
       },
     });
     expect(await db.eventEndAudit.count()).toBe(2);
-    await db.channelDefaultGoal.create({
-      data: { channel_id: 'channel', goal_id: 'goal', position: 0 },
+    await db.channelDefaultTarget.create({
+      data: { channel_id: 'channel', target_id: 'goal', position: 0 },
     });
     expect(
       (
         await db.channel.findUniqueOrThrow({
           where: { id: 'channel' },
-          include: { default_goals: { orderBy: { position: 'asc' } } },
+          include: { default_targets: { orderBy: { position: 'asc' } } },
         })
-      ).default_goals[0]?.goal_id,
+      ).default_targets[0]?.target_id,
     ).toBe('goal');
     expect(await db.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
   });
@@ -887,7 +887,7 @@ describe('pooled accounting migration on populated SQLite', () => {
       ]);
     }
     expect(await db.$queryRawUnsafe('SELECT ended_at FROM Event')).toEqual([{ ended_at: null }]);
-    expect(await db.$queryRawUnsafe('SELECT * FROM ChannelDefaultGoal')).toEqual([]);
+    expect(await db.$queryRawUnsafe('SELECT * FROM ChannelDefaultTarget')).toEqual([]);
     expect(await db.$queryRawUnsafe('SELECT event_types FROM WebhookEndpoint')).toEqual([
       { event_types: '["donation.created"]' },
     ]);

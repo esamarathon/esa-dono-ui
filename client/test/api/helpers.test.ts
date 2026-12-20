@@ -93,7 +93,7 @@ describe('public API helpers', () => {
   it('getTargets returns the targets array', async () => {
     mocks.get.mockResolvedValue({ data: [] });
     await expect(getTargets()).resolves.toEqual([]);
-    expect(mocks.get).toHaveBeenCalledWith('/goals');
+    expect(mocks.get).toHaveBeenCalledWith('/targets');
   });
 
   it('getPolls returns the polls array', async () => {

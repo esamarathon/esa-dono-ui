@@ -261,11 +261,11 @@ echo "   Polls: $P1 (Stream 1) $P2 (Stream 2) $P3 (shared)"
 # G1 (bonus couch stream) belongs to Stream 2; G2 is left shared (fed by
 # donations to either channel).
 echo "==> Creating goals..."
-G1=$(curl -sf -X POST $BASE/api/admin/goals \
+G1=$(curl -sf -X POST $BASE/api/admin/targets \
   -H "Content-Type: application/json" -H "$AUTH" \
   -d "{\"title\":\"Unlock Bonus Couch Stream\",\"description\":\"Hit this goal and the team does an extra 2-hour couch commentary stream\",\"target_cents\":100000,\"is_active\":true,\"channel_id\":\"$C_BONUS\"}" | jq -r .id)
 
-G2=$(curl -sf -X POST $BASE/api/admin/goals \
+G2=$(curl -sf -X POST $BASE/api/admin/targets \
   -H "Content-Type: application/json" -H "$AUTH" \
   -d '{"title":"Runner Pizza Fund","description":"Keep the runners fed throughout the event","target_cents":250000,"is_active":true}' | jq -r .id)
 
@@ -386,11 +386,11 @@ echo "   9 votes cast (incl. 1 custom write-in on the shared poll)."
 
 # --- Goal contributions ---
 echo "==> Contributing to goals..."
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":4000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1500}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":4000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1500}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1000}" > /dev/null
 echo "   5 contributions made."
 
 # --- Summary ---

@@ -20,20 +20,20 @@ import type { LookupResult, PublicEvent } from '../types';
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
-const TABS: IncentiveCategory[] = ['rewards', 'polls', 'goals'];
+const TABS: IncentiveCategory[] = ['rewards', 'polls', 'targets'];
 const TAB_LABELS: Record<IncentiveCategory, string> = {
   rewards: CATEGORY_DISPLAY.reward,
   polls: CATEGORY_DISPLAY.poll,
-  goals: CATEGORY_DISPLAY.goal,
+  targets: CATEGORY_DISPLAY.target,
 };
 const POOL_LABELS = {
   reward: `${CATEGORY_DISPLAY.reward} Pool`,
   poll: `${CATEGORY_DISPLAY.poll} Pool`,
-  goal: `${CATEGORY_DISPLAY.goal} Pool`,
+  target: `${CATEGORY_DISPLAY.target} Pool`,
 } as const;
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
-type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'goal';
+type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'target';
 type LegacyTarget = { kind: LegacyTargetKind; id: string };
 
 /** Donor-facing noun per legacy link target, for the stale-link notice (#400). */
@@ -41,13 +41,14 @@ const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
   channel: 'channel',
   reward: CATEGORY_NOUN.reward,
   poll: CATEGORY_NOUN.poll,
-  goal: CATEGORY_NOUN.goal,
+  target: CATEGORY_NOUN.target,
 };
 
-/** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?goal= (#400). */
+/** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?target=
+ *  (#400). The pre-#510 ?goal= spelling is accepted as a deprecated alias. */
 function legacyTarget(search: URLSearchParams): LegacyTarget | null {
-  for (const kind of ['channel', 'reward', 'poll', 'goal'] as const) {
-    const id = search.get(kind);
+  for (const kind of ['channel', 'reward', 'poll', 'target'] as const) {
+    const id = search.get(kind) ?? (kind === 'target' ? search.get('goal') : null);
     if (id) return { kind, id };
   }
   return null;
@@ -236,7 +237,7 @@ export default function DonateFlow() {
   const amountCents = draft?.amountCents;
   /** Live remaining need per target, so the review models the target cap (#201). */
   const targetRemaining = Object.fromEntries(
-    flow.goals.map((target) => [
+    flow.targets.map((target) => [
       target.id,
       Math.max(0, target.target_cents - target.current_cents),
     ]),
@@ -372,7 +373,7 @@ export default function DonateFlow() {
         target =
           flow.rewards.find((r) => r.id === params.get('reward'))?.channel_id ??
           flow.polls.find((p) => p.id === params.get('poll'))?.channel_id ??
-          flow.goals.find((g) => g.id === params.get('goal'))?.channel_id ??
+          flow.targets.find((g) => g.id === params.get('target'))?.channel_id ??
           // One Stream is no choice: when none is selected yet, it is
           // selected from the start, as on an Event link with a single Stream.
           // A link naming a Stream that is gone keeps its warning and the
@@ -394,11 +395,11 @@ export default function DonateFlow() {
       const warning = flow.prefillFromLink(params);
       if (warning) setLinkWarning(warning);
       const tab =
-        params.get('tab') ??
+        (params.get('tab') === 'goals' ? 'targets' : params.get('tab')) ??
         (params.has('poll')
           ? 'polls'
-          : params.has('goal')
-            ? 'goals'
+          : params.has('target') || params.has('goal')
+            ? 'targets'
             : params.has('reward')
               ? 'rewards'
               : null);
@@ -843,7 +844,7 @@ export default function DonateFlow() {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-3 mt-3 font-data text-sm">
-              {(['reward', 'poll', 'goal'] as const).map((category) => (
+              {(['reward', 'poll', 'target'] as const).map((category) => (
                 <div
                   key={category}
                   role="meter"
@@ -883,7 +884,7 @@ export default function DonateFlow() {
                 className="font-data text-sm mt-3"
                 style={{ color: 'var(--danger-text)' }}
               >
-                {(['reward', 'poll', 'goal'] as const)
+                {(['reward', 'poll', 'target'] as const)
                   .filter((category) => plan!.overage_cents[category] > 0)
                   .map((category) => (
                     <p key={category}>

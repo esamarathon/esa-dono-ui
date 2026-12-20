@@ -104,7 +104,7 @@ describe('message identity (ADR-0013)', () => {
 
   it('incentive.created is a state statement: the incentive id and its creation time', () => {
     const payload = buildIncentiveCreatedPayload({
-      incentiveKind: 'GOAL',
+      incentiveKind: 'TARGET',
       incentiveId: 'g-1',
       eventId: 'event-1',
       channelId: null,
@@ -238,11 +238,11 @@ describe('PII allowlist — incentive payloads', () => {
 
   it('names the owning Event of a shared incentive, never only null (ADR-0012)', () => {
     const payload = buildIncentiveEnabledPayload({
-      incentiveKind: 'GOAL',
+      incentiveKind: 'TARGET',
       incentiveId: 'g-1',
       eventId: 'event-1',
       channelId: null,
-      title: 'Shared goal',
+      title: 'Shared target',
     });
     expect(payload.data).toMatchObject({ event_id: 'event-1', channel_id: null });
   });
@@ -275,9 +275,9 @@ describe('PII allowlist — incentive payloads', () => {
     expect(findForbiddenKeys(payload)).toHaveLength(0);
   });
 
-  it('incentive.created (GOAL) has no forbidden keys', () => {
+  it('incentive.created (TARGET) has no forbidden keys', () => {
     const payload = buildIncentiveCreatedPayload({
-      incentiveKind: 'GOAL',
+      incentiveKind: 'TARGET',
       incentiveId: 'g-1',
       eventId: 'event-1',
       channelId: null,

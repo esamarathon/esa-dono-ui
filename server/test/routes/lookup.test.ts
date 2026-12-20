@@ -129,7 +129,7 @@ describe('Public stale-link Event resolver (#398)', () => {
     createdPollIds.push(pollId);
 
     targetId = (
-      await prisma.fundGoal.create({
+      await prisma.fundTarget.create({
         data: { title: `Lookup target ${suffix}`, target_cents: 5000, event_id: active.id },
       })
     ).id;
@@ -155,7 +155,7 @@ describe('Public stale-link Event resolver (#398)', () => {
     // FK order: incentive rows first, then event primary pointers -> channels -> events.
     await prisma.reward.deleteMany({ where: { id: { in: createdRewardIds } } });
     await prisma.poll.deleteMany({ where: { id: { in: createdPollIds } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: createdTargetIds } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: createdTargetIds } } });
     await prisma.auction.deleteMany({ where: { id: { in: createdAuctionIds } } });
     await prisma.event.updateMany({
       where: { id: { in: createdEventIds } },
@@ -204,10 +204,10 @@ describe('Public stale-link Event resolver (#398)', () => {
   });
 
   it('resolves a target to its owning Event', async () => {
-    const res = await request(createApp()).get(`/api/lookup/goal/${targetId}`);
+    const res = await request(createApp()).get(`/api/lookup/target/${targetId}`);
     expect(res.status).toBe(200);
     expect(res.body.event.id).toBe(activeEvent.id);
-    expect(res.body.kind).toBe('goal');
+    expect(res.body.kind).toBe('target');
   });
 
   it('resolves an auction to its owning Event', async () => {
@@ -245,7 +245,7 @@ describe('Public stale-link Event resolver (#398)', () => {
   });
 
   it('returns 404 for an unknown id of every kind', async () => {
-    for (const kind of ['reward', 'poll', 'goal', 'auction', 'channel']) {
+    for (const kind of ['reward', 'poll', 'target', 'auction', 'channel']) {
       const res = await request(createApp()).get(`/api/lookup/${kind}/${crypto.randomUUID()}`);
       expect(res.status, kind).toBe(404);
     }

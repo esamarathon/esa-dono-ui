@@ -92,6 +92,26 @@ app.get('/api/metrics', metricsLimit, metricsAuth, async (_req: Request, res: Re
 // health and metrics are mounted above and are not counted.
 app.use('/api', apiLimit);
 
+// Deprecated #510 aliases: the catalog is "target" now. Pre-rename paths and
+// params keep working by silent rewrite — no redirect hop, old clients and
+// shared links unaffected.
+const LEGACY_PATH_REWRITES: Array<[RegExp, string]> = [
+  [/^\/api\/goals(?=\/|$)/, '/api/targets'],
+  [/^\/api\/admin\/goals(?=\/|$)/, '/api/admin/targets'],
+  [/^\/api\/moderator\/goals(?=\/|$)/, '/api/moderator/targets'],
+  [/^\/api\/pledge\/default-goal\//, '/api/pledge/default-target/'],
+  [/^\/api\/lookup\/goal\//, '/api/lookup/target/'],
+];
+app.use((req, _res, next) => {
+  for (const [pattern, replacement] of LEGACY_PATH_REWRITES) {
+    if (pattern.test(req.url)) {
+      req.url = req.url.replace(pattern, replacement);
+      break;
+    }
+  }
+  next();
+});
+
 app.get('/api/openapi.yaml', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/x-yaml');
   res.sendFile(resolve(dirname(fileURLToPath(import.meta.url)), 'openapi.yaml'));
@@ -108,7 +128,7 @@ app.use('/api/schedule', scheduleRouter);
 app.use('/api/donor', donorRouter);
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', targetsRouter);
+app.use('/api/targets', targetsRouter);
 app.use('/api/milestones', milestonesRouter);
 app.use('/api/channels', channelsRouter);
 app.use('/api/events', eventsRouter);
