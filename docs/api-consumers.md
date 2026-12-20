@@ -187,10 +187,11 @@ run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does 
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled
 donor/auto rows are combined per option/goal and allocations remain distinct from money.
 
-**Coordinated rollout (#194):** apply the tracked `scripts/parent-pledge-callers.patch`
-from the ESA parent root as described in `docs/deployment.md`. The parent is not a Git
-repository; the patch is the version-controlled delivery artifact. Until applied, those
-external files still use the obsolete contract and must not run against this release.
+**Coordinated rollout (#194):** the callers are tracked here
+(`tests/e2e-harness/scripts/e2e-incentives.ts`, `tests/e2e-harness/scripts/e2e-incentives-browser.ts`,
+`staging/incentive-test.py`), so no patch has to be applied beside the checkout. Run them at the
+revision of this repository you are testing, as described in `docs/deployment.md` and
+`tests/e2e-harness/README.md`.
 The public caller confirms a real corrected-409 plan and independently tests D1500:
 reward1500, polls500+1000, goals643+857 (money1500, not category sum4500). The direct
 staging caller uses the shared planner. Both settle through admin simulated intake,
