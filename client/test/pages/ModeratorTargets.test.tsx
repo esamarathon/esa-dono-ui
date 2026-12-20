@@ -30,7 +30,7 @@ describe('ModeratorTargets', () => {
     localStorage.clear();
   });
 
-  it('lists fund targets', async () => {
+  it('lists targets', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
       Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );

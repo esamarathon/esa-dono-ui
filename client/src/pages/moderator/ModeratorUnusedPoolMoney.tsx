@@ -74,7 +74,7 @@ export default function ModeratorUnusedPoolMoney() {
         setError(apiErrorMessage(e, 'Could not load eligible targets'));
     }
   };
-  // A target target takes only its remaining need; the button states the real amount.
+  // A target takes only its remaining need; the button states the real amount.
   const selectedTarget = picker?.data.targets.find((item) => item.id === target) ?? null;
   const assign = async () => {
     if (!picker || busy) return;

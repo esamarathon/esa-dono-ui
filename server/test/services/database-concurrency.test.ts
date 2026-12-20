@@ -100,7 +100,7 @@ describe('database transaction serialization', () => {
     }
   });
 
-  it('never lets two clients overfill a target target', async () => {
+  it('never lets two clients overfill a target', async () => {
     const event = await first.event.create({
       data: { name: 'Target cap', slug: randomUUID(), is_active: true },
     });

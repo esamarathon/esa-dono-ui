@@ -36,6 +36,7 @@ import { startAuctionScheduler } from './services/auctionScheduler.js';
 import { UPLOADS_DIR, ensureUploadsDir } from './lib/uploads.js';
 import { tracingMiddleware } from './lib/tracing.js';
 import { requestLogger } from './middleware/requestLogging.js';
+import { legacyPathRewrite } from './middleware/legacyPaths.js';
 import { catchAsyncErrors, errorHandler } from './lib/httpError.js';
 
 const app = express();
@@ -92,25 +93,8 @@ app.get('/api/metrics', metricsLimit, metricsAuth, async (_req: Request, res: Re
 // health and metrics are mounted above and are not counted.
 app.use('/api', apiLimit);
 
-// Deprecated #510 aliases: the catalog is "target" now. Pre-rename paths and
-// params keep working by silent rewrite — no redirect hop, old clients and
-// shared links unaffected.
-const LEGACY_PATH_REWRITES: Array<[RegExp, string]> = [
-  [/^\/api\/goals(?=\/|$)/, '/api/targets'],
-  [/^\/api\/admin\/goals(?=\/|$)/, '/api/admin/targets'],
-  [/^\/api\/moderator\/goals(?=\/|$)/, '/api/moderator/targets'],
-  [/^\/api\/pledge\/default-goal\//, '/api/pledge/default-target/'],
-  [/^\/api\/lookup\/goal\//, '/api/lookup/target/'],
-];
-app.use((req, _res, next) => {
-  for (const [pattern, replacement] of LEGACY_PATH_REWRITES) {
-    if (pattern.test(req.url)) {
-      req.url = req.url.replace(pattern, replacement);
-      break;
-    }
-  }
-  next();
-});
+// Deprecated #510 aliases (pre-rename goal paths), before the routers.
+app.use(legacyPathRewrite);
 
 app.get('/api/openapi.yaml', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/x-yaml');

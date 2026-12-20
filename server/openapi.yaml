@@ -3,7 +3,7 @@ info:
   title: ESA Dono API
   description: |
     Donation platform with amount-first pledges, independent incentive Pools,
-    held Wallet funding, Stripe checkout, rewards, polls, fund targets, Channels,
+    held Wallet funding, Stripe checkout, rewards, polls, targets, Channels,
     and moderator/admin tooling.
 
     ## Authentication
@@ -61,7 +61,7 @@ info:
     ## Staff incentive validation
 
     Both staff roles share transactional incentiveLifecycle validation. Titles and option labels
-    are trimmed and nonempty. Reward prices and target targets must be positive safe integer cents
+    are trimmed and nonempty. Reward prices and target amounts must be positive safe integer cents
     representable by Prisma Int (maximum 2147483647). Stock is a nonnegative representable integer
     or null (unlimited); zero may close future availability even with claims. Channel ids must be
     null or valid. Channel/reward-type changes with any live or reversed allocation history return
@@ -891,7 +891,7 @@ paths:
   /targets:
     get:
       tags: [Targets]
-      summary: List active fund targets
+      summary: List active targets
       responses:
         '200':
           description: Active targets of active Events ordered by created_at descending
@@ -1085,7 +1085,7 @@ paths:
       summary: List active channels
       description: |
         Every donation is routed to exactly one channel (for correct overlay
-        routing). Rewards, polls, and fund targets may be tied to a specific
+        routing). Rewards, polls, and targets may be tied to a specific
         channel (`channel_id` set) or shared by every channel of their Event
         (`channel_id` null, `event_id` set). Used by the /donate channel picker.
       responses:
@@ -3913,7 +3913,7 @@ paths:
   /admin/targets:
     get:
       tags: [Admin]
-      summary: List all fund targets
+      summary: List all targets
       security: [{ AdminKey: [] }]
       responses:
         '200':
@@ -5056,7 +5056,7 @@ paths:
   /moderator/targets:
     get:
       tags: [Moderator]
-      summary: List all fund targets
+      summary: List all targets
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':

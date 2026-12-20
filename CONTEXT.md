@@ -62,10 +62,10 @@ reward keywords"):
 - Category display words are **Rewards**, **Polls** and **Targets** on every screen,
   donor and staff alike (#510). "Targets" takes the Tiltify wire's name for the category
   (its `targets` list; the wire's `target` field stays the amount, `target_cents` in
-  code). The code word stays target/FundTarget: identifiers, route paths and API field or
-  value names — and the Default target list displays as the "Default target list". "Fund
-  targets" (the retired display word), "bid war" and "incentives" (for the target category)
-  are community words the help page may acknowledge but not adopt.
+  code). The code word is target/FundTarget too: identifiers, route paths and API field
+  or value names — and the Default target list displays as the "Default target list".
+  "Fund goals" and "goals" (the retired display words), "bid war" and "incentives" (for
+  the target category) are community words the help page may acknowledge but not adopt.
 - A **donation acknowledgement** is the donor strip's brief note that a donation
   happened: the donor's display name and amount ("Sam donated $25.00", a blank
   name reads "Anonymous"), or an aggregate count during a burst ("3 donations in
@@ -117,7 +117,7 @@ roles and generated per-theme palettes in `marketing/seasonal-logos/` (`palettes
 | **Off-white**                | Text on dark; the identity's only light ground.                                                 |
 | **Keyline Plum**             | The cube's keyline; plates and dark fills; the ink on light grounds.                            |
 | **Word Plum**                | The wordmark's outline, and panel fills.                                                        |
-| **Tick Cream**               | Major ticks and static reference values (a target target); never text on white.                 |
+| **Tick Cream**               | Major ticks and static reference values (a target amount); never text on white.                 |
 | **Neon Lavender**            | Minor ticks, marks and separators. Never text.                                                  |
 | **Carbon**                   | The older ground, still open for print (`#191919`).                                             |
 | **ESA_GROUND**               | The stream and web ground (`#141118`).                                                          |

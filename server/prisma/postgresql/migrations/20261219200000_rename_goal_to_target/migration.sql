@@ -4,8 +4,24 @@ ALTER TABLE "ChannelDefaultGoal" RENAME TO "ChannelDefaultTarget";
 ALTER TABLE "FundContribution" RENAME COLUMN "goal_id" TO "target_id";
 ALTER TABLE "ChannelDefaultTarget" RENAME COLUMN "goal_id" TO "target_id";
 
+-- PostgreSQL keeps the names it generated from the old identifiers: rename them
+-- to Prisma's defaults for the new ones so the schema shows no drift. The
+-- FundGoal_event_matches_channel_* trigger names are kept on purpose (Prisma does
+-- not model triggers, and the triggers follow the table through the rename).
+ALTER TABLE "FundTarget" RENAME CONSTRAINT "FundGoal_pkey" TO "FundTarget_pkey";
+ALTER TABLE "FundTarget" RENAME CONSTRAINT "FundGoal_channel_id_fkey" TO "FundTarget_channel_id_fkey";
+ALTER TABLE "FundTarget" RENAME CONSTRAINT "FundGoal_event_id_fkey" TO "FundTarget_event_id_fkey";
+ALTER TABLE "FundContribution" RENAME CONSTRAINT "FundContribution_goal_id_fkey" TO "FundContribution_target_id_fkey";
+ALTER TABLE "ChannelDefaultTarget" RENAME CONSTRAINT "ChannelDefaultGoal_pkey" TO "ChannelDefaultTarget_pkey";
+ALTER TABLE "ChannelDefaultTarget" RENAME CONSTRAINT "ChannelDefaultGoal_channel_id_fkey" TO "ChannelDefaultTarget_channel_id_fkey";
+ALTER TABLE "ChannelDefaultTarget" RENAME CONSTRAINT "ChannelDefaultGoal_goal_id_fkey" TO "ChannelDefaultTarget_target_id_fkey";
+ALTER INDEX "ChannelDefaultGoal_channel_id_position_key" RENAME TO "ChannelDefaultTarget_channel_id_position_key";
+
 UPDATE "PledgeItem" SET "kind" = 'TARGET' WHERE "kind" = 'GOAL';
-UPDATE "FeatureFlag" SET "name" = 'auto-target-fallback' WHERE "name" = 'auto-goal-fallback';
+UPDATE "FeatureFlag"
+SET "name" = 'auto-target-fallback',
+    "description" = 'Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign.'
+WHERE "name" = 'auto-goal-fallback';
 
 -- The origin check names the category value: swap it around the data update.
 ALTER TABLE "PoolCredit" DROP CONSTRAINT "PoolCredit_origin_check";

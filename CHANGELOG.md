@@ -16,8 +16,19 @@ breaking changes.
   category word is now "Targets" on every screen — it replaces "Fund goals" and "Goals"
   across the donate flow, help, wallet and receipt screens, the pool-credit screen, the
   admin and moderator screens and their server errors. The word comes from the Tiltify
-  `targets` list (the wire's `target` amount field is unchanged); code identifiers and
-  the Tiltify wire keep goal/FundGoal.
+  `targets` list (the wire's `target` amount field is unchanged).
+
+- **Breaking: the goal vocabulary is renamed to target across the API and database**
+  (#510). Routes: `/api/targets`, `/api/admin/targets`, `/api/moderator/targets`,
+  `/api/pledge/default-target/:channelId`, `/api/lookup/target/:id`. Fields and values:
+  `default_targets`, `total_targets`, `target_id`, `kind: "TARGET"`, `category: "target"`.
+  Database: `FundGoal`/`ChannelDefaultGoal` become `FundTarget`/`ChannelDefaultTarget`
+  and `goal_id` becomes `target_id`; the migration converts stored kind and category
+  values. The `auto-goal-fallback` feature flag becomes `auto-target-fallback` (its
+  toggle state is kept), so its seed variable is now `SEED_FLAG_AUTO_TARGET_FALLBACK`.
+  Deprecated aliases: the old route paths, the `/goals` page and `?goal=` /
+  `?tab=goals` links still work. Old field and value names have no alias — callers
+  must update (see `docs/api-consumers.md`). The Tiltify-compatible wire is unchanged.
 
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill

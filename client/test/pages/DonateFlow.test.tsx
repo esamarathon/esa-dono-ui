@@ -616,7 +616,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('models the target target cap and says where the excess continues (#201)', async () => {
+  it('models the target cap and says where the excess continues (#201)', async () => {
     save(
       saved({
         selections: [

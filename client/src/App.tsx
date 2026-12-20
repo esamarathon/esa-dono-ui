@@ -120,7 +120,7 @@ export default function App() {
                         <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
                         <Route path="/polls" element={<DonateEntry tab="polls" />} />
                         <Route path="/targets" element={<DonateEntry tab="targets" />} />
-                        <Route path="/goals" element={<Navigate to="/targets" replace />} />
+                        <Route path="/goals" element={<DonateEntry tab="targets" />} />
                         <Route path="/auctions" element={<Auctions />} />
                       </Routes>
                     </div>

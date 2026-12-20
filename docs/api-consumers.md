@@ -29,7 +29,7 @@ Paths below are relative to `/api`.
   Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
   Consumers of these lists confirmed with the sibling search above: `staging/reconcile.py`
   and `staging/smoke-test.py` (`GET /channels`), `scripts/e2e-incentives.ts` (`/polls`,
-  `/targets`, `/rewards`), and the planned esamarathon.com integration
+  `/goals`, `/rewards`), and the planned esamarathon.com integration
   (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
   All of them run against active-Event fixtures, so no caller change is required.
 - **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
@@ -60,14 +60,27 @@ Paths below are relative to `/api`.
   (`Authorization: Bearer key_feed_<key>`, never the admin key). No consumer calls it yet;
   kollekt and esa-layouts-v2 are the expected first callers. Items are state statements
   byte-identical to the queued body (ADR-0013), so a consumer's upsert rule is unchanged.
+- **Goal → target rename (#510), breaking**: routes moved to `/targets`,
+  `/admin/targets`, `/moderator/targets`, `/pledge/default-target/:channelId` and
+  `/lookup/target/:id`; fields and values moved to `default_targets`, `total_targets`,
+  `target_id`, `kind: "TARGET"` and `category: "target"`. The old **paths** keep working
+  by silent rewrite (`server/middleware/legacyPaths.ts`), so callers that only use the
+  old paths are unaffected. The old **wire names** have no alias: a caller that sends
+  `kind: "GOAL"` or reads `default_goals`, `total_goals`, `goal_id` or
+  `category: "goal"` breaks. `scripts/e2e-incentives.ts` (pledge items, spend routes,
+  `POST /admin/goals`) and the planned esamarathon.com integration need updating;
+  `staging/reconcile.py` and `staging/smoke-test.py` call no renamed path, but their
+  `GET /channels` responses now carry `default_targets` instead of `default_goals`
+  (not verified from this repo whether they read it). The
+  Tiltify-compatible `/tiltify` wire is unchanged (`target`, `original_goal`).
 
 Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
 endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
-public lists (`/channels`, `/rewards`, `/polls`, `/targets`, `/auctions`),
+public lists (`/channels`, `/rewards`, `/polls`, `/goals`, `/auctions`),
 `simulate-donation`, `/admin/stats` and `/moderator/stats`. The scoping entries above
 (#395, #396, #398) are accurate and their consumer set is unchanged:
 `staging/reconcile.py` and `staging/smoke-test.py` read `GET /channels`,
-`scripts/e2e-incentives.ts` reads `/polls`, `/targets` and `/rewards`,
+`scripts/e2e-incentives.ts` reads `/polls`, `/goals` and `/rewards`,
 `scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
 esamarathon.com integration
 (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
@@ -147,15 +160,15 @@ use pinned source/image revisions without prewarming, list widening or donation 
 
 ## Test and staging tooling (parent folder)
 
-| Caller                      | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                                |
-| --------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging/reconcile.py`      | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                               |
-| `scripts/e2e-incentives.ts` | `scripts/test-incentives.sh`                                   | `POST /pledge`, `GET /pledge/:token`, public poll/target/reward spend routes, `POST /admin/{polls,targets,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
-| `scripts/e2e-overlay.ts`    | `scripts/e2e-common.sh`                                        | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                     |
-| `scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                     |
-| `scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                            |
-| `staging/smoke-test.py`     | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                    |
-| `staging/incentive-test.py` | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly; after applying the tracked #194 patch it uses explicit D/draft/plan and `pledge.new_money_cents`.                                                                                  |
+| Caller                      | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging/reconcile.py`      | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                           |
+| `scripts/e2e-incentives.ts` | `scripts/test-incentives.sh`                                   | `POST /pledge`, `GET /pledge/:token`, public poll/goal/reward spend routes, `POST /admin/{polls,goals,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
+| `scripts/e2e-overlay.ts`    | `scripts/e2e-common.sh`                                        | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                 |
+| `scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                 |
+| `scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                        |
+| `staging/smoke-test.py`     | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                |
+| `staging/incentive-test.py` | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly; after applying the tracked #194 patch it uses explicit D/draft/plan and `pledge.new_money_cents`.                                                                              |
 
 ## Amount-first pledge contract (#185)
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-Build a greenfield Node.js + React donation platform integrated with Tiltify. Tiltify handles all payment processing; this app receives donation events via webhook, credits donor balances, and lets donors spend those balances on rewards, polls, and pooled fund targets. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
+Build a greenfield Node.js + React donation platform integrated with Tiltify. Tiltify handles all payment processing; this app receives donation events via webhook, credits donor balances, and lets donors spend those balances on rewards, polls, and pooled targets. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
 
 **User choices:**
 

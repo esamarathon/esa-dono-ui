@@ -1,12 +1,22 @@
 PRAGMA foreign_keys=OFF;
+-- One transaction: a failure part-way leaves the database untouched and the
+-- migration can simply be retried (foreign keys must be off before BEGIN).
+BEGIN IMMEDIATE;
 -- Rename the goal catalog to the target vocabulary everywhere it is stored (#510).
 ALTER TABLE "FundGoal" RENAME TO "FundTarget";
 ALTER TABLE "ChannelDefaultGoal" RENAME TO "ChannelDefaultTarget";
 ALTER TABLE "FundContribution" RENAME COLUMN "goal_id" TO "target_id";
 ALTER TABLE "ChannelDefaultTarget" RENAME COLUMN "goal_id" TO "target_id";
+DROP INDEX "ChannelDefaultGoal_channel_id_position_key";
+CREATE UNIQUE INDEX "ChannelDefaultTarget_channel_id_position_key" ON "ChannelDefaultTarget"("channel_id", "position");
+-- The FundGoal_event_matches_channel_* trigger names are kept on purpose: the
+-- table rename already rewrote their bodies, and Prisma does not model triggers.
 
 UPDATE "PledgeItem" SET "kind" = 'TARGET' WHERE "kind" = 'GOAL';
-UPDATE "FeatureFlag" SET "name" = 'auto-target-fallback' WHERE "name" = 'auto-goal-fallback';
+UPDATE "FeatureFlag"
+SET "name" = 'auto-target-fallback',
+    "description" = 'Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign.'
+WHERE "name" = 'auto-goal-fallback';
 
 -- SQLite cannot drop a CHECK constraint: rebuild PoolCredit so its origin check
 -- accepts the renamed category value (DDL copied from pooled_accounting).
@@ -26,7 +36,7 @@ CREATE TABLE "new_PoolCredit" (
     CONSTRAINT "PoolCredit_donation_id_fkey" FOREIGN KEY ("donation_id") REFERENCES "Donation" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "PoolCredit_source_claim_id_fkey" FOREIGN KEY ("source_claim_id") REFERENCES "RewardClaim" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "PoolCredit_source_vote_id_fkey" FOREIGN KEY ("source_vote_id") REFERENCES "PollVote" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-    CONSTRAINT "PoolCredit_source_contribution_id_fkey" FOREIGN KEY ("source_contribution_id") REFERENCES "FundContribution" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "PoolCredit_source_contribution_id_fkey" FOREIGN KEY ("source_contribution_id") REFERENCES "FundContribution" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "PoolCredit_amount_check" CHECK ("amount_cents" > 0 AND "remaining_cents" >= 0 AND "remaining_cents" <= "amount_cents"),
     CONSTRAINT "PoolCredit_origin_check" CHECK (
       ("category" = 'reward' AND "source_claim_id" IS NOT NULL AND "source_vote_id" IS NULL AND "source_contribution_id" IS NULL) OR
@@ -77,4 +87,5 @@ CREATE INDEX "PoolCreditRedemption_claim_id_idx" ON "PoolCreditRedemption"("clai
 CREATE INDEX "PoolCreditRedemption_vote_id_idx" ON "PoolCreditRedemption"("vote_id");
 CREATE INDEX "PoolCreditRedemption_contribution_id_idx" ON "PoolCreditRedemption"("contribution_id");
 
+COMMIT;
 PRAGMA foreign_keys=ON;
