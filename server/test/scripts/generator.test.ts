@@ -16,7 +16,7 @@ const catalog: Catalog = {
     { pollRef: 'p1', options: ['p1o1', 'p1o2'] },
     { pollRef: 'p2', options: ['p2o1'] },
   ],
-  goals: ['g1', 'g2'],
+  targets: ['g1', 'g2'],
   auctions: [],
   channelOf: { r1: 'c1', r2: 'c2', r3: 'c1', p1: 'c1', p2: 'c2', g1: 'c1' },
   resolve: {},
@@ -26,7 +26,7 @@ const options = { seed: 'entropy-regression', events: 1000, donors: 20, ratePerS
 function itemRef(item: NonNullable<DecisionEntry['items']>[number]): string {
   if (item.kind === 'REWARD') return item.rewardRef;
   if (item.kind === 'POLL_VOTE') return item.pollRef;
-  return item.goalRef;
+  return item.targetRef;
 }
 
 describe('simulator decision generation', () => {
@@ -95,13 +95,13 @@ describe('simulator decision generation', () => {
   it("targets each direct Wallet spend at the incentive's Channel, else the donor's (ADR-0012)", () => {
     const log = generate(options);
     const direct = log.filter((e) =>
-      ['CLAIM_REWARD', 'VOTE_POLL', 'CONTRIBUTE_GOAL'].includes(e.action),
+      ['CLAIM_REWARD', 'VOTE_POLL', 'CONTRIBUTE_TARGET'].includes(e.action),
     );
-    const shared = direct.filter((e) => e.targetRef?.goalRef === 'g2');
+    const shared = direct.filter((e) => e.targetRef?.targetRef === 'g2');
     expect(shared.length).toBeGreaterThan(0);
     for (const entry of direct) {
       const ref =
-        entry.targetRef!.rewardRef ?? entry.targetRef!.pollRef ?? entry.targetRef!.goalRef!;
+        entry.targetRef!.rewardRef ?? entry.targetRef!.pollRef ?? entry.targetRef!.targetRef!;
       const own = catalog.channelOf[ref];
       if (own) expect(entry.targetRef!.channelRef).toBe(own);
       expect(catalog.channels).toContain(entry.targetRef!.channelRef);
@@ -135,7 +135,7 @@ describe('simulator decision generation', () => {
 
   it('mixes round and cent-level amounts, quantities, names, and optional comments', () => {
     const log = generate(options);
-    for (const action of ['DONATE', 'VOTE_POLL', 'CONTRIBUTE_GOAL']) {
+    for (const action of ['DONATE', 'VOTE_POLL', 'CONTRIBUTE_TARGET']) {
       const amounts = log
         .filter((e) => e.action === action)
         .map((e) => Number(e.params.amountCents));
@@ -187,7 +187,7 @@ describe('simulator decision generation', () => {
       rewards: [],
       pledgeableRewards: [],
       polls: [{ pollRef: 'empty', options: [] }],
-      goals: [],
+      targets: [],
     };
     expect(generate({ ...options, catalog: empty }).every((e) => e.action === 'DONATE')).toBe(true);
     // A physical reward always needs Stripe checkout: never a Wallet claim or pledge item.

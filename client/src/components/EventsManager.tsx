@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AxiosInstance } from 'axios';
+import { CATEGORY_NOUN } from '../lib/categoryWords';
 import Card from './Card';
 import Modal from './Modal';
 import LoadingSpinner from './LoadingSpinner';
@@ -234,12 +235,13 @@ export default function EventsManager({
         >
           <p>
             {endPreview.action === 'END'
-              ? 'Poll and goal Pool credit becomes Unused pool money; reward Pool credit expires.'
+              ? 'Poll and target Pool credit becomes Unused pool money; reward Pool credit expires.'
               : 'Pool credit is restored. The Event stays inactive and the Payment refund window reopens.'}
           </p>
-          {(['poll', 'goal', 'reward'] as const).map((category) => (
+          {(['poll', 'target', 'reward'] as const).map((category) => (
             <p key={category}>
-              {category} Pool credit: ${(endPreview.pool_credit_cents[category] / 100).toFixed(2)}
+              {CATEGORY_NOUN[category]} Pool credit: $
+              {(endPreview.pool_credit_cents[category] / 100).toFixed(2)}
             </p>
           ))}
           <p>
@@ -256,7 +258,7 @@ export default function EventsManager({
           ))}
           {endPreview.consuming_assignments.map((row) => (
             <p key={`${row.donation_id}-${row.category}`}>
-              Donation {row.donation_id}, {row.category}: reverse assignments{' '}
+              Donation {row.donation_id}, {CATEGORY_NOUN[row.category]}: reverse assignments{' '}
               {row.assignment_ids.join(', ')} first.
             </p>
           ))}

@@ -16,7 +16,7 @@ import { applyPoolCreditTx } from '../../services/poolCredit.js';
 import { withWebhooks } from '../../services/webhooks/outbox.js';
 const extraDonors: string[] = [];
 const extraRewards: string[] = [];
-const extraGoals: string[] = [];
+const extraTargets: string[] = [];
 const app = express();
 app.use(express.json());
 app.use('/api/admin', admin);
@@ -136,13 +136,13 @@ afterEach(async () => {
   await prisma.rewardClaim.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.pollVote.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: ids } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: extraGoals } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: extraTargets } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: ids } } });
   await prisma.donor.deleteMany({ where: { id: { in: ids } } });
   await prisma.reward.deleteMany({ where: { id: { in: [rewardId, ...extraRewards] } } });
   await prisma.poll.delete({ where: { id: pollId } });
   await prisma.channel.delete({ where: { id: channelId } });
-  extraDonors.length = extraRewards.length = extraGoals.length = 0;
+  extraDonors.length = extraRewards.length = extraTargets.length = 0;
 });
 afterAll(() => prisma.$disconnect());
 function privateFree(value: unknown) {
@@ -175,7 +175,7 @@ it('shows moderator live allocations, not stale pledge choices, and preserves ow
   expect(row.allocations.poll).toEqual([
     expect.objectContaining({ label: 'Live poll: Option', source: 'auto', amount_cents: 700 }),
   ]);
-  expect(row.unused_cents).toEqual({ poll: 300, goal: 1000 });
+  expect(row.unused_cents).toEqual({ poll: 300, target: 1000 });
   privateFree(donations.body);
   const detail = await request(app).get(`/api/admin/donations/${donationId}`).set(AUTH).expect(200);
   expect(detail.body.donor.email).toBe(marker);
@@ -239,7 +239,7 @@ it('paginates/filter pledges without changing the legacy array contract, and sho
   }
 });
 
-it('shares the actual Default goal recipient and fallback safely with moderators', async () => {
+it('shares the actual Default target recipient and fallback safely with moderators', async () => {
   await fixture({
     availableWallet: 100,
     heldWallet: 200,
@@ -250,25 +250,25 @@ it('shares the actual Default goal recipient and fallback safely with moderators
     currentPrice: 900,
     pollAllocation: 700,
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: { event_id: DEFAULT_EVENT_ID, title: 'Shared fallback', target_cents: 1000 },
   });
   try {
     await request(app)
       .put(`/api/moderator/channels/${channelId}`)
       .set(AUTH)
-      .send({ default_goals: [goal.id] })
+      .send({ default_targets: [target.id] })
       .expect(200);
     const list = await request(app).get('/api/moderator/channels').set(AUTH).expect(200);
     expect(list.body.find((c: { id: string }) => c.id === channelId)).toMatchObject({
-      default_goals: [goal.id],
-      default_goal: { id: goal.id, title: 'Shared fallback' },
+      default_targets: [target.id],
+      default_target: { id: target.id, title: 'Shared fallback' },
       has_eligible_default: true,
     });
     privateFree(list.body);
   } finally {
-    await prisma.channelDefaultGoal.deleteMany({ where: { goal_id: goal.id } });
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.channelDefaultTarget.deleteMany({ where: { target_id: target.id } });
+    await prisma.fundTarget.delete({ where: { id: target.id } });
   }
 });
 
@@ -508,7 +508,7 @@ it('keeps one multisource claim, source-local allocations, original-grant previe
     balance_remaining: 0,
     balance_held_cents: 0,
     pool_credits: {
-      events: [expect.objectContaining({ available_cents: { reward: 1000, poll: 0, goal: 0 } })],
+      events: [expect.objectContaining({ available_cents: { reward: 1000, poll: 0, target: 0 } })],
     },
   });
   const target = await prisma.reward.create({
@@ -527,7 +527,7 @@ it('keeps one multisource claim, source-local allocations, original-grant previe
       channel.event_id,
       {
         idempotency_key: crypto.randomUUID(),
-        reviewed_credit_cents: { reward: 1000, poll: 0, goal: 0 },
+        reviewed_credit_cents: { reward: 1000, poll: 0, target: 0 },
         selections: [
           {
             kind: 'REWARD',
@@ -604,7 +604,7 @@ it('keeps one multisource claim, source-local allocations, original-grant previe
   expect(JSON.stringify(mod.body)).not.toContain(owner.email);
 });
 
-it.each(['rewards', 'polls', 'goals', 'events', 'stats'])(
+it.each(['rewards', 'polls', 'targets', 'events', 'stats'])(
   'new moderator %s projection recursively omits private donor email',
   async (path) => {
     await fixture({
@@ -655,22 +655,22 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
       reversed_at: new Date(),
     },
   });
-  const goal = await prisma.fundGoal.create({
+  const target = await prisma.fundTarget.create({
     data: {
       event_id: DEFAULT_EVENT_ID,
-      title: 'Ended complete goal',
+      title: 'Ended complete target',
       current_cents: 500,
       target_cents: 1000,
       is_complete: true,
       is_active: false,
     },
   });
-  extraGoals.push(goal.id);
+  extraTargets.push(target.id);
   const contribution = await prisma.fundContribution.create({
     data: {
       donor_id: owner.id,
       donation_id: donation.id,
-      goal_id: goal.id,
+      target_id: target.id,
       amount_cents: 500,
       source: 'moderator',
       allocated_by: 'Staff operator',
@@ -709,7 +709,7 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
             unused_consumed_cents: 500,
             reduced_cents: 0,
           },
-          goal: {
+          target: {
             before_cents: 1000,
             after_cents: 500,
             unused_consumed_cents: 0,
@@ -720,10 +720,10 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
           {
             kind: 'contribution',
             id: contribution.id,
-            category: 'goal',
+            category: 'target',
             before_cents: 1000,
             after_cents: 500,
-            target_id: goal.id,
+            target_id: target.id,
             allocation_id: contribution.id,
             ended: true,
             completed: true,
@@ -733,10 +733,10 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
         ],
         affected_targets: [
           {
-            category: 'goal',
-            target_id: goal.id,
+            category: 'target',
+            target_id: target.id,
             poll_id: null,
-            label: 'Ended complete goal',
+            label: 'Ended complete target',
             before_cents: 1000,
             after_cents: 500,
             ended: true,
@@ -756,10 +756,10 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
     ended_target_changes: [
       {
         payment_refund_id: record.id,
-        category: 'goal',
-        target_id: goal.id,
+        category: 'target',
+        target_id: target.id,
         poll_id: null,
-        label: 'Ended complete goal',
+        label: 'Ended complete target',
         before_cents: 1000,
         after_cents: 500,
         ended: true,
@@ -767,9 +767,9 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
       },
     ],
   });
-  expect(detail.body.allocations.goal).toEqual([
+  expect(detail.body.allocations.target).toEqual([
     expect.objectContaining({
-      label: 'Ended complete goal',
+      label: 'Ended complete target',
       source: 'moderator',
       allocated_by: 'Staff operator',
       amount_cents: 500,
@@ -780,13 +780,13 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
     expect.arrayContaining([expect.objectContaining({ id: record.id })]),
   );
   const preview = await request(app)
-    .get(`/api/admin/goals/${goal.id}/reversal-preview`)
+    .get(`/api/admin/targets/${target.id}/reversal-preview`)
     .set(AUTH)
     .expect(200);
   expect(preview.body).toEqual({
     destinations: [
       {
-        category: 'goal',
+        category: 'target',
         destination: 'Unused pool money',
         donation_id: donation.id,
         credit_id: null,
@@ -796,8 +796,8 @@ it('reads recorded ended/completed target changes and resolved-item shipping att
   });
   const mod = await request(app).get('/api/moderator/donations').set(AUTH).expect(200);
   expect(JSON.stringify(mod.body)).not.toContain(owner.email);
-  const goals = await request(app).get('/api/moderator/goals').set(AUTH).expect(200);
-  expect(goals.body.find((row: { id: string }) => row.id === goal.id)).toMatchObject({
+  const targets = await request(app).get('/api/moderator/targets').set(AUTH).expect(200);
+  expect(targets.body.find((row: { id: string }) => row.id === target.id)).toMatchObject({
     allocated_cents: 500,
     allocated_source_cents: { donor: 0, auto: 0, moderator: 500 },
   });

@@ -17,14 +17,14 @@ const donations = [
     status: 'COMPLETED',
     created_at: '2026-01-01',
     channel: { id: 'a', name: 'Main' },
-    unused_cents: { poll: 50, goal: 0 },
+    unused_cents: { poll: 50, target: 0 },
     allocations: {
       reward: [],
       poll: [],
-      goal: [
+      target: [
         {
           id: 'assignment',
-          label: 'Shared goal',
+          label: 'Shared target',
           source: 'moderator',
           amount_cents: 500,
           allocated_by: 'Staff operator',
@@ -41,7 +41,7 @@ const donations = [
     status: 'REFUNDED',
     created_at: '2026-01-01',
     channel: { id: 'b', name: 'Side' },
-    allocations: { reward: [], poll: [], goal: [] },
+    allocations: { reward: [], poll: [], target: [] },
   },
 ];
 beforeEach(() => {
@@ -97,7 +97,7 @@ it('uses the real routed staff provider for live allocations, global Channel sel
   expect(screen.getByText(/Staff operator/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'undo' }));
   await waitFor(() =>
-    expect(api.post).toHaveBeenCalledWith('/unused-pool-money/goal/assignment/undo'),
+    expect(api.post).toHaveBeenCalledWith('/unused-pool-money/target/assignment/undo'),
   );
   fireEvent.click(screen.getByRole('link', { name: 'claims' }));
   expect(await screen.findByText('donor: Anonymous')).toBeInTheDocument();

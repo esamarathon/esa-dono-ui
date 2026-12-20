@@ -59,8 +59,8 @@ describe('ShareLinkButton', () => {
       configurable: true,
     });
 
-    const label = 'Copy a link that starts a donation with this goal selected';
-    render(<ShareLinkButton path="/goals?goal=g1" label={label} />);
+    const label = 'Copy a link that starts a donation with this target selected';
+    render(<ShareLinkButton path="/targets?target=g1" label={label} />);
     fireEvent.click(screen.getByRole('button', { name: label }));
 
     await act(async () => {});

@@ -197,7 +197,7 @@ export function computePoolAccounting(input: PoolAccountingInput) {
     // A retained shipped claim can later be reversed after a Wallet refund.
     // Only a chargeback blocks that ordinary category-credit rule (ADR-0011 §5.3).
     const creditAvailable = pooled && ['COMPLETED', 'REFUNDED'].includes(input.status);
-    // Poll/goal raw grants survive end for Undo end, but stop reserving the
+    // Poll/target raw grants survive end for Undo end, but stop reserving the
     // assignment budget. Subtract live assignments BEFORE clamping at zero.
     const reserved = active && input.event_ended && key !== 'reward' ? 0 : outstanding;
     const unused =
@@ -220,7 +220,7 @@ export function computePoolAccounting(input: PoolAccountingInput) {
       used_cents: live + reserved + unused,
     };
   };
-  return { reward: category('reward'), poll: category('poll'), goal: category('goal') };
+  return { reward: category('reward'), poll: category('poll'), target: category('target') };
 }
 
 /** Safe, tx-aware current accounting. No email, claim answers or staff identities are read. */
@@ -259,7 +259,7 @@ export async function readDonationAccountingTx(tx: Prisma.TransactionClient, don
       contributions: {
         where: liveRowWhere(),
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-        select: { id: true, goal_id: true, amount_cents: true, source: true },
+        select: { id: true, target_id: true, amount_cents: true, source: true },
       },
       pool_credits: { select: { category: true, remaining_cents: true } },
       payment_refunds: { where: requestedPaymentRefundWhere, select: { id: true } },
@@ -281,7 +281,7 @@ export async function readDonationAccountingTx(tx: Prisma.TransactionClient, don
       ...(await readCreditRewardAllocationsTx(tx, donationId)),
     ],
     poll: poll_votes.map(({ poll_option, ...row }) => ({ ...row, status: poll_option.status })),
-    goal: contributions,
+    target: contributions,
   };
   const sum = (rows: { amount_cents: number }[]) =>
     rows.reduce((total, row) => total + row.amount_cents, 0);
@@ -300,12 +300,12 @@ export async function readDonationAccountingTx(tx: Prisma.TransactionClient, don
       live_cents: {
         reward: sum(allocations.reward),
         poll: sum(allocations.poll),
-        goal: sum(allocations.goal),
+        target: sum(allocations.target),
       },
       outstanding_credit_cents: {
         reward: outstanding('reward'),
         poll: outstanding('poll'),
-        goal: outstanding('goal'),
+        target: outstanding('target'),
       },
     }),
   };

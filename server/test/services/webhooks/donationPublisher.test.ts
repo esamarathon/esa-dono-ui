@@ -230,7 +230,7 @@ describe('Donation publisher through the SQLite outbox', () => {
       status: 'REFUNDED',
       pledge_amount_cents: 1000,
       amount_cents: 1000,
-      allocations: { reward: [], poll: [], goal: [] },
+      allocations: { reward: [], poll: [], target: [] },
     });
     expect(JSON.stringify(queued)).not.toContain(donor.email);
     expect(JSON.stringify(queued)).not.toContain('staff-marker');
@@ -931,7 +931,7 @@ describe('Donation publisher through the SQLite outbox', () => {
             status: 'COMPLETED',
             pledge_amount_cents: null,
             wallet_applied_cents: 0,
-            allocations: { reward: [], poll: [], goal: [] },
+            allocations: { reward: [], poll: [], target: [] },
             channel_id: channel.id,
             event_id: event.id,
             donor_ref: donor.id,

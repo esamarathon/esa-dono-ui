@@ -8,9 +8,9 @@ export interface ProgressBarProps {
   /**
    * Donation-impact preview (#52): the percentage (0-100) the bar would
    * reach if the donor's currently pending cart amount for this poll
-   * option/goal were included. Callers compute this themselves since the
+   * option/target were included. Callers compute this themselves since the
    * math differs (a poll option's denominator is the projected leading
-   * option, #507; a goal's target does not move). Rendered as a
+   * option, #507; a target's target does not move). Rendered as a
    * translucent/glow segment layered on top of the existing fill, from the
    * current fill out to this value. Ignored when at or below the current fill
    * percentage.
@@ -18,7 +18,7 @@ export interface ProgressBarProps {
   previewPct?: number;
   /**
    * Draw the track as an inset, shadowed trough (#507), so the unfilled
-   * remainder reads as part of a full-width bar. Opt-in: goal and pool bars
+   * remainder reads as part of a full-width bar. Opt-in: target and pool bars
    * keep the flat track.
    */
   shadowedTrack?: boolean;

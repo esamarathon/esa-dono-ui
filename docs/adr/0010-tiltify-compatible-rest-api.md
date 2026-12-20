@@ -30,7 +30,7 @@ Facts read from the consumers (kollekt@524f276, esa-layouts-v2@1c8ea49, ESATilti
 2. **Shapes.** Every response is a bare Tiltify-v5 object or array, with the fields the consumers read plus cheap neighbouring fields (full list in the #117 design comment and `openapi.yaml`). Amounts use the same `money()` as the messages. An unknown id returns 404.
    - `campaigns/{id}` resolves a Channel (`team_id` = its Event id) or an Event (`team_id: null`). Inactive Channels and Events still resolve, with `status: "retired"`, because kollekt keeps old campaigns.
    - Rewards: `amount` is the cost, and `quantity_remaining` is null when stock is unlimited.
-   - Targets are FundGoals.
+   - Targets are FundTargets.
    - Polls: `active` means active and not past `ends_at`, and only `ACTIVE` (approved) options are listed. This is the same rule as the donation message.
    - Deactivated incentives are listed with `active: false`, the same as Tiltify.
    - `limit`, `after` and `before` are accepted and ignored, because every list is one page.
@@ -38,7 +38,7 @@ Facts read from the consumers (kollekt@524f276, esa-layouts-v2@1c8ea49, ESATilti
    - Listing them only under the Event would show a shared reward as "Unknown Reward" in kollekt, which never syncs the Event.
    - Listing them under both would show them twice in layouts.
    - This choice needs a kollekt change (kollekt#36): look up existing rows by id across all campaigns. Without it, the second Channel's sync fails on a duplicate key.
-4. **Milestones and matches** are always `[]` for a known id. We have neither. Deriving milestones from FundGoals would show each goal twice.
+4. **Milestones and matches** are always `[]` for a known id. We have neither. Deriving milestones from FundTargets would show each target twice.
 5. **Totals.** `total_amount_raised` comes from the same functions as the `fact.updated` message (`channelTotalCents` / `eventTotalCents`: COMPLETED + REFUNDED, §E7; an Event is the sum of its assigned donations). layouts re-reads this route when a pushed total goes down, and must get the same number.
 6. **Auth.** The routes are public and read-only, like `/donate`, and the bridge had no auth either. They get no route-specific limit: the global per-IP API limit (`RATE_LIMIT_API`, default 600/min, #140) applies, sized for kollekt's polling (about 36 requests/min per campaign). No donor data is exposed.
 

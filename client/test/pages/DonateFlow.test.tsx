@@ -12,7 +12,7 @@ import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn() }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn() }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn() }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn() }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn() }));
 vi.mock('../../src/api/events', () => ({ getPublicEvent: vi.fn(), getPublicEvents: vi.fn() }));
 vi.mock('../../src/api/lookup', () => ({ lookupOwningEvent: vi.fn() }));
@@ -22,7 +22,7 @@ vi.mock('../../src/api/pledge', () => ({
   reconcilePledge: vi.fn(),
   cancelPledge: vi.fn(),
   continuePledge: vi.fn(),
-  getDefaultGoalPreview: vi.fn(),
+  getDefaultTargetPreview: vi.fn(),
 }));
 vi.mock('../../src/api/donor', () => ({
   getDonor: vi.fn(),
@@ -32,10 +32,10 @@ vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn().mockReso
 vi.mock('../../src/api/campaign', () => ({ getEventTotal: vi.fn() }));
 import { getRewards } from '../../src/api/rewards';
 import { getPolls } from '../../src/api/polls';
-import { getGoals } from '../../src/api/goals';
+import { getTargets } from '../../src/api/targets';
 import { getChannels } from '../../src/api/channels';
 import {
-  getDefaultGoalPreview,
+  getDefaultTargetPreview,
   createPledge,
   reconcilePledge,
   cancelPledge,
@@ -70,7 +70,7 @@ function renderAt(path = '/donate?channel=c1') {
           <Route path="/wallet" element={<div>Wallet page</div>} />
           <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
           <Route path="/polls" element={<DonateEntry tab="polls" />} />
-          <Route path="/goals" element={<DonateEntry tab="goals" />} />
+          <Route path="/targets" element={<DonateEntry tab="targets" />} />
         </Routes>
       </CartProvider>
     </MemoryRouter>,
@@ -137,7 +137,7 @@ const variantReward: Reward = {
     },
   ],
 };
-const tabLabel = { rewards: 'Rewards', polls: 'Polls', goals: 'Fund goals' } as const;
+const tabLabel = { rewards: 'Rewards', polls: 'Polls', targets: 'Targets' } as const;
 function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
   return {
     id: 'draft-one',
@@ -220,7 +220,7 @@ describe('amount-first donate through the routed flow', () => {
     sessionStorage.clear();
     vi.mocked(getRewards).mockResolvedValue([]);
     vi.mocked(getPolls).mockResolvedValue([]);
-    vi.mocked(getGoals).mockResolvedValue([]);
+    vi.mocked(getTargets).mockResolvedValue([]);
     vi.mocked(getChannels).mockResolvedValue([
       { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
     ]);
@@ -234,7 +234,7 @@ describe('amount-first donate through the routed flow', () => {
       const event = owningEvents[id];
       return event ? Promise.resolve({ kind, id, event }) : Promise.reject(new Error('Not found'));
     });
-    vi.mocked(getDefaultGoalPreview).mockResolvedValue({ goal: null, chain: [] });
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
     vi.mocked(reconcilePledge).mockReset();
     vi.mocked(cancelPledge).mockReset();
     vi.mocked(createPledge).mockReset();
@@ -494,12 +494,12 @@ describe('amount-first donate through the routed flow', () => {
     expect(polls).not.toHaveTextContent(/moderator|reserv|eligibility|subject to availability/i);
   });
 
-  it('shows the availability notice only for selected goals, not empty polls', async () => {
+  it('shows the availability notice only for selected targets, not empty polls', async () => {
     save(
       saved({
         selections: [
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -509,17 +509,17 @@ describe('amount-first donate through the routed flow', () => {
         ],
       }),
     );
-    vi.mocked(getGoals).mockResolvedValue([
+    vi.mocked(getTargets).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 0, target_cents: 10000 },
     ]);
     renderAt();
-    const goals = await screen.findByRole('region', { name: 'Fund goals review' });
+    const targets = await screen.findByRole('region', { name: 'Targets review' });
     await waitFor(() =>
-      expect(goals).toHaveTextContent(
+      expect(targets).toHaveTextContent(
         'Selections are subject to availability when payment completes.',
       ),
     );
-    expect(goals).not.toHaveTextContent('The destination may change');
+    expect(targets).not.toHaveTextContent('The destination may change');
     expect(screen.getByRole('region', { name: 'Polls review' })).not.toHaveTextContent(
       /eligibility|subject to availability/i,
     );
@@ -543,8 +543,9 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('meter', { name: 'Rewards Pool' })).toHaveStyle({
       color: 'var(--danger-text)',
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    expect(screen.getByText(/Your reward selections add up to \$25\.00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
@@ -553,7 +554,23 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('shows donor base plus locked proportional auto rows and live default goal preview', async () => {
+  it('keeps the three pool meters on shared label, amount and bar rows (#510)', async () => {
+    renderAt();
+    await choose('$5');
+    // jsdom does no layout: pin the alignment mechanism instead (#510).
+    const meters = screen.getAllByRole('meter');
+    expect(meters[0]!.parentElement).toHaveClass('grid', 'grid-cols-3');
+    for (const meter of meters) {
+      expect(meter).toHaveClass('flex', 'flex-col');
+      expect(within(meter).getByText(/\$0\.00 \/ \$5\.00/)).toHaveClass(
+        'mt-auto',
+        'whitespace-nowrap',
+        'max-sm:text-xs',
+      );
+    }
+  });
+
+  it('shows donor base plus locked proportional auto rows and live default target preview', async () => {
     save(
       saved({
         amountCents: 1000,
@@ -579,8 +596,8 @@ describe('amount-first donate through the routed flow', () => {
         options: [{ id: 'o1', label: 'Runner', votes_cents: 0 }],
       },
     ]);
-    vi.mocked(getDefaultGoalPreview).mockResolvedValue({
-      goal: { id: 'g1', title: 'Glitch run' },
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({
+      target: { id: 'g1', title: 'Glitch run' },
       chain: [{ id: 'g1', title: 'Glitch run', remaining_cents: 5000 }],
     });
     renderAt();
@@ -597,19 +614,19 @@ describe('amount-first donate through the routed flow', () => {
       'Selections are subject to availability when payment completes.',
     );
     expect(await screen.findByText(/now: Glitch run/)).toBeInTheDocument();
-    const goals = screen.getByRole('region', { name: 'Fund goals review' });
-    expect(goals).toHaveTextContent('The destination may change when your payment completes.');
-    expect(goals).not.toHaveTextContent(
-      /eligibility|subject to availability|ordered Default goal list/i,
+    const targets = screen.getByRole('region', { name: 'Targets review' });
+    expect(targets).toHaveTextContent('The destination may change when your payment completes.');
+    expect(targets).not.toHaveTextContent(
+      /eligibility|subject to availability|ordered Default target list/i,
     );
   });
 
-  it('models the goal target cap and says where the excess continues (#201)', async () => {
+  it('models the target cap and says where the excess continues (#201)', async () => {
     save(
       saved({
         selections: [
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -619,28 +636,28 @@ describe('amount-first donate through the routed flow', () => {
         ],
       }),
     );
-    vi.mocked(getGoals).mockResolvedValue([
+    vi.mocked(getTargets).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 700, target_cents: 1000 },
     ]);
-    vi.mocked(getDefaultGoalPreview).mockResolvedValue({
-      goal: { id: 'g1', title: 'Glitch run' },
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({
+      target: { id: 'g1', title: 'Glitch run' },
       chain: [
         { id: 'g1', title: 'Glitch run', remaining_cents: 300 },
-        { id: 'g2', title: 'Second goal', remaining_cents: 5000 },
+        { id: 'g2', title: 'Second target', remaining_cents: 5000 },
       ],
     });
     renderAt();
-    const goals = await screen.findByRole('region', { name: 'Fund goals review' });
-    expect(await screen.findByLabelText('Goal target cap')).toHaveTextContent(
-      'Glitch run is capped at $3.00 of $10.00: the goal only needs $3.00 more.',
+    const targets = await screen.findByRole('region', { name: 'Targets review' });
+    expect(await screen.findByLabelText('Target cap')).toHaveTextContent(
+      'Glitch run is capped at $3.00 of $10.00: it only needs $3.00 more.',
     );
     await waitFor(() =>
-      expect(goals).toHaveTextContent(
-        "$7.00 continues to your other fund goals in proportion, then the Channel's default goal (now: Glitch run); anything no goal can take becomes Unused pool money.",
+      expect(targets).toHaveTextContent(
+        "$7.00 continues to your other targets in proportion, then the Channel's default target (now: Glitch run); anything no target can take becomes Unused pool money.",
       ),
     );
     // The immutable plan is unchanged: the donor still pledged the full amount.
-    expect(goals).toHaveTextContent('$10.00');
+    expect(targets).toHaveTextContent('$10.00');
   });
 
   it('recalculates Wallet credit on review and separates new money and shipping', async () => {
@@ -797,7 +814,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('uses entered amounts, not auto top-ups, in poll and goal impact previews (#507)', async () => {
+  it('uses entered amounts, not auto top-ups, in poll and target impact previews (#507)', async () => {
     save(
       saved({
         amountCents: 1000,
@@ -814,7 +831,7 @@ describe('amount-first donate through the routed flow', () => {
             insertion_order: 0,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
             label: 'Glitch run',
@@ -836,7 +853,7 @@ describe('amount-first donate through the routed flow', () => {
         ],
       },
     ]);
-    vi.mocked(getGoals).mockResolvedValue([
+    vi.mocked(getTargets).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 500, target_cents: 2000 },
     ]);
     renderAt('/donate');
@@ -844,7 +861,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(parseFloat((await screen.findByTestId('progress-preview')).style.width)).toBeCloseTo(
       (300 / 2200) * 100,
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Fund goals' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Targets' }));
     // $5 raised + $2 entered = $7 of $20.
     expect(await screen.findByTestId('progress-preview')).toHaveStyle({ width: '35%' });
   });
@@ -1078,7 +1095,7 @@ describe('amount-first donate through the routed flow', () => {
     save(
       saved({
         lastStep: 'browse',
-        tab: 'goals',
+        tab: 'targets',
         path: '/donate/marathon/main',
         eventSlug: 'marathon',
         amountCents: 2500,
@@ -1094,14 +1111,14 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt('/');
     fireEvent.click(await screen.findByRole('link', { name: 'resume $25.00 donation' }));
-    expect(await screen.findByRole('tab', { name: 'Fund goals' })).toHaveAttribute(
+    expect(await screen.findByRole('tab', { name: 'Targets' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 
-  it.each(['rewards', 'polls', 'goals'] as const)(
+  it.each(['rewards', 'polls', 'targets'] as const)(
     'redirects old %s links with their query to the matching free tab',
     async (tab) => {
       renderAt(`/${tab}?channel=c1&amount=3`);
@@ -1467,18 +1484,18 @@ describe('amount-first donate through the routed flow', () => {
             insertion_order: 5,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'g1',
-            label: 'Completed goal',
+            label: 'Completed target',
             amount_cents: 500,
             insertion_order: 6,
           },
           {
-            kind: 'GOAL',
+            kind: 'TARGET',
             variant_id: null,
             target_id: 'missing',
-            label: 'Deleted goal',
+            label: 'Deleted target',
             amount_cents: 500,
             insertion_order: 7,
           },
@@ -1506,11 +1523,11 @@ describe('amount-first donate through the routed flow', () => {
         total_votes_cents: 0,
       },
     ]);
-    vi.mocked(getGoals).mockResolvedValue([
+    vi.mocked(getTargets).mockResolvedValue([
       {
         event_id: 'e1',
         id: 'g1',
-        title: 'Completed goal',
+        title: 'Completed target',
         current_cents: 500,
         target_cents: 500,
         is_complete: true,
@@ -1524,8 +1541,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Rejected option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Deleted option: Option rejected or deleted')).toBeInTheDocument();
     expect(screen.getByText('Ended poll: Poll closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Completed goal: Goal closed or deleted')).toBeInTheDocument();
-    expect(screen.getByText('Deleted goal: Goal closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Completed target: Target closed or deleted')).toBeInTheDocument();
+    expect(screen.getByText('Deleted target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
       '2× Digital Reward$30.00',
     );
@@ -1744,18 +1761,18 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByRole('button', { name: 'Stream 2' })).not.toBeInTheDocument();
   });
 
-  it('repairs at review when a previously displayed goal closes, and retains permalink prefill', async () => {
-    vi.mocked(getGoals).mockResolvedValue([
+  it('repairs at review when a previously displayed target closes, and retains permalink prefill', async () => {
+    vi.mocked(getTargets).mockResolvedValue([
       { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 0, target_cents: 10000 },
     ]);
-    renderAt('/goals?goal=g1&amount=3&channel=c1');
+    renderAt('/targets?target=g1&amount=3&channel=c1');
     await choose();
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
-    vi.mocked(getGoals).mockResolvedValue([]);
+    vi.mocked(getTargets).mockResolvedValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
-    expect(await screen.findByText('Glitch run: Goal closed or deleted')).toBeInTheDocument();
+    expect(await screen.findByText('Glitch run: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByRole('region', { name: 'Fund goals review' })).not.toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'Targets review' })).not.toHaveTextContent(
       'Glitch run',
     );
   });
@@ -1975,7 +1992,7 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('redirects legacy /polls and /goals page links to their pinned Event URL (#400)', async () => {
+  it('redirects legacy /polls and /targets page links to their pinned Event URL (#400)', async () => {
     const polls = renderAt('/polls?poll=p1');
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
@@ -1983,10 +2000,10 @@ describe('amount-first donate through the routed flow', () => {
       ),
     );
     polls.unmount();
-    renderAt('/goals?goal=g1&amount=3');
+    renderAt('/targets?target=g1&amount=3');
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(
-        '/donate/marathon?goal=g1&amount=3&tab=goals',
+        '/donate/marathon?target=g1&amount=3&tab=targets',
       ),
     );
   });

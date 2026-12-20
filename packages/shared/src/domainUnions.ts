@@ -6,7 +6,7 @@
 export type Role = 'USER' | 'MODERATOR' | 'ADMIN';
 
 /** The Pools that hold unused money awaiting a moderator's assignment. */
-export type UnusedCategory = 'poll' | 'goal';
+export type UnusedCategory = 'poll' | 'target';
 
 /** Webhook message types a Destination can subscribe to (the validation source). */
 export const WEBHOOK_MESSAGE_TYPES = [

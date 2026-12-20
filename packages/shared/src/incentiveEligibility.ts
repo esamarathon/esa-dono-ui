@@ -24,7 +24,7 @@ export type EligibilityScope = ScopeChannel | null | undefined;
 type DateLike = Date | string | number | null | undefined;
 
 export type RewardIneligibleReason = 'inactive' | 'out_of_scope' | 'sold_out';
-export type GoalIneligibleReason = 'inactive' | 'complete' | 'out_of_scope';
+export type TargetIneligibleReason = 'inactive' | 'complete' | 'out_of_scope';
 export type PollIneligibleReason = 'inactive' | 'out_of_scope' | 'custom_entries_closed' | 'ended';
 export type PollOptionIneligibleReason = 'wrong_poll' | 'rejected';
 
@@ -87,24 +87,24 @@ export function rewardEligibility(
   return { ok: true, quantity };
 }
 
-export interface EligibleGoal extends Scoped {
+export interface EligibleTarget extends Scoped {
   is_active: boolean;
   is_complete: boolean;
 }
 
-/** Active and not complete: the scope-free part of goal eligibility. */
-export function isGoalOpen(goal: { is_active: boolean; is_complete: boolean }): boolean {
-  return goal.is_active && !goal.is_complete;
+/** Active and not complete: the scope-free part of target eligibility. */
+export function isTargetOpen(target: { is_active: boolean; is_complete: boolean }): boolean {
+  return target.is_active && !target.is_complete;
 }
 
 /** Active, not complete, available on the Channel. */
-export function goalEligibility(
-  goal: EligibleGoal,
+export function targetEligibility(
+  target: EligibleTarget,
   scope: EligibilityScope,
-): Eligibility<GoalIneligibleReason> {
-  if (!goal.is_active) return { ok: false, reason: 'inactive' };
-  if (goal.is_complete) return { ok: false, reason: 'complete' };
-  if (!inScope(goal, scope)) return { ok: false, reason: 'out_of_scope' };
+): Eligibility<TargetIneligibleReason> {
+  if (!target.is_active) return { ok: false, reason: 'inactive' };
+  if (target.is_complete) return { ok: false, reason: 'complete' };
+  if (!inScope(target, scope)) return { ok: false, reason: 'out_of_scope' };
   return { ok: true };
 }
 

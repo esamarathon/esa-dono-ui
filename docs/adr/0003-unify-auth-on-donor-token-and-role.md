@@ -17,11 +17,11 @@ path.
 
 Three parallel authorization mechanisms exist today:
 
-| Surface                                         | Middleware      | Token                                                       |
-| ----------------------------------------------- | --------------- | ----------------------------------------------------------- |
-| `/api/donor`, rewards/polls/goals/events/pledge | `donorAuth`     | `?token=` (donor magic token)                               |
-| `/api/moderator`                                | `moderatorAuth` | `X-Admin-Key` / `X-Moderator-Key` **or** donor token + role |
-| `/api/admin`                                    | `adminAuth`     | `X-Admin-Key` only (never accepts donor token)              |
+| Surface                                           | Middleware      | Token                                                       |
+| ------------------------------------------------- | --------------- | ----------------------------------------------------------- |
+| `/api/donor`, rewards/polls/targets/events/pledge | `donorAuth`     | `?token=` (donor magic token)                               |
+| `/api/moderator`                                  | `moderatorAuth` | `X-Admin-Key` / `X-Moderator-Key` **or** donor token + role |
+| `/api/admin`                                      | `adminAuth`     | `X-Admin-Key` only (never accepts donor token)              |
 
 The role→permission machinery already exists: `donorAuth` resolves
 `req.donor.role` per-request via `resolveEffectiveRole()`

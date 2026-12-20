@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 const mocks = vi.hoisted(() => ({
   getRewards: vi.fn(),
   getPolls: vi.fn(),
-  getGoals: vi.fn(),
+  getTargets: vi.fn(),
   getChannels: vi.fn(),
   createPledge: vi.fn(),
   track: vi.fn(),
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: mocks.getRewards }));
 vi.mock('../../src/api/polls', () => ({ getPolls: mocks.getPolls }));
-vi.mock('../../src/api/goals', () => ({ getGoals: mocks.getGoals }));
+vi.mock('../../src/api/targets', () => ({ getTargets: mocks.getTargets }));
 vi.mock('../../src/api/channels', () => ({ getChannels: mocks.getChannels }));
 vi.mock('../../src/api/pledge', () => ({ createPledge: mocks.createPledge, getPledge: vi.fn() }));
 vi.mock('../../src/lib/tracing', () => ({
@@ -24,7 +24,7 @@ vi.mock('../../src/lib/tracing', () => ({
 
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 import PollList from '../../src/components/incentives/PollList';
-import GoalList from '../../src/components/incentives/GoalList';
+import TargetList from '../../src/components/incentives/TargetList';
 import RewardList from '../../src/components/incentives/RewardList';
 import { REWARD_TYPE_DEFINITIONS } from '../../src/lib/rewardTypeDefinitions';
 
@@ -43,7 +43,7 @@ const poll = {
   event_id: 'e1',
 };
 
-const goal = {
+const target = {
   id: 'g1',
   title: 'Race entry',
   description: null,
@@ -135,7 +135,7 @@ describe('PollList', () => {
     sessionStorage.clear();
     mocks.getPolls.mockResolvedValue([poll]);
     mocks.getRewards.mockResolvedValue([]);
-    mocks.getGoals.mockResolvedValue([]);
+    mocks.getTargets.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
@@ -674,21 +674,21 @@ describe('PollList', () => {
   });
 });
 
-describe('GoalList', () => {
+describe('TargetList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    mocks.getGoals.mockResolvedValue([goal]);
+    mocks.getTargets.mockResolvedValue([target]);
     mocks.getRewards.mockResolvedValue([]);
     mocks.getPolls.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
-  it('renders goals with progress and adds a contribution', async () => {
+  it('renders targets with progress and adds a contribution', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -700,40 +700,40 @@ describe('GoalList', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it('labels the share link per goal card (#80 D3)', async () => {
+  it('labels the share link per target card (#80 D3)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Race entry');
     expect(
       screen.getByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     ).toBeInTheDocument();
   });
 
-  it('copies a pinned donate link for the goal (#400)', async () => {
+  it('copies a pinned donate link for the target (#400)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     );
-    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?goal=g1');
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?target=g1');
   });
 
   it('renders the AddRemoveButton label at text-sm, never text-xs (#80 D2)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     const button = await screen.findByRole('button', { name: 'Add' });
@@ -742,13 +742,13 @@ describe('GoalList', () => {
   });
 
   it('clears the contribution flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<GoalList eventSlug="marathon" />, 'Race entry');
+    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry');
   });
 
-  it('removes a goal contribution from the cart', async () => {
+  it('removes a target contribution from the cart', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -761,7 +761,7 @@ describe('GoalList', () => {
   it('renders a donation-impact preview once the contribution is in the cart (#52)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -774,10 +774,10 @@ describe('GoalList', () => {
     expect(document.querySelector('[data-testid="progress-preview"]')).not.toBeNull();
   });
 
-  it('shows the goal total as old and new once the contribution is in the cart (#507)', async () => {
+  it('shows the target total as old and new once the contribution is in the cart (#507)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -787,7 +787,7 @@ describe('GoalList', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
-    // $7.50 raised + $5 entered; the $5 auto top-up from the unused $10 goal
+    // $7.50 raised + $5 entered; the $5 auto top-up from the unused $10 target
     // Pool shows at review, not here.
     const staged = screen.getByTestId('staged-total');
     expect(staged.firstElementChild).toHaveTextContent('$7.50');
@@ -797,7 +797,7 @@ describe('GoalList', () => {
   it('allows changing the contribution amount before adding', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -809,11 +809,11 @@ describe('GoalList', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it('does not show an add button for completed goals', async () => {
-    mocks.getGoals.mockResolvedValue([{ ...goal, is_complete: true }]);
+  it('does not show an add button for completed targets', async () => {
+    mocks.getTargets.mockResolvedValue([{ ...target, is_complete: true }]);
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
@@ -823,7 +823,7 @@ describe('GoalList', () => {
   it('updates the amount for an in-cart contribution', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -838,13 +838,13 @@ describe('GoalList', () => {
   });
 
   it('shows the empty state', async () => {
-    mocks.getGoals.mockResolvedValue([]);
+    mocks.getTargets.mockResolvedValue([]);
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 });
 
@@ -854,7 +854,7 @@ describe('RewardList', () => {
     sessionStorage.clear();
     mocks.getRewards.mockResolvedValue([reward]);
     mocks.getPolls.mockResolvedValue([]);
-    mocks.getGoals.mockResolvedValue([]);
+    mocks.getTargets.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });

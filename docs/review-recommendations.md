@@ -10,7 +10,7 @@ The platform was extended with:
 - Global blocked words
 - Magic-link moderator role
 - Admin donation simulation
-- Moderator CRUD pages for polls, rewards, goals, and claims
+- Moderator CRUD pages for polls, rewards, targets, and claims
 
 The implementation builds and the Prisma schema validates, but the review found correctness, security, and operational issues that should be fixed before live use.
 
@@ -296,7 +296,7 @@ if (!process.env.SMTP_HOST) {
 
 `server/routes/admin.js` and `server/routes/moderator.js` duplicate substantial CRUD logic.
 
-**Recommendation:** acceptable for prototype, but extract shared services/helpers later for rewards, polls, goals, and claims.
+**Recommendation:** acceptable for prototype, but extract shared services/helpers later for rewards, polls, targets, and claims.
 
 ---
 

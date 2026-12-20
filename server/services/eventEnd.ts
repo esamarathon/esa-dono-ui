@@ -51,10 +51,10 @@ export async function previewEventEndTx(tx: Tx, eventId: string, undo = false) {
       },
     },
   });
-  const credits: CategoryAmounts = { reward: 0, poll: 0, goal: 0 };
+  const credits: CategoryAmounts = { reward: 0, poll: 0, target: 0 };
   const consuming_assignments: {
     donation_id: string;
-    category: 'poll' | 'goal';
+    category: 'poll' | 'target';
     assignment_ids: string[];
   }[] = [];
   let physical = 0;
@@ -70,7 +70,7 @@ export async function previewEventEndTx(tx: Tx, eventId: string, undo = false) {
       physical++;
     const state = await readDonationAccountingTx(tx, donation.id);
     if (donation.pledge_amount_cents === null) continue;
-    for (const category of ['reward', 'poll', 'goal'] as const) {
+    for (const category of ['reward', 'poll', 'target'] as const) {
       if (
         donation.status === 'COMPLETED' ||
         (category === 'reward' && donation.status === 'REFUNDED')
@@ -78,7 +78,7 @@ export async function previewEventEndTx(tx: Tx, eventId: string, undo = false) {
         credits[category] += state.pools[category].outstanding_credit_cents;
     }
     if (!undo || !event.ended_at || donation.status !== 'COMPLETED') continue;
-    for (const category of ['poll', 'goal'] as const) {
+    for (const category of ['poll', 'target'] as const) {
       const budget = state.pools[category];
       // Restoring RAW credit is unsafe only when the real category budget
       // would overflow. A post-end assignment funded by original Unused is fine.

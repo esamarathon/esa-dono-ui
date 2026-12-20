@@ -49,10 +49,10 @@ it('re-seeding preserves an operator toggle and only refreshes the description',
   expect(b.description).toBe('Refreshed description');
 });
 
-it('covers every flag the code checks (feedback, auctions, donation-acknowledgements, auto-goal-fallback, seasonal-themes, event-total)', () => {
+it('covers every flag the code checks (feedback, auctions, donation-acknowledgements, auto-target-fallback, seasonal-themes, event-total)', () => {
   expect(DEFAULT_FEATURE_FLAGS.map((f) => f.name).sort()).toEqual([
     'auctions',
-    'auto-goal-fallback',
+    'auto-target-fallback',
     'donation-acknowledgements',
     'event-total',
     'feedback',

@@ -1,4 +1,4 @@
-import type { FundGoal, Milestone, Prisma, Reward } from '@prisma/client';
+import type { FundTarget, Milestone, Prisma, Reward } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
 import prisma from '../lib/prisma.js';
 import { incentiveOwnerId } from '@dono/shared';
@@ -112,7 +112,7 @@ export async function lookupReward(id: string, rewardId: string) {
   return { campaign_id: incentiveOwnerId(reward), incentive: tiltifyReward(reward) };
 }
 
-function tiltifyTarget(g: FundGoal) {
+function tiltifyTarget(g: FundTarget) {
   return {
     id: g.id,
     legacy_id: 0,
@@ -126,20 +126,20 @@ function tiltifyTarget(g: FundGoal) {
   };
 }
 
-/** `campaign/{id}/targets`: our FundGoals. `amount` is the target, `amount_raised` the progress. */
+/** `campaign/{id}/targets`: our FundTargets. `amount` is the target, `amount_raised` the progress. */
 export async function listTargets(id: string) {
   const where = await incentiveScope(id);
-  const goals = await prisma.fundGoal.findMany({ where, orderBy: { created_at: 'asc' } });
-  return goals.map(tiltifyTarget);
+  const targets = await prisma.fundTarget.findMany({ where, orderBy: { created_at: 'asc' } });
+  return targets.map(tiltifyTarget);
 }
 
 /** ESA-only target lookup in the context Event, including inactive history. */
 export async function lookupTarget(id: string, targetId: string) {
-  const goal = await prisma.fundGoal.findFirst({
+  const target = await prisma.fundTarget.findFirst({
     where: { id: targetId, ...(await lookupScope(id)) },
   });
-  if (!goal) throw httpError(404, 'Target not found');
-  return { campaign_id: incentiveOwnerId(goal), incentive: tiltifyTarget(goal) };
+  if (!target) throw httpError(404, 'Target not found');
+  return { campaign_id: incentiveOwnerId(target), incentive: tiltifyTarget(target) };
 }
 
 const pollInclude = {
@@ -150,7 +150,7 @@ const pollInclude = {
 
 type PollRow = Prisma.PollGetPayload<{ include: typeof pollInclude }>;
 
-/** Options have no timestamps of their own; they carry their poll's. A poll has no goal. */
+/** Options have no timestamps of their own; they carry their poll's. A poll has no target. */
 function tiltifyPoll(p: PollRow, now: Date) {
   return {
     id: p.id,

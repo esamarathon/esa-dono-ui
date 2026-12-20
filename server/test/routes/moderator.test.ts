@@ -307,7 +307,7 @@ describe('Moderator donations', () => {
         cost_cents: 500,
       },
     });
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'New PC Fund', target_cents: 100000 },
     });
     const poll = await prisma.poll.create({
@@ -341,7 +341,7 @@ describe('Moderator donations', () => {
         items: {
           create: [
             { kind: 'REWARD', target_id: reward.id, amount_cents: 500 },
-            { kind: 'GOAL', target_id: goal.id, amount_cents: 300 },
+            { kind: 'TARGET', target_id: target.id, amount_cents: 300 },
             {
               kind: 'POLL_VOTE',
               target_id: option.id,
@@ -374,7 +374,7 @@ describe('Moderator donations', () => {
       label: i.label,
     }));
     expect(labels).toContainEqual({ kind: 'REWARD', label: 'Signed Poster' });
-    expect(labels).toContainEqual({ kind: 'GOAL', label: 'New PC Fund' });
+    expect(labels).toContainEqual({ kind: 'TARGET', label: 'New PC Fund' });
     expect(labels).toContainEqual({ kind: 'POLL_VOTE', label: 'Best Runner: Runner A' });
     expect(labels).toContainEqual({
       kind: 'POLL_CUSTOM',
@@ -384,14 +384,14 @@ describe('Moderator donations', () => {
     // Never a raw id anywhere in the response.
     const serialized = JSON.stringify(found);
     expect(serialized).not.toContain(reward.id);
-    expect(serialized).not.toContain(goal.id);
+    expect(serialized).not.toContain(target.id);
     expect(serialized).not.toContain(option.id);
 
     await prisma.pendingPledge.delete({ where: { id: pledge.id } });
     await prisma.donation.delete({ where: { id: donation.id } });
     await prisma.pollOption.delete({ where: { id: option.id } });
     await prisma.poll.delete({ where: { id: poll.id } });
-    await prisma.fundGoal.delete({ where: { id: goal.id } });
+    await prisma.fundTarget.delete({ where: { id: target.id } });
     await prisma.reward.delete({ where: { id: reward.id } });
     await prisma.donor.delete({ where: { id: donor.id } });
   });

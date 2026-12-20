@@ -9,7 +9,7 @@ import scheduleRouter from './routes/schedule.js';
 import donorRouter from './routes/donor.js';
 import rewardsRouter from './routes/rewards.js';
 import pollsRouter from './routes/polls.js';
-import goalsRouter from './routes/goals.js';
+import targetsRouter from './routes/targets.js';
 import milestonesRouter from './routes/milestones.js';
 import channelsRouter from './routes/channels.js';
 import eventsRouter from './routes/events.js';
@@ -36,6 +36,7 @@ import { startAuctionScheduler } from './services/auctionScheduler.js';
 import { UPLOADS_DIR, ensureUploadsDir } from './lib/uploads.js';
 import { tracingMiddleware } from './lib/tracing.js';
 import { requestLogger } from './middleware/requestLogging.js';
+import { legacyPathRewrite } from './middleware/legacyPaths.js';
 import { catchAsyncErrors, errorHandler } from './lib/httpError.js';
 
 const app = express();
@@ -92,6 +93,9 @@ app.get('/api/metrics', metricsLimit, metricsAuth, async (_req: Request, res: Re
 // health and metrics are mounted above and are not counted.
 app.use('/api', apiLimit);
 
+// Deprecated #510 aliases (pre-rename goal paths), before the routers.
+app.use(legacyPathRewrite);
+
 app.get('/api/openapi.yaml', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/x-yaml');
   res.sendFile(resolve(dirname(fileURLToPath(import.meta.url)), 'openapi.yaml'));
@@ -108,7 +112,7 @@ app.use('/api/schedule', scheduleRouter);
 app.use('/api/donor', donorRouter);
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', goalsRouter);
+app.use('/api/targets', targetsRouter);
 app.use('/api/milestones', milestonesRouter);
 app.use('/api/channels', channelsRouter);
 app.use('/api/events', eventsRouter);

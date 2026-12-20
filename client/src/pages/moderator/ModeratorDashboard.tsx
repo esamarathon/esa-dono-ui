@@ -35,13 +35,13 @@ export default function ModeratorDashboard() {
         <h2 className="font-display text-2xl">Unused pool money</h2>
         <p className="font-data text-sm">
           With comment: {stats.unused_pool?.with_comment.donations ?? 0} donations · poll{' '}
-          {fmt(stats.unused_pool?.with_comment.cents.poll ?? 0)} · goal{' '}
-          {fmt(stats.unused_pool?.with_comment.cents.goal ?? 0)}
+          {fmt(stats.unused_pool?.with_comment.cents.poll ?? 0)} · target{' '}
+          {fmt(stats.unused_pool?.with_comment.cents.target ?? 0)}
         </p>
         <p className="font-data text-sm">
           All: {stats.unused_pool?.all.donations ?? 0} donations · poll{' '}
-          {fmt(stats.unused_pool?.all.cents.poll ?? 0)} · goal{' '}
-          {fmt(stats.unused_pool?.all.cents.goal ?? 0)}
+          {fmt(stats.unused_pool?.all.cents.poll ?? 0)} · target{' '}
+          {fmt(stats.unused_pool?.all.cents.target ?? 0)}
         </p>
         <a href="/moderate/unused-pool-money" className="underline font-data text-sm">
           Assign Unused pool money
@@ -61,8 +61,8 @@ export default function ModeratorDashboard() {
           <div className="font-data text-sm text-off-white/55">active rewards</div>
         </Card>
         <Card>
-          <div className="font-display text-3xl text-off-white">{stats.total_goals}</div>
-          <div className="font-data text-sm text-off-white/55">active goals</div>
+          <div className="font-display text-3xl text-off-white">{stats.total_targets}</div>
+          <div className="font-data text-sm text-off-white/55">active targets</div>
         </Card>
       </div>
       <div className="mt-6">

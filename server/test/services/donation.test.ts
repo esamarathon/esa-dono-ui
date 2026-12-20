@@ -41,7 +41,7 @@ const channels: string[] = [];
 const rewards: string[] = [];
 const pledges: string[] = [];
 const polls: string[] = [];
-const goals: string[] = [];
+const targets: string[] = [];
 const destinations: string[] = [];
 const events: string[] = [];
 const blockedWords: string[] = [];
@@ -102,10 +102,10 @@ afterEach(async () => {
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
   await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
   await prisma.poll.deleteMany({ where: { id: { in: polls } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   emails.length = channels.length = rewards.length = pledges.length = 0;
-  polls.length = goals.length = destinations.length = events.length = blockedWords.length = 0;
+  polls.length = targets.length = destinations.length = events.length = blockedWords.length = 0;
 });
 afterAll(() => prisma.$disconnect());
 afterEach(() => vi.unstubAllEnvs());
@@ -236,7 +236,7 @@ describe('Donation intake on SQLite', () => {
     },
   );
   it.each(['own-list', 'primary-list', 'closest-own', 'closest-shared', 'none'] as const)(
-    'caps an unselected goal Pool at each target through %s, never defaults polls, and leaves the rest Unused',
+    'caps an unselected target Pool at each target through %s, never defaults polls, and leaves the rest Unused',
     async (stage) => {
       const email = `${crypto.randomUUID()}@example.com`;
       emails.push(email);
@@ -252,7 +252,7 @@ describe('Donation intake on SQLite', () => {
         where: { id: event.id },
         data: { primary_channel_id: primary.id },
       });
-      const inactive = await prisma.fundGoal.create({
+      const inactive = await prisma.fundTarget.create({
         data: {
           event_id: channel.event_id,
           title: 'Preserved inactive',
@@ -261,8 +261,8 @@ describe('Donation intake on SQLite', () => {
           channel_id: channel.id,
         },
       });
-      goals.push(inactive.id);
-      const own = await prisma.fundGoal.create({
+      targets.push(inactive.id);
+      const own = await prisma.fundTarget.create({
         data: {
           event_id: channel.event_id,
           title: 'Own',
@@ -271,8 +271,8 @@ describe('Donation intake on SQLite', () => {
           is_active: stage !== 'closest-shared' && stage !== 'none',
         },
       });
-      goals.push(own.id);
-      const shared = await prisma.fundGoal.create({
+      targets.push(own.id);
+      const shared = await prisma.fundTarget.create({
         data: {
           event_id: event.id,
           title: 'Closer shared',
@@ -280,8 +280,8 @@ describe('Donation intake on SQLite', () => {
           is_active: stage !== 'none',
         },
       });
-      goals.push(shared.id);
-      const foreign = await prisma.fundGoal.create({
+      targets.push(shared.id);
+      const foreign = await prisma.fundTarget.create({
         data: {
           event_id: primary.event_id,
           title: 'Primary own (ineligible)',
@@ -289,20 +289,20 @@ describe('Donation intake on SQLite', () => {
           channel_id: primary.id,
         },
       });
-      goals.push(foreign.id);
-      await prisma.channelDefaultGoal.create({
-        data: { channel_id: channel.id, goal_id: inactive.id, position: 0 },
+      targets.push(foreign.id);
+      await prisma.channelDefaultTarget.create({
+        data: { channel_id: channel.id, target_id: inactive.id, position: 0 },
       });
       if (stage === 'own-list')
-        await prisma.channelDefaultGoal.create({
-          data: { channel_id: channel.id, goal_id: own.id, position: 1 },
+        await prisma.channelDefaultTarget.create({
+          data: { channel_id: channel.id, target_id: own.id, position: 1 },
         });
-      await prisma.channelDefaultGoal.create({
-        data: { channel_id: primary.id, goal_id: foreign.id, position: 0 },
+      await prisma.channelDefaultTarget.create({
+        data: { channel_id: primary.id, target_id: foreign.id, position: 0 },
       });
       if (stage === 'primary-list')
-        await prisma.channelDefaultGoal.create({
-          data: { channel_id: primary.id, goal_id: shared.id, position: 1 },
+        await prisma.channelDefaultTarget.create({
+          data: { channel_id: primary.id, target_id: shared.id, position: 1 },
         });
       const { pledge_token } = await createPooledPledge({
         draft_id: crypto.randomUUID(),
@@ -333,19 +333,19 @@ describe('Donation intake on SQLite', () => {
         stage === 'none'
           ? []
           : stage === 'closest-shared'
-            ? [{ amount_cents: 100, source: 'auto', goal_id: shared.id }]
+            ? [{ amount_cents: 100, source: 'auto', target_id: shared.id }]
             : [
-                { amount_cents: 100, source: 'auto', goal_id: shared.id },
-                { amount_cents: 200, source: 'auto', goal_id: own.id },
+                { amount_cents: 100, source: 'auto', target_id: shared.id },
+                { amount_cents: 200, source: 'auto', target_id: own.id },
               ],
       );
-      // #201: no goal is funded past its target; the remainder stays Unused
+      // #201: no target is funded past its target; the remainder stays Unused
       // pool money and the donation's Money total does not change.
-      for (const goalId of stage === 'none' ? [] : [own.id, shared.id])
-        expect(await prisma.fundGoal.findUnique({ where: { id: goalId } })).toMatchObject(
-          goalId === own.id && stage === 'closest-shared'
+      for (const targetId of stage === 'none' ? [] : [own.id, shared.id])
+        expect(await prisma.fundTarget.findUnique({ where: { id: targetId } })).toMatchObject(
+          targetId === own.id && stage === 'closest-shared'
             ? { current_cents: 0, is_complete: false }
-            : { current_cents: goalId === own.id ? 200 : 100, is_complete: true },
+            : { current_cents: targetId === own.id ? 200 : 100, is_complete: true },
         );
       expect(result.donation).toMatchObject({ amount_cents: 1000, pledge_amount_cents: 1000 });
       expect(rows.reduce((sum, row) => sum + row.amount_cents, 0)).toBeLessThan(1000);
@@ -354,8 +354,8 @@ describe('Donation intake on SQLite', () => {
         balance_remaining: 0,
       });
       expect(
-        await prisma.channelDefaultGoal.findMany({ where: { channel_id: channel.id } }),
-      ).toContainEqual(expect.objectContaining({ goal_id: inactive.id }));
+        await prisma.channelDefaultTarget.findMany({ where: { channel_id: channel.id } }),
+      ).toContainEqual(expect.objectContaining({ target_id: inactive.id }));
     },
   );
   it.each([
@@ -488,7 +488,7 @@ describe('Donation intake on SQLite', () => {
     },
   );
 
-  it('redistributes freed poll/goal funding across the remaining choices, including a pending write-in', async () => {
+  it('redistributes freed poll/target funding across the remaining choices, including a pending write-in', async () => {
     const email = `${crypto.randomUUID()}@example.com`;
     emails.push(email);
     const channel = await createTestChannel(prisma);
@@ -512,18 +512,18 @@ describe('Donation intake on SQLite', () => {
       include: { options: true },
     });
     polls.push(ended.id);
-    const a = await prisma.fundGoal.create({
+    const a = await prisma.fundTarget.create({
       data: { event_id: channel.event_id, title: 'A', channel_id: channel.id, target_cents: 10000 },
     });
-    goals.push(a.id);
-    const b = await prisma.fundGoal.create({
+    targets.push(a.id);
+    const b = await prisma.fundTarget.create({
       data: { event_id: channel.event_id, title: 'B', channel_id: channel.id, target_cents: 10000 },
     });
-    goals.push(b.id);
-    const c = await prisma.fundGoal.create({
+    targets.push(b.id);
+    const c = await prisma.fundTarget.create({
       data: { event_id: channel.event_id, title: 'C', channel_id: channel.id, target_cents: 10000 },
     });
-    goals.push(c.id);
+    targets.push(c.id);
     const selections = [
       {
         kind: 'POLL_CUSTOM' as const,
@@ -551,21 +551,21 @@ describe('Donation intake on SQLite', () => {
         insertion_order: 2,
       },
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: a.id,
         amount_cents: 100,
         insertion_order: 3,
       },
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: b.id,
         amount_cents: 200,
         insertion_order: 4,
       },
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: c.id,
         amount_cents: 300,
@@ -584,7 +584,7 @@ describe('Donation intake on SQLite', () => {
       where: { id: ended.id },
       data: { ends_at: new Date('2000-01-01') },
     });
-    await prisma.fundGoal.update({ where: { id: c.id }, data: { is_complete: true } });
+    await prisma.fundTarget.update({ where: { id: c.id }, data: { is_complete: true } });
     const externalId = crypto.randomUUID();
     await prisma.pendingPledge.update({
       where: { pledge_token },
@@ -617,20 +617,20 @@ describe('Donation intake on SQLite', () => {
     expect(await prisma.poll.findUnique({ where: { id: active.id } })).toMatchObject({
       total_votes_cents: 667,
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: a.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: a.id } })).toMatchObject({
       current_cents: 333,
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: b.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: b.id } })).toMatchObject({
       current_cents: 667,
     });
   });
 
-  it('caps a donor-directed goal at its target and continues into the other goal selections', async () => {
+  it('caps a donor-directed target at its target and continues into the other target selections', async () => {
     const email = `${crypto.randomUUID()}@example.com`;
     emails.push(email);
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
-    const small = await prisma.fundGoal.create({
+    const small = await prisma.fundTarget.create({
       data: {
         event_id: channel.event_id,
         title: 'Small',
@@ -638,8 +638,8 @@ describe('Donation intake on SQLite', () => {
         target_cents: 300,
       },
     });
-    goals.push(small.id);
-    const large = await prisma.fundGoal.create({
+    targets.push(small.id);
+    const large = await prisma.fundTarget.create({
       data: {
         event_id: channel.event_id,
         title: 'Large',
@@ -647,17 +647,17 @@ describe('Donation intake on SQLite', () => {
         target_cents: 10000,
       },
     });
-    goals.push(large.id);
+    targets.push(large.id);
     const selections = [
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: small.id,
         amount_cents: 600,
         insertion_order: 0,
       },
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: large.id,
         amount_cents: 400,
@@ -690,8 +690,10 @@ describe('Donation intake on SQLite', () => {
       where: { donation_id: result.donation.id },
       orderBy: { amount_cents: 'desc' },
     });
-    const placedOn = (goalId: string) =>
-      rows.filter((row) => row.goal_id === goalId).reduce((sum, row) => sum + row.amount_cents, 0);
+    const placedOn = (targetId: string) =>
+      rows
+        .filter((row) => row.target_id === targetId)
+        .reduce((sum, row) => sum + row.amount_cents, 0);
     expect(placedOn(small.id)).toBe(300);
     expect(placedOn(large.id)).toBe(700);
     // Only the donor's original cents keep the donor mark; the continuation is auto.
@@ -704,23 +706,23 @@ describe('Donation intake on SQLite', () => {
     expect(rows.filter((row) => row.source === 'auto').map((row) => row.amount_cents)).toEqual([
       300,
     ]);
-    expect(await prisma.fundGoal.findUnique({ where: { id: small.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: small.id } })).toMatchObject({
       current_cents: 300,
       is_complete: true,
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: large.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: large.id } })).toMatchObject({
       current_cents: 700,
       is_complete: false,
     });
     expect(result.donation).toMatchObject({ amount_cents: 1000, pledge_amount_cents: 1000 });
   });
 
-  it('re-resolves a goal that filled between review and paid fulfillment', async () => {
+  it('re-resolves a target that filled between review and paid fulfillment', async () => {
     const email = `${crypto.randomUUID()}@example.com`;
     emails.push(email);
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
-    const reviewed = await prisma.fundGoal.create({
+    const reviewed = await prisma.fundTarget.create({
       data: {
         event_id: channel.event_id,
         title: 'Reviewed',
@@ -728,8 +730,8 @@ describe('Donation intake on SQLite', () => {
         target_cents: 1000,
       },
     });
-    goals.push(reviewed.id);
-    const next = await prisma.fundGoal.create({
+    targets.push(reviewed.id);
+    const next = await prisma.fundTarget.create({
       data: {
         event_id: channel.event_id,
         title: 'Next',
@@ -737,10 +739,10 @@ describe('Donation intake on SQLite', () => {
         target_cents: 500,
       },
     });
-    goals.push(next.id);
+    targets.push(next.id);
     const selections = [
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
         target_id: reviewed.id,
         amount_cents: 1000,
@@ -755,8 +757,8 @@ describe('Donation intake on SQLite', () => {
       plan: planPledge({ pledge_amount_cents: 1000, selections, available_wallet_cents: null }),
     });
     pledges.push(pledge_token);
-    // A concurrent donation fills most of the reviewed goal after confirmation.
-    await prisma.fundGoal.update({
+    // A concurrent donation fills most of the reviewed target after confirmation.
+    await prisma.fundTarget.update({
       where: { id: reviewed.id },
       data: { current_cents: 900 },
     });
@@ -777,26 +779,26 @@ describe('Donation intake on SQLite', () => {
     const rows = await prisma.fundContribution.findMany({
       where: { donation_id: result.donation.id },
     });
-    expect(new Map(rows.map((row) => [row.goal_id, row])).get(reviewed.id)).toMatchObject({
+    expect(new Map(rows.map((row) => [row.target_id, row])).get(reviewed.id)).toMatchObject({
       amount_cents: 100,
       source: 'donor',
     });
-    expect(new Map(rows.map((row) => [row.goal_id, row])).get(next.id)).toMatchObject({
+    expect(new Map(rows.map((row) => [row.target_id, row])).get(next.id)).toMatchObject({
       amount_cents: 500,
       source: 'auto',
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: reviewed.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: reviewed.id } })).toMatchObject({
       current_cents: 1000,
       is_complete: true,
     });
-    expect(await prisma.fundGoal.findUnique({ where: { id: next.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: next.id } })).toMatchObject({
       current_cents: 500,
       is_complete: true,
     });
     const accounting = await prisma.$transaction((tx) =>
       readDonationAccountingTx(tx, result.donation.id),
     );
-    expect(accounting.pools.goal.unused_cents).toBe(400);
+    expect(accounting.pools.target.unused_cents).toBe(400);
     expect(result.donation).toMatchObject({ amount_cents: 1000, pledge_amount_cents: 1000 });
   });
 
@@ -822,10 +824,10 @@ describe('Donation intake on SQLite', () => {
       include: { options: true },
     });
     polls.push(poll.id);
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Goal', target_cents: 5000 },
+    const target = await prisma.fundTarget.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 5000 },
     });
-    goals.push(goal.id);
+    targets.push(target.id);
     const plan = planPledge({
       pledge_amount_cents: 1000,
       available_wallet_cents: 400,
@@ -845,7 +847,7 @@ describe('Donation intake on SQLite', () => {
           amount_cents: 100,
           insertion_order: 1,
         },
-        { kind: 'GOAL', target_id: goal.id, amount_cents: 300, insertion_order: 2 },
+        { kind: 'TARGET', target_id: target.id, amount_cents: 300, insertion_order: 2 },
       ],
     });
     const { pledge_token } = await createPooledPledge({
@@ -1104,15 +1106,15 @@ describe('Donation intake on SQLite', () => {
     emails.push(email);
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Opaque data', target_cents: 5000 },
     });
-    goals.push(goal.id);
+    targets.push(target.id);
     const items = [
       {
-        kind: 'GOAL' as const,
+        kind: 'TARGET' as const,
         variant_id: null,
-        target_id: goal.id,
+        target_id: target.id,
         amount_cents: 100,
         insertion_order: 0,
         data: false,
@@ -1317,10 +1319,10 @@ describe('Donation intake on SQLite', () => {
         include: { options: true },
       });
       polls.push(poll.id);
-      const goal = await prisma.fundGoal.create({
-        data: { event_id: DEFAULT_EVENT_ID, title: 'Goal', target_cents: 10000 },
+      const target = await prisma.fundTarget.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 10000 },
       });
-      goals.push(goal.id);
+      targets.push(target.id);
       const { pledge_token } = await createPledge({
         email,
         display_name: 'Pledge Reader',
@@ -1334,7 +1336,7 @@ describe('Donation intake on SQLite', () => {
             poll_id: poll.id,
             amount_cents: 300,
           },
-          { kind: 'GOAL', target_id: goal.id, amount_cents: 200 },
+          { kind: 'TARGET', target_id: target.id, amount_cents: 200 },
         ],
       });
       pledges.push(pledge_token);
@@ -1396,7 +1398,7 @@ describe('Donation intake on SQLite', () => {
       );
       expect(
         await prisma.fundContribution.findMany({ where: { donation_id: donation.id } }),
-      ).toMatchObject([{ amount_cents: 200, goal_id: goal.id }]);
+      ).toMatchObject([{ amount_cents: 200, target_id: target.id }]);
       const nativeRows = await deliveries(native.id);
       expect(nativeRows).toHaveLength(1);
       expect(JSON.parse(nativeRows[0]!.payload).data).toMatchObject({
@@ -1416,7 +1418,7 @@ describe('Donation intake on SQLite', () => {
         amount: { value_cents: money },
         reward_claims: [{ reward_id: reward.id }, { reward_id: reward.id }],
         poll_votes: [{ poll_id: poll.id, poll_option_id: poll.options[0]!.id }],
-        target_contributions: [{ target_id: goal.id, amount: { value: '2.00' } }],
+        target_contributions: [{ target_id: target.id, amount: { value: '2.00' } }],
       });
 
       // A repeat payment keeps identity and token, extends TTL, and cannot

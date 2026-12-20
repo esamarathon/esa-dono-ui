@@ -7,13 +7,36 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the pool meters line up on narrow screens; the goal category displays as
+  "Targets"** (#510). On the donation page's sticky pool summary, "Edit amount" and
+  "Review →" now share the top row and the Rewards, Polls and Targets pools take equal
+  thirds of their own row below. Labels, `$0.00 / $50.00` amounts and progress bars sit
+  on shared rows at every width (below 640px the amounts drop to 14px so they stay on
+  one line), instead of wrapping raggedly beside the buttons at ~560px. **Changed:** the
+  category word is now "Targets" on every screen — it replaces "Fund goals" and "Goals"
+  across the donate flow, help, wallet and receipt screens, the pool-credit screen, the
+  admin and moderator screens and their server errors. The word comes from the Tiltify
+  `targets` list (the wire's `target` amount field is unchanged).
+
+- **Breaking: the goal vocabulary is renamed to target across the API and database**
+  (#510). Routes: `/api/targets`, `/api/admin/targets`, `/api/moderator/targets`,
+  `/api/pledge/default-target/:channelId`, `/api/lookup/target/:id`. Fields and values:
+  `default_targets`, `total_targets`, `target_id`, `kind: "TARGET"`, `category: "target"`.
+  Database: `FundGoal`/`ChannelDefaultGoal` become `FundTarget`/`ChannelDefaultTarget`
+  and `goal_id` becomes `target_id`; the migration converts stored kind and category
+  values. The `auto-goal-fallback` feature flag becomes `auto-target-fallback` (its
+  toggle state is kept), so its seed variable is now `SEED_FLAG_AUTO_TARGET_FALLBACK`.
+  Deprecated aliases: the old route paths, the `/goals` page and `?goal=` /
+  `?tab=goals` links still work. Old field and value names have no alias — callers
+  must update (see `docs/api-consumers.md`). The Tiltify-compatible wire is unchanged.
+
 - **Review rows show the auto-topped-up total** (#507, follow-up). A selection with an auto
   top-up reads "$entered + $auto auto = $total" at review, so the donor sees what the
   selection receives. One note per Pool explains "auto" (assigned automatically from the
   unused Pool, in proportion); rows drop the "(locked)" tag and per-row note.
 
-- **Old and new totals on staged votes and goal contributions** (#507, follow-up). While the
-  donor has an amount pending for a poll option or fund goal, its total reads "$old → $new".
+- **Old and new totals on staged votes and target contributions** (#507, follow-up). While the
+  donor has an amount pending for a poll option or target, its total reads "$old → $new".
   The total and the bar preview count only the amount the donor entered; the auto top-up
   from the unused Pool is shown at review. In polls the new total sits in the same
   right-aligned column as the other options' totals, with tabular digits so they line up.

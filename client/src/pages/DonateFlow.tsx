@@ -10,43 +10,45 @@ import ShareLinkButton from '../components/ShareLinkButton';
 import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
-import GoalList from '../components/incentives/GoalList';
+import TargetList from '../components/incentives/TargetList';
 import PledgeReview from '../components/PledgeReview';
 import { sanitizeMoneyInput } from '../utils/money';
+import { CATEGORY_DISPLAY, CATEGORY_NOUN } from '../lib/categoryWords';
 import { readBoundEventId, writeBoundEventId } from '../lib/theme';
 import type { LookupResult, PublicEvent } from '../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
-const TABS: IncentiveCategory[] = ['rewards', 'polls', 'goals'];
+const TABS: IncentiveCategory[] = ['rewards', 'polls', 'targets'];
 const TAB_LABELS: Record<IncentiveCategory, string> = {
-  rewards: 'Rewards',
-  polls: 'Polls',
-  goals: 'Fund goals',
+  rewards: CATEGORY_DISPLAY.reward,
+  polls: CATEGORY_DISPLAY.poll,
+  targets: CATEGORY_DISPLAY.target,
 };
 const POOL_LABELS = {
-  reward: 'Rewards Pool',
-  poll: 'Polls Pool',
-  goal: 'Fund goals Pool',
+  reward: `${CATEGORY_DISPLAY.reward} Pool`,
+  poll: `${CATEGORY_DISPLAY.poll} Pool`,
+  target: `${CATEGORY_DISPLAY.target} Pool`,
 } as const;
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
-type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'goal';
+type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'target';
 type LegacyTarget = { kind: LegacyTargetKind; id: string };
 
 /** Donor-facing noun per legacy link target, for the stale-link notice (#400). */
 const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
   channel: 'channel',
-  reward: 'reward',
-  poll: 'poll',
-  goal: 'fund goal',
+  reward: CATEGORY_NOUN.reward,
+  poll: CATEGORY_NOUN.poll,
+  target: CATEGORY_NOUN.target,
 };
 
-/** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?goal= (#400). */
+/** The target a legacy donate link names: ?channel=, ?reward=, ?poll= or ?target=
+ *  (#400). The pre-#510 ?goal= spelling is accepted as a deprecated alias. */
 function legacyTarget(search: URLSearchParams): LegacyTarget | null {
-  for (const kind of ['channel', 'reward', 'poll', 'goal'] as const) {
-    const id = search.get(kind);
+  for (const kind of ['channel', 'reward', 'poll', 'target'] as const) {
+    const id = search.get(kind) ?? (kind === 'target' ? search.get('goal') : null);
     if (id) return { kind, id };
   }
   return null;
@@ -146,7 +148,7 @@ function StaleDonateLink({ noun, event }: { noun: string; event: LookupResult['e
 }
 
 /**
- * The /donate and legacy /rewards, /polls, /goals entries (#400). A legacy
+ * The /donate and legacy /rewards, /polls, /targets entries (#400). A legacy
  * link resolves to its Event and replace-redirects to the pinned URL
  * /donate/<event-slug>[/<channel-slug>]; a target from a non-active Event is
  * named in a small notice that offers the active Event.
@@ -233,9 +235,12 @@ export default function DonateFlow() {
    *  it is the flow's Channel — at once, or after a confirmed switch. */
   const pickIntent = useRef<string | null>(null);
   const amountCents = draft?.amountCents;
-  /** Live remaining need per goal, so the review models the target cap (#201). */
-  const goalRemaining = Object.fromEntries(
-    flow.goals.map((goal) => [goal.id, Math.max(0, goal.target_cents - goal.current_cents)]),
+  /** Live remaining need per target, so the review models the target cap (#201). */
+  const targetRemaining = Object.fromEntries(
+    flow.targets.map((target) => [
+      target.id,
+      Math.max(0, target.target_cents - target.current_cents),
+    ]),
   );
   const pendingToken = draft?.pendingToken;
   const draftChannelId = draft?.channelId;
@@ -368,7 +373,7 @@ export default function DonateFlow() {
         target =
           flow.rewards.find((r) => r.id === params.get('reward'))?.channel_id ??
           flow.polls.find((p) => p.id === params.get('poll'))?.channel_id ??
-          flow.goals.find((g) => g.id === params.get('goal'))?.channel_id ??
+          flow.targets.find((g) => g.id === params.get('target'))?.channel_id ??
           // One Stream is no choice: when none is selected yet, it is
           // selected from the start, as on an Event link with a single Stream.
           // A link naming a Stream that is gone keeps its warning and the
@@ -390,11 +395,11 @@ export default function DonateFlow() {
       const warning = flow.prefillFromLink(params);
       if (warning) setLinkWarning(warning);
       const tab =
-        params.get('tab') ??
+        (params.get('tab') === 'goals' ? 'targets' : params.get('tab')) ??
         (params.has('poll')
           ? 'polls'
-          : params.has('goal')
-            ? 'goals'
+          : params.has('target') || params.has('goal')
+            ? 'targets'
             : params.has('reward')
               ? 'rewards'
               : null);
@@ -501,9 +506,9 @@ export default function DonateFlow() {
             {pending.format === 'POOLED' ? (
               <PledgeReview
                 plan={pending.plan}
-                defaultGoal={flow.defaultGoal}
-                defaultGoalChain={flow.defaultGoalChain}
-                goalRemaining={goalRemaining}
+                defaultTarget={flow.defaultTarget}
+                defaultTargetChain={flow.defaultTargetChain}
+                targetRemaining={targetRemaining}
                 previewError={flow.previewError}
               />
             ) : (
@@ -749,7 +754,7 @@ export default function DonateFlow() {
             1 · How much?
           </h2>
           <p className="font-body text-sm text-off-white/60 mb-4">
-            Your donation counts in full toward rewards, and polls, and fund goals.
+            Your donation counts in full toward rewards, and polls, and targets.
           </p>
           {/* Below sm, four equal columns with tight side padding: at 375px the 18px text
               and the default 20px padding ran the $50 button past the panel edge. */}
@@ -810,7 +815,11 @@ export default function DonateFlow() {
             className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
             style={{ background: 'var(--bg)' }}
           >
-            <div className="flex flex-wrap items-center gap-3">
+            {/* The two actions share the first row and the three pools take
+                equal thirds of their own row below: one shared row squeezed the
+                meters into ragged sub-100px columns where labels and amounts
+                wrapped at different points and the bars drifted apart (#510). */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 className="font-data text-d-yellow"
                 disabled={busy}
@@ -818,37 +827,6 @@ export default function DonateFlow() {
               >
                 Edit amount {fmt(draft!.amountCents)}
               </button>
-              <div className="flex gap-3 flex-1">
-                {(['reward', 'poll', 'goal'] as const).map((category) => (
-                  <div
-                    key={category}
-                    role="meter"
-                    aria-label={POOL_LABELS[category]}
-                    aria-valuemin={0}
-                    aria-valuemax={draft!.amountCents}
-                    aria-valuenow={plan?.usage_cents[category] ?? 0}
-                    className="flex-1 font-data text-sm"
-                    style={{
-                      color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
-                    }}
-                  >
-                    {POOL_LABELS[category]}
-                    <br />
-                    {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
-                    <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
-                      <div
-                        className="h-full"
-                        style={{
-                          width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
-                          background: plan?.overage_cents[category]
-                            ? 'var(--danger)'
-                            : 'var(--accent)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
               <button
                 className="btrl-button"
                 disabled={over || !plan || busy || !selectedChannelId}
@@ -865,18 +843,54 @@ export default function DonateFlow() {
                 Review →
               </button>
             </div>
+            <div className="grid grid-cols-3 gap-3 mt-3 font-data text-sm">
+              {(['reward', 'poll', 'target'] as const).map((category) => (
+                <div
+                  key={category}
+                  role="meter"
+                  aria-label={POOL_LABELS[category]}
+                  aria-valuemin={0}
+                  aria-valuemax={draft!.amountCents}
+                  aria-valuenow={plan?.usage_cents[category] ?? 0}
+                  className="flex flex-col"
+                  style={{
+                    color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
+                  }}
+                >
+                  <div>{POOL_LABELS[category]}</div>
+                  {/* mt-auto pins the amounts and bars to one shared row even
+                      when a label wraps; nowrap keeps the amounts on one line,
+                      dropping to 14px below sm so they fit at 375px (#510). */}
+                  <div className="mt-auto whitespace-nowrap tabular-nums max-sm:text-xs">
+                    {fmt(plan?.usage_cents[category] ?? 0)} / {fmt(draft!.amountCents)}
+                  </div>
+                  <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
+                    <div
+                      className="h-full"
+                      style={{
+                        width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
+                        background: plan?.overage_cents[category]
+                          ? 'var(--danger)'
+                          : 'var(--accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
             {over && (
               <div
                 role="alert"
                 className="font-data text-sm mt-3"
                 style={{ color: 'var(--danger-text)' }}
               >
-                {(['reward', 'poll', 'goal'] as const)
+                {(['reward', 'poll', 'target'] as const)
                   .filter((category) => plan!.overage_cents[category] > 0)
                   .map((category) => (
                     <p key={category}>
-                      Your {category} selections add up to {fmt(plan!.usage_cents[category])}, more
-                      than your {fmt(draft!.amountCents)} donation.
+                      Your {CATEGORY_NOUN[category]} selections add up to{' '}
+                      {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
+                      donation.
                     </p>
                   ))}
                 <button
@@ -916,7 +930,7 @@ export default function DonateFlow() {
           ) : tab === 'polls' ? (
             <PollList eventSlug={boundEvent?.slug ?? ''} onStagedChange={setPollEditsStaged} />
           ) : (
-            <GoalList eventSlug={boundEvent?.slug ?? ''} />
+            <TargetList eventSlug={boundEvent?.slug ?? ''} />
           )}
         </>
       ) : (
@@ -950,9 +964,9 @@ export default function DonateFlow() {
             <PledgeReview
               plan={plan}
               selections={draft!.selections}
-              defaultGoal={flow.defaultGoal}
-              defaultGoalChain={flow.defaultGoalChain}
-              goalRemaining={goalRemaining}
+              defaultTarget={flow.defaultTarget}
+              defaultTargetChain={flow.defaultTargetChain}
+              targetRemaining={targetRemaining}
               previewError={flow.previewError}
             />
           )}

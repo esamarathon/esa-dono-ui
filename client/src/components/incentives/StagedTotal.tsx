@@ -1,7 +1,7 @@
 import { fmt } from '../../utils/money';
 
 /**
- * A poll option's or goal's total, shown as "$old → $new" while the donor has
+ * A poll option's or target's total, shown as "$old → $new" while the donor has
  * an amount pending for it (#507), so the donor sees exactly what their
  * entered amount adds. `projected` excludes auto top-ups (review shows them),
  * matching the bar preview.

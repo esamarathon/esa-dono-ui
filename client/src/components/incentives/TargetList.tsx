@@ -9,19 +9,19 @@ import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { sanitizeMoneyInput } from '../../utils/money';
 import {
   CART_SYNC_DEBOUNCE_MS,
-  DEFAULT_GOAL_AMOUNT,
+  DEFAULT_TARGET_AMOUNT,
   MIN_SPEND_CENTS,
   MIN_SPEND_DOLLARS,
 } from '../../config';
-import type { Goal } from '../../types';
+import type { Target } from '../../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-export default function GoalList({ eventSlug }: { eventSlug: string }) {
+export default function TargetList({ eventSlug }: { eventSlug: string }) {
   const {
-    goals,
+    targets: targets,
     loading,
     selections: cart,
     addSelection: addToCart,
@@ -31,7 +31,7 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
   const [flashId, setFlashId] = useState<string | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Debounce syncing an edited amount to an already-in-cart goal — see the
+  // Debounce syncing an edited amount to an already-in-cart target — see the
   // matching pattern in PollList for why.
   const cartSyncTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -45,91 +45,92 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
 
   if (loading) return <LoadingSpinner />;
 
-  const getAmount = (goalId: string) => {
-    const selected = cart.find((i) => i.kind === 'GOAL' && i.target_id === goalId);
+  const getAmount = (targetId: string) => {
+    const selected = cart.find((i) => i.kind === 'TARGET' && i.target_id === targetId);
     return (
-      amounts[goalId] ?? (selected ? (selected.amount_cents / 100).toFixed(2) : DEFAULT_GOAL_AMOUNT)
+      amounts[targetId] ??
+      (selected ? (selected.amount_cents / 100).toFixed(2) : DEFAULT_TARGET_AMOUNT)
     );
   };
 
-  const inCart = (id: string) => cart.some((i) => i.kind === 'GOAL' && i.target_id === id);
+  const inCart = (id: string) => cart.some((i) => i.kind === 'TARGET' && i.target_id === id);
 
-  // Donation-impact preview (#52): a goal's target is fixed, so a pending
+  // Donation-impact preview (#52): a target's amount is fixed, so a pending
   // cart amount only grows the numerator. It is the amount the donor entered;
   // the auto top-up is shown at review (PledgeReview), not here (#507).
-  const projectedCentsFor = (goal: Goal) => {
-    const item = cart.find((i) => i.kind === 'GOAL' && i.target_id === goal.id);
-    return item ? goal.current_cents + item.amount_cents : undefined;
+  const projectedCentsFor = (target: Target) => {
+    const item = cart.find((i) => i.kind === 'TARGET' && i.target_id === target.id);
+    return item ? target.current_cents + item.amount_cents : undefined;
   };
-  const previewPctFor = (goal: Goal) => {
-    const projected = projectedCentsFor(goal);
-    return projected === undefined ? undefined : (projected / goal.target_cents) * 100;
+  const previewPctFor = (target: Target) => {
+    const projected = projectedCentsFor(target);
+    return projected === undefined ? undefined : (projected / target.target_cents) * 100;
   };
 
-  const handleAdd = (goal: Goal) => {
-    const cents = Math.round(parseFloat(amounts[goal.id] ?? DEFAULT_GOAL_AMOUNT) * 100);
+  const handleAdd = (target: Target) => {
+    const cents = Math.round(parseFloat(amounts[target.id] ?? DEFAULT_TARGET_AMOUNT) * 100);
     if (isNaN(cents) || cents < MIN_SPEND_CENTS) return;
     addToCart({
-      kind: 'GOAL',
-      target_id: goal.id,
+      kind: 'TARGET',
+      target_id: target.id,
       variant_id: null,
       amount_cents: cents,
-      label: goal.title,
+      label: target.title,
     });
-    setFlashId(goal.id);
+    setFlashId(target.id);
     if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlashId((id) => (id === goal.id ? null : id)), 300);
+    flashTimer.current = setTimeout(() => setFlashId((id) => (id === target.id ? null : id)), 300);
   };
 
-  const syncCartAmount = (goal: Goal, value: string) => {
+  const syncCartAmount = (target: Target, value: string) => {
     const cents = Math.round(parseFloat(value) * 100);
     if (!isNaN(cents) && cents >= MIN_SPEND_CENTS) {
       addToCart({
-        kind: 'GOAL',
-        target_id: goal.id,
+        kind: 'TARGET',
+        target_id: target.id,
         variant_id: null,
         amount_cents: cents,
-        label: goal.title,
+        label: target.title,
       });
     }
   };
 
-  const handleAmountChange = (goal: Goal, value: string) => {
+  const handleAmountChange = (target: Target, value: string) => {
     const sanitized = sanitizeMoneyInput(value);
-    setAmounts((a) => ({ ...a, [goal.id]: sanitized }));
+    setAmounts((a) => ({ ...a, [target.id]: sanitized }));
 
-    if (!inCart(goal.id)) return;
+    if (!inCart(target.id)) return;
 
-    if (cartSyncTimers.current[goal.id]) {
-      clearTimeout(cartSyncTimers.current[goal.id]);
+    if (cartSyncTimers.current[target.id]) {
+      clearTimeout(cartSyncTimers.current[target.id]);
     }
-    cartSyncTimers.current[goal.id] = setTimeout(() => {
-      delete cartSyncTimers.current[goal.id];
-      syncCartAmount(goal, sanitized);
+    cartSyncTimers.current[target.id] = setTimeout(() => {
+      delete cartSyncTimers.current[target.id];
+      syncCartAmount(target, sanitized);
     }, CART_SYNC_DEBOUNCE_MS);
   };
 
-  const handleAmountBlur = (goal: Goal) => {
-    if (cartSyncTimers.current[goal.id]) {
-      clearTimeout(cartSyncTimers.current[goal.id]);
-      delete cartSyncTimers.current[goal.id];
-      if (inCart(goal.id)) {
-        syncCartAmount(goal, amounts[goal.id] ?? DEFAULT_GOAL_AMOUNT);
+  const handleAmountBlur = (target: Target) => {
+    if (cartSyncTimers.current[target.id]) {
+      clearTimeout(cartSyncTimers.current[target.id]);
+      delete cartSyncTimers.current[target.id];
+      if (inCart(target.id)) {
+        syncCartAmount(target, amounts[target.id] ?? DEFAULT_TARGET_AMOUNT);
       }
     }
 
-    if (!amounts[goal.id] || !amounts[goal.id]!.trim()) {
-      setAmounts((a) => ({ ...a, [goal.id]: DEFAULT_GOAL_AMOUNT }));
+    if (!amounts[target.id] || !amounts[target.id]!.trim()) {
+      setAmounts((a) => ({ ...a, [target.id]: DEFAULT_TARGET_AMOUNT }));
     }
   };
 
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support fund goals</h2>
+      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support targets</h2>
       <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose amounts from your goal Pool. Unused amounts top up your selections in proportion.
+        Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
       </p>
-      {goals.map((g) => {
+      {targets.map((g) => {
         const unavailable = g.is_active === false;
         return (
           <Card key={g.id} className={`mb-4 ${g.is_complete || unavailable ? 'opacity-50' : ''}`}>
@@ -162,12 +163,12 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
                   <AddRemoveButton
                     added={inCart(g.id)}
                     onAdd={() => handleAdd(g)}
-                    onRemove={() => removeFromCart('GOAL', g.id)}
+                    onRemove={() => removeFromCart('TARGET', g.id)}
                     flash={flashId === g.id}
                   />
                   <ShareLinkButton
-                    path={`/donate/${eventSlug}?goal=${g.id}`}
-                    label="Copy a link that starts a donation with this goal selected"
+                    path={`/donate/${eventSlug}?target=${g.id}`}
+                    label="Copy a link that starts a donation with this target selected"
                   />
                 </div>
               )}
@@ -185,13 +186,13 @@ export default function GoalList({ eventSlug }: { eventSlug: string }) {
                   <StagedTotal current={g.current_cents} projected={projectedCentsFor(g)} /> raised
                 </span>
               )}
-              <span className="text-static-value">Goal: {fmt(g.target_cents)}</span>
+              <span className="text-static-value">Target: {fmt(g.target_cents)}</span>
             </div>
           </Card>
         );
       })}
-      {goals.length === 0 && (
-        <p className="font-body text-sm text-off-white/55">No active fund goals.</p>
+      {targets.length === 0 && (
+        <p className="font-body text-sm text-off-white/55">No active targets.</p>
       )}
     </div>
   );

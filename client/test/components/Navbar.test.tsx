@@ -10,7 +10,7 @@ import type { DonorWallet } from '../../src/types';
 vi.mock('../../src/api/donor', () => ({ getDonor: vi.fn(), getSession: vi.fn() }));
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn() }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn() }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn() }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn() }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn() }));
 vi.mock('../../src/api/pledge', () => ({ createPledge: vi.fn(), getPledge: vi.fn() }));
 vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
@@ -28,7 +28,7 @@ vi.mock('../../src/utils/authToken', () => ({
 import { getSession } from '../../src/api/donor';
 import { getRewards } from '../../src/api/rewards';
 import { getPolls } from '../../src/api/polls';
-import { getGoals } from '../../src/api/goals';
+import { getTargets } from '../../src/api/targets';
 import { getChannels } from '../../src/api/channels';
 import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getPublicEvents } from '../../src/api/events';
@@ -73,7 +73,7 @@ describe('Navbar', () => {
     sessionStorage.clear();
     vi.mocked(getRewards).mockResolvedValue([]);
     vi.mocked(getPolls).mockResolvedValue([]);
-    vi.mocked(getGoals).mockResolvedValue([]);
+    vi.mocked(getTargets).mockResolvedValue([]);
     vi.mocked(getChannels).mockResolvedValue([]);
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
