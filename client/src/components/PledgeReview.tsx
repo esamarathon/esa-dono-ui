@@ -74,8 +74,11 @@ export default function PledgeReview({
                   {auto > 0 && (
                     <>
                       {' '}
-                      + {fmt(auto)} <span aria-label="Locked auto-allocation">auto (locked)</span> —
-                      topped up in proportion
+                      + {fmt(auto)} <span aria-label="Locked auto-allocation">auto (locked)</span> ={' '}
+                      <span className="font-bold" data-testid="review-row-total">
+                        {fmt(s.amount_cents + auto)}
+                      </span>{' '}
+                      — topped up in proportion
                     </>
                   )}
                 </span>

@@ -586,7 +586,8 @@ describe('amount-first donate through the routed flow', () => {
     renderAt();
     const polls = await screen.findByRole('region', { name: 'Polls review' });
     await waitFor(() => expect(polls).toHaveTextContent('$2.00 + $8.00'));
-    expect(polls).toHaveTextContent('auto (locked) — topped up in proportion');
+    expect(polls).toHaveTextContent('auto (locked) = $10.00 — topped up in proportion');
+    expect(within(polls).getByTestId('review-row-total')).toHaveTextContent('$10.00');
     expect(within(polls).queryByRole('button')).not.toBeInTheDocument();
     expect(polls).toHaveTextContent(
       'Selections are subject to availability when payment completes.',
