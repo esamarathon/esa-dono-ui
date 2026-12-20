@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Card from '../Card';
 import Modal from '../Modal';
 import ProgressBar from '../ProgressBar';
+import StagedTotal from './StagedTotal';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
@@ -120,12 +121,11 @@ export default function PollList({
   };
 
   // Donation-impact preview (#52/#157): show what an option's bar would look
-  // like once its staged-or-committed amount lands. Both numerator and
-  // denominator grow by the pending amounts (the votes add to each option's
-  // total *and* the poll's total_votes_cents), so recompute the percentage
-  // with both adjusted. The preview models post-confirm reality, so it uses a
-  // hypothetical plan built from the staged amounts (auto top-ups included);
-  // with nothing staged it is exactly the live plan as before.
+  // like once its staged-or-committed amount lands, against the projected
+  // leader (see projectionFor). The preview models post-confirm reality, so it uses a
+  // hypothetical plan built from the staged amounts; with nothing staged it is
+  // exactly the live plan as before. Only entered amounts count: auto top-ups
+  // are shown at review (PledgeReview), not here (#507).
   const previewPlan = useMemo(() => {
     const stagedPollIds = Object.entries(staging).filter(
       ([, s]) => Object.keys(s.amounts).length > 0 || s.writeIn || s.writeInRemoval,
@@ -199,40 +199,48 @@ export default function PollList({
     }
   }, [staging, cart, draft, plan]);
 
-  const previewPctFor = (poll: Poll, opt: PollOption) => {
-    if (effectiveCents(poll.id, opt.id) === null) return undefined;
+  /**
+   * Bars fill relative to the leading option (#507). While the donor has
+   * staged or committed votes, the leader is projected: each option's votes
+   * plus the amount this donor entered for it (auto top-ups excluded; review
+   * shows them). Every bar in the poll scales to that projected leader, so a
+   * staged vote that overtakes the leader becomes the new 100% and the other
+   * bars shrink to match. An
+   * auto-approved write-in goes live with the donation, so it can lead too.
+   */
+  const projectionFor = (poll: Poll) => {
     const p = previewPlan;
-    if (!p) return undefined;
-    const allocation = (id: string) => {
+    const allocation = (opt: PollOption) => {
+      if (!p || effectiveCents(poll.id, opt.id) === null) return 0;
       const index = p.selections.findIndex(
-        (i) => i.kind === 'POLL_VOTE' && i.target_id === id && i.poll_id === poll.id,
+        (i) => i.kind === 'POLL_VOTE' && i.target_id === opt.id && i.poll_id === poll.id,
       );
-      return index < 0
-        ? 0
-        : p.selections[index]!.amount_cents +
-            (p.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0);
+      return index < 0 ? 0 : p.selections[index]!.amount_cents;
     };
-    // Bars fill relative to the leading option (#507), so the preview
-    // projects against the leader after this donor's staged allocations. An
-    // auto-approved write-in goes live with the donation, so it can lead too.
-    const writeIn = p.selections.reduce(
-      (sum, s, index) =>
-        s.kind === 'POLL_CUSTOM' && s.poll_id === poll.id
-          ? sum +
-            s.amount_cents +
-            (p.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0)
-          : sum,
-      0,
-    );
-    const newValue = opt.votes_cents + allocation(opt.id);
-    const newMax = Math.max(
-      poll.auto_approve === false ? 0 : writeIn,
-      ...poll.options.map((o) => o.votes_cents + allocation(o.id)),
-    );
-    return newMax > 0 ? (newValue / newMax) * 100 : undefined;
+    const writeIn =
+      !p || poll.auto_approve === false
+        ? 0
+        : p.selections.reduce(
+            (sum, s) =>
+              s.kind === 'POLL_CUSTOM' && s.poll_id === poll.id ? sum + s.amount_cents : sum,
+            0,
+          );
+    const projected = new Map(poll.options.map((o) => [o.id, o.votes_cents + allocation(o)]));
+    const leader = Math.max(0, writeIn, ...projected.values());
+    return {
+      leader,
+      /** Projected total for an option with a pending allocation, else undefined. */
+      projectedCents: (opt: PollOption) => {
+        const cents = projected.get(opt.id) ?? opt.votes_cents;
+        return cents > opt.votes_cents ? cents : undefined;
+      },
+      /** Preview percentage for an option with a pending allocation, else undefined. */
+      previewPct: (opt: PollOption) => {
+        const cents = projected.get(opt.id) ?? opt.votes_cents;
+        return leader > 0 && cents > opt.votes_cents ? (cents / leader) * 100 : undefined;
+      },
+    };
   };
-
-  const leaderCents = (poll: Poll) => Math.max(0, ...poll.options.map((o) => o.votes_cents));
 
   const handleAmountChange = (poll: Poll, option: PollOption, value: string) => {
     // Staging is local state only: typing never touches the cart, so there is
@@ -386,6 +394,7 @@ export default function PollList({
       </p>
       {polls.map((poll) => {
         const s = staging[poll.id];
+        const projection = projectionFor(poll);
         const changes = pollChanges(poll);
         const pollUnavailable = !isPollOpen({
           is_active: poll.is_active !== false,
@@ -449,14 +458,16 @@ export default function PollList({
                         <span className="font-data font-bold text-sm text-off-white">
                           {opt.label}
                         </span>
-                        <span className="font-data text-sm text-off-white/55">
-                          {fmt(opt.votes_cents)}
-                        </span>
+                        <StagedTotal
+                          current={opt.votes_cents}
+                          projected={projection.projectedCents(opt)}
+                          className="font-data text-sm text-off-white/55"
+                        />
                       </div>
                       <ProgressBar
                         value={opt.votes_cents}
-                        max={leaderCents(poll)}
-                        previewPct={previewPctFor(poll, opt)}
+                        max={projection.leader}
+                        previewPct={projection.previewPct(opt)}
                         shadowedTrack
                       />
                     </div>

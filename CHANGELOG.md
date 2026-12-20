@@ -30,6 +30,18 @@ breaking changes.
   `?tab=goals` links still work. Old field and value names have no alias — callers
   must update (see `docs/api-consumers.md`). The Tiltify-compatible wire is unchanged.
 
+- **Old and new totals on staged votes and target contributions** (#507, follow-up). While the
+  donor has an amount pending for a poll option or target, its total reads "$old → $new".
+  The total and the bar preview count only the amount the donor entered; the auto top-up
+  from the unused Pool is shown at review. In polls the new total sits in the same
+  right-aligned column as the other options' totals, with tabular digits so they line up.
+
+- **Poll bars rescale while the donor votes** (#507, follow-up). While the donor enters votes,
+  every bar in the poll scales to the projected leader: a vote that overtakes the leader becomes
+  the new 100% and the other options shrink to match. The staged vote's preview is drawn
+  stronger, with an accent edge, and the empty trough is lightly tinted on dark grounds so it
+  stays visible.
+
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed
