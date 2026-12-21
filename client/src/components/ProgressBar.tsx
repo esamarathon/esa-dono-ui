@@ -29,11 +29,11 @@ export interface ProgressBarProps {
    */
   fillColor?: string;
   /**
-   * Glow the trough of an empty gauge (#517), so a pool with nothing allocated
-   * reads as a deficit instead of as a plain empty track. Static by design: it
-   * sits in a sticky bar for the whole browse step, where a pulse is noise.
-   * The alpha stays low so the glow is a soft rim on the trough, not a filled
-   * bar in the deficit colour.
+   * Glow the inside of an empty gauge (#517), so a pool with nothing allocated
+   * reads as a deficit instead of as a plain empty track: the light comes from
+   * the trough's interior, not from a halo around the bar. It pulses slowly
+   * (`animate-pool-glow`, 2.4s, small delta) and stays static under
+   * `prefers-reduced-motion`, like the other gauges' animations.
    */
   emptyGlow?: boolean;
   /** Extra classes for the root element, for spacing at the call site. */
@@ -91,14 +91,27 @@ export default function ProgressBar({
       {/* Progress Track */}
       <div
         className="relative h-4 rounded-sm overflow-visible"
-        style={{
-          ...(shadowedTrack
+        style={
+          shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
-            : { background: 'var(--well)' }),
-          ...(emptyGlow ? { boxShadow: '0 0 6px rgb(var(--glow-empty) / 0.4)' } : {}),
-        }}
+            : { background: 'var(--well)' }
+        }
         data-testid="progress-track"
       >
+        {/* Empty-pool glow (#517): light inside the trough's interior, pulsing
+            slowly. Rendered first/underneath so a fill covers it up to the
+            current pct — the glow is the empty remainder. */}
+        {emptyGlow && (
+          <div
+            className="absolute inset-0 rounded-sm animate-pool-glow"
+            style={{
+              background:
+                'radial-gradient(120% 100% at 50% 50%, rgb(var(--glow-empty) / 0.3), transparent 75%)',
+              boxShadow: 'inset 0 0 10px rgb(var(--glow-empty) / 0.6)',
+            }}
+            data-testid="progress-glow"
+          />
+        )}
         {/* Donation-impact preview overlay (#52) — rendered first/underneath
             so the solid fill below covers it up to the current pct, leaving
             only the [pct, previewPct] range visible as a translucent glow. */}

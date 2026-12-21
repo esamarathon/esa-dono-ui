@@ -20,6 +20,12 @@ breaking changes.
   amount. Amounts still drop the `/ $total` to its own line below 640px (#515), and the
   label drops the word "Pool" there so it never truncates.
 
+- **Changed: the empty-pool glow lights the trough's interior and pulses** (#517). Review
+  of the change above: the glow no longer halos the bar — it comes from inside the trough
+  (an inset shadow plus a faint centre wash), so an unallocated pool reads as glowing
+  rather than as a filled bar. It pulses on a slow 2.4s cycle with a small opacity delta
+  and stays static under `prefers-reduced-motion`, like the other gauges' animations.
+
 - **Fix: the target amount input starts empty like the polls** (#521). On the donation
   page's Targets tab, the amount field no longer shows `5.00` before the donor types
   anything: it starts empty with a `0.00` placeholder, clearing it leaves it empty

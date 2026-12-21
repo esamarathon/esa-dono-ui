@@ -139,19 +139,20 @@ describe('ProgressBar', () => {
     expect(fill.style.background).toBe('var(--danger)');
   });
 
-  it('glows the empty trough on request, and only then (#517)', () => {
+  it('glows the inside of an empty trough on request, and only then (#517)', () => {
     const glowing = render(<ProgressBar value={0} max={10000} emptyGlow />);
+    const glow = glowing.container.querySelector('[data-testid="progress-glow"]') as HTMLElement;
+    // Light comes from the trough's interior and pulses; no halo on the bar.
+    expect(glow.style.boxShadow).toBe('inset 0 0 10px rgb(var(--glow-empty) / 0.6)');
+    expect(glow.className).toContain('animate-pool-glow');
     const glowingTrack = glowing.container.querySelector(
       '[data-testid="progress-track"]',
     ) as HTMLElement;
-    expect(glowingTrack.style.boxShadow).toBe('0 0 6px rgb(var(--glow-empty) / 0.4)');
+    expect(glowingTrack.style.boxShadow).toBe('');
     expect(glowingTrack.style.background).toBe('var(--well)');
     glowing.unmount();
 
     const plain = render(<ProgressBar value={0} max={10000} />);
-    const plainTrack = plain.container.querySelector(
-      '[data-testid="progress-track"]',
-    ) as HTMLElement;
-    expect(plainTrack.style.boxShadow).toBe('');
+    expect(plain.container.querySelector('[data-testid="progress-glow"]')).toBeNull();
   });
 });
