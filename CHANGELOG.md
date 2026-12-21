@@ -7,6 +7,13 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: release blockers from the `dev` review** (#531). A follow-up migration rewrites
+  `GOAL`/`goal` in stored pledge plans and pool-credit batches, so a pledge confirmed
+  before the goal → target rename and paid after it is still fulfilled. A donation
+  draft saved before the rename is read as targets instead of being dropped. Moving a
+  Channel that owns only milestones to another Event returns 409, not 500. Clearing an
+  in-cart target amount shows the cart amount again instead of a blank field.
+
 - **Fix: the review findings on the pool switch, the empty-pool glow and the clear
   controls** (#529). An over-budget category button keeps readable text on its accent
   fill (the danger colour stays in its bar and in the alert below it), an unselected
