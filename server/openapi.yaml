@@ -2128,7 +2128,7 @@ paths:
         '404':
           description: Channel not found
         '409':
-          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, duplicate name, or slug already in use
+          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, moving a channel that owns incentives or milestones to another event, duplicate name, or slug already in use
     delete:
       tags: [Admin]
       summary: Deactivate a channel
@@ -4639,7 +4639,7 @@ paths:
         '404':
           description: Channel not found
         '409':
-          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, duplicate name, or slug already in use
+          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, moving a channel that owns incentives or milestones to another event, duplicate name, or slug already in use
     delete:
       tags: [Moderator]
       summary: Deactivate a channel

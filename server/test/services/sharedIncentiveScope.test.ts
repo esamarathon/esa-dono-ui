@@ -43,6 +43,7 @@ afterEach(async () => {
     where: { channel: { event_id: { in: events } } },
   });
   await prisma.fundTarget.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.milestone.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   events.length = donors.length = drafts.length = 0;
@@ -156,6 +157,16 @@ describe('incentive Event ownership', () => {
     await prisma.fundTarget.update({
       where: { id: f.sharedHere.id },
       data: { channel_id: f.channel.id },
+    });
+    await expect(updateChannel(f.channel.id, { event_id: f.there.id })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('refuses with 409, not a database error, to move a Channel that owns only a milestone', async () => {
+    const f = await twoEvents();
+    await prisma.milestone.create({
+      data: { title: 'Halfway', amount_cents: 5000, event_id: f.here.id, channel_id: f.channel.id },
     });
     await expect(updateChannel(f.channel.id, { event_id: f.there.id })).rejects.toMatchObject({
       status: 409,
