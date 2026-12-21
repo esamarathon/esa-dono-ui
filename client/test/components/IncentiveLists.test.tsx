@@ -111,10 +111,15 @@ function writeInLabelInput(): HTMLInputElement {
 // that timeout is pending, the callback fires afterwards and sets state on a
 // torn-down environment — in jsdom that throws `window is not defined` and
 // fails the whole run. Each list must clear its flash timeout on unmount.
-async function expectFlashTimerClearedOnUnmount(ui: React.ReactElement, text: string) {
+async function expectFlashTimerClearedOnUnmount(
+  ui: React.ReactElement,
+  text: string,
+  beforeAdd?: () => void,
+) {
   const setSpy = vi.spyOn(globalThis, 'setTimeout');
   const { unmount } = render(<Wrapper>{ui}</Wrapper>);
   await screen.findByText(text);
+  beforeAdd?.();
 
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   const flashIndex = setSpy.mock.calls.findIndex((call) => call[1] === 300);
@@ -685,6 +690,11 @@ describe('TargetList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
+  const amountInput = () => screen.getByRole('spinbutton', { name: 'Amount for Race entry' });
+  const enterAmount = (value = '5.00') => fireEvent.change(amountInput(), { target: { value } });
+  const draftSelections = () =>
+    JSON.parse(localStorage.getItem('donation_draft_v1')!).selections as unknown[];
+
   it('renders targets with progress and adds a contribution', async () => {
     render(
       <Wrapper>
@@ -695,6 +705,7 @@ describe('TargetList', () => {
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
     expect(screen.getByText('$7.50 raised')).toBeInTheDocument();
 
+    enterAmount();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
@@ -742,7 +753,9 @@ describe('TargetList', () => {
   });
 
   it('clears the contribution flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry');
+    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry', () =>
+      enterAmount(),
+    );
   });
 
   it('removes a target contribution from the cart', async () => {
@@ -752,7 +765,9 @@ describe('TargetList', () => {
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await screen.findByText('Race entry');
+    enterAmount();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     const removeBtn = await screen.findByRole('button', { name: 'Remove' });
     expect(removeBtn).toBeInTheDocument();
     fireEvent.click(removeBtn);
@@ -768,6 +783,7 @@ describe('TargetList', () => {
     await screen.findByText('Race entry');
     expect(document.querySelector('[data-testid="progress-preview"]')).toBeNull();
 
+    enterAmount();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
@@ -784,6 +800,7 @@ describe('TargetList', () => {
     await screen.findByText('Race entry');
     expect(screen.queryByTestId('staged-total')).toBeNull();
 
+    enterAmount();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
@@ -801,12 +818,66 @@ describe('TargetList', () => {
       </Wrapper>,
     );
 
-    const amountInput = await screen.findByRole('spinbutton');
-    fireEvent.change(amountInput, { target: { value: '5.00' } });
-    fireEvent.blur(amountInput);
+    await screen.findByText('Race entry');
+    enterAmount('7.25');
+    fireEvent.blur(amountInput());
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expect(draftSelections()).toMatchObject([{ kind: 'TARGET', amount_cents: 725 }]);
+  });
+
+  it('starts the amount input empty with a 0.00 placeholder (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    expect(amountInput()).toHaveValue(null);
+    expect(amountInput()).toHaveAttribute('placeholder', '0.00');
+  });
+
+  it('leaves a cleared amount empty on blur (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    enterAmount('3.00');
+    enterAmount('');
+    fireEvent.blur(amountInput());
+    expect(amountInput()).toHaveValue(null);
+  });
+
+  it('adds nothing when Add is clicked with no amount entered (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(draftSelections()).toEqual([]);
+  });
+
+  it('shows a below-minimum inline error and adds nothing (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    enterAmount('0.50');
+    expect(screen.getByText('Target amounts start at $1.00.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(draftSelections()).toEqual([]);
   });
 
   it('does not show an add button for completed targets', async () => {
@@ -827,14 +898,32 @@ describe('TargetList', () => {
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await screen.findByText('Race entry');
+    enterAmount();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
     // Change amount while in-cart
-    const amountInput = screen.getByRole('spinbutton');
-    fireEvent.change(amountInput, { target: { value: '3.00' } });
-    fireEvent.blur(amountInput);
-    // No assertion needed beyond not crashing
+    enterAmount('3.00');
+    fireEvent.blur(amountInput());
+    expect(draftSelections()).toMatchObject([{ kind: 'TARGET', amount_cents: 300 }]);
+  });
+
+  it('shows the cart amount again when an in-cart amount is cleared (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    enterAmount('4.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Remove' });
+
+    enterAmount('');
+    fireEvent.blur(amountInput());
+    expect(amountInput()).toHaveValue(4);
   });
 
   it('shows the empty state', async () => {

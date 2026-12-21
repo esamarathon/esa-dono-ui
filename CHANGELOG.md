@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: target amount inputs start empty** (#521). On the donation page's Targets tab
+  each amount input now starts empty with a `0.00` placeholder, like the poll inputs,
+  instead of being prefilled with `5.00`. Clearing the input no longer snaps it back to
+  `5.00`, Add with no amount adds nothing, and an amount below $1.00 shows an inline
+  error. A `?target=` share link without `amount` still stages $5.00.
+
 - **Fix: pool meter amounts stay inside their column on phones** (#515). Below 640px the
   sticky pool summary puts each pool's "/ $total" on its own line under the amount
   used, so large amounts (`$1000.00 / $1000.00`) no longer run into the next pool at
