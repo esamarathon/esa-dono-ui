@@ -123,7 +123,7 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
       </div>
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose rewards from your reward Pool. Each reward costs a fixed amount. Clearing your picks
-        leaves that money in the reward Pool: it is not returned as wallet credit.
+        leaves that money in the reward Pool: it is not returned as Wallet credit.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {rewards.map((r) => (

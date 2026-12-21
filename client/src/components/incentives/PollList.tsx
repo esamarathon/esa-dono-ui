@@ -96,10 +96,18 @@ export default function PollList({
    * Clear a poll in one action (#518). Staged edits drop back to the committed
    * state (they are local state only), then the poll's committed rows leave the
    * draft cart. The pledge is still a draft: nothing has been charged, so this
-   * needs no confirm and no modal. The freed money becomes unused poll money —
+   * needs no confirm and no modal. The freed money becomes Unused pool money —
    * polls have no default, so it does not move to targets (see the helper text).
    */
   const resetPoll = (poll: Poll) => {
+    // The cart edit is refused during a catalog refresh or a pending pledge
+    // (DraftPledgeContext.edit). Keep the staged edits in that case, so the
+    // card never says "cleared" while its rows are still there (#529).
+    let cleared = true;
+    for (const item of committedItems(poll.id)) {
+      cleared = removeFromCart(item.kind, item.target_id) && cleared;
+    }
+    if (!cleared) return;
     if (staging[poll.id]) {
       setStaging((prev) => {
         const next = { ...prev };
@@ -416,8 +424,8 @@ export default function PollList({
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose votes from your poll Pool. $1 = 1 vote. Unused amounts top up your selections in
         proportion. Clearing a poll keeps its money in the poll Pool: it tops up your other poll
-        votes if you have any, and it never moves to your targets or rewards — polls have no
-        default.
+        votes, never your targets or rewards — polls have no default. With no votes left it becomes
+        Unused pool money, for a moderator to assign.
       </p>
       {polls.map((poll) => {
         const s = staging[poll.id];

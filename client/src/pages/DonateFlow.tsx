@@ -863,9 +863,13 @@ export default function DonateFlow() {
                     className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
                     style={{
                       background: selected ? 'var(--accent)' : 'var(--border)',
-                      // An over-budget pool keeps the danger colour on its tab,
-                      // selected or not; the fill below and the alert carry it too.
-                      color: isOver ? 'var(--danger-text)' : selected ? 'black' : undefined,
+                      // An over-budget pool keeps the danger colour on its tab
+                      // through the bar and the alert below. Its text stays
+                      // readable on the accent fill, where --danger-text is
+                      // about 2.3:1 on Gold and near-invisible on the summer
+                      // accent (#529).
+                      color:
+                        isOver && !selected ? 'var(--danger-text)' : selected ? 'black' : undefined,
                     }}
                     onClick={() => flow.setTab(tabKey)}
                   >
@@ -891,11 +895,15 @@ export default function DonateFlow() {
                       value={used}
                       max={draft!.amountCents}
                       animateOnChange={false}
-                      fillColor={isOver ? 'var(--danger)' : undefined}
+                      // The selected tab's bar carries the accent; the others
+                      // read muted, so all three pool states stay visible
+                      // without switching (#517).
+                      fillColor={isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'}
                       // An empty pool glows, so the pools the donor has not
                       // allocated to are the ones that catch the eye. The
-                      // selected tab is already marked (#517).
-                      emptyGlow={used === 0 && !selected}
+                      // selected tab is already marked, and nothing glows
+                      // before the plan lands (#517, #529).
+                      emptyGlow={!!plan && used === 0 && !selected}
                     />
                   </button>
                 );

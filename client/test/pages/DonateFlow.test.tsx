@@ -554,7 +554,9 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeDisabled();
     expect(poolTab('Rewards')).toHaveAccessibleName('Rewards Pool $25.00 / $5.00');
-    expect(poolTab('Rewards')).toHaveStyle({ color: 'var(--danger-text)' });
+    // On the accent fill the text stays readable; the danger colour lives in
+    // the bar and the alert below (#529).
+    expect(poolTab('Rewards')).toHaveStyle({ color: 'rgb(0, 0, 0)' });
     // The over-budget pool keeps the danger fill in its own bar (#517).
     expect(within(poolTab('Rewards')).getByTestId('progress-fill')).toHaveStyle({
       background: 'var(--danger)',
@@ -563,6 +565,8 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(poolTab('Targets'));
     expect(poolTab('Targets')).toHaveAttribute('aria-pressed', 'true');
     expect(poolTab('Rewards')).toHaveAttribute('aria-pressed', 'false');
+    // Off the accent fill the over-budget tab carries the danger colour (#529).
+    expect(poolTab('Rewards')).toHaveStyle({ color: 'var(--danger-text)' });
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeEnabled();
@@ -589,7 +593,12 @@ describe('amount-first donate through the routed flow', () => {
       // past its own column (#515).
       expect(within(tab).getByText('$0.00')).toHaveClass('whitespace-nowrap');
       expect(within(tab).getByText('/ $5.00')).toHaveClass('whitespace-nowrap', 'max-sm:block');
-      expect(within(tab).getByTestId('progress-fill')).toHaveStyle({ width: '0%' });
+      // Unselected bars read muted, the selected one keeps the accent fill, so
+      // all three pool states stay visible without switching (#517).
+      expect(within(tab).getByTestId('progress-fill')).toHaveStyle({
+        width: '0%',
+        background: pool === 'Rewards' ? 'var(--grad)' : 'var(--muted)',
+      });
     }
     // All three pools report their state without switching category.
     expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $0.00 / $5.00');
@@ -1190,6 +1199,47 @@ describe('amount-first donate through the routed flow', () => {
     // Rows and the pool gauge go back to zero and the alert clears with them.
     expect(poolTab('Rewards')).toHaveAccessibleName('Rewards Pool $0.00 / $5.00');
     expect(screen.queryByText(/Your reward selections add up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();
+  });
+
+  it('clears the poll Pool and the over-budget alert in one click (#518, #529)', async () => {
+    save(
+      saved({
+        amountCents: 500,
+        lastStep: 'browse',
+        tab: 'polls',
+        selections: [
+          {
+            kind: 'POLL_VOTE',
+            variant_id: null,
+            target_id: 'o1',
+            poll_id: 'p1',
+            label: 'Runner',
+            amount_cents: 2500,
+            insertion_order: 0,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 1000,
+        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
+      },
+    ]);
+    renderAt('/donate');
+
+    await screen.findByPlaceholderText('0.00');
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $25.00 / $5.00');
+    expect(screen.getByText(/Your poll selections add up to/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset votes in Poll' }));
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $0.00 / $5.00');
+    expect(screen.queryByText(/Your poll selections add up to/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 

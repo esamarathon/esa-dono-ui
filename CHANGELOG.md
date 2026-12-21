@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the review findings on the pool switch, the empty-pool glow and the clear
+  controls** (#529). An over-budget category button keeps readable text on its accent
+  fill (the danger colour stays in its bar and in the alert below it), an unselected
+  pool's bar reads muted so the selected one is the accent one, nothing glows before the
+  pledge plan loads, and a clear the cart refuses (pending pledge, request in flight,
+  catalog refresh) now leaves the staged edits and typed amounts in place instead of
+  half-clearing the card. The lists' helper text follows the ADR-0011 fallback chain and
+  the `CONTEXT.md` terms (Default target list, Unused pool money, Wallet credit).
+
 - **Feature: clear a category's draft picks in one action** (#518). Polls get a per-poll
   control beside "Confirm this poll": "Discard changes" drops staged edits back to the
   committed state, "Reset poll" also removes that poll's votes and its write-in from the
