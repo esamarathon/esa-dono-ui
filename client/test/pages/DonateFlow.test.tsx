@@ -972,6 +972,227 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
+  it('discards staged poll edits in one click, leaving the cart alone (#518)', async () => {
+    save(saved({ amountCents: 1000, lastStep: 'browse', tab: 'polls' }));
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 1000,
+        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
+      },
+    ]);
+    renderAt('/donate');
+
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '2.00' } });
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    // Only staged edits exist, so the control discards them and says so.
+    const discard = screen.getByRole('button', { name: 'Discard changes in Poll' });
+    expect(discard).toHaveTextContent('Discard changes');
+    expect(discard).toBeEnabled();
+
+    fireEvent.click(discard);
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $0.00 / $10.00');
+    // Local state only: the draft cart never saw the staged edit.
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
+  it('resets a poll with several committed votes and a write-in in one click (#518)', async () => {
+    save(
+      saved({
+        amountCents: 1000,
+        lastStep: 'browse',
+        tab: 'polls',
+        selections: [
+          {
+            kind: 'POLL_VOTE',
+            variant_id: null,
+            target_id: 'o1',
+            poll_id: 'p1',
+            label: 'Runner',
+            amount_cents: 200,
+            insertion_order: 0,
+          },
+          {
+            kind: 'POLL_VOTE',
+            variant_id: null,
+            target_id: 'o2',
+            poll_id: 'p1',
+            label: 'Racer',
+            amount_cents: 300,
+            insertion_order: 1,
+          },
+          {
+            kind: 'POLL_CUSTOM',
+            variant_id: null,
+            target_id: 'p1',
+            poll_id: 'p1',
+            label: 'Write-in',
+            amount_cents: 100,
+            insertion_order: 2,
+          },
+          // A vote in another poll: the reset is scoped to one poll.
+          {
+            kind: 'POLL_VOTE',
+            variant_id: null,
+            target_id: 'o3',
+            poll_id: 'p2',
+            label: 'Other',
+            amount_cents: 100,
+            insertion_order: 3,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 600,
+        allow_custom_entries: true,
+        options: [
+          { id: 'o1', label: 'Runner', votes_cents: 100 },
+          { id: 'o2', label: 'Racer', votes_cents: 100 },
+        ],
+      },
+      {
+        event_id: 'e1',
+        id: 'p2',
+        title: 'Other poll',
+        total_votes_cents: 100,
+        options: [{ id: 'o3', label: 'Other', votes_cents: 100 }],
+      },
+    ]);
+    renderAt('/donate');
+
+    await screen.findByText('Poll');
+    // Rows show the committed amounts and the poll Pool gauge counts both polls.
+    const inputs = screen.getAllByPlaceholderText('0.00') as HTMLInputElement[];
+    expect(inputs.map((i) => i.value)).toEqual(['2.00', '3.00', '1.00']);
+    expect(screen.getByText(/Your option/)).toBeInTheDocument();
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $7.00 / $10.00');
+
+    // Committed votes exist, so the control resets the poll and says so.
+    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    expect(reset).toHaveTextContent('Reset poll');
+    fireEvent.click(reset);
+
+    // Rows, the write-in, the pool gauge and the cart all clear — but only for
+    // this poll.
+    expect(
+      screen.getAllByPlaceholderText('0.00').map((i) => (i as HTMLInputElement).value),
+    ).toEqual(['', '', '1.00']);
+    expect(screen.queryByText(/Your option/)).toBeNull();
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $1.00 / $10.00');
+    expect(
+      JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+        (i: { target_id: string }) => i.target_id,
+      ),
+    ).toEqual(['o3']);
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it('clears staged edits and committed votes together when a poll has both (#518)', async () => {
+    save(
+      saved({
+        amountCents: 1000,
+        lastStep: 'browse',
+        tab: 'polls',
+        selections: [
+          {
+            kind: 'POLL_VOTE',
+            variant_id: null,
+            target_id: 'o1',
+            poll_id: 'p1',
+            label: 'Runner',
+            amount_cents: 200,
+            insertion_order: 0,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 1000,
+        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
+      },
+    ]);
+    renderAt('/donate');
+
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '3.00' } });
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    // Both layers at once: one click means "clear this poll", so it resets.
+    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    expect(reset).toHaveTextContent('Reset poll');
+    fireEvent.click(reset);
+
+    // Not back to the committed $2.00: the staged edit and the vote are gone.
+    expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $0.00 / $10.00');
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
+  it('offers the poll reset disabled when the poll holds neither (#518)', async () => {
+    save(saved({ amountCents: 1000, lastStep: 'browse', tab: 'polls' }));
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 1000,
+        options: [{ id: 'o1', label: 'Runner', votes_cents: 100 }],
+      },
+    ]);
+    renderAt('/donate');
+
+    await screen.findByPlaceholderText('0.00');
+    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveTextContent('Reset poll');
+  });
+
+  it('clears the reward Pool and the over-budget alert in one click (#518)', async () => {
+    save(
+      saved({
+        amountCents: 500,
+        lastStep: 'browse',
+        tab: 'rewards',
+        selections: [
+          {
+            kind: 'REWARD',
+            variant_id: null,
+            target_id: 'r1',
+            label: 'Digital Reward',
+            amount_cents: 2500,
+            unit_price_cents: 2500,
+            insertion_order: 0,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getRewards).mockResolvedValue([{ ...reward, cost_cents: 2500 }]);
+    renderAt('/donate');
+
+    await screen.findByRole('button', { name: 'Clear rewards' });
+    expect(poolTab('Rewards')).toHaveAccessibleName('Rewards Pool $25.00 / $5.00');
+    expect(screen.getByText(/Your reward selections add up to/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear rewards' }));
+    // Rows and the pool gauge go back to zero and the alert clears with them.
+    expect(poolTab('Rewards')).toHaveAccessibleName('Rewards Pool $0.00 / $5.00');
+    expect(screen.queryByText(/Your reward selections add up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();
+  });
+
   it('warns with an Unsaved poll edits modal at Review →, keeping staged edits on Go back (#80 D8)', async () => {
     save(saved({ amountCents: 1000, lastStep: 'browse', tab: 'polls' }));
     vi.mocked(getPolls).mockResolvedValue([

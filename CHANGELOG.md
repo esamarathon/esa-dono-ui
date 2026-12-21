@@ -7,6 +7,18 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: clear a category's draft picks in one action** (#518). Polls get a per-poll
+  control beside "Confirm this poll": "Discard changes" drops staged edits back to the
+  committed state, "Reset poll" also removes that poll's votes and its write-in from the
+  draft cart, and when a poll has both, one click covers both. Rewards and targets get
+  "Clear rewards" / "Clear targets" in their list headers — their rows keep the per-row
+  Remove, this is the one-action form. Each control is disabled when there is nothing to
+  clear and names its poll for assistive technology (`Reset votes in <poll title>`).
+  Nothing is charged: the pledge is still a draft. The lists' helper text now says where
+  cleared money goes: it stays in the poll Pool (topping up your other poll votes, never
+  your targets), it goes to the Channel's default target for targets, and it stays in the
+  reward Pool for rewards (not returned as wallet credit).
+
 - **Feature: the category switch on the donation page is also its pool meter** (#517). On
   the "choose incentives" step, the Rewards / Polls / Targets buttons now carry each pool's
   `$used / $total` and its bar, so one row both switches category and reports the pools
