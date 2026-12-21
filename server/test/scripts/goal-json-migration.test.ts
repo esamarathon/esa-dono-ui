@@ -22,7 +22,8 @@ let db: PrismaClient;
 const oldPlan = {
   pledge_amount_cents: 1000,
   selections: [
-    { kind: 'GOAL', target_id: 't1', amount_cents: 500, insertion_order: 0 },
+    // Opaque item data with a "goal" key: PledgeItem.data must keep matching it.
+    { kind: 'GOAL', target_id: 't1', amount_cents: 500, insertion_order: 0, data: { goal: 1 } },
     // A write-in whose text happens to read like a token stays as typed.
     {
       kind: 'POLL_CUSTOM',
@@ -59,7 +60,7 @@ beforeAll(async () => {
   db = new PrismaClient({ datasourceUrl: url });
   const donor = await db.donor.create({ data: { email: 'history@example.com' } });
   const event = await db.event.create({ data: { name: 'History', slug: 'history' } });
-  await db.pendingPledge.create({
+  const pledge = await db.pendingPledge.create({
     data: {
       pledge_token: 'old-token',
       format: 'POOLED',
@@ -68,6 +69,17 @@ beforeAll(async () => {
       draft_id: 'old-draft',
       confirmed_plan: JSON.stringify(oldPlan),
       expires_at: new Date(Date.now() + 3_600_000),
+    },
+  });
+  // The rename migration already made the column TARGET; data is the same
+  // JSON.stringify text fulfillment compares against the plan's copy.
+  await db.pledgeItem.create({
+    data: {
+      pledge_id: pledge.id,
+      kind: 'TARGET',
+      target_id: 't1',
+      amount_cents: 500,
+      data: JSON.stringify(oldPlan.selections[0]!.data),
     },
   });
   await db.poolCreditBatch.create({
@@ -105,6 +117,9 @@ it('rewrites GOAL/goal in a stored confirmed_plan and keeps donor text as typed'
   expect(plan.selections[1].data.label).toBe('"kind":"GOAL" and "goal": GOAL');
   expect(plan.usage_cents).toEqual({ reward: 0, poll: 500, target: 500 });
   expect(plan.overage_cents).toEqual({ reward: 0, poll: 0, target: 0 });
+  // Fulfillment's check: PledgeItem.data === JSON.stringify(selection.data).
+  const item = await db.pledgeItem.findFirstOrThrow({ where: { pledge_id: row.id } });
+  expect(item.data).toBe(JSON.stringify(plan.selections[0].data));
 });
 
 it('rewrites GOAL/goal in a stored pool-credit batch request and result', async () => {

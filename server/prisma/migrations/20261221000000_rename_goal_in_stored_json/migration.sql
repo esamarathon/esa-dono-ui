@@ -10,6 +10,14 @@ UPDATE "PendingPledge"
 SET "confirmed_plan" = REPLACE(REPLACE("confirmed_plan", '"kind":"GOAL"', '"kind":"TARGET"'), '"goal":', '"target":')
 WHERE "confirmed_plan" LIKE '%"kind":"GOAL"%' OR "confirmed_plan" LIKE '%"goal":%';
 
+-- The plan's selections carry each item's opaque data, and fulfillment
+-- compares it with PledgeItem.data byte for byte. Rewrite those items the same
+-- way so a data object that itself holds such a key still matches.
+UPDATE "PledgeItem"
+SET "data" = REPLACE(REPLACE("data", '"kind":"GOAL"', '"kind":"TARGET"'), '"goal":', '"target":')
+WHERE ("data" LIKE '%"kind":"GOAL"%' OR "data" LIKE '%"goal":%')
+  AND "pledge_id" IN (SELECT "id" FROM "PendingPledge" WHERE "confirmed_plan" IS NOT NULL);
+
 UPDATE "PoolCreditBatch"
 SET "request_data" = REPLACE(REPLACE("request_data", '"kind":"GOAL"', '"kind":"TARGET"'), '"goal":', '"target":')
 WHERE "request_data" LIKE '%"kind":"GOAL"%' OR "request_data" LIKE '%"goal":%';
