@@ -7,16 +7,21 @@ import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { sanitizeMoneyInput } from '../../utils/money';
-import {
-  CART_SYNC_DEBOUNCE_MS,
-  DEFAULT_TARGET_AMOUNT,
-  MIN_SPEND_CENTS,
-  MIN_SPEND_DOLLARS,
-} from '../../config';
+import { CART_SYNC_DEBOUNCE_MS, MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
 import type { Target } from '../../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
+}
+
+// Mirrors PollList's amountErrorFor: shown only for non-empty input that is
+// not a valid amount at or above the minimum.
+function amountErrorFor(raw: string): string | null {
+  if (!raw.trim()) return null;
+  const cents = Math.round(parseFloat(raw) * 100);
+  return isNaN(cents) || cents < MIN_SPEND_CENTS
+    ? `Target contributions start at $${MIN_SPEND_DOLLARS.toFixed(2)}.`
+    : null;
 }
 
 export default function TargetList({ eventSlug }: { eventSlug: string }) {
@@ -47,10 +52,7 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
 
   const getAmount = (targetId: string) => {
     const selected = cart.find((i) => i.kind === 'TARGET' && i.target_id === targetId);
-    return (
-      amounts[targetId] ??
-      (selected ? (selected.amount_cents / 100).toFixed(2) : DEFAULT_TARGET_AMOUNT)
-    );
+    return amounts[targetId] ?? (selected ? (selected.amount_cents / 100).toFixed(2) : '');
   };
 
   const inCart = (id: string) => cart.some((i) => i.kind === 'TARGET' && i.target_id === id);
@@ -68,7 +70,7 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
   };
 
   const handleAdd = (target: Target) => {
-    const cents = Math.round(parseFloat(amounts[target.id] ?? DEFAULT_TARGET_AMOUNT) * 100);
+    const cents = Math.round(parseFloat(amounts[target.id] ?? '') * 100);
     if (isNaN(cents) || cents < MIN_SPEND_CENTS) return;
     addToCart({
       kind: 'TARGET',
@@ -115,12 +117,8 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       clearTimeout(cartSyncTimers.current[target.id]);
       delete cartSyncTimers.current[target.id];
       if (inCart(target.id)) {
-        syncCartAmount(target, amounts[target.id] ?? DEFAULT_TARGET_AMOUNT);
+        syncCartAmount(target, amounts[target.id] ?? '');
       }
-    }
-
-    if (!amounts[target.id] || !amounts[target.id]!.trim()) {
-      setAmounts((a) => ({ ...a, [target.id]: DEFAULT_TARGET_AMOUNT }));
     }
   };
 
@@ -132,6 +130,8 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;
+        const raw = amounts[g.id] ?? '';
+        const error = amountErrorFor(raw);
         return (
           <Card key={g.id} className={`mb-4 ${g.is_complete || unavailable ? 'opacity-50' : ''}`}>
             <div className="flex justify-between items-start mb-2">
@@ -151,15 +151,26 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
               </div>
               {!g.is_complete && !unavailable && (
                 <div className="flex items-center gap-2 shrink-0 ml-4">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={MIN_SPEND_DOLLARS}
-                    className="w-20 px-2 py-1 text-sm"
-                    value={getAmount(g.id)}
-                    onChange={(e) => handleAmountChange(g, e.target.value)}
-                    onBlur={() => handleAmountBlur(g)}
-                  />
+                  <div className="shrink-0">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={MIN_SPEND_DOLLARS}
+                      placeholder="0.00"
+                      className="w-20 px-2 py-1 text-sm"
+                      value={getAmount(g.id)}
+                      onChange={(e) => handleAmountChange(g, e.target.value)}
+                      onBlur={() => handleAmountBlur(g)}
+                    />
+                    {error && (
+                      <p
+                        className="font-mono text-sm mt-1 text-right"
+                        style={{ color: 'var(--danger-text)' }}
+                      >
+                        {error}
+                      </p>
+                    )}
+                  </div>
                   <AddRemoveButton
                     added={inCart(g.id)}
                     onAdd={() => handleAdd(g)}

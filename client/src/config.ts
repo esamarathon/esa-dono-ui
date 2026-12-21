@@ -8,7 +8,7 @@ export { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS };
 /** Default amount when a poll share link prefills a vote without ?amount= (#76). */
 export const DEFAULT_VOTE_AMOUNT = '1.00';
 
-/** Prefilled amount for a new fund-target contribution input. */
+/** Default amount when a target share link stages a contribution without ?amount= (#521). */
 export const DEFAULT_TARGET_AMOUNT = '5.00';
 
 /**
