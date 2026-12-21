@@ -538,6 +538,40 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('keeps a draft saved before the goal -> target rename and reads it as targets (#510)', async () => {
+    localStorage.setItem(
+      'donation_draft_v1',
+      JSON.stringify({
+        ...saved({ pendingToken: null }),
+        tab: 'goals',
+        selections: [
+          {
+            kind: 'GOAL',
+            variant_id: null,
+            target_id: 'g1',
+            label: 'Glitch run',
+            amount_cents: 200,
+            insertion_order: 0,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getTargets).mockResolvedValue([
+      { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 0, target_cents: 10000 },
+    ]);
+    renderAt();
+    const targets = await screen.findByRole('region', { name: 'Targets review' });
+    await waitFor(() =>
+      expect(targets).toHaveTextContent(
+        'Selections are subject to availability when payment completes.',
+      ),
+    );
+    // Not dropped as invalid.
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!)).toMatchObject({
+      id: 'draft-one',
+    });
+  });
+
   it('browses categories freely with one switch per pool, an overage and an explicit raise action', async () => {
     vi.mocked(getRewards).mockResolvedValue([{ ...reward, cost_cents: 2500 }]);
     renderAt();
