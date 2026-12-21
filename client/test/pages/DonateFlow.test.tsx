@@ -594,14 +594,11 @@ describe('amount-first donate through the routed flow', () => {
     // All three pools report their state without switching category.
     expect(poolTab('Polls')).toHaveAccessibleName('Polls Pool $0.00 / $5.00');
     expect(poolTab('Targets')).toHaveAccessibleName('Targets Pool $0.00 / $5.00');
-    // An unallocated pool glows; the selected tab already carries the accent
-    // fill, so it does not add a second cue (#517).
-    expect(within(poolTab('Polls')).getByTestId('progress-track')).toHaveStyle({
-      boxShadow: '0 0 6px rgb(var(--glow-empty) / 0.4)',
-    });
-    expect(within(poolTab('Rewards')).getByTestId('progress-track')).not.toHaveStyle({
-      boxShadow: '0 0 6px rgb(var(--glow-empty) / 0.4)',
-    });
+    // An unallocated pool glows inside its trough (a slow pulse); the selected
+    // tab already carries the accent fill, so it adds no second cue (#517).
+    const glow = within(poolTab('Polls')).getByTestId('progress-glow');
+    expect(glow.className).toContain('animate-pool-glow');
+    expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
   });
 
   it('shows donor base plus locked proportional auto rows and live default target preview', async () => {
