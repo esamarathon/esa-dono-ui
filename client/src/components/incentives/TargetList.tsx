@@ -122,11 +122,37 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
     }
   };
 
+  /**
+   * Clear every target pick in one action (#518 parity): the committed rows and
+   * the typed amounts go, and pending debounced syncs are cancelled so a
+   * removed row cannot come back. The pledge is still a draft.
+   */
+  const clearTargets = () => {
+    for (const timer of Object.values(cartSyncTimers.current)) clearTimeout(timer);
+    cartSyncTimers.current = {};
+    setAmounts({});
+    for (const item of cart.filter((i) => i.kind === 'TARGET')) {
+      removeFromCart('TARGET', item.target_id);
+    }
+  };
+
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support targets</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
+        <h2 className="font-display text-3xl uppercase text-off-white">Support targets</h2>
+        <button
+          type="button"
+          onClick={clearTargets}
+          disabled={!cart.some((i) => i.kind === 'TARGET') && Object.keys(amounts).length === 0}
+          className="btrl-button btrl-button-outline text-sm"
+        >
+          Clear targets
+        </button>
+      </div>
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
+        Clearing your picks sends that money to the Channel's default target (if any); anything no
+        target can take becomes unused.
       </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;
