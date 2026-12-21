@@ -22,6 +22,22 @@ export interface ProgressBarProps {
    * keep the flat track.
    */
   shadowedTrack?: boolean;
+  /**
+   * Override the fill colour. The donate page's pool tabs use `--danger` for a
+   * pool whose selections exceed the donation (#517); the default is the
+   * accent gradient.
+   */
+  fillColor?: string;
+  /**
+   * Glow the trough of an empty gauge (#517), so a pool with nothing allocated
+   * reads as a deficit instead of as a plain empty track. Static by design: it
+   * sits in a sticky bar for the whole browse step, where a pulse is noise.
+   * The alpha stays low so the glow is a soft rim on the trough, not a filled
+   * bar in the deficit colour.
+   */
+  emptyGlow?: boolean;
+  /** Extra classes for the root element, for spacing at the call site. */
+  className?: string;
 }
 
 export default function ProgressBar({
@@ -31,6 +47,9 @@ export default function ProgressBar({
   animateOnChange = true,
   previewPct,
   shadowedTrack = false,
+  fillColor,
+  emptyGlow = false,
+  className,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const clampedPreviewPct =
@@ -64,7 +83,7 @@ export default function ProgressBar({
   }, [value, animateOnChange]);
 
   return (
-    <div className="relative">
+    <div className={`relative${className ? ` ${className}` : ''}`}>
       {label && (
         <div className="flex justify-between font-data text-sm text-off-white/55 mb-1">{label}</div>
       )}
@@ -72,11 +91,12 @@ export default function ProgressBar({
       {/* Progress Track */}
       <div
         className="relative h-4 rounded-sm overflow-visible"
-        style={
-          shadowedTrack
+        style={{
+          ...(shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
-            : { background: 'var(--well)' }
-        }
+            : { background: 'var(--well)' }),
+          ...(emptyGlow ? { boxShadow: '0 0 6px rgb(var(--glow-empty) / 0.4)' } : {}),
+        }}
         data-testid="progress-track"
       >
         {/* Donation-impact preview overlay (#52) — rendered first/underneath
@@ -106,7 +126,7 @@ export default function ProgressBar({
           className="h-full rounded-sm transition-all duration-700 ease-out overflow-hidden"
           style={{
             width: `${pct}%`,
-            background: 'var(--grad)',
+            background: fillColor ?? 'var(--grad)',
             boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
           }}
           data-testid="progress-fill"

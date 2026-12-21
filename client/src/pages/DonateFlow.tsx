@@ -12,6 +12,7 @@ import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
 import TargetList from '../components/incentives/TargetList';
 import PledgeReview from '../components/PledgeReview';
+import ProgressBar from '../components/ProgressBar';
 import { sanitizeMoneyInput } from '../utils/money';
 import { CATEGORY_DISPLAY, CATEGORY_NOUN } from '../lib/categoryWords';
 import { readBoundEventId, writeBoundEventId } from '../lib/theme';
@@ -21,16 +22,12 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 const TABS: IncentiveCategory[] = ['rewards', 'polls', 'targets'];
-const TAB_LABELS: Record<IncentiveCategory, string> = {
-  rewards: CATEGORY_DISPLAY.reward,
-  polls: CATEGORY_DISPLAY.poll,
-  targets: CATEGORY_DISPLAY.target,
-};
-const POOL_LABELS = {
-  reward: `${CATEGORY_DISPLAY.reward} Pool`,
-  poll: `${CATEGORY_DISPLAY.poll} Pool`,
-  target: `${CATEGORY_DISPLAY.target} Pool`,
-} as const;
+/** The pool each tab meters: the switcher is also the pool meter (#517). */
+const POOL_TABS: { tab: IncentiveCategory; category: 'reward' | 'poll' | 'target' }[] = [
+  { tab: 'rewards', category: 'reward' },
+  { tab: 'polls', category: 'poll' },
+  { tab: 'targets', category: 'target' },
+];
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
 type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'target';
@@ -815,10 +812,11 @@ export default function DonateFlow() {
             className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
             style={{ background: 'var(--bg)' }}
           >
-            {/* The two actions share the first row and the three pools take
-                equal thirds of their own row below: one shared row squeezed the
-                meters into ragged sub-100px columns where labels and amounts
-                wrapped at different points and the bars drifted apart (#510). */}
+            {/* The two actions share the first row and the category switcher
+                takes the row below: its buttons carry their own pool usage, so
+                the switcher is also the meter (#517). Equal thirds keep the
+                columns stable from 320px up, where one shared row once
+                squeezed the meters into ragged sub-100px columns (#510). */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 className="font-data text-d-yellow"
@@ -843,47 +841,65 @@ export default function DonateFlow() {
                 Review →
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-3 mt-3 font-data text-sm">
-              {(['reward', 'poll', 'target'] as const).map((category) => (
-                <div
-                  key={category}
-                  role="meter"
-                  aria-label={POOL_LABELS[category]}
-                  aria-valuemin={0}
-                  aria-valuemax={draft!.amountCents}
-                  aria-valuenow={plan?.usage_cents[category] ?? 0}
-                  className="flex flex-col"
-                  style={{
-                    color: plan?.overage_cents[category] ? 'var(--danger-text)' : undefined,
-                  }}
-                >
-                  <div>{POOL_LABELS[category]}</div>
-                  {/* mt-auto pins the amounts and bars to one shared row even
-                      when a label wraps (#510). Below sm a third of the row is
-                      too narrow for "$used / $total" on one line, so the total
-                      takes its own line; every column has both lines, so the
-                      bars stay on one row (#515). */}
-                  <div className="mt-auto tabular-nums max-sm:text-xs">
-                    <span className="whitespace-nowrap">
-                      {fmt(plan?.usage_cents[category] ?? 0)}
-                    </span>{' '}
-                    <span className="whitespace-nowrap max-sm:block">
-                      / {fmt(draft!.amountCents)}
+            {/* One row switches category and shows that category's pool: the
+                switch reads as buttons with aria-pressed, not a tablist, because
+                each one now carries its own meter (a meter nested in a tab is
+                presentational) (#517). The pool amounts stay in the accessible
+                name, so the state is textual. */}
+            <div
+              role="group"
+              aria-label="Incentive categories"
+              className="grid grid-cols-3 gap-2 mt-3 font-data text-sm"
+            >
+              {POOL_TABS.map(({ tab: tabKey, category }) => {
+                const used = plan?.usage_cents[category] ?? 0;
+                const selected = tab === tabKey;
+                const isOver = (plan?.overage_cents[category] ?? 0) > 0;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    aria-pressed={selected}
+                    className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
+                    style={{
+                      background: selected ? 'var(--accent)' : 'var(--border)',
+                      // An over-budget pool keeps the danger colour on its tab,
+                      // selected or not; the fill below and the alert carry it too.
+                      color: isOver ? 'var(--danger-text)' : selected ? 'black' : undefined,
+                    }}
+                    onClick={() => flow.setTab(tabKey)}
+                  >
+                    <span className="font-bold truncate text-left max-sm:text-xs">
+                      {CATEGORY_DISPLAY[category]}
+                      {/* The word "Pool" is redundant beside the amounts, and
+                          on a phone-sized column it pushes the label into a
+                          truncate, so it drops out below sm (#517). */}
+                      <span className="max-sm:hidden"> Pool</span>
                     </span>
-                  </div>
-                  <div className="h-1 mt-1" style={{ background: 'var(--track)' }}>
-                    <div
-                      className="h-full"
-                      style={{
-                        width: `${Math.min(100, ((plan?.usage_cents[category] ?? 0) / draft!.amountCents) * 100)}%`,
-                        background: plan?.overage_cents[category]
-                          ? 'var(--danger)'
-                          : 'var(--accent)',
-                      }}
+                    {/* Below sm a third of the row is too narrow for
+                        "$used / $total" on one line, so the total takes its own
+                        line in every tab; that keeps the bars on one row and
+                        large amounts inside their own column (#515). */}
+                    <span className="tabular-nums text-left max-sm:text-xs">
+                      <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
+                      <span className="whitespace-nowrap max-sm:block">
+                        / {fmt(draft!.amountCents)}
+                      </span>
+                    </span>
+                    <ProgressBar
+                      className="mt-1"
+                      value={used}
+                      max={draft!.amountCents}
+                      animateOnChange={false}
+                      fillColor={isOver ? 'var(--danger)' : undefined}
+                      // An empty pool glows, so the pools the donor has not
+                      // allocated to are the ones that catch the eye. The
+                      // selected tab is already marked (#517).
+                      emptyGlow={used === 0 && !selected}
                     />
-                  </div>
-                </div>
-              ))}
+                  </button>
+                );
+              })}
             </div>
             {over && (
               <div
@@ -910,27 +926,6 @@ export default function DonateFlow() {
                 </button>
               </div>
             )}
-          </div>
-          <div
-            role="tablist"
-            aria-label="Incentive categories"
-            className="flex justify-center gap-2 mb-6"
-          >
-            {TABS.map((t) => (
-              <button
-                role="tab"
-                aria-selected={tab === t}
-                key={t}
-                className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                style={{
-                  background: tab === t ? 'var(--accent)' : 'var(--border)',
-                  color: tab === t ? 'black' : undefined,
-                }}
-                onClick={() => flow.setTab(t)}
-              >
-                {TAB_LABELS[t]}
-              </button>
-            ))}
           </div>
           {tab === 'rewards' ? (
             <RewardList eventSlug={boundEvent?.slug ?? ''} />
