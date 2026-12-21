@@ -125,15 +125,19 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
   /**
    * Clear every target pick in one action (#518 parity): the committed rows and
    * the typed amounts go, and pending debounced syncs are cancelled so a
-   * removed row cannot come back. The pledge is still a draft.
+   * removed row cannot come back. The pledge is still a draft. As with the poll
+   * reset, the local state only clears when the cart accepted every removal
+   * (#529).
    */
   const clearTargets = () => {
+    let cleared = true;
+    for (const item of cart.filter((i) => i.kind === 'TARGET')) {
+      cleared = removeFromCart('TARGET', item.target_id) && cleared;
+    }
+    if (!cleared) return;
     for (const timer of Object.values(cartSyncTimers.current)) clearTimeout(timer);
     cartSyncTimers.current = {};
     setAmounts({});
-    for (const item of cart.filter((i) => i.kind === 'TARGET')) {
-      removeFromCart('TARGET', item.target_id);
-    }
   };
 
   return (
@@ -151,8 +155,9 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       </div>
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
-        Clearing your picks sends that money to the Channel's default target (if any); anything no
-        target can take becomes unused.
+        With no picks, that money goes to the Channel's Default target list, then the primary
+        Channel's list, then the eligible target closest to completion; anything no target can take
+        becomes Unused pool money.
       </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;

@@ -184,7 +184,7 @@ interface DraftContextValue {
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
   addSelection: (item: DraftSelection) => void;
-  removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => void;
+  removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => boolean;
   incrementRewardQuantity: (id: string, variantId?: string | null) => void;
   decrementRewardQuantity: (id: string, variantId?: string | null) => void;
   email: string;
@@ -304,15 +304,21 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       before?.updatedAt === current.current?.updatedAt &&
       before?.pendingToken === current.current?.pendingToken;
   }, []);
+  /**
+   * Apply a structural patch to the draft. Returns false when the edit is
+   * refused (pending pledge, a request in flight, or a foreground catalog
+   * refresh), so callers that pair a cart edit with local state can keep the
+   * two in step (#529).
+   */
   const edit = useCallback(
-    (patch: Partial<DraftPledge>) => {
+    (patch: Partial<DraftPledge>): boolean => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current) return;
+      if (!d || d.pendingToken || flight.current) return false;
       // Structural edits wait for a foreground catalog refresh (#403), never for
       // the timer's silent one: it must not drop a keystroke, disable an input
       // (which also blurs it) or eat a button click.
       const structural = 'selections' in patch || 'amountCents' in patch || 'channelId' in patch;
-      if (structural && catalogLock.current) return;
+      if (structural && catalogLock.current) return false;
       setError('');
       if (structural) {
         setCorrectedPlan(null);
@@ -320,6 +326,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         setReviewReady(false);
       }
       store({ ...d, ...patch, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
+      return true;
     },
     [store],
   );

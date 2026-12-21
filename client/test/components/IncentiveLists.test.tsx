@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getTargets: vi.fn(),
   getChannels: vi.fn(),
   createPledge: vi.fn(),
+  reconcilePledge: vi.fn(),
   track: vi.fn(),
   trackAsync: vi.fn(),
 }));
@@ -15,14 +16,22 @@ vi.mock('../../src/api/rewards', () => ({ getRewards: mocks.getRewards }));
 vi.mock('../../src/api/polls', () => ({ getPolls: mocks.getPolls }));
 vi.mock('../../src/api/targets', () => ({ getTargets: mocks.getTargets }));
 vi.mock('../../src/api/channels', () => ({ getChannels: mocks.getChannels }));
-vi.mock('../../src/api/pledge', () => ({ createPledge: mocks.createPledge, getPledge: vi.fn() }));
+vi.mock('../../src/api/pledge', () => ({
+  createPledge: mocks.createPledge,
+  getPledge: vi.fn(),
+  reconcilePledge: mocks.reconcilePledge,
+}));
 vi.mock('../../src/lib/tracing', () => ({
   track: mocks.track,
   trackAsync: mocks.trackAsync,
   identifyDonor: vi.fn(),
 }));
 
-import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import {
+  DraftPledgeProvider as CartProvider,
+  useDraftPledge,
+} from '../../src/context/DraftPledgeContext';
+import { CART_SYNC_DEBOUNCE_MS } from '../../src/config';
 import PollList from '../../src/components/incentives/PollList';
 import TargetList from '../../src/components/incentives/TargetList';
 import RewardList from '../../src/components/incentives/RewardList';
@@ -843,12 +852,48 @@ describe('TargetList', () => {
     // Typing on an in-cart row schedules a debounced cart sync (400 ms).
     fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '3.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, CART_SYNC_DEBOUNCE_MS + 100));
 
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
     expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('');
     // With neither picks nor typed amounts the control is disabled.
     expect(screen.getByRole('button', { name: 'Clear targets' })).toBeDisabled();
+  });
+
+  it('reports a refused cart edit so local state can follow (#529)', async () => {
+    // A pending pledge makes DraftPledgeContext.edit refuse structural edits.
+    // removeSelection reports that, so the clear controls can leave their local
+    // state alone instead of half-clearing the card (#529). The accepted path
+    // is covered by the clear tests above.
+    mocks.reconcilePledge.mockReturnValue(new Promise(() => {}));
+    let applied: boolean | undefined;
+    function Probe() {
+      const { removeSelection } = useDraftPledge();
+      return <button onClick={() => (applied = removeSelection('TARGET', 'g1'))}>probe</button>;
+    }
+    render(
+      <Wrapper
+        draft={{
+          pendingToken: 'pending-one',
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <Probe />
+      </Wrapper>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'probe' }));
+    expect(applied).toBe(false);
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toHaveLength(1);
   });
 
   it('renders a donation-impact preview once the contribution is in the cart (#52)', async () => {
