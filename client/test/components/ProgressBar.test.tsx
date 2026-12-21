@@ -132,4 +132,26 @@ describe('ProgressBar', () => {
     const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
     expect(preview.style.width).toBe('100%');
   });
+
+  it('takes a fill colour, so an over-budget pool bar can use the danger colour (#517)', () => {
+    const { container } = render(<ProgressBar value={2500} max={500} fillColor="var(--danger)" />);
+    const fill = container.querySelector('[data-testid="progress-fill"]') as HTMLElement;
+    expect(fill.style.background).toBe('var(--danger)');
+  });
+
+  it('glows the empty trough on request, and only then (#517)', () => {
+    const glowing = render(<ProgressBar value={0} max={10000} emptyGlow />);
+    const glowingTrack = glowing.container.querySelector(
+      '[data-testid="progress-track"]',
+    ) as HTMLElement;
+    expect(glowingTrack.style.boxShadow).toBe('0 0 6px rgb(var(--glow-empty) / 0.4)');
+    expect(glowingTrack.style.background).toBe('var(--well)');
+    glowing.unmount();
+
+    const plain = render(<ProgressBar value={0} max={10000} />);
+    const plainTrack = plain.container.querySelector(
+      '[data-testid="progress-track"]',
+    ) as HTMLElement;
+    expect(plainTrack.style.boxShadow).toBe('');
+  });
 });

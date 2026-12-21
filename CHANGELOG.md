@@ -7,6 +7,19 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: the category switch on the donation page is also its pool meter** (#517). On
+  the "choose incentives" step, the Rewards / Polls / Targets buttons now carry each pool's
+  `$used / $total` and its bar, so one row both switches category and reports the pools
+  instead of two rows naming the same three categories. The selected category keeps the
+  accent fill, all three pool states stay visible without switching, an over-budget pool
+  keeps the danger colour on its own tab, and a pool with nothing allocated glows at its
+  trough (a new `--glow-empty` token, so each theme colours it) so the pools the donor has
+  not used are the ones that catch the eye. The control is now `aria-pressed` buttons in a
+  labelled group rather than a `tablist`, because a meter nested inside a tab is
+  presentational; each button's accessible name carries its pool, amount used and donation
+  amount. Amounts still drop the `/ $total` to its own line below 640px (#515), and the
+  label drops the word "Pool" there so it never truncates.
+
 - **Fix: the target amount input starts empty like the polls** (#521). On the donation
   page's Targets tab, the amount field no longer shows `5.00` before the donor types
   anything: it starts empty with a `0.00` placeholder, clearing it leaves it empty
