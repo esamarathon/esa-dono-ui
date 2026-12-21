@@ -111,11 +111,17 @@ function writeInLabelInput(): HTMLInputElement {
 // that timeout is pending, the callback fires afterwards and sets state on a
 // torn-down environment — in jsdom that throws `window is not defined` and
 // fails the whole run. Each list must clear its flash timeout on unmount.
-async function expectFlashTimerClearedOnUnmount(ui: React.ReactElement, text: string) {
+async function expectFlashTimerClearedOnUnmount(
+  ui: React.ReactElement,
+  text: string,
+  beforeAdd?: () => void,
+) {
   const setSpy = vi.spyOn(globalThis, 'setTimeout');
   const { unmount } = render(<Wrapper>{ui}</Wrapper>);
   await screen.findByText(text);
 
+  // A bare Add stages nothing since #521, so pass a pre-Add action to type an amount.
+  beforeAdd?.();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   const flashIndex = setSpy.mock.calls.findIndex((call) => call[1] === 300);
   expect(flashIndex).toBeGreaterThanOrEqual(0);
@@ -695,9 +701,11 @@ describe('TargetList', () => {
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
     expect(screen.getByText('$7.50 raised')).toBeInTheDocument();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('2.50');
   });
 
   it('labels the share link per target card (#80 D3)', async () => {
@@ -742,7 +750,9 @@ describe('TargetList', () => {
   });
 
   it('clears the contribution flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry');
+    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry', () =>
+      fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } }),
+    );
   });
 
   it('removes a target contribution from the cart', async () => {
@@ -752,7 +762,9 @@ describe('TargetList', () => {
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const amountInput = await screen.findByPlaceholderText('0.00');
+    fireEvent.change(amountInput, { target: { value: '2.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     const removeBtn = await screen.findByRole('button', { name: 'Remove' });
     expect(removeBtn).toBeInTheDocument();
     fireEvent.click(removeBtn);
@@ -768,6 +780,7 @@ describe('TargetList', () => {
     await screen.findByText('Race entry');
     expect(document.querySelector('[data-testid="progress-preview"]')).toBeNull();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
@@ -784,6 +797,7 @@ describe('TargetList', () => {
     await screen.findByText('Race entry');
     expect(screen.queryByTestId('staged-total')).toBeNull();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '5.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
@@ -809,6 +823,57 @@ describe('TargetList', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
+  it('starts the amount input empty with a 0.00 placeholder and no 5.00 prefill (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    expect(amountInput.placeholder).toBe('0.00');
+    expect(amountInput.value).toBe('');
+  });
+
+  it('clearing the input and blurring keeps it empty instead of snapping to 5.00 (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '3.00' } });
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.blur(amountInput);
+    expect(amountInput.value).toBe('');
+  });
+
+  it('Add with an empty amount stages nothing (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
+  it('shows a below-minimum inline error and stages nothing (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '0.50' } });
+    expect(screen.getByText('Target contributions start at $1.00.')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
   it('does not show an add button for completed targets', async () => {
     mocks.getTargets.mockResolvedValue([{ ...target, is_complete: true }]);
     render(
@@ -827,7 +892,8 @@ describe('TargetList', () => {
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '5.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
     // Change amount while in-cart
