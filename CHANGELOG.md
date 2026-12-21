@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.28.0] — 2026-12-21
+
 - **Fix: release blockers from the `dev` review** (#531). A follow-up migration rewrites
   `GOAL`/`goal` in stored pledge plans and pool-credit batches, so a pledge confirmed
   before the goal → target rename and paid after it is still fulfilled. A donation
@@ -157,6 +159,24 @@ breaking changes.
   reward or poll (kollekt#53). ADR-0014 also makes every Tiltify-compatible route
   and message carry the bridge's full field set (esa-dono-ui#493). A contract test
   pins the shared lists. `CONTEXT.md` defines Tiltify compatibility and native.
+
+### Upgrade notes
+
+- **The goal → target rename lands with this release** (#510). The migrations rename
+  `FundGoal`/`ChannelDefaultGoal` to `FundTarget`/`ChannelDefaultTarget` and `goal_id` to
+  `target_id`, convert stored `kind`/`category` values and the `auto-goal-fallback` flag
+  row (toggle state kept), and rewrite the stored JSON of a pledge confirmed before the
+  deploy (`PendingPledge.confirmed_plan`) and of a pool-credit batch
+  (`request_data`/`result_data`), so a pledge confirmed before the deploy and paid after
+  it is still fulfilled. The container entrypoint applies them on startup; there is no
+  separate backfill to run.
+- **Callers must send and read the new names**: `default_targets`, `total_targets`,
+  `target_id`, `kind: "TARGET"`, `category: "target"`. The old route paths keep working
+  by silent rewrite, and the old field and value names have no alias.
+  `docs/api-consumers.md` lists the callers to update.
+- **A deployment that seeds feature flags sets `SEED_FLAG_AUTO_TARGET_FALLBACK`** (it was
+  `SEED_FLAG_AUTO_GOAL_FALLBACK`); an existing flag keeps the state the migration
+  carried over.
 
 ## [0.27.0] — 2026-12-13
 
