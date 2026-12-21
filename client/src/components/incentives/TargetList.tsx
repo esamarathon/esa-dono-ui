@@ -120,6 +120,15 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
         syncCartAmount(target, amounts[target.id] ?? '');
       }
     }
+    // An emptied in-cart row shows its cart amount again: the cart still holds
+    // it, and a blank field would read as nothing pledged.
+    if (inCart(target.id) && amounts[target.id]?.trim() === '') {
+      setAmounts((a) => {
+        const next = { ...a };
+        delete next[target.id];
+        return next;
+      });
+    }
   };
 
   /**

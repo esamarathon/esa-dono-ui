@@ -93,6 +93,11 @@ function parseDraft(raw: string | null): DraftPledge | null {
   try {
     if (!raw) return null;
     const d: DraftPledge = JSON.parse(raw);
+    // A draft saved before the goal -> target rename (#510) keeps its old
+    // names; read them as the new ones instead of dropping the cart.
+    if (d && (d.tab as string) === 'goals') d.tab = 'targets';
+    if (d && Array.isArray(d.selections))
+      for (const i of d.selections) if (i && (i.kind as string) === 'GOAL') i.kind = 'TARGET';
     if (
       !d ||
       typeof d.id !== 'string' ||

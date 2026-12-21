@@ -192,6 +192,12 @@ export async function updateChannel(id: string, input: ChannelInput) {
             409,
             'This channel has incentives. Incentives cannot move to another event, so the channel cannot either.',
           );
+        // The Channel_keeps_event_with_incentives trigger also covers milestones.
+        if (await tx.milestone.count({ where }))
+          throw httpError(
+            409,
+            'This channel has milestones. Milestones cannot move to another event, so the channel cannot either.',
+          );
         data.event_id = await resolveEventId(tx, eventId);
       }
       if (isActive !== undefined) data.is_active = isActive;

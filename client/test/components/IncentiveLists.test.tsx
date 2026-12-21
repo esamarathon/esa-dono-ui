@@ -1029,6 +1029,26 @@ describe('TargetList', () => {
     // No assertion needed beyond not crashing
   });
 
+  it('shows the cart amount again when an in-cart amount is cleared and blurred', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '4.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Remove' });
+
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.blur(amountInput);
+    expect(amountInput.value).toBe('4.00');
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toMatchObject([
+      { kind: 'TARGET', amount_cents: 400 },
+    ]);
+  });
+
   it('shows the empty state', async () => {
     mocks.getTargets.mockResolvedValue([]);
     render(
