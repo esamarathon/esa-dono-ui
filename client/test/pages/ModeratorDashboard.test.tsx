@@ -14,7 +14,7 @@ describe('ModeratorDashboard', () => {
 
   it('renders stats', async () => {
     moderatorClient.get.mockResolvedValue({
-      data: { pending_entries: 2, active_polls: 3, total_rewards: 4, total_goals: 5 },
+      data: { pending_entries: 2, active_polls: 3, total_rewards: 4, total_targets: 5 },
     });
 
     render(<ModeratorDashboard />);
@@ -29,7 +29,7 @@ describe('ModeratorDashboard', () => {
         pending_entries: 2,
         active_polls: 3,
         total_rewards: 4,
-        total_goals: 5,
+        total_targets: 5,
         event_totals: [
           {
             id: 'e1',

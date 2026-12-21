@@ -120,7 +120,8 @@ model Event {
   donations          Donation[]
   rewards            Reward[]
   polls              Poll[]
-  goals              FundGoal[]
+  targets            FundTarget[]
+  milestones         Milestone[]
   auctions           Auction[]
 }
 
@@ -145,11 +146,12 @@ model Channel {
   primary_of Event?          @relation("EventPrimaryChannel")
   rewards    Reward[]
   polls      Poll[]
-  goals      FundGoal[]
+  targets    FundTarget[]
+  milestones Milestone[]
   donations  Donation[]
   pledges    PendingPledge[]
   auctions   Auction[]
-  default_goals ChannelDefaultGoal[]
+  default_targets ChannelDefaultTarget[]
 }
 
 model Reward {
@@ -313,7 +315,7 @@ model BlockedWord {
   word String @unique
 }
 
-model FundGoal {
+model FundTarget {
   id            String             @id @default(uuid())
   title         String
   description   String?
@@ -326,14 +328,32 @@ model FundGoal {
   created_at    DateTime           @default(now())
   updated_at    DateTime           @updatedAt
   contributions FundContribution[]
-  default_for   ChannelDefaultGoal[]
+  default_for   ChannelDefaultTarget[]
   channel       Channel?           @relation(fields: [channel_id], references: [id])
   event         Event              @relation(fields: [event_id], references: [id])
 }
 
+/// A named amount on the Money total of an Event, or of one Channel (CONTEXT.md,
+/// ADR-0014 Decision 9). Not an incentive: no funding, no Pool, never selected by a
+/// donor. Reached is computed on read (Money total >= amount_cents), never stored.
+model Milestone {
+  id           String   @id @default(uuid())
+  title        String
+  amount_cents Int
+  is_active    Boolean  @default(true)
+  event_id     String
+  channel_id   String?  // null = the Event's milestone, measured against the Event's Money total
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  event        Event    @relation(fields: [event_id], references: [id])
+  channel      Channel? @relation(fields: [channel_id], references: [id])
+
+  @@index([event_id, channel_id])
+}
+
 model FundContribution {
   id           String   @id @default(uuid())
-  goal_id      String
+  target_id    String
   donor_id     String
   amount_cents Int
   source       String   @default("donor") // donor | auto | moderator
@@ -344,7 +364,7 @@ model FundContribution {
   reversed_at  DateTime?
   reversed_by  String?
   created_at   DateTime @default(now())
-  goal         FundGoal @relation(fields: [goal_id], references: [id])
+  target       FundTarget @relation(fields: [target_id], references: [id])
   donor        Donor    @relation(fields: [donor_id], references: [id])
   donation       Donation?  @relation(fields: [donation_id], references: [id], onDelete: SetNull)
   pool_credit_origin PoolCredit? @relation("ContributionCreditOrigin")
@@ -425,8 +445,8 @@ model PendingPledge {
 model PledgeItem {
   id          String       @id @default(uuid())
   pledge_id   String
-  kind        String       // REWARD | POLL_VOTE | GOAL | POLL_CUSTOM
-  target_id   String       // reward_id | poll_option_id | goal_id | poll_id (POLL_CUSTOM)
+  kind        String       // REWARD | POLL_VOTE | TARGET | POLL_CUSTOM
+  target_id   String       // reward_id | poll_option_id | FundTarget id | poll_id (POLL_CUSTOM)
   poll_id     String?      // required for POLL_VOTE and POLL_CUSTOM
   amount_cents Int
   /// Confirmed unit price and reward type: do not consult the live price for reversals.
@@ -449,7 +469,7 @@ model PledgeItem {
 model PoolCredit {
   id                     String   @id @default(uuid())
   donation_id            String
-  category               String   // reward | poll | goal
+  category               String   // reward | poll | target
   amount_cents           Int      // original grant, retained for audit
   remaining_cents        Int      // outstanding after redemptions, pool shrink or terminal clearing
   source_claim_id        String?  @unique
@@ -553,15 +573,15 @@ model PaymentRefund {
   @@index([claim_id])
 }
 
-/// Ordered Default goal list. Eligibility is checked against live goals by the owning slice.
-model ChannelDefaultGoal {
+/// Ordered Default target list. Eligibility is checked against live targets by the owning slice.
+model ChannelDefaultTarget {
   channel_id String
-  goal_id    String
+  target_id  String
   position   Int
   channel    Channel  @relation(fields: [channel_id], references: [id], onDelete: Cascade)
-  goal       FundGoal @relation(fields: [goal_id], references: [id], onDelete: Restrict)
+  target     FundTarget @relation(fields: [target_id], references: [id], onDelete: Restrict)
 
-  @@id([channel_id, goal_id])
+  @@id([channel_id, target_id])
   @@unique([channel_id, position])
 }
 
@@ -569,7 +589,7 @@ model ChannelDefaultGoal {
 // Auctions (silent-auction / cascading-offer model)
 //
 // Bids are non-binding commitments — NOT wallet deductions (unlike rewards,
-// polls, and goals). At close, the highest bidder is offered the item via a
+// polls, and targets). At close, the highest bidder is offered the item via a
 // Stripe Checkout Session (24h window) that collects payment AND, for
 // physical items, the shipping address natively on Stripe's side — the
 // address never touches this application or database. If an offer expires

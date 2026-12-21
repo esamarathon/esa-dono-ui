@@ -1,21 +1,27 @@
+# Verified on 2026-12-18 against esa-dono-ui dev 1131e28, Kollekt master b69dcd8
+# and esa-layouts-v2 689d1c5 (see README.md). That run used plain containers on
+# host networking; the service names and network below are its compose form.
+# Ports are published on 127.0.0.1 only.
 services:
-  # RabbitMQ message broker for donation event delivery
+  # RabbitMQ message broker for donation event delivery. RabbitMQ refuses the
+  # `guest` user from other containers, so the stack uses its own user.
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: esa-rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-esa}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-esa-e2e}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-e2e}
     ports:
-      - '${RABBITMQ_PORT:-5672}:5672' # AMQP
-      - '${RABBITMQ_MGMT_PORT:-15672}:15672' # Management UI
+      - '127.0.0.1:${RABBITMQ_PORT:-5672}:5672' # AMQP
+      - '127.0.0.1:${RABBITMQ_MGMT_PORT:-15672}:15672' # Management UI
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: rabbitmq-diagnostics -q ping
-      interval: 30s
+      interval: 10s
       timeout: 10s
-      retries: 5
+      retries: 10
     networks:
       - esa-e2e
     restart: unless-stopped
@@ -81,10 +87,14 @@ services:
       - OTEL_TRACES_SAMPLER_ARG=${OTEL_TRACES_SAMPLER_ARG:-1.0}
       - OTEL_TRACES_ENABLED=${OTEL_TRACES_ENABLED:-false}
 
+      # Kollekt and the overlay poll the REST API often (integration-testing.md
+      # C3); exempt the stack's network from the API rate limit.
+      - RATE_LIMIT_EXEMPT_IPS=${RATE_LIMIT_EXEMPT_IPS:-172.31.250.0/24,127.0.0.1,::1}
+
     volumes:
       - dono-data:/data
     ports:
-      - '${BACKEND_PORT:-3001}:3001'
+      - '127.0.0.1:${BACKEND_PORT:-3001}:3001'
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -105,101 +115,100 @@ services:
     image: ghcr.io/esamarathon/esa-dono-ui/frontend:${FRONTEND_IMAGE_TAG:-latest}
     container_name: esa-dono-frontend
     ports:
-      - '${FRONTEND_PORT:-8080}:8080'
+      - '127.0.0.1:${FRONTEND_PORT:-8080}:8080'
     depends_on:
       - dono-backend
     networks:
       - esa-e2e
     restart: unless-stopped
 
-  # Kollekt - .NET donation reader service
-  # Consumes donation events from RabbitMQ and processes them
-  #
-  # UNVERIFIED: esamarathon/kollekt returns 404 over the public GitHub API
-  # (checked 2026-09-29) -- it is private or does not exist at that path, so
-  # none of the build context, Dockerfile location, port, or AMQP_*/API_BASE_URL
-  # env var names below have been confirmed against real source. They are
-  # inferred from ADR-0009/0010 prose only. Get repo access and correct this
-  # block (env var names, exposed port, health check) before relying on it.
-  kollekt:
-    build:
-      context: ${KOLLEKT_BUILD_CONTEXT:-../../../kollekt}
-      dockerfile: ${KOLLEKT_DOCKERFILE:-Dockerfile}
-    image: esamarathon/kollekt:${KOLLEKT_TAG:-latest}
-    container_name: esa-kollekt
+  # Kollekt (donation reader): its API, which runs the RabbitMQ listener and the
+  # Tiltify sync job, and its PostgreSQL. Settings mirror Kollekt's
+  # appsettings.json; Development turns the sync job off, so it is set again.
+  kollekt-db:
+    image: postgres:17
+    container_name: esa-kollekt-db
     environment:
-      # RabbitMQ connection
-      - AMQP_HOST=${RABBITMQ_HOST:-rabbitmq}
-      - AMQP_PORT=${RABBITMQ_PORT:-5672}
-      - AMQP_USER=${RABBITMQ_USER:-guest}
-      - AMQP_PASS=${RABBITMQ_PASS:-guest}
-      - AMQP_VHOST=${RABBITMQ_VHOST:-/}
-
-      # API connection (backend provides Tiltify-compatible REST API)
-      - API_BASE_URL=${API_BASE_URL:-http://dono-backend:3001/api}
-
-      # Logging
-      - LOG_LEVEL=${KOLLEKT_LOG_LEVEL:-Information}
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-      dono-backend:
-        condition: service_started
+      POSTGRES_PASSWORD: ${KOLLEKT_DB_PASSWORD:-kollekt_test}
+      POSTGRES_DB: kollekt
+    volumes:
+      - kollekt-data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U postgres
+      interval: 5s
+      timeout: 5s
+      retries: 10
     networks:
       - esa-e2e
-    restart: unless-stopped
-    # Note: requires KOLLEKT_BUILD_CONTEXT to be set to the path of the kollekt repo
     profiles:
       - with-kollekt
 
-  # esa-layouts-v2 - Stream overlay service
-  # Consumes donation events from RabbitMQ and fetches campaign data from the API
-  #
-  # UNVERIFIED: esamarathon/esa-layouts-v2 also returns 404 over the public
-  # GitHub API (checked 2026-09-29) -- same caveat as kollekt above applies to
-  # every env var, port, and Dockerfile path in this block.
+  kollekt:
+    build:
+      context: ${KOLLEKT_BUILD_CONTEXT:-../../../kollekt}
+      dockerfile: Dockerfile-api
+    image: esa-e2e/kollekt-api:local
+    container_name: esa-kollekt
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=kollekt-db;Database=kollekt;Username=postgres;Password=${KOLLEKT_DB_PASSWORD:-kollekt_test}
+      - AutoMigrate=true
+      - EnableSyncJob=true
+      - Rabbit__Enabled=true
+      - Rabbit__Url=amqp://${RABBITMQ_USER:-esa}:${RABBITMQ_PASS:-esa-e2e}@rabbitmq:5672/${RABBITMQ_VHOST:-e2e}
+      # The trailing slash is required (integration-testing.md C2).
+      - TiltifyBridge__Url=http://dono-backend:3001/api/tiltify/
+    ports:
+      - '127.0.0.1:${KOLLEKT_PORT:-8081}:8080'
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      kollekt-db:
+        condition: service_healthy
+      dono-backend:
+        condition: service_healthy
+    networks:
+      - esa-e2e
+    restart: unless-stopped
+    profiles:
+      - with-kollekt
+
+  # esa-layouts-v2 (NodeCG overlay). It reads its whole configuration from
+  # overlay-cfg/: nodecg.json, and esa-layouts-v2.json written from the example
+  # once the Event and Channel ids exist (README.md). The dashboard has no
+  # login, so it is published on 127.0.0.1 only.
   overlay:
     build:
       context: ${OVERLAY_BUILD_CONTEXT:-../../../esa-layouts-v2}
-      dockerfile: ${OVERLAY_DOCKERFILE:-Dockerfile}
-      args:
-        # Frontend build-time env vars, if needed
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080/api}
-    image: esamarathon/esa-layouts-v2:${OVERLAY_TAG:-latest}
+      dockerfile: Dockerfile
+    image: esa-e2e/esa-layouts-v2:local
     container_name: esa-layouts-v2
     environment:
-      # RabbitMQ connection
-      - AMQP_URL=${AMQP_URL:-amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASS:-guest}@${RABBITMQ_HOST:-rabbitmq}:${RABBITMQ_PORT:-5672}/${RABBITMQ_VHOST:-}}
-
-      # API connection (backend provides Tiltify-compatible REST API)
-      - API_BASE_URL=${API_BASE_URL:-http://dono-backend:3001/api}
-
-      # Logging
-      - LOG_LEVEL=${OVERLAY_LOG_LEVEL:-info}
-
-      # Server config
-      - PORT=${OVERLAY_PORT:-3002}
-
+      - ALLOW_INSECURE_DASHBOARD=1
+    volumes:
+      - ./overlay-cfg:/opt/nodecg/cfg:ro
     ports:
-      - '${OVERLAY_PORT:-3002}:3002'
-
+      - '127.0.0.1:${OVERLAY_PORT:-9090}:9090'
     depends_on:
       rabbitmq:
         condition: service_healthy
       dono-backend:
-        condition: service_started
+        condition: service_healthy
     networks:
       - esa-e2e
     restart: unless-stopped
-    # Note: requires OVERLAY_BUILD_CONTEXT to be set to the path of the overlay repo
     profiles:
       - with-overlay
 
 volumes:
   dono-data:
   rabbitmq-data:
+  kollekt-data:
 
 networks:
   esa-e2e:
     driver: bridge
+    ipam:
+      config:
+        # Fixed so RATE_LIMIT_EXEMPT_IPS can name it.
+        - subnet: 172.31.250.0/24

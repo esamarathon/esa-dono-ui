@@ -355,7 +355,7 @@ it('explicit end derives conversion, guards reactivation and undo restores credi
   await updateEvent(f.event.id, { is_active: true });
   await expect(end(f.event.id, f.event.slug)).rejects.toMatchObject({ status: 409 });
   await updateEvent(f.event.id, { is_active: false });
-  expect((await preview(f.event.id)).pool_credit_cents).toEqual({ poll: 60, goal: 0, reward: 0 });
+  expect((await preview(f.event.id)).pool_credit_cents).toEqual({ poll: 60, target: 0, reward: 0 });
   await expect(end(f.event.id, 'wrong')).rejects.toMatchObject({ status: 400 });
   await end(f.event.id, f.event.slug);
   const state = await prisma.$transaction((tx) => readDonationAccountingTx(tx, f.donation.id));

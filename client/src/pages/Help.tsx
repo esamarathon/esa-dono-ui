@@ -30,7 +30,7 @@ export default function Help() {
       <Section title="Incentive types & categories" id="reward-types">
         <p>
           The donate flow is organized into three categories: <Term>rewards</Term>,{' '}
-          <Term>polls</Term>, and <Term>fund goals</Term>.
+          <Term>polls</Term>, and <Term>targets</Term>.
         </p>
         <p>
           You start by choosing a channel and a <Term>donation amount</Term>, then split that amount
@@ -61,8 +61,8 @@ export default function Help() {
           either approved automatically or held for moderator review.
         </p>
         <p>
-          <Term>Fund goals</Term> are pooled targets. You put any amount (minimum $1.00) toward a
-          goal, which completes once fully funded.
+          <Term>Targets</Term> are pooled totals. You put any amount (minimum $1.00) toward a
+          target, which completes once fully funded.
         </p>
         <p>
           Every donation is routed to exactly one <Term>channel</Term>. An incentive is either
@@ -78,7 +78,7 @@ export default function Help() {
         </p>
         <p>
           Every donation adds to your <Term>wallet credit</Term> (the donation amount, minus any
-          shipping cost). You spend that credit on rewards, polls, and fund goals.
+          shipping cost). You spend that credit on rewards, polls, and targets.
         </p>
         <p>
           At review, your wallet credit applies to your donation amount; anything beyond it is
@@ -102,12 +102,12 @@ export default function Help() {
       <Section title="Refunds">
         <p>
           Refunds are returned to your <Term>wallet credit</Term>, not automatically to your card.
-          An admin can reverse a reward claim, poll vote, or goal donation, restoring the funds to
+          An admin can reverse a reward claim, poll vote, or target donation, restoring the funds to
           your credit.
         </p>
         <p>
-          Funds are also returned to your credit automatically when a poll option or goal you funded
-          is removed, or when a custom write-in is rejected.
+          Funds are also returned to your credit automatically when a poll option or target you
+          funded is removed, or when a custom write-in is rejected.
         </p>
         <p>
           To request a refund, or a return of funds to your payment card, contact the event

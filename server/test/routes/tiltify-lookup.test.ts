@@ -14,6 +14,26 @@ const inserted_at = '2025-01-01T00:00:00.000Z';
 const updated_at = '2025-01-02T00:00:00.000Z';
 const timestamps = { created_at: new Date(inserted_at), updated_at: new Date(updated_at) };
 const privateMarker = 'lookup-private-marker';
+/** Bridge fields we have no data for: Tiltify's "none" values (ADR-0014). */
+const rewardNone = {
+  legacy_id: 0,
+  highlighted: false,
+  fair_market_value: { currency: 'USD', value: '0' },
+  image: { alt: null, src: null, height: 0, width: 0 },
+  starts_at: null,
+  ends_at: null,
+};
+const targetNone = { legacy_id: 0, ends_at: null };
+const pollNone = { legacy_id: 0, goal: null };
+/** An option carries its poll's timestamps. */
+const option = (id: string, name: string, value: string, updated = updated_at) => ({
+  id,
+  legacy_id: 0,
+  name,
+  amount_raised: { currency: 'USD', value },
+  inserted_at,
+  updated_at: updated,
+});
 
 describe('optional ESA incentive lookup API (#189)', () => {
   let eventId = '';
@@ -32,8 +52,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
     rewardPrice,
     stock,
     claimed,
-    goalTarget,
-    goalCurrent,
+    targetTarget,
+    targetCurrent,
     pollTotal,
     firstApproved,
     secondApproved,
@@ -43,8 +63,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
     rewardPrice: number;
     stock: number;
     claimed: number;
-    goalTarget: number;
-    goalCurrent: number;
+    targetTarget: number;
+    targetCurrent: number;
     pollTotal: number;
     firstApproved: number;
     secondApproved: number;
@@ -104,11 +124,11 @@ describe('optional ESA incentive lookup API (#189)', () => {
     for (const channel_id of [channelA, null, channelB, otherChannel]) {
       targets.push(
         (
-          await prisma.fundGoal.create({
+          await prisma.fundTarget.create({
             data: {
               title: 'Historical target',
-              target_cents: goalTarget,
-              current_cents: goalCurrent,
+              target_cents: targetTarget,
+              current_cents: targetCurrent,
               is_active: false,
               channel_id,
               event_id: channel_id === otherChannel ? otherEventId : eventId,
@@ -169,7 +189,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
     await prisma.rewardClaim.deleteMany({ where: { donor_id: donorId } });
     await prisma.donor.deleteMany({ where: { id: donorId } });
     await prisma.reward.deleteMany({ where: { id: { in: rewards } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: targets } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
     await prisma.poll.deleteMany({ where: { id: { in: polls.map((p) => p.id) } } });
     await prisma.channel.deleteMany({ where: { id: { in: [channelA, channelB, otherChannel] } } });
     await prisma.event.deleteMany({ where: { id: { in: [eventId, otherEventId] } } });
@@ -183,8 +203,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -200,22 +220,16 @@ describe('optional ESA incentive lookup API (#189)', () => {
           campaign_id,
           incentive: {
             id: poll.id,
+            ...pollNone,
             name: 'Ended poll',
             active: false,
             amount_raised: { currency: 'USD', value: '25.00' },
+            ends_at: updated_at,
             inserted_at,
             updated_at,
             options: [
-              {
-                id: poll.firstOption,
-                name: 'First approved',
-                amount_raised: { currency: 'USD', value: '10.00' },
-              },
-              {
-                id: poll.secondOption,
-                name: 'Second approved',
-                amount_raised: { currency: 'USD', value: '5.00' },
-              },
+              option(poll.firstOption, 'First approved', '10.00'),
+              option(poll.secondOption, 'Second approved', '5.00'),
             ],
           },
         });
@@ -233,8 +247,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -249,9 +263,10 @@ describe('optional ESA incentive lookup API (#189)', () => {
           campaign_id,
           incentive: {
             id: targets[index],
+            ...targetNone,
             name: 'Historical target',
             active: false,
-            amount: { currency: 'USD', value: '1234.50' },
+            amount: { currency: 'USD', value: '1234.5' },
             amount_raised: { currency: 'USD', value: '67.89' },
             inserted_at,
             updated_at,
@@ -271,8 +286,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -310,8 +325,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -351,8 +366,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -367,6 +382,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
           campaign_id,
           incentive: {
             id: rewards[index],
+            ...rewardNone,
             name: 'Historical reward',
             description: 'Public reward description',
             active: false,
@@ -391,8 +407,8 @@ describe('optional ESA incentive lookup API (#189)', () => {
       rewardPrice: 725,
       stock: 10,
       claimed: 12,
-      goalTarget: 123450,
-      goalCurrent: 6789,
+      targetTarget: 123450,
+      targetCurrent: 6789,
       pollTotal: 2500,
       firstApproved: 1000,
       secondApproved: 500,
@@ -414,7 +430,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
           updated_at: new Date(refreshedAt),
         },
       });
-      await prisma.fundGoal.update({
+      await prisma.fundTarget.update({
         where: { id: targets[2] },
         data: { current_cents: 12_000, is_active: true, updated_at: new Date(refreshedAt) },
       });
@@ -433,6 +449,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
         campaign_id: channelB,
         incentive: {
           id: rewards[2],
+          ...rewardNone,
           name: 'Historical reward',
           description: 'Public reward description',
           active: true,
@@ -449,9 +466,10 @@ describe('optional ESA incentive lookup API (#189)', () => {
         campaign_id: channelB,
         incentive: {
           id: targets[2],
+          ...targetNone,
           name: 'Historical target',
           active: true,
-          amount: { currency: 'USD', value: '1234.50' },
+          amount: { currency: 'USD', value: '1234.5' },
           amount_raised: { currency: 'USD', value: '120.00' },
           inserted_at,
           updated_at: refreshedAt,
@@ -463,27 +481,17 @@ describe('optional ESA incentive lookup API (#189)', () => {
         campaign_id: channelB,
         incentive: {
           id: foreignPoll.id,
+          ...pollNone,
           name: 'Ended poll',
           active: false,
           amount_raised: { currency: 'USD', value: '37.00' },
+          ends_at: null,
           inserted_at,
           updated_at: refreshedAt,
           options: [
-            {
-              id: newOption.id,
-              name: 'New approved',
-              amount_raised: { currency: 'USD', value: '12.00' },
-            },
-            {
-              id: foreignPoll.firstOption,
-              name: 'First approved',
-              amount_raised: { currency: 'USD', value: '10.00' },
-            },
-            {
-              id: foreignPoll.secondOption,
-              name: 'Second approved',
-              amount_raised: { currency: 'USD', value: '5.00' },
-            },
+            option(newOption.id, 'New approved', '12.00', refreshedAt),
+            option(foreignPoll.firstOption, 'First approved', '10.00', refreshedAt),
+            option(foreignPoll.secondOption, 'Second approved', '5.00', refreshedAt),
           ],
         },
       });
@@ -494,7 +502,7 @@ describe('optional ESA incentive lookup API (#189)', () => {
         where: { id: rewards[2] },
         data: { cost_cents: 725, quantity_claimed: 12, is_active: false, ...timestamps },
       });
-      await prisma.fundGoal.update({
+      await prisma.fundTarget.update({
         where: { id: targets[2] },
         data: { current_cents: 6_789, is_active: false, ...timestamps },
       });

@@ -52,7 +52,7 @@ describe('shared pledge plan', () => {
       ],
     });
     expect(plan).toMatchObject({
-      usage_cents: { reward: 600, poll: 0, goal: 0 },
+      usage_cents: { reward: 600, poll: 0, target: 0 },
       wallet_applied_cents: 400,
       new_money_cents: 600,
       requires_shipping: true,
@@ -71,9 +71,9 @@ describe('shared pledge plan', () => {
         pledge_amount_cents: 301,
         available_wallet_cents: null,
         selections: [
-          { kind: 'GOAL', target_id: 'a', amount_cents: 100, insertion_order: 2 },
-          { kind: 'GOAL', target_id: 'z', amount_cents: 100, insertion_order: 1 },
-          { kind: 'GOAL', target_id: 'b', amount_cents: 100, insertion_order: 3 },
+          { kind: 'TARGET', target_id: 'a', amount_cents: 100, insertion_order: 2 },
+          { kind: 'TARGET', target_id: 'z', amount_cents: 100, insertion_order: 1 },
+          { kind: 'TARGET', target_id: 'b', amount_cents: 100, insertion_order: 3 },
         ],
       }).top_up_rows,
     ).toEqual([{ selection_index: 1, amount_cents: 1 }]);
@@ -93,10 +93,10 @@ describe('shared pledge plan', () => {
           insertion_order: 0,
         },
         { kind: 'POLL_VOTE', target_id: 'p', amount_cents: 300, insertion_order: 1 },
-        { kind: 'GOAL', target_id: 'g', amount_cents: 400, insertion_order: 2 },
+        { kind: 'TARGET', target_id: 'g', amount_cents: 400, insertion_order: 2 },
       ],
     });
-    expect(plan.overage_cents).toEqual({ reward: 100, poll: 200, goal: 300 });
+    expect(plan.overage_cents).toEqual({ reward: 100, poll: 200, target: 300 });
     expect(plan.top_up_rows).toEqual([]);
     expect(plan.wallet_applied_cents).toBe(0);
   });
@@ -106,7 +106,7 @@ describe('shared pledge plan', () => {
       planPledge({
         pledge_amount_cents: 1000,
         available_wallet_cents: null,
-        selections: [{ kind: 'GOAL', target_id: 'g', amount_cents: amount, insertion_order: 0 }],
+        selections: [{ kind: 'TARGET', target_id: 'g', amount_cents: amount, insertion_order: 0 }],
       }),
     ).toThrow('Selection amount');
   });
@@ -117,8 +117,8 @@ describe('shared pledge plan', () => {
         pledge_amount_cents: 2147483647,
         available_wallet_cents: null,
         selections: [
-          { kind: 'GOAL', target_id: 'g1', amount_cents: 100000000, insertion_order: 0 },
-          { kind: 'GOAL', target_id: 'g2', amount_cents: 200000000, insertion_order: 1 },
+          { kind: 'TARGET', target_id: 'g1', amount_cents: 100000000, insertion_order: 0 },
+          { kind: 'TARGET', target_id: 'g2', amount_cents: 200000000, insertion_order: 1 },
         ],
       }).top_up_rows,
     ).toEqual([
@@ -161,11 +161,11 @@ describe('shared pledge plan', () => {
           amount_cents: 300,
           insertion_order: 3,
         },
-        { kind: 'GOAL', target_id: 'goal', amount_cents: 100, insertion_order: 4 },
+        { kind: 'TARGET', target_id: 'target', amount_cents: 100, insertion_order: 4 },
       ],
     });
-    expect(plan.usage_cents).toEqual({ reward: 1000, poll: 600, goal: 100 });
-    expect(plan.overage_cents).toEqual({ reward: 0, poll: 0, goal: 0 });
+    expect(plan.usage_cents).toEqual({ reward: 1000, poll: 600, target: 100 });
+    expect(plan.overage_cents).toEqual({ reward: 0, poll: 0, target: 0 });
     // $4 remainder weighted 1:2:3 gives 67, 133, 200 cents, not a split by poll.
     expect(plan.top_up_rows).toEqual([
       { selection_index: 1, amount_cents: 67 },

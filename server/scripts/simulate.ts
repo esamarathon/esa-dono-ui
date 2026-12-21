@@ -80,7 +80,7 @@ function mockCatalog(): Awaited<ReturnType<typeof discover>> {
       { pollRef: 'p1', options: ['p1o1', 'p1o2'] },
       { pollRef: 'p2', options: ['p2o1', 'p2o2', 'p2o3'] },
     ],
-    goals: ['g1', 'g2'],
+    targets: ['g1', 'g2'],
     auctions: ['a1'],
     channelOf: {},
     pledgeableRewards: ['r1', 'r2', 'r3'],

@@ -1,0 +1,49 @@
+{
+  "active": true,
+  "amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "id": "2a18d216-89dc-4bd8-adf4-103da33277ff",
+  "inserted_at": "2026-12-18T10:52:44Z",
+  "legacy_id": 37800,
+  "name": "this or that",
+  "options": [
+    {
+      "amount_raised": {
+        "currency": "USD",
+        "value": "0.00"
+      },
+      "id": "9c50122a-fc11-4da6-8c06-b85ed33fd8cc",
+      "inserted_at": "2026-12-18T10:52:44Z",
+      "legacy_id": 143451,
+      "name": "this",
+      "updated_at": "2026-12-18T10:52:44Z"
+    },
+    {
+      "amount_raised": {
+        "currency": "USD",
+        "value": "0.00"
+      },
+      "id": "53271466-4d08-4cd5-bc00-2ce5cca2360c",
+      "inserted_at": "2026-12-18T10:52:44Z",
+      "legacy_id": 143452,
+      "name": "that",
+      "updated_at": "2026-12-18T10:52:44Z"
+    },
+    {
+      "amount_raised": {
+        "currency": "USD",
+        "value": "0.00"
+      },
+      "id": "3c5aebd9-7842-4430-a9c7-6475347f27f9",
+      "inserted_at": "2026-12-18T10:52:44Z",
+      "legacy_id": 143453,
+      "name": "the other ",
+      "updated_at": "2026-12-18T10:52:44Z"
+    }
+  ],
+  "updated_at": "2026-12-18T10:53:40Z",
+  "ends_at": null,
+  "goal": null
+}

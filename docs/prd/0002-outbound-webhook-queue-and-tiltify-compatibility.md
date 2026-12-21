@@ -74,7 +74,7 @@ Tiltify mapping (the only place we must use Tiltify's words):
 | `campaign_id`      | `Channel.id`       |
 | team campaign slug | `Event.slug`       |
 | campaign slug      | `Channel.slug`     |
-| `target_id`        | `FundGoal.id`      |
+| `target_id`        | `FundTarget.id`    |
 | `reward_claims[]`  | `RewardClaim` rows |
 
 "Avoid" is guidance, not a ban. The wire keeps `X-Webhook-Event`, the AMQP header
@@ -296,7 +296,7 @@ Numbered so issues and reviews can cite them (`PRD-0002 §Q3`).
   | `reward_claims`              | `[{ id, reward_id, quantity: 1, custom_question }]` — one per `RewardClaim` row (one row per unit); `custom_question` = the raw `claim_data` string, or `null`. It is donor free text shown to kollekt readers |
   | `poll_id`, `poll_option_id`  | first poll vote, or `null`                                                                                                                                                                                     |
   | `poll_votes`                 | `[{ poll_id, poll_option_id }]` — full set                                                                                                                                                                     |
-  | `target_id`                  | first goal contribution, or `null`                                                                                                                                                                             |
+  | `target_id`                  | first target contribution, or `null`                                                                                                                                                                           |
   | `target_contributions`       | `[{ target_id, amount }]` — full set                                                                                                                                                                           |
 
   Omitted: `cause_id`, `fundraising_event_id`, `legacy_id`, `sustained` (no analogue).

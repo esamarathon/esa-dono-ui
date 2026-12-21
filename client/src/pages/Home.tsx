@@ -3,8 +3,8 @@ import { useTheme } from '../context/ThemeContext';
 import { emblemSrcFor } from '../lib/theme';
 
 /**
- * Static homepage identity (#148): the public aggregate total, goal bar and
- * "% of goal" retired with GET /api/campaign (the stream overlay owns the
+ * Static homepage identity (#148): the public aggregate total, target bar and
+ * "% of target" retired with GET /api/campaign (the stream overlay owns the
  * public fundraising display). The name and description moved here from the
  * retired server stub (server/routes/campaign.ts).
  */

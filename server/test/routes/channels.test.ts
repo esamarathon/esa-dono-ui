@@ -126,13 +126,13 @@ describe('Channels', () => {
   });
 
   it.each(['admin', 'moderator'])(
-    '%s sets an ordered own/shared Default goal list and preserves ineligible entries',
+    '%s sets an ordered own/shared Default target list and preserves ineligible entries',
     async (role) => {
       const own = await createTestChannel(prisma);
       createdChannelIds.push(own.id);
       const other = await createTestChannel(prisma);
       createdChannelIds.push(other.id);
-      const inactive = await prisma.fundGoal.create({
+      const inactive = await prisma.fundTarget.create({
         data: {
           event_id: own.event_id,
           title: 'Inactive own',
@@ -141,7 +141,7 @@ describe('Channels', () => {
           is_active: false,
         },
       });
-      const shared = await prisma.fundGoal.create({
+      const shared = await prisma.fundTarget.create({
         data: {
           event_id: own.event_id,
           title: 'Completed shared',
@@ -149,7 +149,7 @@ describe('Channels', () => {
           is_complete: true,
         },
       });
-      const foreign = await prisma.fundGoal.create({
+      const foreign = await prisma.fundTarget.create({
         data: {
           event_id: other.event_id,
           title: 'Foreign',
@@ -163,40 +163,40 @@ describe('Channels', () => {
         const updated = await request(createApp())
           .put(path)
           .set(auth)
-          .send({ default_goals: [shared.id, inactive.id] });
+          .send({ default_targets: [shared.id, inactive.id] });
         expect(updated.status).toBe(200);
-        expect(updated.body.default_goals).toEqual([shared.id, inactive.id]);
+        expect(updated.body.default_targets).toEqual([shared.id, inactive.id]);
         const listed = await request(createApp()).get(`/api/${role}/channels`).set(auth);
         expect(
-          listed.body.find((entry: { id: string }) => entry.id === own.id).default_goals,
+          listed.body.find((entry: { id: string }) => entry.id === own.id).default_targets,
         ).toEqual([shared.id, inactive.id]);
         const rejected = await request(createApp())
           .put(path)
           .set(auth)
-          .send({ name: 'Must roll back', default_goals: [foreign.id] });
+          .send({ name: 'Must roll back', default_targets: [foreign.id] });
         expect(rejected.status).toBe(400);
         expect(await prisma.channel.findUnique({ where: { id: own.id } })).toMatchObject({
           name: own.name,
         });
         expect(
           (await request(createApp()).put(path).set(auth).send({ name: own.name })).body
-            .default_goals,
+            .default_targets,
         ).toEqual([shared.id, inactive.id]);
         expect(
           (
             await request(createApp())
               .put(path)
               .set(auth)
-              .send({ default_goals: [shared.id, shared.id] })
+              .send({ default_targets: [shared.id, shared.id] })
           ).status,
         ).toBe(400);
         expect(
-          (await request(createApp()).put(path).set(auth).send({ default_goals: [] })).body
-            .default_goals,
+          (await request(createApp()).put(path).set(auth).send({ default_targets: [] })).body
+            .default_targets,
         ).toEqual([]);
       } finally {
-        await prisma.channelDefaultGoal.deleteMany({ where: { channel_id: own.id } });
-        await prisma.fundGoal.deleteMany({
+        await prisma.channelDefaultTarget.deleteMany({ where: { channel_id: own.id } });
+        await prisma.fundTarget.deleteMany({
           where: { id: { in: [inactive.id, shared.id, foreign.id] } },
         });
       }

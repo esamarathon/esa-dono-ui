@@ -16,14 +16,14 @@ Paths below are relative to `/api`.
 ## Message and read-API consumers
 
 - **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
-  that resolves a reward, poll, goal, auction or channel id to its owning Event —
+  that resolves a reward, poll, target, auction or channel id to its owning Event —
   `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and ended
   Events, so a dead deep link can name the Event it belonged to. Shared incentives resolve
   to their Event (ADR-0012). Unknown kinds and ids return 404. It exposes nothing else:
   no donor data, no staff data, no amounts. No sibling consumer exists yet; the donate
   page's stale-link naming (a later issue) will be its first caller.
 
-- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/goals`, `/auctions`)
+- **Public donate lists** (`GET /channels`, `/rewards`, `/polls`, `/targets`, `/auctions`)
   (#395): these lists now return only rows of an **active Event** — rows of an inactive
   Event are absent. Staff (admin/moderator) lists are unchanged and still see every
   Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
@@ -40,6 +40,16 @@ Paths below are relative to `/api`.
   (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
   `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
   against a non-active Event return 409 (pool-credit apply is exempt until Event end).
+- **Milestones (#499)**: new public `GET /milestones?event=<id>[&channel=<id>]`, shaped
+  like `/targets` (bare array of rows: `id`, `title`, `amount_cents`, `is_active`, `event_id`,
+  `channel_id`, timestamps), active milestones of an active Event ordered by amount. No
+  consumer calls it yet; the donor-facing display (#500) will be its first caller. The
+  Tiltify-compatible `campaign/{id}/milestones` is no longer `[]`: an Event id lists the
+  Event's milestones, a Channel id only the Channel's own. esa-layouts-v2
+  (`extension/util/tiltify.ts` `getMilestones`, `MilestoneBar.vue`) reads `id`, `name`,
+  `active` and `amount.value`, and shows only the team campaign's (the Event's) milestones.
+  Kollekt does not read milestones. New admin-only `/admin/milestones` CRUD has no external
+  caller.
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.
@@ -50,6 +60,19 @@ Paths below are relative to `/api`.
   (`Authorization: Bearer key_feed_<key>`, never the admin key). No consumer calls it yet;
   kollekt and esa-layouts-v2 are the expected first callers. Items are state statements
   byte-identical to the queued body (ADR-0013), so a consumer's upsert rule is unchanged.
+- **Goal → target rename (#510), breaking**: routes moved to `/targets`,
+  `/admin/targets`, `/moderator/targets`, `/pledge/default-target/:channelId` and
+  `/lookup/target/:id`; fields and values moved to `default_targets`, `total_targets`,
+  `target_id`, `kind: "TARGET"` and `category: "target"`. The old **paths** keep working
+  by silent rewrite (`server/middleware/legacyPaths.ts`), so callers that only use the
+  old paths are unaffected. The old **wire names** have no alias: a caller that sends
+  `kind: "GOAL"` or reads `default_goals`, `total_goals`, `goal_id` or
+  `category: "goal"` breaks. `scripts/e2e-incentives.ts` (pledge items, spend routes,
+  `POST /admin/goals`) and the planned esamarathon.com integration need updating;
+  `staging/reconcile.py` and `staging/smoke-test.py` call no renamed path, but their
+  `GET /channels` responses now carry `default_targets` instead of `default_goals`
+  (not verified from this repo whether they read it). The
+  Tiltify-compatible `/tiltify` wire is unchanged (`target`, `original_goal`).
 
 Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
 endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
@@ -85,23 +108,25 @@ another Event (shared ones included), returns 404. Lookup reads current amounts,
 and approved poll options through the same builders as the existing lists/detail.
 No donor email, staff information, claim answers or other private data is returned.
 
-A shared goal looked up from a Channel of its Event (`GET campaign/<channel id>/lookup/targets/<goal id>`) names the Event as its owner. The test `docs-samples.test.ts` keeps this sample in step with the real response:
+A shared target looked up from a Channel of its Event (`GET campaign/<channel id>/lookup/targets/<target id>`) names the Event as its owner. The test `docs-samples.test.ts` keeps this sample in step with the real response:
 
 ```json sample=lookup:targets
 {
   "campaign_id": "eeeeeeee-0000-4000-8000-000000000001",
   "incentive": {
     "id": "dddddddd-0000-4000-8000-000000000001",
+    "legacy_id": 0,
     "name": "Blindfolded run",
     "active": true,
     "amount": {
       "currency": "USD",
-      "value": "600.00"
+      "value": "600"
     },
     "amount_raised": {
       "currency": "USD",
       "value": "15.00"
     },
+    "ends_at": null,
     "inserted_at": "2026-01-24T18:30:00.000Z",
     "updated_at": "2026-01-24T18:30:00.000Z"
   }
@@ -118,7 +143,11 @@ cross-Channel metadata. Donation source Channel routing, money and ids never cha
 Channel lists remain own plus the shared incentives of the Channel's Event. An Event
 (team campaign) lists its shared incentives, like Tiltify team-level incentives
 (ADR-0012), and `campaign/{eventId}/polls/:poll_id` serves its shared polls. A shared
-incentive therefore appears in both lists: esa-layouts-v2#9 keeps each poll once, and
+incentive therefore appears in both lists, and a consumer that reads both must keep each id
+once. esa-layouts-v2 does not do this yet, and does not read `targets`: esa-layouts-v2#9
+merged without that change, which is pending (esa-layouts-v2#20). Kollekt does not keep each
+id once either and fails with two or more Channels (kollekt#53, ADR-0014). Real Tiltify lists a shared
+team incentive the same way, so both are consumer fixes.
 Kollekt#44 must be deployed after this step. Ordinary Channel `polls/:poll_id` remains
 scoped to that Channel's own/shared polls (404 for another Channel's poll). Nothing changes overlay list scope. The focused
 [Kollekt PR44](https://github.com/esamarathon/kollekt/pull/44) transport/ingestion fix is a
@@ -164,18 +193,18 @@ No donor email or session token is exposed by this read endpoint.
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled
-donor/auto rows are combined per option/goal and allocations remain distinct from money.
+donor/auto rows are combined per option/target and allocations remain distinct from money.
 
 **Coordinated rollout (#194):** apply the tracked `scripts/parent-pledge-callers.patch`
 from the ESA parent root as described in `docs/deployment.md`. The parent is not a Git
 repository; the patch is the version-controlled delivery artifact. Until applied, those
 external files still use the obsolete contract and must not run against this release.
 The public caller confirms a real corrected-409 plan and independently tests D1500:
-reward1500, polls500+1000, goals643+857 (money1500, not category sum4500). The direct
+reward1500, polls500+1000, targets643+857 (money1500, not category sum4500). The direct
 staging caller uses the shared planner. Both settle through admin simulated intake,
 preserving optional pledge token and external id; neither claims Stripe Checkout or
 exact-Session coverage. Physical direct-Wallet claims must reject without side effects.
-Direct Wallet claims, votes, write-ins and goal contributions send the test Channel as
+Direct Wallet claims, votes, write-ins and target contributions send the test Channel as
 `channel_id` (ADR-0012).
 The matrix requires a dedicated fresh sandbox; the staging probe has no live defaults.
 
@@ -256,8 +285,8 @@ shipped flag, recording actor/time without changing stock or credit.
 
 Pooled row reversals create category Pool credit (donor/auto) or computed Unused pool money
 (moderator), never Wallet credit. Legacy rows retain one-to-one Wallet refunds at recorded
-prices. Goal completion is recomputed against its target after ordinary reversals; chargebacks
-keep completed goals complete. Shared services and moderator responses never include donor email.
+prices. Target completion is recomputed against its target after ordinary reversals; chargebacks
+keep completed targets complete. Shared services and moderator responses never include donor email.
 
 Pool credit is combined per category across the donor's source donations in one Event,
 with own-Event/all-Channel and shared targets. Draws use oldest donation first. Canonical
@@ -269,5 +298,5 @@ Reversal restores original grants. This does not widen ordinary incentive list s
 
 Native `donation.created` adds status, pledge amount, Wallet funding and live `allocations`
 with source. New `donation.updated` carries the same full safe data and requires explicit
-Destination opt-in. Tiltify keeps money/scalars/lists/goal-amount contracts with no source;
+Destination opt-in. Tiltify keeps money/scalars/lists/target-amount contracts with no source;
 changed allocations replace the donation under the same id. See `docs/outbound-events.md`.

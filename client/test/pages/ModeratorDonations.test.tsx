@@ -51,7 +51,7 @@ describe('ModeratorDonations', () => {
       allocations: {
         reward: [{ id: 'c1', label: 'T-shirt', amount_cents: 500, source: 'donor' }],
         poll: [{ id: 'v1', label: 'Best Runner: Runner A', amount_cents: 400, source: 'auto' }],
-        goal: [],
+        target: [],
       },
       top_up_cents: 1000,
     };

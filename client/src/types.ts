@@ -96,7 +96,7 @@ export interface WalletContribution {
   amount_cents: number;
   reversed_at?: string | null;
   created_at: string;
-  goal: { title: string };
+  target: { title: string };
 }
 
 export interface WalletCustomEntry {
@@ -223,7 +223,7 @@ export interface CustomEntry {
   option?: { status: string; votes: { amount_cents: number }[] } | null;
 }
 
-export interface Goal extends IncentiveAllocation {
+export interface Target extends IncentiveAllocation {
   id: string;
   title: string;
   description?: string | null;
@@ -236,6 +236,19 @@ export interface Goal extends IncentiveAllocation {
   event_id: string;
 }
 
+/** A named amount on the Money total of an Event or one Channel (#499). Not an incentive. */
+export interface Milestone {
+  id: string;
+  title: string;
+  amount_cents: number;
+  is_active: boolean;
+  /** null: the Event's own milestone, measured against the Event's Money total. */
+  channel_id: string | null;
+  event_id: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface Channel {
   id: string;
   name: string;
@@ -246,10 +259,10 @@ export interface Channel {
   schedule_slug?: string | null;
   /** Optional Crew Corner stream id for the donor-site schedule strip (#286). */
   schedule_stream_id?: number | null;
-  /** Ordered own/shared goal ids. Ineligible entries are preserved. */
-  default_goals?: string[];
-  default_goal?: { id: string; title: string } | null;
-  fallback_goal?: { id: string; title: string } | null;
+  /** Ordered own/shared target ids. Ineligible entries are preserved. */
+  default_targets?: string[];
+  default_target?: { id: string; title: string } | null;
+  fallback_target?: { id: string; title: string } | null;
   has_eligible_default?: boolean;
 }
 
@@ -308,7 +321,7 @@ export interface EventEndPreview {
   action: 'END' | 'UNDO_END';
   can_apply: boolean;
   blockers: string[];
-  pool_credit_cents: Record<'reward' | 'poll' | 'goal', number>;
+  pool_credit_cents: Record<'reward' | 'poll' | 'target', number>;
   unshipped_physical_donations: number;
   open_pledges: number;
   requested_payment_refunds: number;
@@ -335,7 +348,7 @@ export interface PublicEvent {
 }
 
 /** Stale-link resolver response (#398): a link target's owning Event identity. */
-export type LookupKind = 'reward' | 'poll' | 'goal' | 'auction' | 'channel';
+export type LookupKind = 'reward' | 'poll' | 'target' | 'auction' | 'channel';
 
 export interface LookupResult {
   kind: LookupKind;
@@ -440,7 +453,7 @@ export interface DraftSelection {
   channel_id?: string | null;
   unit_price_cents?: number | null;
   reward_type?: string | null;
-  kind: 'REWARD' | 'POLL_VOTE' | 'GOAL' | 'POLL_CUSTOM';
+  kind: 'REWARD' | 'POLL_VOTE' | 'TARGET' | 'POLL_CUSTOM';
   target_id: string;
   amount_cents: number;
   poll_id?: string;
@@ -554,12 +567,12 @@ export interface AdminStats {
     raised_cents: number;
     donations: number;
     pledged_cents: number;
-    allocated_cents: { reward: number; poll: number; goal: number };
-    unused_pool_cents: { poll: number; goal: number };
-    pool_credit_cents: { reward: number; poll: number; goal: number };
+    allocated_cents: { reward: number; poll: number; target: number };
+    unused_pool_cents: { poll: number; target: number };
+    pool_credit_cents: { reward: number; poll: number; target: number };
   }[];
   event_totals?: EventTotal[];
-  shared: { allocated_cents: { reward: number; poll: number; goal: number } };
+  shared: { allocated_cents: { reward: number; poll: number; target: number } };
 }
 
 export interface BlockedWord {
@@ -600,7 +613,7 @@ export interface DonationReversalPreview {
   retained_claim_ids: string[];
   cleared_pool_credit_cents: Record<PoolCategory, number>;
   reversed_allocation_ids: Record<PoolCategory, string[]>;
-  cleared_unused_cents: { poll: number; goal: number };
+  cleared_unused_cents: { poll: number; target: number };
 }
 export interface AdminDonationDetail extends AdminDonation {
   donor_id: string;
@@ -622,7 +635,7 @@ export interface AdminDonation {
   pledge_amount_cents?: number | null;
   wallet_applied_cents?: number;
   allocations?: Record<PoolCategory, StaffAllocation[]>;
-  unused_cents?: { poll: number; goal: number };
+  unused_cents?: { poll: number; target: number };
   flags?: string[];
   needs_attention?: boolean;
   amount_cents: number;
@@ -684,7 +697,7 @@ export interface SpendRecord {
   reversed_at?: string | null;
   status?: string;
   reward?: { title?: string; cost_cents?: number } | null;
-  goal?: { title?: string } | null;
+  target?: { title?: string } | null;
 }
 
 export interface BalanceAdjustment {
@@ -808,7 +821,7 @@ export interface PaymentRefundShrink {
   wallet_applied_cents: number;
   failed_payment_wallet_credit_cents: number;
   affected_targets: {
-    category: 'poll' | 'goal';
+    category: 'poll' | 'target';
     target_id: string;
     poll_id: string | null;
     label: string;
@@ -818,7 +831,7 @@ export interface PaymentRefundShrink {
     completed: boolean;
   }[];
   categories: Record<
-    'reward' | 'poll' | 'goal',
+    'reward' | 'poll' | 'target',
     {
       before_cents: number;
       after_cents: number;
@@ -829,7 +842,7 @@ export interface PaymentRefundShrink {
   components: {
     kind: 'claim' | 'vote' | 'contribution' | 'redemption' | 'credit';
     id: string;
-    category: 'reward' | 'poll' | 'goal';
+    category: 'reward' | 'poll' | 'target';
     before_cents: number;
     after_cents: number;
     target_id: string | null;
@@ -921,10 +934,10 @@ export interface ModeratorStats {
   pending_entries: number;
   active_polls: number;
   total_rewards: number;
-  total_goals: number;
+  total_targets: number;
   event_totals?: EventTotal[];
   unused_pool: {
-    with_comment: { donations: number; cents: { poll: number; goal: number } };
-    all: { donations: number; cents: { poll: number; goal: number } };
+    with_comment: { donations: number; cents: { poll: number; target: number } };
+    all: { donations: number; cents: { poll: number; target: number } };
   };
 }

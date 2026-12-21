@@ -8,12 +8,12 @@ import { withSpan } from '../lib/tracing.js';
 import {
   claimRewardTx,
   votePollTx,
-  contributeGoalTx,
+  contributeTargetTx,
   proposeCustomEntryTx,
   customEntryTextErrorTx,
 } from './spend.js';
 import {
-  goalEligibility,
+  targetEligibility,
   planPledge,
   pollEligibility,
   pollOptionEligibility,
@@ -22,7 +22,7 @@ import {
   type PledgeItemKind,
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
-import { fulfillGoalMoneyTx } from './goalAllocation.js';
+import { fulfillTargetMoneyTx } from './targetAllocation.js';
 
 type Pledge = Prisma.PendingPledgeGetPayload<{ include: { items: true } }>;
 
@@ -319,7 +319,7 @@ async function intakeDonationInner(input: DonationIntake) {
   return { ...result, token: result.donor.magic_token };
 }
 
-/** Pooled fulfillment has no Wallet credit: unused poll/goal money stays reserved. */
+/** Pooled fulfillment has no Wallet credit: unused poll/target money stays reserved. */
 async function fulfillPooledPledge(
   tx: Prisma.TransactionClient,
   pledge: Pledge,
@@ -400,17 +400,17 @@ async function fulfillPooledPledge(
         select: { id: true, event_id: true },
       })
     : null;
-  for (const category of ['poll', 'goal'] as const) {
+  for (const category of ['poll', 'target'] as const) {
     const all = groups.filter(({ item }) =>
-      category === 'goal' ? item.kind === 'GOAL' : item.kind !== 'GOAL',
+      category === 'target' ? item.kind === 'TARGET' : item.kind !== 'TARGET',
     );
     const eligible: typeof all = [];
     for (const group of all) {
       const { item } = group;
       let valid = false;
-      if (category === 'goal') {
-        const goal = await tx.fundGoal.findUnique({ where: { id: item.target_id } });
-        valid = !!goal && !!pledgeChannel && goalEligibility(goal, pledgeChannel).ok;
+      if (category === 'target') {
+        const target = await tx.fundTarget.findUnique({ where: { id: item.target_id } });
+        valid = !!target && !!pledgeChannel && targetEligibility(target, pledgeChannel).ok;
       } else {
         const poll = await tx.poll.findUnique({ where: { id: item.poll_id! } });
         valid =
@@ -475,16 +475,16 @@ async function fulfillPooledPledge(
         previous.auto += group.auto;
       } else writes.set(key, { ...group });
     }
-    if (category === 'goal') {
+    if (category === 'target') {
       // #201: cap at live remaining need and continue the excess through the
-      // donor's other goal selections, then the Default goal list. Money with
-      // no goal selection at all starts at the Default goal list.
-      const outcome = await fulfillGoalMoneyTx(tx, {
+      // donor's other target selections, then the Default target list. Money with
+      // no target selection at all starts at the Default target list.
+      const outcome = await fulfillTargetMoneyTx(tx, {
         donorId,
         donationId,
         channelId: pledge.channel_id!,
         asks: [...writes.values()].map(({ item, donor, auto, order }) => ({
-          goal_id: item.target_id,
+          target_id: item.target_id,
           donor_cents: donor,
           auto_cents: auto,
           order,
@@ -493,15 +493,15 @@ async function fulfillPooledPledge(
       });
       if (eligible.length === 0) totalSpent += outcome.placedCents;
       else {
-        const placedByGoal = new Map(
-          outcome.placements.map((row) => [row.goal_id, row.donor_cents + row.auto_cents]),
+        const placedByTarget = new Map(
+          outcome.placements.map((row) => [row.target_id, row.donor_cents + row.auto_cents]),
         );
         for (const { item } of writes.values()) {
-          const cost = placedByGoal.get(item.target_id) ?? 0;
+          const cost = placedByTarget.get(item.target_id) ?? 0;
           results.push({ item_id: item.id, kind: item.kind, status: 'fulfilled', cost });
         }
-        // Continuation may also reach goals the donor did not select; both parts
-        // are goal-Pool money that was actually written.
+        // Continuation may also reach targets the donor did not select; both parts
+        // are target-Pool money that was actually written.
         totalSpent += outcome.placedCents;
       }
       continue;
@@ -569,8 +569,14 @@ async function fulfillPledge(
             item.amount_cents,
             funding,
           );
-        } else if (item.kind === 'GOAL') {
-          result = await contributeGoalTx(tx, donorId, item.target_id, item.amount_cents, funding);
+        } else if (item.kind === 'TARGET') {
+          result = await contributeTargetTx(
+            tx,
+            donorId,
+            item.target_id,
+            item.amount_cents,
+            funding,
+          );
         } else if (item.kind === 'POLL_CUSTOM') {
           const data = item.data ? JSON.parse(item.data) : {};
           result = await proposeCustomEntryTx(

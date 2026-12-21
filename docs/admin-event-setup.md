@@ -5,7 +5,7 @@ It assumes the donation platform is already installed. For a new installation,
 have the technical operator complete the [deployment guide](deployment.md) first.
 
 **Setup order:** confirm access and payments → create the Event → create its
-Channels → add incentives and Default goal lists → connect staff and stream tools
+Channels → add incentives and Default target lists → connect staff and stream tools
 → rehearse → activate and publish links.
 
 ## 1. Gather the details and confirm access
@@ -31,7 +31,7 @@ Agree on these before entering data:
   several Events are active.
 - Which Channel is the **Primary channel**: the destination for an Event donation
   link that does not name a Channel.
-- Rewards, poll questions and options, goal amounts, and which incentives are shared
+- Rewards, poll questions and options, target amounts, and which incentives are shared
   across the Event rather than limited to one Channel.
 - Opening time, staff responsibilities, reward fulfillment arrangements, and the
   person who can resolve payment or stream-tool problems.
@@ -132,9 +132,9 @@ flow emit them, and a visit binds the donor's flow to that Event. Picking a
 Stream in the flow also moves it into the address bar, so a refresh and a copied
 link name the same Channel. Use the full site URL when sharing either link. Old
 links (`/donate?channel=…`, `?reward=`, `?poll=`,
-`?goal=`, `?tab=`, and the `/rewards`, `/polls`, `/goals` pages) still work — they
+`?target=`, `?tab=`, and the `/rewards`, `/polls`, `/targets` pages) still work — they
 resolve to their Event and redirect to the pinned URL. A link whose reward, poll,
-goal or channel belongs to an inactive or ended Event names that Event and offers
+target or channel belongs to an inactive or ended Event names that Event and offers
 the current one instead. Test in a fresh browser session so an existing donor draft
 does not affect the result.
 
@@ -145,8 +145,8 @@ one before retiring the current Primary channel.
 
 ## 4. Add incentives
 
-Use **rewards**, **polls** and **goals** in the admin sidebar. Click **+ new reward**,
-**+ new poll** or **+ new goal**. In each form's **channel** selector, choose a
+Use **rewards**, **polls** and **targets** in the admin sidebar. Click **+ new reward**,
+**+ new poll** or **+ new target**. In each form's **channel** selector, choose a
 Channel or, for example, **shared (every channel of ESA Summer 2027)**. Check
 its owning Event and optional Channel:
 
@@ -163,42 +163,43 @@ move between Events; recreate them if you chose the wrong one.
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **rewards** (`/admin/rewards`) | **Title**, description/image, **Cost (dollars)**, **Quantity (blank=unlimited)** and **type** (`DIGITAL`, `PHYSICAL`, `SHOUTOUT` or `CUSTOM`).                    | Donors can understand what they receive. Prices, stock, claim details and fulfillment arrangements are correct. For physical rewards, test shipping in Stripe Checkout. |
 | **polls** (`/admin/polls`)     | **Title**, description, optional **ends at**, and whether to **allow custom entries**. Save the poll, then use **New option...** → **add** to create its options. | There are usable options. Decide who reviews write-ins; review **auto-approve write-ins** and the closing time.                                                         |
-| **goals** (`/admin/goals`)     | **Title**, description and **Target (dollars)**.                                                                                                                  | The target and Channel/shared ownership are correct; the goal is open when it should receive allocations.                                                               |
+| **targets** (`/admin/targets`) | **Title**, description and **Target (dollars)**.                                                                                                                  | The target and Channel/shared ownership are correct; the target is open when it should receive allocations.                                                             |
 
 The forms default **active** to checked. Uncheck it for anything not ready to open,
 then **save**. Create later incentives in advance where useful, but keep them
 inactive until they should be available.
 
-### Set a Default goal list for every Channel
+### Set a Default target list for every Channel
 
-After creating goals, return to **channels** → **edit** → **Default goal list**.
-Use **Add goal…** to add goals from that Channel or shared goals in the same Event.
-Use **↑** / **↓** to set their priority, then **save**. Do not select a shared goal
+After creating targets, return to **channels** → **edit** → **Default target list**.
+Use **Add target…** to add targets from that Channel or shared targets in the same Event.
+Use **↑** / **↓** to set their priority, then **save**. Do not select a shared target
 from a different Event even if it appears in the chooser; saving will be rejected.
 
-Only active, incomplete goals can be added through the chooser. If keeping goals
-inactive during preparation, finish the list at launch after enabling the goals
+Only active, incomplete targets can be added through the chooser. If keeping targets
+inactive during preparation, finish the list at launch after enabling the targets
 and before activating Channels.
 
-After auto-allocation to the donor's own goal selections, the first listed goal
-that can still accept money receives remaining goal-Pool money. If no listed goal
-is eligible, automatic fallback can still choose another goal. A newly created
-list is empty; this does **not** disable auto-allocation. Check **Current goal-Pool
+After auto-allocation to the donor's own target selections, the first listed target
+that can still accept money receives remaining target-Pool money. If no listed target
+is eligible, automatic fallback can still choose another target. A newly created
+list is empty; this does **not** disable auto-allocation. Check **Current target-Pool
 recipient** on the Channel card and the fallback information in the editor.
 Payment completion checks eligibility again; the preview reserves nothing.
-Recheck the list when goals close or reach their targets.
+Recheck the list when targets close or reach their targets.
 
 ### Understand the totals you will test
 
-Each pledge has independent reward, poll and goal **Pools**, each equal to the
+Each pledge has independent reward, poll and target **Pools**, each equal to the
 pledge amount. For example, a $10 pledge can back a $10 reward, $10 of poll votes
-and $10 toward a goal. That is not $30 raised. Unused poll/goal selections can be
+and $10 toward a target. That is not $30 raised. Unused poll/target selections can be
 auto-allocated; reward claims are not automatically chosen for a donor.
 
 **Money totals count money, not the sum of incentive progress.** The donation
-site shows no public total or goal (#148): the stream overlay owns the public
-fundraising display. Check Event and Channel totals in the corresponding stream
-tools rather than expecting a new Event to reset a home-page counter.
+site shows no public target and, unless the `event-total` flag is on, no total
+(#148): the stream overlay owns the public fundraising display. Check Event and
+Channel totals in the corresponding stream tools rather than expecting a new
+Event to reset a home-page counter.
 
 ### Optional: auctions
 
@@ -238,13 +239,14 @@ an existing row always keeps its toggle. A flag that does not exist in the list
 behaves exactly like a disabled one. Flags created in the admin UI do nothing
 until code checks them — only the flags listed here have an effect.
 
-| Flag                        | Use and purpose                                                                                                                                                                                                                                                                                                 | Default  |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                | Disabled |
-| `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                        | Disabled |
-| `seasonal-themes`           | Winter/Summer seasonal theme overlay on top of the light/dark mode (the Event theme first, then the calendar season; section 2). Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.                                                                                        | Disabled |
-| `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated. | Disabled |
-| `auto-goal-fallback`        | Automatic goal fallback past the Default goal lists: goal-Pool money continues to the eligible goal closest to completion, own Channel goals first, then shared goals. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
+| Flag                        | Use and purpose                                                                                                                                                                                                                                                                                                             | Default  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `feedback`                  | Floating donor widget that captures the page and sends a screenshot + free-text message to the team (staff email and/or Discord, per `FEEDBACK_RECIPIENTS` / `DISCORD_FEEDBACK_WEBHOOK_URL`). Enable only when someone monitors the queue; submissions otherwise 404 for donors.                                            | Disabled |
+| `auctions`                  | Silent auctions: donor bidding, closing items and winner payment (`/admin/auctions`). Auctions are **not** one of the three pledge Pools. Leave disabled when the Event has no auctions.                                                                                                                                    | Disabled |
+| `seasonal-themes`           | Winter/Summer seasonal theme overlay on top of the light/dark mode (the Event theme first, then the calendar season; section 2). Visitors can opt out locally; disabling this flag turns seasonal theming off site-wide.                                                                                                    | Disabled |
+| `donation-acknowledgements` | Brief donation acknowledgements in the donor-site schedule strip: after a donation that counts, the strip shows the donor's name and amount ("Sam donated $25") — or "N donations in the last minute" during a burst — for a few seconds, then returns to the schedule. The schedule strip itself is not gated.             | Disabled |
+| `auto-target-fallback`      | Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign (`/moderate/unused-pool-money`).                                       | Enabled  |
+| `event-total`               | The Event's money raised so far ("Raised so far: $X") in large type opposite the Event name on its donation page, and small on its Event picker card, refreshed every 15 seconds; an increase counts up with a coin and "+$X" gain. Same money total as the stream overlay. Off keeps the donor site free of totals (#148). | Disabled |
 
 The seasonal look is the **Event theme** on the Event (section 2), behind the
 `seasonal-themes` flag above: while the flag is on, an Event without a theme
@@ -296,9 +298,9 @@ Activate the rehearsal Event and its Channels on staging, then verify:
 - [ ] A donor can sign in, set an amount, choose incentives, review the plan and
       complete Stripe test Checkout.
 - [ ] A successful payment produces one donation with the expected claims, votes
-      and goal contributions. Return from Checkout and open the emailed wallet
+      and target contributions. Return from Checkout and open the emailed wallet
       link to check the donor's view.
-- [ ] A donation with no incentive selections follows the expected Default goal
+- [ ] A donation with no incentive selections follows the expected Default target
       behavior. The money total rises by the donation's new money, not by the sum
       of its Pools.
 - [ ] Cancelling Checkout does not show a completed donation. Check any pending
@@ -322,10 +324,10 @@ donation. See [simulating donations](simulating-donations.md).
 At the agreed opening time:
 
 1. Confirm the production records match the approved rehearsal: names/slugs,
-   ownership, prices, stock, poll options and Default goal lists.
+   ownership, prices, stock, poll options and Default target lists.
 2. Confirm staff are signed in and the payment/stream-tool operator is available.
 3. Enable the incentives opening now; leave later ones inactive. Finish and save
-   each Channel's Default goal list if its goals were inactive during preparation.
+   each Channel's Default target list if its targets were inactive during preparation.
 4. In **channels** → **edit**, check **active** and **save** for the production
    Primary channel and any other Channels opening now. This opens those Channels
    to new pledges; do not do it before the agreed opening time.
@@ -349,7 +351,7 @@ announcing that donations are closed is not a substitute for inactive Channels.
 - [ ] New Event created, final slugs recorded, and correct Primary channel selected.
 - [ ] Event and intended Channels active; future Channels remain inactive.
 - [ ] Incentive owners, prices, stock, options, targets and opening states checked.
-- [ ] Every opening Channel's Default goal list and fallback behavior reviewed.
+- [ ] Every opening Channel's Default target list and fallback behavior reviewed.
 - [ ] Moderators can sign in; support and fulfillment owners are assigned.
 - [ ] Reader/overlay use the new IDs/slugs and have passed a real consumer rehearsal.
 - [ ] No unresolved payment, donor-email or webhook-delivery blocker.
@@ -357,16 +359,16 @@ announcing that donations are closed is not a substitute for inactive Channels.
 
 ## Common setup blockers
 
-| Symptom                              | What to check                                                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Event will not activate              | Select an active Primary channel belonging to that Event. If reusing an ended Event intentionally, an admin must **Undo end** before reactivation; normally create a new Event. |
-| Slug is rejected                     | Check length, lowercase letters/digits/hyphens, reserved names, and whether any Event or Channel already uses it.                                                               |
-| Slug cannot be edited                | Active records lock their slug. Do not deactivate a live stream just to rename it; coordinate link and consumer changes first.                                                  |
-| Donation link is unavailable         | Confirm the exact slugs and that the Event and requested Channel are active. Retest without an existing browser draft.                                                          |
-| Wrong or missing incentives          | Check Event ownership, Channel/shared ownership and active state. Shared does not mean shared across Events.                                                                    |
-| Goal receives unexpected allocations | Review the Channel's ordered Default goal list and the current fallback recipient; do not compare total incentive progress with money raised.                                   |
-| Reader or overlay is empty/stale     | Check its Event/Channel IDs, slugs, broker/API settings and Destination log. A successful ping alone is not end-to-end proof.                                                   |
-| Donor email never arrives            | Ask the operator to check SMTP, sender settings and `APP_BASE_URL`; server-log links are a development fallback, not working donor email.                                       |
+| Symptom                                | What to check                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Event will not activate                | Select an active Primary channel belonging to that Event. If reusing an ended Event intentionally, an admin must **Undo end** before reactivation; normally create a new Event. |
+| Slug is rejected                       | Check length, lowercase letters/digits/hyphens, reserved names, and whether any Event or Channel already uses it.                                                               |
+| Slug cannot be edited                  | Active records lock their slug. Do not deactivate a live stream just to rename it; coordinate link and consumer changes first.                                                  |
+| Donation link is unavailable           | Confirm the exact slugs and that the Event and requested Channel are active. Retest without an existing browser draft.                                                          |
+| Wrong or missing incentives            | Check Event ownership, Channel/shared ownership and active state. Shared does not mean shared across Events.                                                                    |
+| Target receives unexpected allocations | Review the Channel's ordered Default target list and the current fallback recipient; do not compare total incentive progress with money raised.                                 |
+| Reader or overlay is empty/stale       | Check its Event/Channel IDs, slugs, broker/API settings and Destination log. A successful ping alone is not end-to-end proof.                                                   |
+| Donor email never arrives              | Ask the operator to check SMTP, sender settings and `APP_BASE_URL`; server-log links are a development fallback, not working donor email.                                       |
 
 Do not use **End Event**, **sweep credits**, donation reassignment or database resets
 to prepare a new Event. These change existing donor history or credit behavior and

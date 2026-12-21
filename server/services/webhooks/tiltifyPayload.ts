@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Channel, Event, Prisma } from '@prisma/client';
 import { channelTotalCents, eventTotalCents } from '../../lib/donationTotals.js';
 import {
   liveClaimWhere,
@@ -19,6 +19,11 @@ import {
  * - layouts removes a known donation whose `donor_name` is `"Anonymous"`, and adds
  *   one only when `completed_at` is present;
  * - kollekt reads `reward_claims[]` and the scalar `poll_id`/`poll_option_id`/`target_id`.
+ *
+ * Every object carries every field ESATiltifyBridge returns, with Tiltify's names,
+ * types and meaning (ADR-0014). A field we have no equivalent for gets Tiltify's
+ * "none" value (`null`, `0`, `false`, an empty image). The recorded bridge responses
+ * are in `test/fixtures/tiltify-bridge/`.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -50,9 +55,100 @@ function customQuestion(claimData: string | null): string | null {
   return claimData;
 }
 
-/** A Tiltify amount: `value` is a decimal string with 2 places (§T2). */
+/** A Tiltify amount that was counted (raised, donated): a decimal string with 2 places (§T2). */
 export function money(cents: number) {
   return { currency: tiltifyCurrency(), value: (cents / 100).toFixed(2) };
+}
+
+/**
+ * A Tiltify amount someone entered (a cost, a target). Tiltify writes it without
+ * trailing zeros: `"50"`, `"12.5"`, `"12.05"`.
+ */
+export function enteredMoney(cents: number) {
+  const value = (cents / 100).toFixed(2).replace(/\.?0+$/, '');
+  return { currency: tiltifyCurrency(), value };
+}
+
+/** A Tiltify image. We store no alt text or size; Tiltify's empty image is all null and 0. */
+export function tiltifyImage(path: string | null = null) {
+  return { alt: null, src: path ? absoluteUrl(path) : null, height: 0, width: 0 };
+}
+
+/** `path` on our public site. */
+export function absoluteUrl(path: string): string {
+  return `${(process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/+$/, '')}${path}`;
+}
+
+/** A Tiltify campaign: a Channel (a stream) or an Event (a team campaign). */
+export type TiltifyCampaignSource =
+  { kind: 'channel'; row: Channel & { event: Event } } | { kind: 'event'; row: Event };
+
+/**
+ * The Tiltify campaign object: `campaigns/{id}` and the totals message (ADR-0014).
+ * A Channel has the stream fields (`team_campaign_id` = its Event, `team_id: null`);
+ * an Event has the team-campaign fields (`team_id: null`: we have no Tiltify team).
+ * `goal` is the sum of the active goals: an Event's all, a Channel's own.
+ */
+export async function buildTiltifyCampaign(tx: Tx, campaign: TiltifyCampaignSource) {
+  const { row } = campaign;
+  const isChannel = campaign.kind === 'channel';
+  const [raisedCents, targets] = await Promise.all([
+    isChannel ? channelTotalCents(tx, row.id) : eventTotalCents(tx, row.id),
+    tx.fundTarget.aggregate({
+      where: isChannel
+        ? { channel_id: row.id, is_active: true }
+        : { event_id: row.id, is_active: true },
+      _sum: { target_cents: true },
+    }),
+  ]);
+  const raised = money(raisedCents);
+  const target = enteredMoney(targets._sum.target_cents ?? 0);
+  const url = absoluteUrl(
+    campaign.kind === 'channel'
+      ? `/donate/${campaign.row.event.slug}/${row.slug}`
+      : `/donate/${row.slug}`,
+  );
+  const body: Record<string, unknown> = {
+    amount_raised: raised,
+    avatar: tiltifyImage(),
+    currency_code: isChannel ? null : tiltifyCurrency(),
+    description: null,
+    donate_url: url,
+    goal: target,
+    has_schedule: campaign.kind === 'channel' ? Boolean(campaign.row.schedule_slug) : false,
+    id: row.id,
+    inserted_at: row.created_at.toISOString(),
+    legacy_id: 0,
+    name: row.name,
+    original_goal: target,
+    published_at: row.created_at.toISOString(),
+    retired_at: campaign.kind === 'event' ? (campaign.row.ended_at?.toISOString() ?? null) : null,
+    slug: row.slug,
+    status: row.is_active ? 'published' : 'retired',
+    supportable: null,
+    supporting_amount_raised: isChannel ? null : raised,
+    team: null,
+    team_id: null,
+    user: null,
+    user_id: null,
+    total_amount_raised: raised,
+    updated_at: row.updated_at.toISOString(),
+    url,
+    cause_id: null,
+    fundraising_event_id: null,
+    parent_facts:
+      campaign.kind === 'channel'
+        ? [{ id: campaign.row.event.id, name: campaign.row.event.name, usage_type: 'team_event' }]
+        : [],
+    livestream: null,
+    directed_funds: null,
+  };
+  if (campaign.kind === 'channel') {
+    body.campaign_id = null;
+    body.supporting_type = 'none';
+    body.team_campaign_id = campaign.row.event_id;
+  }
+  return body;
 }
 
 /**
@@ -98,13 +194,16 @@ export async function buildTiltifyDonation(
     donation.pledge_amount_cents === null
       ? votes
       : [...new Map(votes.map((vote) => [vote.poll_option_id, vote])).values()];
-  const goalAmounts = new Map<string, number>();
+  const targetAmounts = new Map<string, number>();
   for (const row of donation.contributions)
-    goalAmounts.set(row.goal_id, (goalAmounts.get(row.goal_id) ?? 0) + row.amount_cents);
+    targetAmounts.set(row.target_id, (targetAmounts.get(row.target_id) ?? 0) + row.amount_cents);
   const contributions =
     donation.pledge_amount_cents === null
-      ? donation.contributions.map((c) => ({ target_id: c.goal_id, amount: money(c.amount_cents) }))
-      : [...goalAmounts].map(([target_id, cents]) => ({ target_id, amount: money(cents) }));
+      ? donation.contributions.map((c) => ({
+          target_id: c.target_id,
+          amount: money(c.amount_cents),
+        }))
+      : [...targetAmounts].map(([target_id, cents]) => ({ target_id, amount: money(cents) }));
   const creditClaims = await tx.rewardClaim.findMany({
     where: liveCreditBackedClaimWhere(donationId),
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
@@ -129,6 +228,7 @@ export async function buildTiltifyDonation(
 
   const payload: Record<string, unknown> = {
     id: donation.id,
+    legacy_id: 0,
     amount: { ...money(donation.amount_cents), value_cents: donation.amount_cents },
     donor_name: hidden ? 'Anonymous' : donation.donor_name?.trim() || 'Anonymous',
     donor_comment: hidden ? null : (donation.comment ?? null),
@@ -136,6 +236,8 @@ export async function buildTiltifyDonation(
     ...(hidden ? {} : { completed_at: createdAt }),
     campaign_id: donation.channel.id,
     team_event_id: donation.channel.event_id,
+    fundraising_event_id: null,
+    sustained: false,
     // Scalars carry the FIRST item, because kollekt reads them today; the arrays
     // carry the full set (kollekt#35 moves kollekt to the arrays).
     reward_id: claims[0]?.reward_id ?? null,
@@ -155,8 +257,9 @@ export async function buildTiltifyDonation(
 
 /**
  * The Tiltify totals ("fact") messages for a Channel and its Event (§T7): one
- * each, because consumers match a total on its `id`. `total_amount_raised`
- * follows the money-total rule (lib/donationTotals.ts).
+ * each, because consumers match a total on its `id`. The body is the campaign
+ * object, as the bridge sent it (ADR-0014). `total_amount_raised` follows the
+ * money-total rule (lib/donationTotals.ts).
  */
 export async function buildTiltifyTotals(tx: Tx, channelId: string): Promise<TiltifyMessage[]> {
   const channel = await tx.channel.findUnique({
@@ -164,17 +267,13 @@ export async function buildTiltifyTotals(tx: Tx, channelId: string): Promise<Til
     include: { event: true },
   });
   if (!channel) return [];
-  const [channelCents, eventCents] = await Promise.all([
-    channelTotalCents(tx, channel.id),
-    eventTotalCents(tx, channel.event_id),
-  ]);
-  const fact = (id: string, slug: string, name: string, cents: number): TiltifyMessage => ({
+  const fact = async (slug: string, source: TiltifyCampaignSource): Promise<TiltifyMessage> => ({
     messageType: 'tiltify.fact.updated',
     routingKey: `${slug}.fact.updated`,
-    payload: { id, slug, name, total_amount_raised: money(cents) },
+    payload: await buildTiltifyCampaign(tx, source),
   });
   return [
-    fact(channel.id, channel.slug, channel.name, channelCents),
-    fact(channel.event.id, channel.event.slug, channel.event.name, eventCents),
+    await fact(channel.slug, { kind: 'channel', row: channel }),
+    await fact(channel.event.slug, { kind: 'event', row: channel.event }),
   ];
 }

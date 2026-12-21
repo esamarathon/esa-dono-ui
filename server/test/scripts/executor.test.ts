@@ -7,7 +7,7 @@ const catalog: Catalog = {
   channels: ['channel'],
   rewards: ['reward', 'reward2'],
   polls: [{ pollRef: 'poll', options: ['option'] }],
-  goals: ['goal'],
+  targets: ['target'],
   auctions: [],
   resolve: {
     channel: 'channel-id',
@@ -15,7 +15,7 @@ const catalog: Catalog = {
     reward2: 'reward2-id',
     poll: 'poll-id',
     option: 'option-id',
-    goal: 'goal-id',
+    target: 'target-id',
   },
   channelOf: {},
   pledgeableRewards: ['reward', 'reward2'],
@@ -39,7 +39,7 @@ function response(body: unknown = {}, status = 200): Response {
 function pledge(): DecisionEntry {
   return decision('PLEDGE_CHECKOUT', {
     targetRef: { channelRef: 'channel' },
-    items: [{ kind: 'GOAL', goalRef: 'goal', amountCents: 500 }],
+    items: [{ kind: 'TARGET', targetRef: 'target', amountCents: 500 }],
   });
 }
 
@@ -192,13 +192,13 @@ describe('Simulator Executor', () => {
           pledgeAmountCents: 1000,
           comment: 'Go runners!',
           displayName: 'Visible Donor',
-          itemKind: 'GOAL',
+          itemKind: 'TARGET',
           amountCents: 9999,
         },
         items: [
           { kind: 'REWARD', rewardRef: 'reward', amountCents: 100, quantity: 3 },
           { kind: 'POLL_VOTE', pollRef: 'poll', optionRef: 'option', amountCents: 200 },
-          { kind: 'GOAL', goalRef: 'goal', amountCents: 500 },
+          { kind: 'TARGET', targetRef: 'target', amountCents: 500 },
           { kind: 'REWARD', rewardRef: 'reward2', amountCents: 200, quantity: 2 },
         ],
       }),
@@ -210,7 +210,7 @@ describe('Simulator Executor', () => {
       pledge_amount_cents: 1000,
       draft_id: expect.any(String),
       plan: {
-        usage_cents: { reward: 700, poll: 200, goal: 500 },
+        usage_cents: { reward: 700, poll: 200, target: 500 },
         wallet_applied_cents: 1000,
         new_money_cents: 0,
         top_up_rows: [
@@ -224,7 +224,7 @@ describe('Simulator Executor', () => {
       items: [
         { kind: 'REWARD', target_id: 'reward-id', amount_cents: 100, quantity: 3 },
         { kind: 'POLL_VOTE', target_id: 'option-id', poll_id: 'poll-id', amount_cents: 200 },
-        { kind: 'GOAL', target_id: 'goal-id', amount_cents: 500 },
+        { kind: 'TARGET', target_id: 'target-id', amount_cents: 500 },
         { kind: 'REWARD', target_id: 'reward2-id', amount_cents: 200, quantity: 2 },
       ],
     });
@@ -244,7 +244,7 @@ describe('Simulator Executor', () => {
       kind: 'POLL_VOTE',
       item: { kind: 'POLL_VOTE', target_id: 'option-id', poll_id: 'poll-id', amount_cents: 100 },
     },
-    { kind: 'GOAL', item: { kind: 'GOAL', target_id: 'goal-id', amount_cents: 100 } },
+    { kind: 'TARGET', item: { kind: 'TARGET', target_id: 'target-id', amount_cents: 100 } },
   ])('replays a v1 $kind pledge without items or metadata', async ({ kind, item }) => {
     await fund();
     preparePledge(undefined, kind === 'REWARD');
@@ -255,7 +255,7 @@ describe('Simulator Executor', () => {
           rewardRef: 'reward',
           pollRef: 'poll',
           optionRef: 'option',
-          goalRef: 'goal',
+          targetRef: 'target',
         },
         params: { itemKind: kind, amountCents: 100 },
       }),
@@ -269,8 +269,8 @@ describe('Simulator Executor', () => {
     preparePledge(undefined, false, 400);
     await executor.execute(
       decision('PLEDGE_CHECKOUT', {
-        targetRef: { channelRef: 'channel', goalRef: 'goal' },
-        params: { itemKind: 'GOAL', amountCents: 500 },
+        targetRef: { channelRef: 'channel', targetRef: 'target' },
+        params: { itemKind: 'TARGET', amountCents: 500 },
         items: [],
       }),
     );
@@ -346,11 +346,11 @@ describe('Simulator Executor', () => {
       body: { poll_option_id: 'option-id', amount_cents: 300 },
     },
     {
-      entry: decision('CONTRIBUTE_GOAL', {
-        targetRef: { goalRef: 'goal', channelRef: 'channel' },
+      entry: decision('CONTRIBUTE_TARGET', {
+        targetRef: { targetRef: 'target', channelRef: 'channel' },
         params: { amountCents: 400 },
       }),
-      path: '/api/goals/goal-id/contribute',
+      path: '/api/targets/target-id/contribute',
       body: { amount_cents: 400 },
     },
   ])(
@@ -387,7 +387,7 @@ describe('Simulator Executor', () => {
     const outcome = await executor.execute(pledge());
     expectPost('/api/pledge', {
       channel_id: 'channel-id',
-      items: [{ kind: 'GOAL', target_id: 'goal-id', amount_cents: 500 }],
+      items: [{ kind: 'TARGET', target_id: 'target-id', amount_cents: 500 }],
     });
     expect(outcome).toMatchObject({ status: 200, accepted: false });
     expect(outcome.note).toContain('pledge not fulfilled');

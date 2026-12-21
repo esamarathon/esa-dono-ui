@@ -47,10 +47,16 @@ import {
 } from '../services/spendReversal.js';
 import {
   previewIncentiveReversalTx,
-  refundGoalContributions,
+  refundTargetContributions,
   refundPollOptionVotes,
 } from '../services/incentiveReversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../services/walletAdjust.js';
+import {
+  createMilestone,
+  deleteMilestone,
+  listMilestones,
+  updateMilestone,
+} from '../services/milestones.js';
 import { invalidateFlagCache } from '../services/featureFlags.js';
 import {
   applyFeedbackUpdate,
@@ -88,7 +94,7 @@ router.get('/stats', async (_req, res) => {
 // Channels and Events (routes/identityRoutes.ts)
 mountIdentityRoutes(router);
 
-// Rewards, polls, goals and auctions shared with moderators (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with moderators (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'admin');
 
 // Admin-only: deliberately outside the shared identity mount.
@@ -480,7 +486,7 @@ router.get('/donors/:id', async (req, res) => {
         include: { reward: true, variant: { select: { options: true } } },
       },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
-      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
+      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { target: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },
     },
   });
@@ -626,10 +632,10 @@ router.get(
   }),
 );
 router.get(
-  '/goals/:id/reversal-preview',
+  '/targets/:id/reversal-preview',
   handle('[admin/reversal-preview]', async (req, res) => {
     res.json(
-      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'goal', req.params.id!)),
+      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'target', req.params.id!)),
     );
   }),
 );
@@ -848,10 +854,10 @@ router.delete('/blocked-words/:id', async (req, res) => {
   res.json({ success: true });
 });
 
-// Goals CRUD
-router.delete('/goals/:id', async (req, res) => {
+// Targets CRUD
+router.delete('/targets/:id', async (req, res) => {
   try {
-    const result = await reverseAndDeactivate('GOAL', req.params.id, 'admin');
+    const result = await reverseAndDeactivate('TARGET', req.params.id, 'admin');
 
     res.json({ success: true, ...result });
   } catch (err) {
@@ -860,10 +866,10 @@ router.delete('/goals/:id', async (req, res) => {
   }
 });
 
-router.post('/goals/:id/refund', async (req, res) => {
+router.post('/targets/:id/refund', async (req, res) => {
   try {
     const result = await withWebhooks((tx, _emit, publisher) =>
-      refundGoalContributions(tx, req.params.id, 'admin', publisher),
+      refundTargetContributions(tx, req.params.id, 'admin', publisher),
     );
     res.json({ success: true, ...result });
   } catch (err) {
@@ -871,6 +877,33 @@ router.post('/goals/:id/refund', async (req, res) => {
     res.status(status).json({ error: (err as Error).message });
   }
 });
+
+// Milestones (#499): admin-only, unlike the incentives in routes/incentiveRoutes.ts.
+router.get(
+  '/milestones',
+  handle('[admin/milestones]', async (_req, res) => {
+    res.json(await listMilestones());
+  }),
+);
+router.post(
+  '/milestones',
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await createMilestone(req.body ?? {}));
+  }),
+);
+router.put(
+  '/milestones/:id',
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+router.delete(
+  '/milestones/:id',
+  handle('[admin/milestones]', async (req, res) => {
+    await deleteMilestone(req.params.id!);
+    res.json({ success: true });
+  }),
+);
 
 // Auctions CRUD
 router.delete('/auctions/:id', async (req, res) => {

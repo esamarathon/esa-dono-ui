@@ -120,10 +120,10 @@ export default function StaffHelp({ role }: { role: Role }) {
 
       <Section title="money, Pools and credits">
         <p>
-          <Term>Pledge amount</Term> sets three independent Pools: rewards, polls and goals.{' '}
+          <Term>Pledge amount</Term> sets three independent Pools: rewards, polls and targets.{' '}
           <Term>Money</Term> is new donation cash only, not shipping, Wallet funding, prices or
           allocations. Incentive amounts are not money: one dollar can count once in rewards, once
-          in polls and once in goals. Never add the categories together.
+          in polls and once in targets. Never add the categories together.
         </p>
         <p>
           <Term>Wallet credit</Term> is available or held. A Pending pledge holds Wallet credit
@@ -133,22 +133,23 @@ export default function StaffHelp({ role }: { role: Role }) {
           same Event or shared items, but cannot buy physical rewards.
         </p>
         <p>
-          <Term>Unused pool money</Term> is unallocated poll or goal Pool budget, not donor credit.
-          Staff assign the whole available category amount to an own-Channel or shared target, with
-          a server preview. Undo is available only while the target remains open; an admin can use
-          the ordinary reversal otherwise.
+          <Term>Unused pool money</Term> is unallocated poll or target Pool budget, not donor
+          credit. Staff assign the whole available category amount to an own-Channel or shared
+          target, with a server preview. Undo is available only while the target remains open; an
+          admin can use the ordinary reversal otherwise.
         </p>
         <p>
-          <Term>Default goal list</Term> is an ordered list of own-Channel or shared goals. The
-          first open entry receives goal-Pool money. With no eligible entry, automatic fallback
-          checks eligible primary-Channel list entries, then the closest own goal, then the closest
-          shared goal. The Channel editor names the current recipient; fulfillment checks again.
+          <Term>Default target list</Term> is an ordered list of own-Channel or shared targets. The
+          first open entry receives target-Pool money. With no eligible entry, automatic fallback
+          checks eligible primary-Channel list entries, then the closest own target, then the
+          closest shared target. The Channel editor names the current recipient; fulfillment checks
+          again.
         </p>
         <p>
           <Term>Event end</Term> is distinct from deactivation. Only admins can End an inactive
-          Event or Undo end, after preview and slug confirmation. End makes poll/goal credit Unused
-          and expires reward credit. Undo is blocked by consuming moderator assignments. An ended
-          Event cannot be reactivated before Undo.
+          Event or Undo end, after preview and slug confirmation. End makes poll/target credit
+          Unused and expires reward credit. Undo is blocked by consuming moderator assignments. An
+          ended Event cannot be reactivated before Undo.
         </p>
       </Section>
 
@@ -158,7 +159,7 @@ export default function StaffHelp({ role }: { role: Role }) {
           The dashboard gives a live count of key objects.{' '}
           {isAdmin
             ? 'Admin dashboard separates Money, Needs attention and Credits, with independent money and incentive tables by Channel. Money totals count COMPLETED and REFUNDED donations, not CHARGEBACK. Payment refund recovery also lists failed shipping after item resolution.'
-            : 'Moderator dashboard shows pending custom entries, active incentives and Unused pool money, with separate poll and goal amounts.'}
+            : 'Moderator dashboard shows pending custom entries, active incentives and Unused pool money, with separate poll and target amounts.'}
         </p>
         <p>
           Use the dashboard as a quick health check at the start of each session. A non-zero{' '}
@@ -328,15 +329,15 @@ export default function StaffHelp({ role }: { role: Role }) {
         </p>
       </Section>
 
-      {/* ── FUND GOALS ─────────────────────────────────────────── */}
-      <Section title="fund goals">
+      {/* ── TARGETS ─────────────────────────────────────────── */}
+      <Section title="targets">
         <p>
-          <Term>Fund goals</Term> show allocated progress, not money raised. A goal completes when
+          <Term>Targets</Term> show allocated progress, not money raised. A target completes when
           allocated progress reaches its target. Completion is derived; deactivate to close early.
           Ordinary reversals and Wallet refunds recompute completion. Chargebacks and Payment-refund
           shrink preserve completed flags.
         </p>
-        <p>Fields when creating/editing a goal:</p>
+        <p>Fields when creating/editing a target:</p>
         <ul className="list-disc pl-5 space-y-1">
           <li>
             <Term>name</Term> / <Term>description</Term>.
@@ -345,7 +346,7 @@ export default function StaffHelp({ role }: { role: Role }) {
             <Term>target_cents</Term> — target amount in integer cents.
           </li>
           <li>
-            <Term>is_active</Term> — inactive goals are hidden from donors.
+            <Term>is_active</Term> — inactive targets are hidden from donors.
           </li>
           <li>
             <Term>channel</Term> — optional scoping.
@@ -355,8 +356,8 @@ export default function StaffHelp({ role }: { role: Role }) {
           <p>
             <Term>Admin remove</Term> reverses contributions and deactivates, preserving history and
             using the server's destination preview. <Term>Moderator delete</Term> removes only
-            records without allocation history (including reversed history). Goals referenced by a
-            Default goal list must first be removed from the list.
+            records without allocation history (including reversed history). Targets referenced by a
+            Default target list must first be removed from the list.
           </p>
         )}
         {isAdmin && (

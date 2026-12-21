@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import adminClient, { refundGoal, getReversalPreview } from '../../api/admin';
+import adminClient, { refundTarget, getReversalPreview } from '../../api/admin';
 import Card from '../../components/Card';
 import Modal from '../../components/Modal';
 import ProgressBar from '../../components/ProgressBar';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
-import { AllocationSources, GoalDefaults } from '../../components/StaffAmounts';
+import { AllocationSources, TargetDefaults } from '../../components/StaffAmounts';
 import { reversalText } from '../../utils/money';
-import { apiErrorMessage, type Goal, type Channel } from '../../types';
+import { apiErrorMessage, type Target, type Channel } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
 import { defaultOwner, ownerLabel, ownerPayload, useStaffEvents } from '../../utils/incentiveOwner';
 
@@ -15,7 +15,7 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-interface GoalForm {
+interface TargetForm {
   id?: string;
   title: string;
   description: string;
@@ -27,7 +27,7 @@ interface GoalForm {
   event_id: string | null;
 }
 
-const EMPTY: GoalForm = {
+const EMPTY: TargetForm = {
   title: '',
   description: '',
   target_dollars: '10.00',
@@ -36,18 +36,18 @@ const EMPTY: GoalForm = {
   event_id: null,
 };
 
-type GoalModal = 'create' | Goal | null;
+type TargetModal = 'create' | Target | null;
 
-export default function AdminGoals() {
-  const [goals, setGoals] = useState<Goal[]>([]);
+export default function AdminTargets() {
+  const [targets, setTargets] = useState<Target[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const events = useStaffEvents(adminClient);
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState<GoalModal>(null);
-  const [form, setForm] = useState<GoalForm>(EMPTY);
+  const [modal, setModal] = useState<TargetModal>(null);
+  const [form, setForm] = useState<TargetForm>(EMPTY);
   const [error, setError] = useState('');
 
-  const reload = () => adminClient.get('/goals').then((r) => setGoals(r.data));
+  const reload = () => adminClient.get('/targets').then((r) => setTargets(r.data));
   useEffect(() => {
     Promise.all([reload(), adminClient.get('/channels').then((r) => setChannels(r.data))]).finally(
       () => setLoading(false),
@@ -59,13 +59,13 @@ export default function AdminGoals() {
     setModal('create');
     setError('');
   };
-  const openEdit = (g: Goal) => {
+  const openEdit = (g: Target) => {
     setForm({
       ...g,
       target_dollars: (g.target_cents / 100).toFixed(2),
       channel_id: g.channel_id ?? null,
       event_id: g.event_id,
-    } as GoalForm);
+    } as TargetForm);
     setModal(g);
     setError('');
   };
@@ -81,9 +81,9 @@ export default function AdminGoals() {
         target_cents: Math.round(parseFloat(String(form.target_dollars)) * 100),
       };
       if (modal === 'create') {
-        await adminClient.post('/goals', data);
+        await adminClient.post('/targets', data);
       } else if (modal) {
-        await adminClient.put(`/goals/${modal.id}`, data);
+        await adminClient.put(`/targets/${modal.id}`, data);
       }
       await reload();
       setModal(null);
@@ -94,14 +94,14 @@ export default function AdminGoals() {
 
   const handleDelete = async (id: string) => {
     try {
-      const preview = await getReversalPreview(`/goals/${id}/reversal-preview`);
+      const preview = await getReversalPreview(`/targets/${id}/reversal-preview`);
       if (
         !confirm(
-          `Reverse contributions and deactivate goal? History stays. This cannot be undone. Server preview:\n${reversalText(preview)}`,
+          `Reverse contributions and deactivate target? History stays. This cannot be undone. Server preview:\n${reversalText(preview)}`,
         )
       )
         return;
-      await adminClient.delete(`/goals/${id}`);
+      await adminClient.delete(`/targets/${id}`);
       await reload();
     } catch (e) {
       setError(apiErrorMessage(e, 'Remove failed'));
@@ -110,14 +110,14 @@ export default function AdminGoals() {
 
   const handleRefund = async (id: string, title: string) => {
     try {
-      const preview = await getReversalPreview(`/goals/${id}/reversal-preview`);
+      const preview = await getReversalPreview(`/targets/${id}/reversal-preview`);
       if (
         !confirm(
           `Reverse all contributions to "${title}"? Server preview:\n${reversalText(preview)}`,
         )
       )
         return;
-      const result = await refundGoal(id);
+      const result = await refundTarget(id);
       alert(
         `Reversed ${result.refunded_count} contribution(s), allocated ${fmt(result.refunded_cents)}.`,
       );
@@ -132,15 +132,15 @@ export default function AdminGoals() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="font-display text-4xl uppercase">fund goals</h1>
+        <h1 className="font-display text-4xl uppercase">targets</h1>
         <button onClick={openCreate} className="btrl-button">
-          + new goal
+          + new target
         </button>
       </div>
 
       {!modal && error && <p role="alert">{error}</p>}
       <div className="space-y-4">
-        {goals.map((g) => (
+        {targets.map((g) => (
           <Card key={g.id}>
             <div className="flex justify-between items-start mb-2">
               <div>
@@ -186,7 +186,7 @@ export default function AdminGoals() {
                 </button>
               </div>
             </div>
-            <GoalDefaults id={g.id} channels={channels} />
+            <TargetDefaults id={g.id} channels={channels} />
             <AllocationSources row={g} />
             <ProgressBar value={g.current_cents} max={g.target_cents} animateOnChange={false} />
             <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
@@ -198,13 +198,16 @@ export default function AdminGoals() {
       </div>
 
       {modal && (
-        <Modal title={modal === 'create' ? 'new goal' : 'edit goal'} onClose={() => setModal(null)}>
+        <Modal
+          title={modal === 'create' ? 'new target' : 'edit target'}
+          onClose={() => setModal(null)}
+        >
           {(
             [
               { key: 'title', label: 'Title' },
               { key: 'description', label: 'Description' },
               { key: 'target_dollars', label: 'Target (dollars)', type: 'number', step: '0.01' },
-            ] as { key: keyof GoalForm; label: string; type?: string; step?: string }[]
+            ] as { key: keyof TargetForm; label: string; type?: string; step?: string }[]
           ).map((f) => (
             <div key={f.key} className="mb-3">
               <label className="block font-data font-bold text-sm mb-1 text-off-white">
@@ -229,11 +232,11 @@ export default function AdminGoals() {
           <div className="mb-3 flex items-center gap-2">
             <input
               type="checkbox"
-              id="goal_active"
+              id="target_active"
               checked={form.is_active}
               onChange={(e) => setForm((d) => ({ ...d, is_active: e.target.checked }))}
             />
-            <label htmlFor="goal_active" className="font-data text-sm text-off-white">
+            <label htmlFor="target_active" className="font-data text-sm text-off-white">
               active
             </label>
           </div>

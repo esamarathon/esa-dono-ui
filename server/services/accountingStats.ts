@@ -8,7 +8,7 @@ import {
   type CategoryAmounts,
 } from './poolAccounting.js';
 
-const amounts = (): CategoryAmounts => ({ reward: 0, poll: 0, goal: 0 });
+const amounts = (): CategoryAmounts => ({ reward: 0, poll: 0, target: 0 });
 type Labels = { event: string; channel: string };
 type Allocation = Labels & { category: PoolCategory; source: string; cents: number };
 
@@ -27,7 +27,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
     votes,
     polls,
     contributions,
-    goals,
+    targets,
     credits,
     pendingEntries,
     activeRewards,
@@ -82,11 +82,11 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
     }),
     tx.poll.findMany({ select: { id: true, channel_id: true, is_active: true } }),
     tx.fundContribution.groupBy({
-      by: ['donation_id', 'goal_id', 'source'],
+      by: ['donation_id', 'target_id', 'source'],
       where: liveRowWhere(),
       _sum: { amount_cents: true },
     }),
-    tx.fundGoal.findMany({ select: { id: true, channel_id: true, is_active: true } }),
+    tx.fundTarget.findMany({ select: { id: true, channel_id: true, is_active: true } }),
     tx.poolCredit.groupBy({ by: ['donation_id', 'category'], _sum: { remaining_cents: true } }),
     tx.pollCustomEntry.count({ where: { status: 'PENDING' } }),
     tx.reward.count({ where: { is_active: true } }),
@@ -165,12 +165,12 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       vote.source,
       vote._sum.amount_cents ?? 0,
     );
-  const goalById = new Map(goals.map((g) => [g.id, g]));
+  const targetById = new Map(targets.map((g) => [g.id, g]));
   for (const row of contributions)
     add(
       row.donation_id,
-      goalById.get(row.goal_id)?.channel_id ?? null,
-      'goal',
+      targetById.get(row.target_id)?.channel_id ?? null,
+      'target',
       row.source,
       row._sum.amount_cents ?? 0,
     );
@@ -184,7 +184,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
     donations: 0,
     pledged_cents: 0,
     allocated_cents: allocatedByChannel.get(c.id) ?? amounts(),
-    unused_pool_cents: { poll: 0, goal: 0 },
+    unused_pool_cents: { poll: 0, target: 0 },
     pool_credit_cents: amounts(),
   }));
   const statsByChannel = new Map(perChannel.map((c) => [c.id, c]));
@@ -194,14 +194,14 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
     credit[row.category as PoolCategory] += row._sum.remaining_cents ?? 0;
     outstanding.set(row.donation_id, credit);
   }
-  const unusedGroup = () => ({ donations: 0, cents: { poll: 0, goal: 0 } });
+  const unusedGroup = () => ({ donations: 0, cents: { poll: 0, target: 0 } });
   const unusedPool = { with_comment: unusedGroup(), all: unusedGroup() };
   const donationScopes = new Map<
     string,
     Labels & {
       donations: number;
       money_cents: number;
-      unused_cents: { poll: number; goal: number };
+      unused_cents: { poll: number; target: number };
       credit_cents: CategoryAmounts;
     }
   >();
@@ -247,14 +247,14 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       ...scope,
       donations: 0,
       money_cents: 0,
-      unused_cents: { poll: 0, goal: 0 },
+      unused_cents: { poll: 0, target: 0 },
       credit_cents: amounts(),
     };
     scoped.donations++;
     scoped.money_cents += money;
-    for (const category of ['poll', 'goal'] as const)
+    for (const category of ['poll', 'target'] as const)
       scoped.unused_cents[category] += pools[category].unused_cents;
-    for (const category of ['reward', 'poll', 'goal'] as const)
+    for (const category of ['reward', 'poll', 'target'] as const)
       scoped.credit_cents[category] += pools[category].pool_credit_cents;
     donationScopes.set(scopeKey, scoped);
     const channel = donation.channel_id ? statsByChannel.get(donation.channel_id) : undefined;
@@ -262,15 +262,15 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       channel.raised_cents += money;
       channel.donations++;
       channel.pledged_cents += pledge;
-      for (const category of ['poll', 'goal'] as const)
+      for (const category of ['poll', 'target'] as const)
         channel.unused_pool_cents[category] += pools[category].unused_cents;
-      for (const category of ['reward', 'poll', 'goal'] as const)
+      for (const category of ['reward', 'poll', 'target'] as const)
         channel.pool_credit_cents[category] += pools[category].pool_credit_cents;
     }
     if (
       donation.event_id &&
       !eventById.get(donation.event_id)?.ended_at &&
-      (pools.poll.unused_cents > 0 || pools.goal.unused_cents > 0)
+      (pools.poll.unused_cents > 0 || pools.target.unused_cents > 0)
     ) {
       for (const group of [
         unusedPool.all,
@@ -278,7 +278,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       ]) {
         group.donations++;
         group.cents.poll += pools.poll.unused_cents;
-        group.cents.goal += pools.goal.unused_cents;
+        group.cents.target += pools.target.unused_cents;
       }
     }
   }
@@ -340,7 +340,7 @@ export async function readAccountingStatsTx(tx: Prisma.TransactionClient, now = 
       pending_entries: pendingEntries,
       active_polls: polls.filter((p) => p.is_active).length,
       total_rewards: activeRewards,
-      total_goals: goals.filter((g) => g.is_active).length,
+      total_targets: targets.filter((g) => g.is_active).length,
       // Per-Channel staff stats are admin-only: moderators get the Event rows alone.
       event_totals: event_totals.map(({ channels: _channels, ...event }) => event),
       unused_pool: unusedPool,

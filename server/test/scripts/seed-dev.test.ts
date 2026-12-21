@@ -12,7 +12,7 @@ import adminRouter from '../../routes/admin.js';
 import pledgeRouter from '../../routes/pledge.js';
 import rewardsRouter from '../../routes/rewards.js';
 import pollsRouter from '../../routes/polls.js';
-import goalsRouter from '../../routes/goals.js';
+import targetsRouter from '../../routes/targets.js';
 import eventsRouter from '../../routes/events.js';
 import { createTestChannel, DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
 
@@ -127,6 +127,49 @@ it('the demo bootstrap creates an active public Event with both Channels before 
 
 // Keep in sync with the "for word in …" loop in seed-dev.sh.
 const SAMPLE_BLOCKED_WORDS = ['spoiler', 'spam', 'backseat', 'scam'];
+
+it('seeds the $5,000 charity milestone as an Event milestone, not a target (#499)', async () => {
+  const event = await prisma.event.create({
+    data: { name: 'Seed milestones', slug: `seed-ms-${crypto.randomUUID()}` },
+  });
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin', adminRouter);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => server.once('listening', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  try {
+    const source = await readFile(new URL('../../../seed-dev.sh', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/targets[^\n]*Charity Milestone/);
+    const shell = source.slice(
+      source.indexOf('# --- Milestones ---'),
+      source.indexOf('# --- Webhook destination'),
+    );
+    const result = await exec('bash', ['-ec', shell], {
+      env: {
+        ...process.env,
+        BASE: `http://127.0.0.1:${address.port}`,
+        AUTH: 'Authorization: Bearer key_admin_test-admin-key',
+        EVENT: event.id,
+      },
+    });
+    const milestone = await prisma.milestone.findFirstOrThrow({ where: { event_id: event.id } });
+    expect(milestone).toMatchObject({
+      title: 'Charity Milestone — $5,000 Total',
+      amount_cents: 500000,
+      is_active: true,
+      channel_id: null,
+    });
+    expect(result.stdout).toContain(milestone.id);
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    await prisma.milestone.deleteMany({ where: { event_id: event.id } });
+    await prisma.event.delete({ where: { id: event.id } });
+  }
+});
 
 it('seeds sample blocked words idempotently (a re-seed skips existing words)', async () => {
   // Clean slate: the demo-bootstrap test above runs the same slice and leaves
@@ -266,12 +309,11 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
       }),
     ),
   );
-  const goals = await Promise.all(
+  const targets = await Promise.all(
     [
       { title: 'Bonus couch', target_cents: 100000, channel_id: bonus.id },
       { title: 'Pizza', target_cents: 250000 },
-      { title: 'Milestone', target_cents: 500000 },
-    ].map((data) => prisma.fundGoal.create({ data: { ...data, event_id: main.event_id } })),
+    ].map((data) => prisma.fundTarget.create({ data: { ...data, event_id: main.event_id } })),
   );
   const app = express();
   app.use(express.json());
@@ -279,7 +321,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
   app.use('/api/pledge', pledgeRouter);
   app.use('/api/rewards', rewardsRouter);
   app.use('/api/polls', pollsRouter);
-  app.use('/api/goals', goalsRouter);
+  app.use('/api/targets', targetsRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
@@ -330,13 +372,12 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         OPT_DEV: polls[1]!.options[1]!.id,
         OPT_RACE: polls[1]!.options[2]!.id,
         OPT_NODEATH: polls[2]!.options[0]!.id,
-        G1: goals[0]!.id,
-        G2: goals[1]!.id,
-        G3: goals[2]!.id,
+        G1: targets[0]!.id,
+        G2: targets[1]!.id,
       },
     });
     expect(result.stdout).toContain('6 claims created.');
-    expect(result.stdout).toContain('6 contributions made.');
+    expect(result.stdout).toContain('5 contributions made.');
     expect(result.stdout).toContain('==> Done. Summary:');
     expect(result.stdout).toContain('Admin panel:');
     const claim = await prisma.rewardClaim.findFirstOrThrow({
@@ -359,7 +400,9 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     expect(await prisma.donor.findUniqueOrThrow({ where: { id: donors[3]!.id } })).toMatchObject({
       balance_remaining: 3000,
     });
-    expect(await prisma.fundGoal.findUniqueOrThrow({ where: { id: goals[1]!.id } })).toMatchObject({
+    expect(
+      await prisma.fundTarget.findUniqueOrThrow({ where: { id: targets[1]!.id } }),
+    ).toMatchObject({
       current_cents: 5500,
     });
   } finally {
@@ -379,7 +422,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewards.map((r) => r.id) } } });
     await prisma.poll.deleteMany({ where: { id: { in: polls.map((p) => p.id) } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: goals.map((g) => g.id) } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targets.map((g) => g.id) } } });
     await prisma.channel.deleteMany({ where: { id: { in: [main.id, bonus.id] } } });
   }
 });

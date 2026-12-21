@@ -52,11 +52,11 @@ describe('Home page', () => {
     localStorage.removeItem('dono_theme_variant');
   });
 
-  it('shows no raised amount, progress bar or "% of goal" (#148)', () => {
+  it('shows no raised amount, progress bar or "% of target" (#148)', () => {
     const { container } = renderHome();
 
     expect(screen.queryByText(/Raised/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/% of goal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% of target/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\$[\d,]+/)).not.toBeInTheDocument();
     expect(container.querySelector('canvas, progress, [role="progressbar"]')).toBeNull();
   });
