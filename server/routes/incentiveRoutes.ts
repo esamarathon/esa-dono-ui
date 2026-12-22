@@ -3,6 +3,17 @@ import type { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { sendError } from '../lib/httpError.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
+import {
+  parsePatch,
+  patchAny,
+  patchBool,
+  patchDateOrNull,
+  patchInt,
+  patchIntOrNull,
+  patchString,
+  patchTextOrNull,
+  type FieldParser,
+} from '../lib/patchBody.js';
 import { incentiveAllocationTx } from '../services/staffRead.js';
 import {
   createReward,
@@ -15,6 +26,10 @@ import {
   removeIncentive,
   incentiveEventId,
   keepEvent,
+  type PollData,
+  type RewardData,
+  type RewardVariantInput,
+  type TargetData,
 } from '../services/incentiveLifecycle.js';
 import {
   closeAuctionTx,
@@ -23,6 +38,53 @@ import {
   skipCurrentOfferTx,
   resendCurrentOfferTx,
 } from '../services/auction.js';
+
+// PATCH bodies (#549): only the fields in the body change, unlike the PUT bodies'
+// full-desired-state defaults — see lib/patchBody.ts. A body of `{ "is_active": … }`
+// alone toggles an incentive at its source (Kollekt's Activate/Deactivate) without
+// clearing `quantity_total`/`image_url`, resetting poll settings or replacing
+// variant rows, with the same side effects and lifecycle messages as the same
+// change through PUT. Sending `variants` still replaces the set; omitting the
+// field leaves the rows unchanged.
+const REWARD_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  type: patchString,
+  cost_cents: patchInt,
+  quantity_total: patchIntOrNull,
+  option_sets: patchAny,
+  max_per_donation: patchIntOrNull,
+  max_per_account: patchIntOrNull,
+  is_active: patchBool,
+  custom_type_label: patchTextOrNull,
+  image_url: patchTextOrNull,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+  variants: patchAny,
+};
+
+const POLL_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  is_active: patchBool,
+  ends_at: patchDateOrNull,
+  allow_custom_entries: patchBool,
+  max_entry_chars: patchIntOrNull,
+  auto_approve: patchBool,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+};
+
+const TARGET_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  target_cents: patchInt,
+  is_active: patchBool,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+  // Accepted only to fail with the service's explanation: completion is derived.
+  is_complete: patchAny,
+};
 
 /**
  * Incentive management (rewards, polls, targets, auctions), identical for admins
@@ -36,6 +98,7 @@ import {
  * removes), GET /auctions/:id/offers and /bids (admin includes donor email),
  * DELETE /auctions/:id (admin-only), and donations, claims and stats.
  */
+
 export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'): void {
   // Rewards
   router.get('/rewards', async (_req, res) => {
@@ -127,6 +190,14 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(reward);
   });
 
+  router.patch('/rewards/:id', async (req, res) => {
+    const patch: Partial<RewardData> & { variants?: RewardVariantInput[] } = parsePatch(
+      req.body,
+      REWARD_PATCH,
+    );
+    res.json(await updateReward(req.params.id, patch));
+  });
+
   router.delete('/rewards/:id', async (req, res) => {
     try {
       await removeIncentive('REWARD', req.params.id);
@@ -193,6 +264,11 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(poll);
   });
 
+  router.patch('/polls/:id', async (req, res) => {
+    const patch: Partial<PollData> = parsePatch(req.body, POLL_PATCH);
+    res.json(await updatePoll(req.params.id, patch));
+  });
+
   router.delete('/polls/:id', async (req, res) => {
     try {
       await removeIncentive('POLL', req.params.id);
@@ -249,6 +325,14 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
       event_id,
     });
     res.json(target);
+  });
+
+  router.patch('/targets/:id', async (req, res) => {
+    const patch: Partial<TargetData> & { is_complete?: unknown } = parsePatch(
+      req.body,
+      TARGET_PATCH,
+    );
+    res.json(await updateTarget(req.params.id, patch));
   });
 
   // Auctions

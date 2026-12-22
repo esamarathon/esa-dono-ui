@@ -50,6 +50,20 @@ Paths below are relative to `/api`.
   `active` and `amount.value`, and shows only the team campaign's (the Event's) milestones.
   Kollekt does not read milestones. New admin-only `/admin/milestones` CRUD has no external
   caller.
+- **Milestone moderator update (#536)**: new `PUT /moderator/milestones/{id}` with the
+  admin route's body semantics (`is_active` in the body, undefined fields unchanged).
+  Kollekt's Activate/Deactivate control calls it from its trusted server with the
+  moderator key to toggle `is_active` at the source; milestone ids come from the
+  Tiltify-compatible `campaign/{id}/milestones`. Create, list and delete stay admin-only.
+- **Incentive and milestone PATCH writes (#549)**: new
+  `PATCH /moderator/{rewards|polls|targets|milestones}/{id}` (also on `/admin`) that
+  changes only the fields in the body. A `{ "is_active": boolean }` body toggles one
+  incentive at its source and cannot clear `quantity_total`/`image_url`, reset poll
+  settings or replace variant rows — the safe body for Kollekt's Activate/Deactivate
+  control (esamarathon/kollekt#54), which does not hold fields like `option_sets`,
+  `variants` or `auto_approve` and cannot build a full `PUT` body. Same side effects and
+  lifecycle messages as the matching `PUT` change; unknown fields and an empty body are
+  400s. `PUT` is unchanged.
 - **kollekt** and **esa-layouts-v2**: the Tiltify-compatible messages (a `TILTIFY` Destination) and
   the Tiltify-compatible REST API under `/tiltify`. See `docs/outbound-events.md` § Consumer setup
   and ADR-0010.

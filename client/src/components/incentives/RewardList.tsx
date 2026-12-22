@@ -97,11 +97,33 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
     setClaiming({ reward, variant });
   };
 
+  /**
+   * Clear every reward pick in one action (#518 parity). Each reward line is a
+   * fixed price with its own Remove, so this is the one-action form of N
+   * removes. The pledge is still a draft: nothing has been charged.
+   */
+  const clearRewards = () => {
+    for (const item of cart.filter((i) => i.kind === 'REWARD')) {
+      removeFromCart('REWARD', item.target_id, item.variant_id);
+    }
+  };
+
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Rewards</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
+        <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
+        <button
+          type="button"
+          onClick={clearRewards}
+          disabled={!cart.some((i) => i.kind === 'REWARD')}
+          className="btrl-button btrl-button-outline text-sm"
+        >
+          Clear rewards
+        </button>
+      </div>
       <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose rewards from your reward Pool. Each reward costs a fixed amount.
+        Choose rewards from your reward Pool. Each reward costs a fixed amount. Clearing your picks
+        leaves that money in the reward Pool: it is not returned as Wallet credit.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {rewards.map((r) => (

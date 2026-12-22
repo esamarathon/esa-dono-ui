@@ -7,6 +7,71 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the frontend image scans clean at HIGH/CRITICAL again.** The nginx runner
+  base shipped `busybox` `1.37.0-r32`, whose `busybox`, `busybox-binsh` and
+  `ssl_client` packages carry two HIGH CVEs (CVE-2026-124747, CVE-2026-38754,
+  both fixed in `1.37.0-r35`); the image's CVE floor bump now installs
+  `>=1.37.0-r35` of all three.
+
+- **Feature: PATCH writes for incentives and milestones** (#549). New
+  `PATCH /api/{admin|moderator}/{rewards|polls|targets|milestones}/{id}` changes only the
+  fields in the body, so a `{ "is_active": … }` body toggles an incentive at its source for
+  Kollekt's Activate/Deactivate control without clearing `quantity_total`/`image_url`,
+  resetting poll settings or replacing variant rows — with the same side effects and
+  lifecycle messages as the same change through `PUT`. Unknown fields and an empty body are
+  400s, never a silent no-op. `PUT` keeps its full-desired-state semantics.
+
+## [0.29.1] — 2026-12-22
+
+- **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
+  surviving the component fired after test teardown and failed the container test run
+  ("window is not defined") even with every test passing. Repeat copies now replace the
+  pending reset instead of stacking another one.
+
+- **Dependencies**: jsdom 24 → 31.3 in the client test environment, clearing the parse5
+  denial-of-service advisory (CVE-2026-133245 / GHSA-wp8c-jm64-5g84) that failed the
+  `trivy-fs` scan. No production dependency changes. The client tests now pin what jsdom
+  31 resolves by itself (the default theme, accessible-name word separators, Blob object
+  URLs and `var()` in computed styles) instead of inheriting jsdom 24's blanks.
+
+## [0.29.0] — 2026-12-22
+
+- **Feature: moderators can edit and deactivate milestones** (#536). The new
+  `PUT /api/moderator/milestones/{id}` has the admin route's body semantics (`is_active`
+  in the body, undefined fields unchanged), so Kollekt's Activate/Deactivate control can
+  toggle a milestone at the source with the moderator key. Create, list and delete stay
+  admin-only, and milestones of an ended Event stay read-only.
+
+## [0.28.0] — 2026-12-21
+
+- **Fix: release blockers from the `dev` review** (#531). A follow-up migration rewrites
+  `GOAL`/`goal` in stored pledge plans and pool-credit batches, so a pledge confirmed
+  before the goal → target rename and paid after it is still fulfilled. A donation
+  draft saved before the rename is read as targets instead of being dropped. Moving a
+  Channel that owns only milestones to another Event returns 409, not 500. Clearing an
+  in-cart target amount shows the cart amount again instead of a blank field.
+
+- **Fix: the review findings on the pool switch, the empty-pool glow and the clear
+  controls** (#529). An over-budget category button keeps readable text on its accent
+  fill (the danger colour stays in its bar and in the alert below it), an unselected
+  pool's bar reads muted so the selected one is the accent one, nothing glows before the
+  pledge plan loads, and a clear the cart refuses (pending pledge, request in flight,
+  catalog refresh) now leaves the staged edits and typed amounts in place instead of
+  half-clearing the card. The lists' helper text follows the ADR-0011 fallback chain and
+  the `CONTEXT.md` terms (Default target list, Unused pool money, Wallet credit).
+
+- **Feature: clear a category's draft picks in one action** (#518). Polls get a per-poll
+  control beside "Confirm this poll": "Discard changes" drops staged edits back to the
+  committed state, "Reset poll" also removes that poll's votes and its write-in from the
+  draft cart, and when a poll has both, one click covers both. Rewards and targets get
+  "Clear rewards" / "Clear targets" in their list headers — their rows keep the per-row
+  Remove, this is the one-action form. Each control is disabled when there is nothing to
+  clear and names its poll for assistive technology (`Reset votes in <poll title>`).
+  Nothing is charged: the pledge is still a draft. The lists' helper text now says where
+  cleared money goes: it stays in the poll Pool (topping up your other poll votes, never
+  your targets), it goes to the Channel's default target for targets, and it stays in the
+  reward Pool for rewards (not returned as wallet credit).
+
 - **Feature: the category switch on the donation page is also its pool meter** (#517). On
   the "choose incentives" step, the Rewards / Polls / Targets buttons now carry each pool's
   `$used / $total` and its bar, so one row both switches category and reports the pools
@@ -111,7 +176,7 @@ breaking changes.
   Tiltify-compatible `campaign/{id}/milestones` now serves them instead of `[]` (an Event's
   under the Event only, a Channel's under that Channel only, inactive ones `active: false`).
   No webhook message is emitted for a milestone. The dev seed's "Charity Milestone — $5,000
-  Total" is now an Event milestone instead of a goal.
+  Total" is now an Event milestone instead of a goal.>>>>>>> 10cfd85 (fix(docker): bump the frontend busybox CVE floor to 1.37.0-r35 (two HIGH CVEs))
 
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
@@ -129,6 +194,24 @@ breaking changes.
   reward or poll (kollekt#53). ADR-0014 also makes every Tiltify-compatible route
   and message carry the bridge's full field set (esa-dono-ui#493). A contract test
   pins the shared lists. `CONTEXT.md` defines Tiltify compatibility and native.
+
+### Upgrade notes
+
+- **The goal → target rename lands with this release** (#510). The migrations rename
+  `FundGoal`/`ChannelDefaultGoal` to `FundTarget`/`ChannelDefaultTarget` and `goal_id` to
+  `target_id`, convert stored `kind`/`category` values and the `auto-goal-fallback` flag
+  row (toggle state kept), and rewrite the stored JSON of a pledge confirmed before the
+  deploy (`PendingPledge.confirmed_plan`) and of a pool-credit batch
+  (`request_data`/`result_data`), so a pledge confirmed before the deploy and paid after
+  it is still fulfilled. The container entrypoint applies them on startup; there is no
+  separate backfill to run.
+- **Callers must send and read the new names**: `default_targets`, `total_targets`,
+  `target_id`, `kind: "TARGET"`, `category: "target"`. The old route paths keep working
+  by silent rewrite, and the old field and value names have no alias.
+  `docs/api-consumers.md` lists the callers to update.
+- **A deployment that seeds feature flags sets `SEED_FLAG_AUTO_TARGET_FALLBACK`** (it was
+  `SEED_FLAG_AUTO_GOAL_FALLBACK`); an existing flag keeps the state the migration
+  carried over.
 
 ## [0.27.0] — 2026-12-13
 

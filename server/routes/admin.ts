@@ -55,6 +55,7 @@ import {
   createMilestone,
   deleteMilestone,
   listMilestones,
+  patchMilestone,
   updateMilestone,
 } from '../services/milestones.js';
 import { invalidateFlagCache } from '../services/featureFlags.js';
@@ -878,7 +879,10 @@ router.post('/targets/:id/refund', async (req, res) => {
   }
 });
 
-// Milestones (#499): admin-only, unlike the incentives in routes/incentiveRoutes.ts.
+// Milestones (#499): create, list and delete stay admin-only, unlike the incentives
+// in routes/incentiveRoutes.ts. The update (edit or deactivate) is also mounted for
+// moderators at /api/moderator/milestones/:id (#536), same body semantics, and both
+// tiers get the strict partial PATCH (#549).
 router.get(
   '/milestones',
   handle('[admin/milestones]', async (_req, res) => {
@@ -895,6 +899,13 @@ router.put(
   '/milestones/:id',
   handle('[admin/milestones]', async (req, res) => {
     res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+// PATCH (#549): only the fields in the body change (see lib/patchBody.ts).
+router.patch(
+  '/milestones/:id',
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await patchMilestone(req.params.id!, req.body));
   }),
 );
 router.delete(

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getTargets: vi.fn(),
   getChannels: vi.fn(),
   createPledge: vi.fn(),
+  reconcilePledge: vi.fn(),
   track: vi.fn(),
   trackAsync: vi.fn(),
 }));
@@ -15,14 +16,22 @@ vi.mock('../../src/api/rewards', () => ({ getRewards: mocks.getRewards }));
 vi.mock('../../src/api/polls', () => ({ getPolls: mocks.getPolls }));
 vi.mock('../../src/api/targets', () => ({ getTargets: mocks.getTargets }));
 vi.mock('../../src/api/channels', () => ({ getChannels: mocks.getChannels }));
-vi.mock('../../src/api/pledge', () => ({ createPledge: mocks.createPledge, getPledge: vi.fn() }));
+vi.mock('../../src/api/pledge', () => ({
+  createPledge: mocks.createPledge,
+  getPledge: vi.fn(),
+  reconcilePledge: mocks.reconcilePledge,
+}));
 vi.mock('../../src/lib/tracing', () => ({
   track: mocks.track,
   trackAsync: mocks.trackAsync,
   identifyDonor: vi.fn(),
 }));
 
-import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import {
+  DraftPledgeProvider as CartProvider,
+  useDraftPledge,
+} from '../../src/context/DraftPledgeContext';
+import { CART_SYNC_DEBOUNCE_MS } from '../../src/config';
 import PollList from '../../src/components/incentives/PollList';
 import TargetList from '../../src/components/incentives/TargetList';
 import RewardList from '../../src/components/incentives/RewardList';
@@ -770,6 +779,123 @@ describe('TargetList', () => {
     fireEvent.click(removeBtn);
   });
 
+  it('clears every target pick in one click: rows and typed amounts, other categories kept (#518)', async () => {
+    mocks.getTargets.mockResolvedValue([target, { ...target, id: 'g2', title: 'New couch' }]);
+    // The reward row survives only if its reward is in the catalog.
+    mocks.getRewards.mockResolvedValue([reward]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+            {
+              kind: 'REWARD',
+              target_id: 'r1',
+              variant_id: null,
+              amount_cents: 1000,
+              label: 'T-shirt',
+              insertion_order: 1,
+            },
+          ],
+        }}
+      >
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    // A typed, unadded amount is a pick in progress and goes too.
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[1]!, { target: { value: '4.00' } });
+    const clear = screen.getByRole('button', { name: 'Clear targets' });
+    expect(clear).toBeEnabled();
+
+    fireEvent.click(clear);
+    expect(
+      screen.getAllByPlaceholderText('0.00').map((i) => (i as HTMLInputElement).value),
+    ).toEqual(['', '']);
+    expect(
+      JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+        (i: { kind: string }) => i.kind,
+      ),
+    ).toEqual(['REWARD']);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(clear).toBeDisabled();
+  });
+
+  it('does not let a pending amount sync bring a cleared target back (#518)', async () => {
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    // Typing on an in-cart row schedules a debounced cart sync (400 ms).
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '3.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    await new Promise((r) => setTimeout(r, CART_SYNC_DEBOUNCE_MS + 100));
+
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+    expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('');
+    // With neither picks nor typed amounts the control is disabled.
+    expect(screen.getByRole('button', { name: 'Clear targets' })).toBeDisabled();
+  });
+
+  it('reports a refused cart edit so local state can follow (#529)', async () => {
+    // A pending pledge makes DraftPledgeContext.edit refuse structural edits.
+    // removeSelection reports that, so the clear controls can leave their local
+    // state alone instead of half-clearing the card (#529). The accepted path
+    // is covered by the clear tests above.
+    mocks.reconcilePledge.mockReturnValue(new Promise(() => {}));
+    let applied: boolean | undefined;
+    function Probe() {
+      const { removeSelection } = useDraftPledge();
+      return <button onClick={() => (applied = removeSelection('TARGET', 'g1'))}>probe</button>;
+    }
+    render(
+      <Wrapper
+        draft={{
+          pendingToken: 'pending-one',
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <Probe />
+      </Wrapper>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'probe' }));
+    expect(applied).toBe(false);
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toHaveLength(1);
+  });
+
   it('renders a donation-impact preview once the contribution is in the cart (#52)', async () => {
     render(
       <Wrapper>
@@ -903,6 +1029,26 @@ describe('TargetList', () => {
     // No assertion needed beyond not crashing
   });
 
+  it('shows the cart amount again when an in-cart amount is cleared and blurred', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '4.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Remove' });
+
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.blur(amountInput);
+    expect(amountInput.value).toBe('4.00');
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toMatchObject([
+      { kind: 'TARGET', amount_cents: 400 },
+    ]);
+  });
+
   it('shows the empty state', async () => {
     mocks.getTargets.mockResolvedValue([]);
     render(
@@ -1017,6 +1163,61 @@ describe('RewardList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
     expect(await screen.findByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+
+  it('clears every reward pick in one click and keeps other categories (#518)', async () => {
+    mocks.getRewards.mockResolvedValue([reward, { ...reward, id: 'r2', title: 'Poster' }]);
+    // The target row survives only if its target is in the catalog.
+    mocks.getTargets.mockResolvedValue([target]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'REWARD',
+              target_id: 'r1',
+              variant_id: null,
+              amount_cents: 1000,
+              label: 'T-shirt',
+              quantity: 2,
+              insertion_order: 0,
+            },
+            {
+              kind: 'REWARD',
+              target_id: 'r2',
+              variant_id: null,
+              amount_cents: 500,
+              label: 'Poster',
+              insertion_order: 1,
+            },
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 2,
+            },
+          ],
+        }}
+      >
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('T-shirt');
+    const clear = screen.getByRole('button', { name: 'Clear rewards' });
+    expect(clear).toBeEnabled();
+
+    fireEvent.click(clear);
+    // Both reward lines go (a quantity line is one row); the target stays.
+    expect(
+      JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+        (i: { kind: string }) => i.kind,
+      ),
+    ).toEqual(['TARGET']);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(clear).toBeDisabled();
   });
 
   it('shows the empty state', async () => {

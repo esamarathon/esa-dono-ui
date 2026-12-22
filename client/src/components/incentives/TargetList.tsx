@@ -120,13 +120,53 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
         syncCartAmount(target, amounts[target.id] ?? '');
       }
     }
+    // An emptied in-cart row shows its cart amount again: the cart still holds
+    // it, and a blank field would read as nothing pledged.
+    if (inCart(target.id) && amounts[target.id]?.trim() === '') {
+      setAmounts((a) => {
+        const next = { ...a };
+        delete next[target.id];
+        return next;
+      });
+    }
+  };
+
+  /**
+   * Clear every target pick in one action (#518 parity): the committed rows and
+   * the typed amounts go, and pending debounced syncs are cancelled so a
+   * removed row cannot come back. The pledge is still a draft. As with the poll
+   * reset, the local state only clears when the cart accepted every removal
+   * (#529).
+   */
+  const clearTargets = () => {
+    let cleared = true;
+    for (const item of cart.filter((i) => i.kind === 'TARGET')) {
+      cleared = removeFromCart('TARGET', item.target_id) && cleared;
+    }
+    if (!cleared) return;
+    for (const timer of Object.values(cartSyncTimers.current)) clearTimeout(timer);
+    cartSyncTimers.current = {};
+    setAmounts({});
   };
 
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Support targets</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
+        <h2 className="font-display text-3xl uppercase text-off-white">Support targets</h2>
+        <button
+          type="button"
+          onClick={clearTargets}
+          disabled={!cart.some((i) => i.kind === 'TARGET') && Object.keys(amounts).length === 0}
+          className="btrl-button btrl-button-outline text-sm"
+        >
+          Clear targets
+        </button>
+      </div>
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
+        With no picks, that money goes to the Channel's Default target list, then the primary
+        Channel's list, then the eligible target closest to completion; anything no target can take
+        becomes Unused pool money.
       </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;
