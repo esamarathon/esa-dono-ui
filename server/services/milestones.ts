@@ -9,7 +9,9 @@ import { incentiveEventId, keepEvent } from './incentiveLifecycle.js';
  * funding, no Pool, never selected by a donor. Reached is computed by readers from
  * the Money total; nothing is stored and no webhook message is emitted.
  *
- * Admin-only setup, writable until the Event ends and read-only after.
+ * Admin setup, writable until the Event ends and read-only after. The update is also
+ * exposed to moderators (`/api/moderator/milestones/:id`, #536); create, list and
+ * delete stay admin-only.
  */
 
 type Tx = Prisma.TransactionClient;
