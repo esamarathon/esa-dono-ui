@@ -263,7 +263,13 @@ describe('refreshBusinessMetrics', () => {
       data: { url: 'https://example.com', secret: 's', is_active: true },
     });
     const d2 = await prisma.webhookDestination.create({
-      data: { url: '', secret: 's', destination_type: 'RABBITMQ', is_active: false },
+      data: {
+        url: '',
+        secret: 's',
+        destination_type: 'RABBITMQ',
+        payload_format: 'TILTIFY',
+        is_active: false,
+      },
     });
     destinations.push(d1.id, d2.id);
     const now = Date.now(),
@@ -281,7 +287,7 @@ describe('refreshBusinessMetrics', () => {
         },
       });
     await refreshBusinessMetrics();
-    const labels = { destination_id: d1.id };
+    const labels = { destination_id: d1.id, payload_format: 'NATIVE' };
     expect(await value('dono_webhook_queue_depth', labels)).toBe(3);
     expect(
       await value('dono_webhook_queue_oldest_pending_age_seconds', labels),
@@ -298,8 +304,13 @@ describe('refreshBusinessMetrics', () => {
       'dono_webhook_queue_failed',
       'dono_webhook_destination_last_success_timestamp_seconds',
       'dono_webhook_destination_active',
-    ])
+    ]) {
       expect(await value(name, { destination_id: d2.id })).toBe(0);
+      expect(await value(name, { destination_id: d2.id, payload_format: 'TILTIFY' })).toBe(0);
+      expect(
+        await value(name, { destination_id: d2.id, payload_format: 'NATIVE' }),
+      ).toBeUndefined();
+    }
     await prisma.webhookDestination.delete({ where: { id: d2.id } });
     await refreshBusinessMetrics();
     expect(await value('dono_webhook_queue_depth', { destination_id: d2.id })).toBeUndefined();

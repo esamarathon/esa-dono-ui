@@ -508,7 +508,7 @@ Authorization: Bearer key_feed_<FEED_API_KEY>
 
 ### Metrics and alerts
 
-These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id` and `destination_type`.
+These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id`, `destination_type` and `payload_format` (`NATIVE` or `TILTIFY`) — the format separates Destinations that share a transport, e.g. two `RABBITMQ` Destinations.
 
 | Metric                                                    | Meaning                                                                                                |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -530,5 +530,8 @@ Reference alert rules. They are deployed from `esamarathon/esa-observability`. T
 - alert: WebhookMessageFailed
   expr: dono_webhook_queue_failed > 0
 ```
+
+The `and on (destination_id)` join in `WebhookQueueStalled` ignores the other labels, so
+adding or changing a Destination label does not break it.
 
 A 5-minute threshold is well above normal latency. A healthy queue drains in under a second, and even a message that has been retried at the 180 s ceiling stays under 5 minutes. There is no rule on last-success age alone, because an idle Destination would fire it.

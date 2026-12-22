@@ -2493,8 +2493,8 @@
             "type": "prometheus",
             "uid": "${Datasource}"
           },
-          "expr": "sum by (destination_id, destination_type) (max without (instance) (dono_webhook_queue_depth))",
-          "legendFormat": "{{destination_type}}/{{destination_id}}",
+          "expr": "sum by (destination_id, destination_type, payload_format) (max without (instance) (dono_webhook_queue_depth))",
+          "legendFormat": "{{destination_type}}/{{payload_format}}/{{destination_id}}",
           "range": true,
           "instant": false
         }
@@ -2583,8 +2583,8 @@
             "type": "prometheus",
             "uid": "${Datasource}"
           },
-          "expr": "sum by (destination_id, destination_type) (max without (instance) (dono_webhook_queue_failed))",
-          "legendFormat": "{{destination_type}}/{{destination_id}}",
+          "expr": "sum by (destination_id, destination_type, payload_format) (max without (instance) (dono_webhook_queue_failed))",
+          "legendFormat": "{{destination_type}}/{{payload_format}}/{{destination_id}}",
           "range": true,
           "instant": false
         }
@@ -2674,7 +2674,7 @@
             "uid": "${Datasource}"
           },
           "expr": "max without (instance) (time() - dono_webhook_destination_last_success_timestamp_seconds)",
-          "legendFormat": "{{destination_type}}/{{destination_id}}",
+          "legendFormat": "{{destination_type}}/{{payload_format}}/{{destination_id}}",
           "range": true,
           "instant": false
         }

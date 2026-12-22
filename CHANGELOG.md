@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
+  `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
+  so two Destinations on the same transport (e.g. two `RABBITMQ` ones) are tellable apart
+  in the overview panels. The reference stall alert is unchanged: it joins on
+  `destination_id` only.
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged
