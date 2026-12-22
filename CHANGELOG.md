@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: PATCH writes for incentives and milestones** (#549). New
+  `PATCH /api/{admin|moderator}/{rewards|polls|targets|milestones}/{id}` changes only the
+  fields in the body, so a `{ "is_active": … }` body toggles an incentive at its source for
+  Kollekt's Activate/Deactivate control without clearing `quantity_total`/`image_url`,
+  resetting poll settings or replacing variant rows — with the same side effects and
+  lifecycle messages as the same change through `PUT`. Unknown fields and an empty body are
+  400s, never a silent no-op. `PUT` keeps its full-desired-state semantics.
+
 ## [0.29.1] — 2026-12-22
 
 - **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
