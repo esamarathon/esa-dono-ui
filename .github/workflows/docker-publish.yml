@@ -319,22 +319,24 @@ jobs:
           # Each digest is an OCI index (the build wraps the manifest with its
           # provenance attestation), so select the platform explicitly.
           image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@sha256:${{ steps.digests.outputs.amd64 }}
-          platform: linux/amd64
           format: table
           exit-code: 1
           severity: HIGH,CRITICAL
           ignore-unfixed: 'true'
           trivyignores: .trivyignore
+        env:
+          TRIVY_PLATFORM: linux/amd64
       - name: Scan built image (linux/arm64)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@sha256:${{ steps.digests.outputs.arm64 }}
-          platform: linux/arm64
           format: table
           exit-code: 1
           severity: HIGH,CRITICAL
           ignore-unfixed: 'true'
           trivyignores: .trivyignore
+        env:
+          TRIVY_PLATFORM: linux/arm64
 
   trivy-fs:
     # Preserve the existing check name when moving it between workflows.
