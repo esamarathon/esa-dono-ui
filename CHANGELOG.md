@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.29.1] — 2026-12-22
+
 - **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
   surviving the component fired after test teardown and failed the container test run
   ("window is not defined") even with every test passing. Repeat copies now replace the
