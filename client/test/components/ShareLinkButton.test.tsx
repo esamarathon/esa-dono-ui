@@ -53,6 +53,32 @@ describe('ShareLinkButton', () => {
     expect(screen.queryByText('Copied!')).not.toBeInTheDocument();
   });
 
+  it('cancels the reset timer on unmount and on a repeat copy (#540)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+
+    const label = 'Copy a link to this poll';
+    const before = vi.getTimerCount();
+    const { unmount } = render(<ShareLinkButton path="/polls?poll=p1" label={label} />);
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    await act(async () => {});
+    expect(screen.getByText('Copied!')).toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(before + 1);
+
+    // A repeat copy replaces the pending reset instead of stacking another one.
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    await act(async () => {});
+    expect(vi.getTimerCount()).toBe(before + 1);
+
+    // The pending reset must not survive the component: left alive, it fires
+    // setCopied after test teardown and fails the run (#540).
+    unmount();
+    expect(vi.getTimerCount()).toBe(before);
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+  });
+
   it('does not crash or show confirmation when the clipboard is unavailable', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },

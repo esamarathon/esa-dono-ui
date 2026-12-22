@@ -7,6 +7,11 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
+  surviving the component fired after test teardown and failed the container test run
+  ("window is not defined") even with every test passing. Repeat copies now replace the
+  pending reset instead of stacking another one.
+
 - **Dependencies**: jsdom 24 → 31.3 in the client test environment, clearing the parse5
   denial-of-service advisory (CVE-2026-133245 / GHSA-wp8c-jm64-5g84) that failed the
   `trivy-fs` scan. No production dependency changes. The client tests now pin what jsdom
