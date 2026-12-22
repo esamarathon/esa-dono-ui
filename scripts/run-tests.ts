@@ -50,8 +50,8 @@ async function main(): Promise<void> {
   console.log(`[container] TEST_TARGET=${TARGET} MODE=${MODE}`);
 
   if (MODE === 'ci') {
-    await run('npm', ['run', 'lint']);
-    await run('npm', ['run', 'typecheck']);
+    // lint and typecheck run in their own CI jobs on the runner; inside the
+    // image, only the test suites and the client build add signal.
     if (TARGET === 'both' || TARGET === 'server')
       await run('npm', ['run', 'test', '--workspace', 'server']);
     if (TARGET === 'both' || TARGET === 'client')
