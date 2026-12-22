@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Dependencies**: jsdom 24 → 31.3 in the client test environment, clearing the parse5
+  denial-of-service advisory (CVE-2026-133245 / GHSA-wp8c-jm64-5g84) that failed the
+  `trivy-fs` scan. No production dependency changes. The client tests now pin what jsdom
+  31 resolves by itself (the default theme, accessible-name word separators, Blob object
+  URLs and `var()` in computed styles) instead of inheriting jsdom 24's blanks.
+
 ## [0.29.0] — 2026-12-22
 
 - **Feature: moderators can edit and deactivate milestones** (#536). The new
