@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-22
+
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged
   ran its generated command strings through a shell with the filenames joined
   unquoted, so a worktree path such as `tests review/` split into two arguments and
