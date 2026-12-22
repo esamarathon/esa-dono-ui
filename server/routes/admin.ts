@@ -878,7 +878,9 @@ router.post('/targets/:id/refund', async (req, res) => {
   }
 });
 
-// Milestones (#499): admin-only, unlike the incentives in routes/incentiveRoutes.ts.
+// Milestones (#499): create, list and delete stay admin-only, unlike the incentives
+// in routes/incentiveRoutes.ts. The update (edit or deactivate) is also mounted for
+// moderators at /api/moderator/milestones/:id (#536), same body semantics.
 router.get(
   '/milestones',
   handle('[admin/milestones]', async (_req, res) => {
