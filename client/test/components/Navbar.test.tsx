@@ -131,6 +131,9 @@ describe('Navbar', () => {
       'seasonal-themes': true,
     });
     const month = vi.spyOn(Date.prototype, 'getMonth').mockReturnValue(0);
+    // Pin dark mode: with the system default, jsdom resolves
+    // prefers-color-scheme: light and the emblem would use its light variant.
+    localStorage.setItem('dono_theme_mode', 'dark');
     localStorage.setItem('dono_theme_variant', 'seasonal');
 
     render(
