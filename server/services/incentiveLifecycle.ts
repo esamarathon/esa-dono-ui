@@ -257,7 +257,7 @@ async function publishActivation(
   }
 }
 
-type PollData = Pick<
+export type PollData = Pick<
   Prisma.PollUncheckedCreateInput,
   | 'title'
   | 'description'
@@ -359,7 +359,7 @@ export async function updatePollOption(id: string, label: string, image_url?: st
   return option;
 }
 
-type TargetData = Pick<
+export type TargetData = Pick<
   Prisma.FundTargetUncheckedCreateInput,
   'title' | 'description' | 'target_cents' | 'is_active' | 'channel_id' | 'event_id'
 >;
@@ -432,7 +432,7 @@ export async function updateTarget(
   });
 }
 
-type RewardData = Pick<
+export type RewardData = Pick<
   Prisma.RewardUncheckedCreateInput,
   | 'title'
   | 'description'

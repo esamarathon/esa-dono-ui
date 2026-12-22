@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
+import { parsePatch, patchBool, patchInt, patchString, patchTextOrNull } from '../lib/patchBody.js';
 import { incentiveEventId, keepEvent } from './incentiveLifecycle.js';
 
 /**
@@ -138,6 +139,25 @@ export async function updateMilestone(id: string, input: MilestoneInput) {
     await assertNotEnded(tx, prior.event_id);
     return tx.milestone.update({ where: { id }, data });
   });
+}
+
+/**
+ * PATCH (#549): partial edit — only the fields in the body change, so a body of
+ * `{ "is_active": … }` cannot touch the title or amount. Unlike the PUT body,
+ * unknown fields and an empty body are 400s (a typo must not silently do
+ * nothing). Mounted for admins and moderators, like the update itself.
+ */
+export async function patchMilestone(id: string, body: unknown) {
+  return updateMilestone(
+    id,
+    parsePatch<MilestoneInput>(body, {
+      title: patchString,
+      amount_cents: patchInt,
+      is_active: patchBool,
+      channel_id: patchTextOrNull,
+      event_id: patchString,
+    }),
+  );
 }
 
 /** Hard delete: nothing references a milestone. */
