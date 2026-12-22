@@ -155,8 +155,8 @@ jobs:
           target: test
           tags: esa-dono-ui-backend:test
           load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64
 
       - name: Build backend runtime image
         uses: docker/build-push-action@v6
@@ -166,8 +166,8 @@ jobs:
           target: runtime
           tags: ghcr.io/esamarathon/esa-dono-ui/backend:latest
           load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend-amd64
+          cache-to: type=gha,mode=max,scope=backend-amd64
 
       - name: Build frontend image
         uses: docker/build-push-action@v6
@@ -176,8 +176,8 @@ jobs:
           file: ./Dockerfile.frontend
           tags: ghcr.io/esamarathon/esa-dono-ui/frontend:latest
           load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend-amd64
+          cache-to: type=gha,mode=max,scope=frontend-amd64
 
       # One in-image run covers both suites and the client build. lint and
       # typecheck run in their own jobs on the runner, so MODE=ci skips them.
