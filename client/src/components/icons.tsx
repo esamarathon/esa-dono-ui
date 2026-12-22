@@ -62,7 +62,7 @@ export function PollIcon(props: IconProps) {
   );
 }
 
-export function GoalIcon(props: IconProps) {
+export function TargetIcon(props: IconProps) {
   return base(
     <>
       <circle cx="10" cy="10" r="7" />

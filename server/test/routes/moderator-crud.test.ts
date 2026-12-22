@@ -38,7 +38,7 @@ async function makeModerator() {
 describe('Moderator CRUD routes', () => {
   const pollIds: string[] = [];
   const rewardIds: string[] = [];
-  const goalIds: string[] = [];
+  const targetIds: string[] = [];
   const donorIds: string[] = [];
   const imagePaths: string[] = [];
 
@@ -52,7 +52,7 @@ describe('Moderator CRUD routes', () => {
     await prisma.pollCustomEntry.deleteMany({ where: { poll_id: { in: pollIds } } });
     await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: goalIds } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
     await prisma.$disconnect();
   });
 
@@ -196,32 +196,32 @@ describe('Moderator CRUD routes', () => {
     });
   });
 
-  describe('goals CRUD', () => {
-    it('creates, lists, updates, and deletes a goal', async () => {
+  describe('targets CRUD', () => {
+    it('creates, lists, updates, and deletes a target', async () => {
       const { token, donor } = await makeModerator();
       donorIds.push(donor.id);
 
       const createRes = await request(createApp())
-        .post('/api/moderator/goals')
+        .post('/api/moderator/targets')
         .set('Authorization', `Bearer ${token}`)
-        .send({ title: 'Mod Goal', target_cents: 5000, event_id: DEFAULT_EVENT_ID });
+        .send({ title: 'Mod Target', target_cents: 5000, event_id: DEFAULT_EVENT_ID });
       expect(createRes.status).toBe(200);
-      goalIds.push(createRes.body.id);
+      targetIds.push(createRes.body.id);
 
       const listRes = await request(createApp())
-        .get('/api/moderator/goals')
+        .get('/api/moderator/targets')
         .set('Authorization', `Bearer ${token}`);
       expect(listRes.status).toBe(200);
 
       const updateRes = await request(createApp())
-        .put(`/api/moderator/goals/${createRes.body.id}`)
+        .put(`/api/moderator/targets/${createRes.body.id}`)
         .set('Authorization', `Bearer ${token}`)
-        .send({ title: 'Renamed Goal' });
+        .send({ title: 'Renamed Target' });
       expect(updateRes.status).toBe(200);
-      expect(updateRes.body.title).toBe('Renamed Goal');
+      expect(updateRes.body.title).toBe('Renamed Target');
 
       const delRes = await request(createApp())
-        .delete(`/api/moderator/goals/${createRes.body.id}`)
+        .delete(`/api/moderator/targets/${createRes.body.id}`)
         .set('Authorization', `Bearer ${token}`);
       expect(delRes.status).toBe(200);
     });

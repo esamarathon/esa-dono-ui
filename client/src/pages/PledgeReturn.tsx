@@ -204,7 +204,7 @@ export default function PledgeReturn() {
                       ? 'Reward'
                       : item.kind === 'POLL_VOTE'
                         ? 'Poll vote'
-                        : 'Goal donation'}
+                        : 'Target donation'}
                   </span>
                   <span className="font-data text-d-yellow">{fmt(item.amount_cents)}</span>
                 </div>

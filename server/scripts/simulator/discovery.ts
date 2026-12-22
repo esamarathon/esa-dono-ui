@@ -23,7 +23,7 @@ interface RewardShape {
   /** Sellable variant rows (#67); absent/empty for a variant-less reward. */
   variants?: { id: string }[];
 }
-interface GoalShape {
+interface TargetShape {
   id: string;
   channel_id?: string | null;
 }
@@ -59,11 +59,11 @@ async function getJsonOptional<T extends { id: string }>(
 
 /** Build the synthetic-ref catalog from live discovery endpoints. */
 export async function discover(baseUrl: string): Promise<Catalog> {
-  const [channels, rewards, polls, goals, auctions] = await Promise.all([
+  const [channels, rewards, polls, targets, auctions] = await Promise.all([
     getJson<HasId[]>(baseUrl, '/api/channels'),
     getJson<RewardShape[]>(baseUrl, '/api/rewards'),
     getJson<PollShape[]>(baseUrl, '/api/polls'),
-    getJson<GoalShape[]>(baseUrl, '/api/goals'),
+    getJson<TargetShape[]>(baseUrl, '/api/targets'),
     getJsonOptional<HasId>(baseUrl, '/api/auctions'),
   ]);
 
@@ -73,7 +73,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     channels: [],
     rewards: [],
     polls: [],
-    goals: [],
+    targets: [],
     auctions: [],
     resolve,
     channelOf,
@@ -119,9 +119,9 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     });
     cat.polls.push({ pollRef, options });
   });
-  goals.forEach((g, i) => {
+  targets.forEach((g, i) => {
     const ref = `g${i + 1}`;
-    cat.goals.push(ref);
+    cat.targets.push(ref);
     resolve[ref] = g.id;
     channelOf[ref] = g.channel_id ? (channelIdToRef.get(g.channel_id) ?? null) : undefined;
   });

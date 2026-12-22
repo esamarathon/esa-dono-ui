@@ -19,12 +19,12 @@ const detail = {
   pools: {
     reward: { live_cents: 0, pool_credit_cents: 0, unused_cents: 0 },
     poll: { live_cents: 1000, pool_credit_cents: 0, unused_cents: 0 },
-    goal: { live_cents: 0, pool_credit_cents: 0, unused_cents: 1000 },
+    target: { live_cents: 0, pool_credit_cents: 0, unused_cents: 1000 },
   },
   allocations: {
     reward: [],
     poll: [{ id: 'v', label: 'Runner A', source: 'auto', amount_cents: 1000, channel: 'Main' }],
-    goal: [],
+    target: [],
   },
   flags: [],
   action_disabled_reasons: {
@@ -51,11 +51,11 @@ it('routed detail shows source rows, server-disabled cash0 action and confirms a
                 wallet_adjustment_cents: 1000,
                 money_before_cents: 0,
                 money_after_cents: 0,
-                reversed_rows: { reward: 0, poll: 1, goal: 0 },
+                reversed_rows: { reward: 0, poll: 1, target: 0 },
                 retained_claim_ids: [],
-                cleared_pool_credit_cents: { reward: 0, poll: 0, goal: 0 },
-                reversed_allocation_ids: { reward: [], poll: ['v'], goal: [] },
-                cleared_unused_cents: { poll: 0, goal: 1000 },
+                cleared_pool_credit_cents: { reward: 0, poll: 0, target: 0 },
+                reversed_allocation_ids: { reward: [], poll: ['v'], target: [] },
+                cleared_unused_cents: { poll: 0, target: 1000 },
               }
             : { records: [], total: 0, offset: 0, limit: 50 },
     }),
@@ -122,7 +122,7 @@ it.each([
           unused_consumed_cents: 0,
           reduced_cents: 400,
         },
-        goal: {
+        target: {
           before_cents: 1000,
           after_cents: 600,
           unused_consumed_cents: 0,
@@ -140,7 +140,7 @@ it.each([
         },
         {
           target_id: 'g',
-          label: 'Completed goal',
+          label: 'Completed target',
           before_cents: 1000,
           after_cents: 600,
           ended: false,
@@ -194,7 +194,7 @@ it.each([
       screen.getByText('Item return: $4.00 · Shipping return (outside totals): $2.00'),
     ).toBeInTheDocument();
     expect(screen.getByText(/Ended poll: \$10.00 → \$6.00/)).toBeInTheDocument();
-    expect(screen.getByText(/Completed goal: \$10.00 → \$6.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Completed target: \$10.00 → \$6.00/)).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'confirm Payment refund' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/claims/c/payment-refund'));
@@ -253,7 +253,7 @@ it.each([
                   categories: {
                     reward: { before_cents: 1000, after_cents: 600 },
                     poll: { before_cents: 1000, after_cents: 600 },
-                    goal: { before_cents: 1000, after_cents: 600 },
+                    target: { before_cents: 1000, after_cents: 600 },
                   },
                   affected_targets: [],
                   components: [],

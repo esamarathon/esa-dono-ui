@@ -9,7 +9,7 @@ export const FEATURE_FLAG_VISIBILITY = {
   auctions: 'public',
   'seasonal-themes': 'public',
   'donation-acknowledgements': 'private',
-  'auto-goal-fallback': 'private',
+  'auto-target-fallback': 'private',
   'event-total': 'public',
 } as const;
 

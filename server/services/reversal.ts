@@ -49,7 +49,7 @@ function planDonationReversal(
   const cents = (rows: { amount_cents: number }[]) =>
     rows.reduce((sum, row) => sum + row.amount_cents, 0);
   const reversedCents =
-    cents(claims) + cents(state.allocations.poll) + cents(state.allocations.goal);
+    cents(claims) + cents(state.allocations.poll) + cents(state.allocations.target);
   const desired = walletCreditGrantCents(state, status, {
     retained_cents: cents(retained),
     reversed_cents: reversedCents,
@@ -67,22 +67,22 @@ function planDonationReversal(
       reversed_rows: {
         reward: claims.length,
         poll: state.allocations.poll.length,
-        goal: state.allocations.goal.length,
+        target: state.allocations.target.length,
       },
       retained_claim_ids: retained.map((row) => row.id),
       reversed_allocation_ids: {
         reward: claims.map((row) => row.id),
         poll: state.allocations.poll.map((row) => row.id),
-        goal: state.allocations.goal.map((row) => row.id),
+        target: state.allocations.target.map((row) => row.id),
       },
       cleared_unused_cents: {
         poll: state.pools.poll.unused_cents,
-        goal: state.pools.goal.unused_cents,
+        target: state.pools.target.unused_cents,
       },
       cleared_pool_credit_cents: {
         reward: state.pools.reward.outstanding_credit_cents,
         poll: state.pools.poll.outstanding_credit_cents,
-        goal: state.pools.goal.outstanding_credit_cents,
+        target: state.pools.target.outstanding_credit_cents,
       },
     },
   };
@@ -162,7 +162,7 @@ export async function setDonationStatusTx(
             data: { chargeback_flagged_at: new Date() },
           });
       for (const vote of initial.allocations.poll) await reverseVoteRowTx(tx, vote, actor);
-      for (const row of initial.allocations.goal)
+      for (const row of initial.allocations.target)
         await reverseContributionRowTx(tx, row, actor, status === 'CHARGEBACK');
       await tx.poolCredit.updateMany({
         where: { donation_id: donationId, remaining_cents: { gt: 0 } },

@@ -53,8 +53,8 @@ async function allocations() {
   });
   const poll = await prisma.poll.create({ data: { title: 'Poll', event_id: f.event.id } });
   const option = await prisma.pollOption.create({ data: { poll_id: poll.id, label: 'Yes' } });
-  const goal = await prisma.fundGoal.create({
-    data: { title: 'Goal', target_cents: 100, event_id: f.event.id },
+  const target = await prisma.fundTarget.create({
+    data: { title: 'Target', target_cents: 100, event_id: f.event.id },
   });
   const claim = await prisma.rewardClaim.create({
     data: {
@@ -74,9 +74,14 @@ async function allocations() {
     },
   });
   const contribution = await prisma.fundContribution.create({
-    data: { donor_id: f.donor.id, donation_id: donation.id, goal_id: goal.id, amount_cents: 100 },
+    data: {
+      donor_id: f.donor.id,
+      donation_id: donation.id,
+      target_id: target.id,
+      amount_cents: 100,
+    },
   });
-  return { ...f, donation, reward, poll, option, goal, claim, vote, contribution };
+  return { ...f, donation, reward, poll, option, target, claim, vote, contribution };
 }
 
 async function redemptionFixture() {
@@ -115,7 +120,7 @@ afterEach(async () => {
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
   await prisma.reward.deleteMany({ where: { event_id: { in: events } } });
   await prisma.poll.deleteMany({ where: { event_id: { in: events } } });
-  await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.fundTarget.deleteMany({ where: { event_id: { in: events } } });
   await prisma.milestone.deleteMany({ where: { event_id: { in: events } } });
   await prisma.auction.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
@@ -252,7 +257,7 @@ describe('current-schema database invariants', () => {
     });
   });
 
-  describe.each(['poll', 'goal'] as const)('%s allocation source and attribution', (kind) => {
+  describe.each(['poll', 'target'] as const)('%s allocation source and attribution', (kind) => {
     it.each([
       { source: 'donor', allocated_by: null, allocated_at: null },
       { source: 'auto', allocated_by: null, allocated_at: null },
@@ -265,7 +270,7 @@ describe('current-schema database invariants', () => {
           ? await prisma.pollVote.create({
               data: { ...data, poll_id: f.poll.id, poll_option_id: f.option.id },
             })
-          : await prisma.fundContribution.create({ data: { ...data, goal_id: f.goal.id } });
+          : await prisma.fundContribution.create({ data: { ...data, target_id: f.target.id } });
       expect(row).toMatchObject(attribution);
     });
 
@@ -282,7 +287,7 @@ describe('current-schema database invariants', () => {
           ? prisma.pollVote.create({
               data: { ...data, poll_id: f.poll.id, poll_option_id: f.option.id },
             })
-          : prisma.fundContribution.create({ data: { ...data, goal_id: f.goal.id } });
+          : prisma.fundContribution.create({ data: { ...data, target_id: f.target.id } });
       const update = () =>
         kind === 'poll'
           ? prisma.pollVote.update({ where: { id: f.vote.id }, data: attribution })
@@ -348,7 +353,7 @@ describe('current-schema database invariants', () => {
       const sources = [
         { category: 'reward', source_claim_id: f.claim.id },
         { category: 'poll', source_vote_id: f.vote.id },
-        { category: 'goal', source_contribution_id: f.contribution.id },
+        { category: 'target', source_contribution_id: f.contribution.id },
       ];
       for (const source of sources) {
         const data = {
@@ -368,13 +373,13 @@ describe('current-schema database invariants', () => {
       { category: 'UNKNOWN', claim: true, vote: false, contribution: false },
       { category: 'reward', claim: false, vote: false, contribution: false },
       { category: 'poll', claim: false, vote: false, contribution: false },
-      { category: 'goal', claim: false, vote: false, contribution: false },
+      { category: 'target', claim: false, vote: false, contribution: false },
       { category: 'reward', claim: false, vote: true, contribution: false },
       { category: 'poll', claim: false, vote: false, contribution: true },
-      { category: 'goal', claim: true, vote: false, contribution: false },
+      { category: 'target', claim: true, vote: false, contribution: false },
       { category: 'reward', claim: true, vote: true, contribution: false },
       { category: 'poll', claim: false, vote: true, contribution: true },
-      { category: 'goal', claim: true, vote: false, contribution: true },
+      { category: 'target', claim: true, vote: false, contribution: true },
       { category: 'reward', claim: true, vote: true, contribution: true },
     ])(
       'rejects missing, wrong-category or multiple origins on insert and update: %j',
@@ -612,12 +617,12 @@ describe('current-schema database invariants', () => {
         read: (id: string) => prisma.poll.findUnique({ where: { id } }),
       },
       {
-        kind: 'FundGoal',
+        kind: 'FundTarget',
         create: (owner: Ownership) =>
-          prisma.fundGoal.create({ data: { title: 'Goal', target_cents: 100, ...owner } }),
+          prisma.fundTarget.create({ data: { title: 'Target', target_cents: 100, ...owner } }),
         update: (id: string, owner: Partial<Ownership>) =>
-          prisma.fundGoal.update({ where: { id }, data: owner }),
-        read: (id: string) => prisma.fundGoal.findUnique({ where: { id } }),
+          prisma.fundTarget.update({ where: { id }, data: owner }),
+        read: (id: string) => prisma.fundTarget.findUnique({ where: { id } }),
       },
       {
         kind: 'Milestone',

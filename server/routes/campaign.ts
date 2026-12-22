@@ -4,11 +4,11 @@ import { channelTotalCents, countedDonation, eventTotalCents } from '../lib/dona
 
 const router = Router();
 
-// The donor site shows no public aggregate total or goal (#148): the stream
+// The donor site shows no public aggregate total or target (#148): the stream
 // overlay owns the public fundraising display and the homepage's static
 // name/description live in the client. The total itself stays in the API for
 // external tools (#148 amendment) as a minimal integer-cents shape; there is
-// no goal (the deployment-wide goal was retired with the display, D1). The
+// no target (the deployment-wide target was retired with the display, D1). The
 // donation page reads its Event's total here only while the `event-total`
 // feature flag is on.
 // An `event` or `channel` slug scopes the same money rule to that Event or

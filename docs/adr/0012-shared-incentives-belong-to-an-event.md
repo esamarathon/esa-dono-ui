@@ -8,7 +8,7 @@
 
 ## Context
 
-A **shared incentive** is a reward, poll, goal or auction with `channel_id = null`. It has no other owner: the schema has no `event_id` on incentives. This causes three problems.
+A **shared incentive** is a reward, poll, target or auction with `channel_id = null`. It has no other owner: the schema has no `event_id` on incentives. This causes three problems.
 
 1. **Downstream systems get no identifier.** Native `incentive.*` webhook messages send `channel_id: null` and nothing else. The ESA lookup routes return `campaign_id: null`. A consumer cannot tell which Event or stream an incentive belongs to. Kollekt requires every item to belong to a Campaign; its maintainer rejected `null` in the PR #44 review.
 2. **"Shared" is wider than intended.** ADR-0010 says shared incentives are listed under every Channel **of the Event**. The code applies no Event filter. A shared incentive from any Event, including an ended one, is accepted by:
@@ -16,7 +16,7 @@ A **shared incentive** is a reward, poll, goal or auction with `channel_id = nul
    - pledge creation and fulfillment (`server/services/pledge.ts`, `server/services/donation.ts`);
    - Pool credit spending (`server/services/poolCredit.ts`);
    - Unused pool money assignment (`server/services/unusedPool.ts`);
-   - the Default goal list (`server/services/defaultGoal.ts`, `server/services/channels.ts`).
+   - the Default target list (`server/services/defaultTarget.ts`, `server/services/channels.ts`).
 3. **Pool credit and Event end assume Event scope.** Pool credit is spendable "in that Event, or shared", and expires or converts at Event end. A global shared incentive has no Event end.
 
 **Tiltify precedent.** A Tiltify team campaign has its own team-level rewards, polls and targets. They are shared to the team's member campaigns, and Tiltify serves them from the team campaign's endpoints (`getTeamCampaignRewards`, `getTeamCampaignPolls`, `getTeamCampaignTargets`). Their owner is the team campaign. ADR-0010 already maps the team campaign to our Event and a campaign to our Channel, and ESATiltifyBridge answered `campaign/{id}/…` from the team endpoint first.
@@ -28,12 +28,12 @@ Consumers, read at kollekt `b955b6d` (same lines on `master`) and esa-layouts-v2
 
 ## Decision
 
-1. **A shared incentive is a team-level incentive.** Every reward, poll, goal and auction gets a required `event_id`.
+1. **A shared incentive is a team-level incentive.** Every reward, poll, target and auction gets a required `event_id`.
    - A **Channel incentive** also has a `channel_id`. Its Channel must belong to the same Event.
    - A **shared incentive** has `channel_id = null`. It is available on every Channel of **its** Event, and only there.
    - An incentive never moves to another Event. To use it in a later Event, copy it.
 2. **Event scope applies everywhere.** Every check in Context §2 accepts a shared incentive only when its `event_id` equals the Event of the donation, pledge or Channel. A shared incentive of another Event is not available.
-   - Direct Wallet spends (`POST /api/rewards/:id/claim`, `/api/polls/:id/vote`, `/api/polls/:id/custom-entry`, `/api/goals/:id/contribute`) had no scope check. Like a pledge, each now requires an active `channel_id` and accepts only an incentive available on that Channel (`server/services/spend.ts`).
+   - Direct Wallet spends (`POST /api/rewards/:id/claim`, `/api/polls/:id/vote`, `/api/polls/:id/custom-entry`, `/api/targets/:id/contribute`) had no scope check. Like a pledge, each now requires an active `channel_id` and accepts only an incentive available on that Channel (`server/services/spend.ts`).
 3. **The owner is never null on the wire.** These changes are additive; existing fields keep their meaning.
    - Native `incentive.*` messages add `event_id` (never null). `channel_id` stays null for a shared incentive.
    - The ESA lookup routes return the owner as `campaign_id`: the Channel id for a Channel incentive, the **Event id** (team campaign) for a shared incentive. `campaigns/{id}` already resolves an Event id as a team campaign (ADR-0010 §2).
@@ -57,7 +57,7 @@ Consumers, read at kollekt `b955b6d` (same lines on `master`) and esa-layouts-v2
      esa-layouts-v2 `main` (`689d1c5`), the Tiltify source joins the two poll lists without
      removing duplicates and does not read `targets`. Pending: esa-layouts-v2#20.
    - Step 3: shipped in 0.14.0 (#204), before step 2. Until step 2 lands, an overlay that uses
-     the Tiltify-compatible API shows a shared poll twice and no goals.
+     the Tiltify-compatible API shows a shared poll twice and no targets.
    - Step 4: **not landed**. kollekt#44 was closed without merging on 2026-12-15. kollekt#52,
      which includes the owner lookup, is an open draft. Until a fix lands, Kollekt fails on a
      shared reward or poll listed by two or more Channels (kollekt#53, ADR-0014).
@@ -65,7 +65,7 @@ Consumers, read at kollekt `b955b6d` (same lines on `master`) and esa-layouts-v2
 ## Migration
 
 - A Channel incentive gets the `event_id` of its Channel.
-- A shared incentive gets the only Event when exactly one Event exists. Otherwise it gets the one Event in which it has allocations: reward claims, poll votes or goal contributions, through their donations or Pool credit batches. Auctions have no Event-linked allocations, so a shared auction needs a single Event.
+- A shared incentive gets the only Event when exactly one Event exists. Otherwise it gets the one Event in which it has allocations: reward claims, poll votes or target contributions, through their donations or Pool credit batches. Auctions have no Event-linked allocations, so a shared auction needs a single Event.
 - If neither rule gives exactly one Event, the migration fails and changes nothing. `docs/deployment.md` lists the query that finds these incentives. An operator gives each one a Channel, or splits it into one copy per Event, marks the failed attempt rolled back and runs the migration again.
 - SQLite triggers keep the invariant for every writer: a Channel incentive's `event_id` equals its Channel's Event, and a Channel that owns incentives cannot move to another Event.
 

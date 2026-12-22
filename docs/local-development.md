@@ -43,7 +43,7 @@ npm run test:ci             # CI mode (junit reporter)
   installed with their `SEED_FLAG_<NAME>` initial state (disabled when unset) so
   they show up under `/admin/feature-flags`; re-seeding preserves an operator's
   toggles (see `docs/admin-event-setup.md` § Feature flags)
-- One active Event and an active primary Channel. Newly created Default goal lists
+- One active Event and an active primary Channel. Newly created Default target lists
   are empty; re-seeding does not overwrite an operator's ordered list.
 
 Seed/admin-added donations without a pledge keep legacy Wallet credit. New pooled
@@ -51,7 +51,7 @@ pledges must use `pledge_amount_cents`, a stable `draft_id`, the exact client-sh
 `@dono/shared` `planPledge` result and an active `channel_id`. Wallet-only pooled
 pledges add no money and pooled fulfillment creates no Wallet credit. To choose
 fallbacks, update `/api/admin/channels/:id` (or the moderator equivalent) with
-`default_goals: [goalId, …]`: own/shared ids only, in order; inactive/completed entries
+`default_targets: [targetId, …]`: own/shared ids only, in order; inactive/completed entries
 are preserved. See `docs/simulating-donations.md` for the simulator's real API boundaries.
 The amount-first donate UI and backend ship together. The coordinated parent callers are
 described in `docs/api-consumers.md`; the cold cross-Channel Kollekt dependency there is

@@ -18,7 +18,7 @@ export async function returnRowFundingTx(
     amount_cents: number;
     source?: string;
   },
-  category: 'reward' | 'poll' | 'goal',
+  category: 'reward' | 'poll' | 'target',
   actor: string,
   reason: string,
   terminalDonationId?: string,
@@ -123,29 +123,29 @@ export async function reverseVoteRowTx(
 
 export async function reverseContributionRowTx(
   tx: Tx,
-  row: { id: string; goal_id: string; amount_cents: number },
+  row: { id: string; target_id: string; amount_cents: number },
   actor: string,
   chargeback = false,
 ) {
-  const goal = await tx.fundGoal.findUniqueOrThrow({ where: { id: row.goal_id } });
+  const target = await tx.fundTarget.findUniqueOrThrow({ where: { id: row.target_id } });
   await tx.fundContribution.update({
     where: { id: row.id },
     data: { reversed_at: new Date(), reversed_by: actor },
   });
-  const remaining = goal.current_cents - row.amount_cents;
-  await tx.fundGoal.update({
-    where: { id: goal.id },
+  const remaining = target.current_cents - row.amount_cents;
+  await tx.fundTarget.update({
+    where: { id: target.id },
     data: {
       current_cents: remaining,
-      // Approved #188 policy: recompute ordinarily, but chargebacks keep completed goals complete.
-      is_complete: (chargeback && goal.is_complete) || remaining >= goal.target_cents,
+      // Approved #188 policy: recompute ordinarily, but chargebacks keep completed targets complete.
+      is_complete: (chargeback && target.is_complete) || remaining >= target.target_cents,
     },
   });
 }
 
 export interface ReversalDestination {
   destination: 'Wallet credit' | 'Pool credit' | 'Unused pool money' | 'Expired reward Pool credit';
-  category: 'reward' | 'poll' | 'goal';
+  category: 'reward' | 'poll' | 'target';
   donation_id: string | null;
   credit_id: string | null;
   amount_cents: number;
@@ -172,7 +172,7 @@ interface RowReturnSource {
 async function planRowReturnTx(
   tx: Tx,
   row: { id: string; donation_id: string | null; amount_cents: number; source?: string },
-  category: 'reward' | 'poll' | 'goal',
+  category: 'reward' | 'poll' | 'target',
   terminalDonationId?: string,
 ): Promise<RowReturnSource[]> {
   // Check canonical redemption funding BEFORE the legacy-null Wallet fallback.
@@ -254,7 +254,7 @@ async function planRowReturnTx(
 export async function rowReturnPreviewTx(
   tx: Tx,
   row: { id: string; donation_id: string | null; amount_cents: number; source?: string },
-  category: 'reward' | 'poll' | 'goal',
+  category: 'reward' | 'poll' | 'target',
 ): Promise<ReversalDestination[]> {
   const sources = await planRowReturnTx(tx, row, category);
   return sources
@@ -279,7 +279,7 @@ export async function assertSpendSourceTx(tx: Tx, donationId: string | null) {
 /** Donations funding a spend row: a claim's redemptions, else a vote/contribution's own donation. */
 export async function spendFundingDonationIdsTx(
   tx: Tx,
-  category: 'reward' | 'poll' | 'goal',
+  category: 'reward' | 'poll' | 'target',
   row: { id: string; donation_id: string | null; amount_cents: number },
 ): Promise<string[]> {
   if (category === 'reward') return (await readRewardFundingTx(tx, row)).donation_ids;

@@ -36,13 +36,15 @@ export function fmt(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+import { CATEGORY_NOUN } from '../lib/categoryWords';
+
 /** Format the server's destinations without recalculating any allocation or credit. */
 export function reversalText(preview: import('../types').ReversalPreview): string {
   return (
     preview.destinations
       .map(
         (row) =>
-          `+${fmt(row.amount_cents)} ${row.category} ${row.destination}${row.donation_id ? ` of donation ${row.donation_id}` : ''}${row.credit_id ? ` (original grant ${row.credit_id})` : ''}`,
+          `+${fmt(row.amount_cents)} ${CATEGORY_NOUN[row.category]} ${row.destination}${row.donation_id ? ` of donation ${row.donation_id}` : ''}${row.credit_id ? ` (original grant ${row.credit_id})` : ''}`,
       )
       .join('\n') || 'No credit is returned.'
   );

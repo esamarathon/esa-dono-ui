@@ -45,7 +45,7 @@ restores it. `CHARGEBACK` and `PENDING` donations do not count. Shipping is alwa
 excluded. A Wallet-only pledge adds no money.
 
 Incentive allocation, Unused pool money and Pool credit are **not additional charity
-money**. One dollar can back rewards, polls and goals independently. Do not sum
+money**. One dollar can back rewards, polls and targets independently. Do not sum
 across these categories, add them to money, or mix them with Wallet credit.
 Pool credit is an effective category obligation, not a second donation.
 
@@ -58,9 +58,9 @@ use the corresponding breakdown instead of adding both together.
 | `dono_donations_total` / `dono_donations_by_channel`         | none / `event, channel`            | All donation rows, whatever their status. Unassigned labels are `""/""`.                                                                                                                                                                                    |
 | `dono_reward_claims_total` / `dono_reward_claims_by_channel` | none / `event, channel`            | Live entitlements only: `PENDING`, `FULFILLED`, `CANCELLING`, with no reversal. One claim remains one entitlement even with several financial components. Breakdown follows the reward.                                                                     |
 | `dono_poll_votes_total` / `dono_poll_votes_by_channel`       | none / `event, channel`            | Live vote row counts (not cents); breakdown follows the poll.                                                                                                                                                                                               |
-| `dono_incentive_allocated_cents_by_channel`                  | `event, channel, category, source` | Live financial allocations, `category=reward\|poll\|goal`, `source=donor\|auto\|moderator`. Rewards are always donor-source. Labels follow the **incentive**, even for cross-Channel credit spending; shared incentives use `event="", channel=""`.         |
-| `dono_pool_unused_cents_by_channel`                          | `event, channel, category`         | Computed Unused pool cents, `category=poll\|goal`. Labels follow the **donation**.                                                                                                                                                                          |
-| `dono_pool_credit_cents_by_channel`                          | `event, channel, category`         | Effective Pool credit, `category=reward\|poll\|goal`. Labels follow the **donation**.                                                                                                                                                                       |
+| `dono_incentive_allocated_cents_by_channel`                  | `event, channel, category, source` | Live financial allocations, `category=reward\|poll\|target`, `source=donor\|auto\|moderator`. Rewards are always donor-source. Labels follow the **incentive**, even for cross-Channel credit spending; shared incentives use `event="", channel=""`.       |
+| `dono_pool_unused_cents_by_channel`                          | `event, channel, category`         | Computed Unused pool cents, `category=poll\|target`. Labels follow the **donation**.                                                                                                                                                                        |
+| `dono_pool_credit_cents_by_channel`                          | `event, channel, category`         | Effective Pool credit, `category=reward\|poll\|target`. Labels follow the **donation**.                                                                                                                                                                     |
 | `dono_wallet_credit_cents`                                   | `state`                            | Separate `available` and `held` Wallet credit. Held credit is not spendable.                                                                                                                                                                                |
 | `dono_pledges_open`                                          | none                               | OPEN Pending pledge count; age does not confirm non-payment or release a hold.                                                                                                                                                                              |
 | `dono_pledges_overdue`                                       | none                               | OPEN pledges strictly past `expires_at` whose Checkout Session is not `complete`, including unknown/null Session state. A complete but unpaid Session is processing, not overdue.                                                                           |
@@ -71,11 +71,11 @@ use the corresponding breakdown instead of adding both together.
 Allocation cents use recorded amounts, never current catalog prices. A
 `CANCELLING` physical claim stays live until Stripe accepts the refund. Credit-backed
 rewards sum effective financial components (`amount_cents - reduced_cents`), not
-one whole price for each source. Poll/goal stored amounts are already current and
+one whole price for each source. Poll/target stored amounts are already current and
 must not have reductions subtracted again. Live pending-option votes, ended polls
-and completed goals still reserve their financial allocations.
+and completed targets still reserve their financial allocations.
 
-Event end is derived, not a persisted transfer: poll/goal Pool credit becomes
+Event end is derived, not a persisted transfer: poll/target Pool credit becomes
 Unused pool money and reward Pool credit expires. Raw grants remain for Undo end.
 Unused is calculated after effective reservation and live assignments, using the
 same max-rule accounting as donor and staff actions; failed-Payment-refund Wallet
@@ -94,11 +94,11 @@ COMPLETED/REFUNDED donations; it is separate from `total_raised_cents`.
 `wallet_credit_cents: {available, held}` replaces `unallocated_credits_cents`;
 `claims` is live-only; `pledges: {open, overdue}` and
 `payment_refunds: {requested, failed}` are counts. Channel entries separate
-`raised_cents`, `pledged_cents`, incentive-scoped `allocated_cents: {reward, poll, goal}`,
-and donation-scoped `unused_pool_cents: {poll, goal}` and
-`pool_credit_cents: {reward, poll, goal}`. `shared.allocated_cents` holds shared incentives.
+`raised_cents`, `pledged_cents`, incentive-scoped `allocated_cents: {reward, poll, target}`,
+and donation-scoped `unused_pool_cents: {poll, target}` and
+`pool_credit_cents: {reward, poll, target}`. `shared.allocated_cents` holds shared incentives.
 Moderator `unused_pool.with_comment` and `.all` each contain distinct `donations`
-and `cents: {poll, goal}`, excluding ended Events and zero-unused donations.
+and `cents: {poll, target}`, excluding ended Events and zero-unused donations.
 Comments must be nonblank. No donor email is selected or returned.
 
 ### Replicas and operator queries
@@ -122,9 +122,9 @@ sum by (event) (
   max without (instance) (dono_incentive_allocated_cents_by_channel{category="poll"})
 )
 
-# Unused goal cents by source Event; do not combine with the poll category.
+# Unused target cents by source Event; do not combine with the poll category.
 sum by (event) (
-  max without (instance) (dono_pool_unused_cents_by_channel{category="goal"})
+  max without (instance) (dono_pool_unused_cents_by_channel{category="target"})
 )
 ```
 

@@ -80,7 +80,7 @@ export type WebhookPayloadIncentiveCreated = {
   type: 'incentive.created';
   created_at: string;
   data: {
-    incentive_kind: 'REWARD' | 'POLL' | 'GOAL';
+    incentive_kind: 'REWARD' | 'POLL' | 'TARGET';
     incentive_id: string;
     /** The Event the incentive belongs to (ADR-0012). Never null. */
     event_id: string;
@@ -91,7 +91,7 @@ export type WebhookPayloadIncentiveCreated = {
   } & (
     | { incentive_kind: 'REWARD'; cost_cents: number }
     | { incentive_kind: 'POLL'; ends_at: string | null }
-    | { incentive_kind: 'GOAL'; target_cents: number }
+    | { incentive_kind: 'TARGET'; target_cents: number }
   );
 };
 
@@ -100,7 +100,7 @@ export type WebhookPayloadIncentiveEnabled = {
   type: 'incentive.enabled';
   created_at: string;
   data: {
-    incentive_kind: 'REWARD' | 'POLL' | 'GOAL';
+    incentive_kind: 'REWARD' | 'POLL' | 'TARGET';
     incentive_id: string;
     /** The Event the incentive belongs to (ADR-0012). Never null. */
     event_id: string;
@@ -115,7 +115,7 @@ export type WebhookPayloadIncentiveDisabled = {
   type: 'incentive.disabled';
   created_at: string;
   data: {
-    incentive_kind: 'REWARD' | 'POLL' | 'GOAL';
+    incentive_kind: 'REWARD' | 'POLL' | 'TARGET';
     incentive_id: string;
     /** The Event the incentive belongs to (ADR-0012). Never null. */
     event_id: string;
@@ -151,7 +151,7 @@ export type WebhookPayloadIncentiveValueChanged = {
         new_ends_at: string | null;
       }
     | {
-        incentive_kind: 'GOAL';
+        incentive_kind: 'TARGET';
         incentive_id: string;
         event_id: string;
         channel_id: string | null;
@@ -337,7 +337,7 @@ export function buildDonationStateData(
  */
 export function buildDonationCreatedPayload(
   donation: DonationForPayload,
-  allocations: NativeAllocations = { reward: [], poll: [], goal: [] },
+  allocations: NativeAllocations = { reward: [], poll: [], target: [] },
 ): WebhookPayloadDonationCreated {
   return {
     id: donation.id,
@@ -353,7 +353,7 @@ export function buildDonationCreatedPayload(
  */
 export function buildDonationUpdatedPayload(
   donation: DonationForPayload,
-  allocations: NativeAllocations = { reward: [], poll: [], goal: [] },
+  allocations: NativeAllocations = { reward: [], poll: [], target: [] },
 ): WebhookPayloadDonationUpdated {
   return {
     id: donation.id,
@@ -406,7 +406,7 @@ export function buildDonationModeratedPayload(opts: {
 }
 
 export function buildIncentiveCreatedPayload(opts: {
-  incentiveKind: 'REWARD' | 'POLL' | 'GOAL';
+  incentiveKind: 'REWARD' | 'POLL' | 'TARGET';
   incentiveId: string;
   eventId: string;
   channelId: string | null;
@@ -446,12 +446,12 @@ export function buildIncentiveCreatedPayload(opts: {
   }
   return {
     ...statement,
-    data: { ...base, incentive_kind: 'GOAL', target_cents: opts.targetCents ?? 0 },
+    data: { ...base, incentive_kind: 'TARGET', target_cents: opts.targetCents ?? 0 },
   };
 }
 
 export function buildIncentiveEnabledPayload(opts: {
-  incentiveKind: 'REWARD' | 'POLL' | 'GOAL';
+  incentiveKind: 'REWARD' | 'POLL' | 'TARGET';
   incentiveId: string;
   eventId: string;
   channelId: string | null;
@@ -472,7 +472,7 @@ export function buildIncentiveEnabledPayload(opts: {
 }
 
 export function buildIncentiveDisabledPayload(opts: {
-  incentiveKind: 'REWARD' | 'POLL' | 'GOAL';
+  incentiveKind: 'REWARD' | 'POLL' | 'TARGET';
   incentiveId: string;
   eventId: string;
   channelId: string | null;
@@ -493,7 +493,7 @@ export function buildIncentiveDisabledPayload(opts: {
 }
 
 export function buildIncentiveValueChangedPayload(opts: {
-  incentiveKind: 'REWARD' | 'POLL' | 'GOAL';
+  incentiveKind: 'REWARD' | 'POLL' | 'TARGET';
   incentiveId: string;
   eventId: string;
   channelId: string | null;
@@ -545,7 +545,7 @@ export function buildIncentiveValueChangedPayload(opts: {
     type: 'incentive.value_changed',
     created_at: new Date().toISOString(),
     data: {
-      incentive_kind: 'GOAL' as const,
+      incentive_kind: 'TARGET' as const,
       incentive_id: opts.incentiveId,
       event_id: opts.eventId,
       channel_id: opts.channelId,

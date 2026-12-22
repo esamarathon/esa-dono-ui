@@ -5,7 +5,7 @@ vi.mock('../../src/api/schedule', () => ({ getSchedule: vi.fn() }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn() }));
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn() }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn() }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn() }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn() }));
 vi.mock('../../src/api/donor', () => ({
   getDonor: vi.fn(),
   getSession: vi.fn().mockResolvedValue({ authenticated: false }),
@@ -33,7 +33,7 @@ import { getSchedule } from '../../src/api/schedule';
 import { getChannels } from '../../src/api/channels';
 import { getRewards } from '../../src/api/rewards';
 import { getPolls } from '../../src/api/polls';
-import { getGoals } from '../../src/api/goals';
+import { getTargets } from '../../src/api/targets';
 import { getDonor } from '../../src/api/donor';
 
 import App from '../../src/App';
@@ -45,7 +45,7 @@ describe('App', () => {
     vi.mocked(getChannels).mockResolvedValue([]);
     vi.mocked(getRewards).mockResolvedValue([]);
     vi.mocked(getPolls).mockResolvedValue([]);
-    vi.mocked(getGoals).mockResolvedValue([]);
+    vi.mocked(getTargets).mockResolvedValue([]);
     vi.mocked(getDonor).mockRejectedValue(new Error('no session'));
   });
 

@@ -29,7 +29,7 @@ router.get('/', donorAuth, async (req: Request, res: Response) => {
         orderBy: { created_at: 'desc' },
       },
       fund_contributions: {
-        include: { goal: true },
+        include: { target: true },
         orderBy: { created_at: 'desc' },
       },
       custom_entries: {

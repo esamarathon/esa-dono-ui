@@ -61,7 +61,7 @@ export function money(cents: number) {
 }
 
 /**
- * A Tiltify amount someone entered (a cost, a goal). Tiltify writes it without
+ * A Tiltify amount someone entered (a cost, a target). Tiltify writes it without
  * trailing zeros: `"50"`, `"12.5"`, `"12.05"`.
  */
 export function enteredMoney(cents: number) {
@@ -92,9 +92,9 @@ export type TiltifyCampaignSource =
 export async function buildTiltifyCampaign(tx: Tx, campaign: TiltifyCampaignSource) {
   const { row } = campaign;
   const isChannel = campaign.kind === 'channel';
-  const [raisedCents, goals] = await Promise.all([
+  const [raisedCents, targets] = await Promise.all([
     isChannel ? channelTotalCents(tx, row.id) : eventTotalCents(tx, row.id),
-    tx.fundGoal.aggregate({
+    tx.fundTarget.aggregate({
       where: isChannel
         ? { channel_id: row.id, is_active: true }
         : { event_id: row.id, is_active: true },
@@ -102,7 +102,7 @@ export async function buildTiltifyCampaign(tx: Tx, campaign: TiltifyCampaignSour
     }),
   ]);
   const raised = money(raisedCents);
-  const goal = enteredMoney(goals._sum.target_cents ?? 0);
+  const target = enteredMoney(targets._sum.target_cents ?? 0);
   const url = absoluteUrl(
     campaign.kind === 'channel'
       ? `/donate/${campaign.row.event.slug}/${row.slug}`
@@ -114,13 +114,13 @@ export async function buildTiltifyCampaign(tx: Tx, campaign: TiltifyCampaignSour
     currency_code: isChannel ? null : tiltifyCurrency(),
     description: null,
     donate_url: url,
-    goal,
+    goal: target,
     has_schedule: campaign.kind === 'channel' ? Boolean(campaign.row.schedule_slug) : false,
     id: row.id,
     inserted_at: row.created_at.toISOString(),
     legacy_id: 0,
     name: row.name,
-    original_goal: goal,
+    original_goal: target,
     published_at: row.created_at.toISOString(),
     retired_at: campaign.kind === 'event' ? (campaign.row.ended_at?.toISOString() ?? null) : null,
     slug: row.slug,
@@ -194,13 +194,16 @@ export async function buildTiltifyDonation(
     donation.pledge_amount_cents === null
       ? votes
       : [...new Map(votes.map((vote) => [vote.poll_option_id, vote])).values()];
-  const goalAmounts = new Map<string, number>();
+  const targetAmounts = new Map<string, number>();
   for (const row of donation.contributions)
-    goalAmounts.set(row.goal_id, (goalAmounts.get(row.goal_id) ?? 0) + row.amount_cents);
+    targetAmounts.set(row.target_id, (targetAmounts.get(row.target_id) ?? 0) + row.amount_cents);
   const contributions =
     donation.pledge_amount_cents === null
-      ? donation.contributions.map((c) => ({ target_id: c.goal_id, amount: money(c.amount_cents) }))
-      : [...goalAmounts].map(([target_id, cents]) => ({ target_id, amount: money(cents) }));
+      ? donation.contributions.map((c) => ({
+          target_id: c.target_id,
+          amount: money(c.amount_cents),
+        }))
+      : [...targetAmounts].map(([target_id, cents]) => ({ target_id, amount: money(cents) }));
   const creditClaims = await tx.rewardClaim.findMany({
     where: liveCreditBackedClaimWhere(donationId),
     orderBy: [{ created_at: 'asc' }, { id: 'asc' }],

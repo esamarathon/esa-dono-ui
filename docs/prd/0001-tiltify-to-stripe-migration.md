@@ -41,7 +41,7 @@ items and shipping details directly from Stripe.
 2. As a donor, I want to pay an amount equal to my pledge total, so that my selected
    incentives are covered deterministically.
 3. As a donor, I want my completed payment to credit my wallet balance, so that I can spend
-   it on rewards, poll votes, and goals.
+   it on rewards, poll votes, and targets.
 4. As a donor, I want my pledge to be fulfilled automatically after payment, so that my
    chosen incentives are applied without extra steps.
 5. As a donor, I want to leave a comment (up to 500 characters) before checkout, so that my
@@ -54,9 +54,9 @@ items and shipping details directly from Stripe.
    charged if I change my mind.
 9. As a returning donor, I want my existing magic-link wallet access to keep working, so
    that the payment change does not disrupt my account.
-10. As a moderator, I want to keep managing polls, rewards, goals, and claims, so that the
+10. As a moderator, I want to keep managing polls, rewards, targets, and claims, so that the
     payment migration does not affect moderation workflows.
-11. As a visitor, I want the home page to show the amount raised and the goal, so that I can
+11. As a visitor, I want the home page to show the amount raised and the target, so that I can
     see campaign progress.
 12. As an operator, I want campaign totals derived from actual donations, so that totals do
     not depend on an external API.
@@ -123,7 +123,7 @@ Follows `docs/adr/0002-migrate-payments-tiltify-to-stripe.md`. Delivered in two 
   parameter are renamed from the Tiltify-specific name to a provider-neutral external id.
   Idempotency is enforced by a unique constraint on that identifier.
 - **Campaign totals.** A campaign-summary operation computes amount raised from the sum of
-  donation amounts and reads the goal from configuration, replacing the Tiltify campaign
+  donation amounts and reads the target from configuration, replacing the Tiltify campaign
   fetch. The static donate-URL endpoint is removed; direct-donate links point to the cart
   flow.
 - **Schema (rename migration; no production data).** Donation external identifier renamed to
@@ -133,7 +133,7 @@ Follows `docs/adr/0002-migrate-payments-tiltify-to-stripe.md`. Delivered in two 
   checkout-session shape actually consumed; the normalized-donation type uses the neutral
   external id.
 - **Configuration.** Tiltify variables removed; Stripe secret key, Stripe webhook signing
-  secret, currency, and campaign goal added.
+  secret, currency, and campaign target added.
 - **Client.** A 500-char comment field added to the donate flow; checkout copy made
   provider-neutral; the pledge response linkage flag renamed; direct-donate links repointed
   to the cart flow; the pledge-return page serves as the Stripe success landing.
@@ -182,7 +182,7 @@ Modules to test (confirmed scope):
   donation on fulfilment; over-length or blocked-word comments are rejected. Prior art: the
   existing pledge-service tests.
 - **Campaign totals** — behavioural: amount raised reflects the sum of recorded donations
-  and the configured goal is returned. Prior art: the existing campaign route test, replacing
+  and the configured target is returned. Prior art: the existing campaign route test, replacing
   the Tiltify service mock with donation fixtures.
 - **Shipping pricing (Phase 2)** — pure-function behaviour: each size maps to its expected
   rate and an override takes precedence. New tests; the purest deep module to cover first.

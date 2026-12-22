@@ -15,7 +15,7 @@ export type CreditSelection =
       claim_data?: ClaimData;
     }
   | { kind: 'POLL_VOTE'; target_id: string; poll_id: string; amount_cents: number }
-  | { kind: 'GOAL'; target_id: string; amount_cents: number };
+  | { kind: 'TARGET'; target_id: string; amount_cents: number };
 export interface CreditApplyRequest {
   idempotency_key: string;
   reviewed_credit_cents: CreditAmounts;
@@ -72,7 +72,7 @@ export interface CreditEvent extends CreditEventSummary {
       options: { id: string; label: string; votes_cents: number }[];
       total_votes_cents: number;
     })[];
-    goals: (CreditCatalogTarget & { current_cents: number; target_cents: number })[];
+    targets: (CreditCatalogTarget & { current_cents: number; target_cents: number })[];
   };
   history: {
     id: string;

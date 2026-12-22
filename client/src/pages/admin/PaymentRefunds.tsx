@@ -3,6 +3,7 @@ import type { DonationStatus } from '@dono/shared';
 import adminClient from '../../api/admin';
 import Modal from '../../components/Modal';
 import { Amount } from '../../components/StaffAmounts';
+import { CATEGORY_NOUN } from '../../lib/categoryWords';
 import { fmt } from '../../utils/money';
 import {
   apiErrorMessage,
@@ -26,15 +27,15 @@ export function PoolShrink({ plan }: { plan: PaymentRefundShrink }) {
         Pledge amount: {fmt(plan.pledge_before_cents)} → {fmt(plan.pledge_after_cents)}
       </p>
       <p>Wallet credit applied (unchanged): {fmt(plan.wallet_applied_cents)}</p>
-      {(['reward', 'poll', 'goal'] as const).map((category) => (
+      {(['reward', 'poll', 'target'] as const).map((category) => (
         <p key={category}>
-          {category} Pool: {fmt(plan.categories[category].before_cents)} →{' '}
+          {CATEGORY_NOUN[category]} Pool: {fmt(plan.categories[category].before_cents)} →{' '}
           {fmt(plan.categories[category].after_cents)}; slack consumed{' '}
           {fmt(plan.categories[category].unused_consumed_cents)}; allocations/credit reduced{' '}
           {fmt(plan.categories[category].reduced_cents)}
         </p>
       ))}
-      <h3>Targets lowered (including ended polls and completed goals)</h3>
+      <h3>Incentive amounts lowered (including ended polls and completed targets)</h3>
       {plan.affected_targets.map((target) => (
         <p key={target.target_id}>
           {target.label}: {fmt(target.before_cents)} → {fmt(target.after_cents)}{' '}

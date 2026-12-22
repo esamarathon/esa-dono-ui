@@ -60,27 +60,27 @@ export async function moderateCustomEntryTx(
   });
 }
 
-export async function refundGoalContributions(
+export async function refundTargetContributions(
   tx: Tx,
-  goalId: string,
+  targetId: string,
   actor: string,
   publisher: DonationPublisher,
 ) {
-  const goal = await tx.fundGoal.findUnique({ where: { id: goalId } });
-  if (!goal) throw httpError(404, 'Goal not found');
+  const target = await tx.fundTarget.findUnique({ where: { id: targetId } });
+  if (!target) throw httpError(404, 'Target not found');
   const contributions = await tx.fundContribution.findMany({
-    where: { goal_id: goalId, ...liveRowWhere() },
+    where: { target_id: targetId, ...liveRowWhere() },
     orderBy: { created_at: 'asc' },
   });
-  return publisher.republishSpend('goal', contributions, async () => {
+  return publisher.republishSpend('target', contributions, async () => {
     let refundedCents = 0;
     for (const contribution of contributions) {
       await returnRowFundingTx(
         tx,
         contribution,
-        'goal',
+        'target',
         actor,
-        'Refunded removed fundraising goal',
+        'Refunded removed fundraising target',
       );
       await tx.fundContribution.update({
         where: { id: contribution.id },
@@ -88,11 +88,11 @@ export async function refundGoalContributions(
       });
       refundedCents += contribution.amount_cents;
     }
-    await tx.fundGoal.update({
-      where: { id: goal.id },
+    await tx.fundTarget.update({
+      where: { id: target.id },
       data: {
         current_cents: { decrement: refundedCents },
-        is_complete: goal.current_cents - refundedCents >= goal.target_cents,
+        is_complete: target.current_cents - refundedCents >= target.target_cents,
       },
     });
     return { refunded_count: contributions.length, refunded_cents: refundedCents };
@@ -128,20 +128,22 @@ export async function refundPollOptionVotes(
   });
 }
 
-export async function previewIncentiveReversalTx(tx: Tx, kind: 'goal' | 'option', id: string) {
+export async function previewIncentiveReversalTx(tx: Tx, kind: 'target' | 'option', id: string) {
   const target =
-    kind === 'goal'
-      ? await tx.fundGoal.findUnique({ where: { id }, select: { id: true } })
+    kind === 'target'
+      ? await tx.fundTarget.findUnique({ where: { id }, select: { id: true } })
       : await tx.pollOption.findUnique({ where: { id }, select: { id: true } });
   if (!target) throw httpError(404, 'Incentive not found');
   const rows =
-    kind === 'goal'
-      ? await tx.fundContribution.findMany({ where: { goal_id: id, ...liveRowWhere() } })
+    kind === 'target'
+      ? await tx.fundContribution.findMany({ where: { target_id: id, ...liveRowWhere() } })
       : await tx.pollVote.findMany({ where: { poll_option_id: id, ...liveRowWhere() } });
   const destinations: ReversalDestination[] = [];
   for (const row of rows) {
     await assertNoRequestedPaymentRefundTx(tx, row.donation_id);
-    destinations.push(...(await rowReturnPreviewTx(tx, row, kind === 'goal' ? 'goal' : 'poll')));
+    destinations.push(
+      ...(await rowReturnPreviewTx(tx, row, kind === 'target' ? 'target' : 'poll')),
+    );
   }
   return { destinations };
 }

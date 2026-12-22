@@ -20,6 +20,7 @@ import {
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
 import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
+import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
 import { mountIncentiveRoutes } from './incentiveRoutes.js';
@@ -114,8 +115,26 @@ router.get('/stats', async (_req, res) => {
 // Channels and Events (routes/identityRoutes.ts)
 mountIdentityRoutes(router);
 
-// Rewards, polls, goals and auctions shared with admins (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with admins (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'moderator');
+
+// Milestones (#536): edit or deactivate with the admin route's body semantics
+// (services/milestones.ts) — `is_active` in the body, undefined fields unchanged —
+// so Kollekt's Activate/Deactivate control can toggle one at the source with the
+// moderator key, or send the strict partial PATCH (#549) that cannot touch fields
+// it does not send. Create, list and delete stay admin-only (routes/admin.ts).
+router.put(
+  '/milestones/:id',
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+router.patch(
+  '/milestones/:id',
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await patchMilestone(req.params.id!, req.body));
+  }),
+);
 
 router.get(
   '/unused-pool-money',
@@ -279,14 +298,16 @@ router.get('/donations', async (req, res) => {
   // (#58) — e.g. "Best Runner: Runner A" or "T-shirt", never a raw
   // target_id/uuid — so a moderator can see at a glance what a donor
   // selected/pledged toward. target_id is polymorphic by kind (reward_id |
-  // poll_option_id | goal_id | poll_id for a POLL_CUSTOM write-in), so there's
+  // poll_option_id | target_id | poll_id for a POLL_CUSTOM write-in), so there's
   // no direct Prisma relation to include — resolve it via a few batched
   // lookups instead of one query per item.
   const allItems = donations.flatMap((d) => d.pledge?.items ?? []);
   const rewardIds = [
     ...new Set(allItems.filter((i) => i.kind === 'REWARD').map((i) => i.target_id)),
   ];
-  const goalIds = [...new Set(allItems.filter((i) => i.kind === 'GOAL').map((i) => i.target_id))];
+  const targetIds = [
+    ...new Set(allItems.filter((i) => i.kind === 'TARGET').map((i) => i.target_id)),
+  ];
   const optionIds = [
     ...new Set(allItems.filter((i) => i.kind === 'POLL_VOTE').map((i) => i.target_id)),
   ];
@@ -299,16 +320,16 @@ router.get('/donations', async (req, res) => {
     ),
   ];
 
-  const [rewards, goals, options, polls] = await Promise.all([
+  const [rewards, targets, options, polls] = await Promise.all([
     rewardIds.length
       ? prisma.reward.findMany({
           where: { id: { in: rewardIds } },
           select: { id: true, title: true },
         })
       : [],
-    goalIds.length
-      ? prisma.fundGoal.findMany({
-          where: { id: { in: goalIds } },
+    targetIds.length
+      ? prisma.fundTarget.findMany({
+          where: { id: { in: targetIds } },
           select: { id: true, title: true },
         })
       : [],
@@ -324,7 +345,7 @@ router.get('/donations', async (req, res) => {
   ]);
 
   const rewardMap = new Map(rewards.map((r) => [r.id, r.title]));
-  const goalMap = new Map(goals.map((g) => [g.id, g.title]));
+  const targetMap = new Map(targets.map((g) => [g.id, g.title]));
   const optionMap = new Map(options.map((o) => [o.id, o.label]));
   const pollMap = new Map(polls.map((p) => [p.id, p.title]));
 
@@ -339,7 +360,7 @@ router.get('/donations', async (req, res) => {
       const title = rewardMap.get(item.target_id) ?? 'Unknown reward';
       return item.quantity > 1 ? `${item.quantity}× ${title}` : title;
     }
-    if (item.kind === 'GOAL') return goalMap.get(item.target_id) ?? 'Unknown goal';
+    if (item.kind === 'TARGET') return targetMap.get(item.target_id) ?? 'Unknown target';
     if (item.kind === 'POLL_VOTE') {
       const pollTitle = item.poll_id ? pollMap.get(item.poll_id) : undefined;
       const optionLabel = optionMap.get(item.target_id) ?? 'Unknown option';
@@ -435,13 +456,13 @@ router.patch('/donations/:id', async (req, res) => {
   res.json(donation);
 });
 
-// Goals CRUD
-router.delete('/goals/:id', async (req, res) => {
+// Targets CRUD
+router.delete('/targets/:id', async (req, res) => {
   try {
-    await removeIncentive('GOAL', req.params.id);
+    await removeIncentive('TARGET', req.params.id);
     res.json({ success: true });
   } catch (err) {
-    sendError(res, err, '[moderator/goals]');
+    sendError(res, err, '[moderator/targets]');
   }
 });
 

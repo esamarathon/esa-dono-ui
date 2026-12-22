@@ -7,6 +7,143 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the frontend image scans clean at HIGH/CRITICAL again.** The nginx runner
+  base shipped `busybox` `1.37.0-r32`, whose `busybox`, `busybox-binsh` and
+  `ssl_client` packages carry two HIGH CVEs (CVE-2026-124747, CVE-2026-38754,
+  both fixed in `1.37.0-r35`); the image's CVE floor bump now installs
+  `>=1.37.0-r35` of all three.
+
+- **Feature: PATCH writes for incentives and milestones** (#549). New
+  `PATCH /api/{admin|moderator}/{rewards|polls|targets|milestones}/{id}` changes only the
+  fields in the body, so a `{ "is_active": … }` body toggles an incentive at its source for
+  Kollekt's Activate/Deactivate control without clearing `quantity_total`/`image_url`,
+  resetting poll settings or replacing variant rows — with the same side effects and
+  lifecycle messages as the same change through `PUT`. Unknown fields and an empty body are
+  400s, never a silent no-op. `PUT` keeps its full-desired-state semantics.
+
+## [0.29.1] — 2026-12-22
+
+- **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
+  surviving the component fired after test teardown and failed the container test run
+  ("window is not defined") even with every test passing. Repeat copies now replace the
+  pending reset instead of stacking another one.
+
+- **Dependencies**: jsdom 24 → 31.3 in the client test environment, clearing the parse5
+  denial-of-service advisory (CVE-2026-133245 / GHSA-wp8c-jm64-5g84) that failed the
+  `trivy-fs` scan. No production dependency changes. The client tests now pin what jsdom
+  31 resolves by itself (the default theme, accessible-name word separators, Blob object
+  URLs and `var()` in computed styles) instead of inheriting jsdom 24's blanks.
+
+## [0.29.0] — 2026-12-22
+
+- **Feature: moderators can edit and deactivate milestones** (#536). The new
+  `PUT /api/moderator/milestones/{id}` has the admin route's body semantics (`is_active`
+  in the body, undefined fields unchanged), so Kollekt's Activate/Deactivate control can
+  toggle a milestone at the source with the moderator key. Create, list and delete stay
+  admin-only, and milestones of an ended Event stay read-only.
+
+## [0.28.0] — 2026-12-21
+
+- **Fix: release blockers from the `dev` review** (#531). A follow-up migration rewrites
+  `GOAL`/`goal` in stored pledge plans and pool-credit batches, so a pledge confirmed
+  before the goal → target rename and paid after it is still fulfilled. A donation
+  draft saved before the rename is read as targets instead of being dropped. Moving a
+  Channel that owns only milestones to another Event returns 409, not 500. Clearing an
+  in-cart target amount shows the cart amount again instead of a blank field.
+
+- **Fix: the review findings on the pool switch, the empty-pool glow and the clear
+  controls** (#529). An over-budget category button keeps readable text on its accent
+  fill (the danger colour stays in its bar and in the alert below it), an unselected
+  pool's bar reads muted so the selected one is the accent one, nothing glows before the
+  pledge plan loads, and a clear the cart refuses (pending pledge, request in flight,
+  catalog refresh) now leaves the staged edits and typed amounts in place instead of
+  half-clearing the card. The lists' helper text follows the ADR-0011 fallback chain and
+  the `CONTEXT.md` terms (Default target list, Unused pool money, Wallet credit).
+
+- **Feature: clear a category's draft picks in one action** (#518). Polls get a per-poll
+  control beside "Confirm this poll": "Discard changes" drops staged edits back to the
+  committed state, "Reset poll" also removes that poll's votes and its write-in from the
+  draft cart, and when a poll has both, one click covers both. Rewards and targets get
+  "Clear rewards" / "Clear targets" in their list headers — their rows keep the per-row
+  Remove, this is the one-action form. Each control is disabled when there is nothing to
+  clear and names its poll for assistive technology (`Reset votes in <poll title>`).
+  Nothing is charged: the pledge is still a draft. The lists' helper text now says where
+  cleared money goes: it stays in the poll Pool (topping up your other poll votes, never
+  your targets), it goes to the Channel's default target for targets, and it stays in the
+  reward Pool for rewards (not returned as wallet credit).
+
+- **Feature: the category switch on the donation page is also its pool meter** (#517). On
+  the "choose incentives" step, the Rewards / Polls / Targets buttons now carry each pool's
+  `$used / $total` and its bar, so one row both switches category and reports the pools
+  instead of two rows naming the same three categories. The selected category keeps the
+  accent fill, all three pool states stay visible without switching, an over-budget pool
+  keeps the danger colour on its own tab, and a pool with nothing allocated glows at its
+  trough (a new `--glow-empty` token, so each theme colours it) so the pools the donor has
+  not used are the ones that catch the eye. The control is now `aria-pressed` buttons in a
+  labelled group rather than a `tablist`, because a meter nested inside a tab is
+  presentational; each button's accessible name carries its pool, amount used and donation
+  amount. Amounts still drop the `/ $total` to its own line below 640px (#515), and the
+  label drops the word "Pool" there so it never truncates.
+
+- **Changed: the empty-pool glow lights the trough's interior and pulses** (#517). Review
+  of the change above: the glow no longer halos the bar — it comes from inside the trough
+  (an inset shadow plus a faint centre wash), so an unallocated pool reads as glowing
+  rather than as a filled bar. It pulses on a slow 2.4s cycle with a small opacity delta
+  and stays static under `prefers-reduced-motion`, like the other gauges' animations.
+
+- **Fix: the target amount input starts empty like the polls** (#521). On the donation
+  page's Targets tab, the amount field no longer shows `5.00` before the donor types
+  anything: it starts empty with a `0.00` placeholder, clearing it leaves it empty
+  instead of snapping back to `5.00`, and "Add" with an empty amount stages nothing.
+  An amount below the minimum shows "Target contributions start at $1.00.", the same
+  inline error style as the poll rows. A target share link without `?amount=` still
+  stages $5.00.
+
+- **Fix: pool meter amounts stay inside their column on phones** (#515). Below 640px the
+  sticky pool summary puts each pool's "/ $total" on its own line under the amount
+  used, so large amounts (`$1000.00 / $1000.00`) no longer run into the next pool at
+  320–375px. The bars still share one row; 640px and wider is unchanged.
+
+- **Fix: the pool meters line up on narrow screens; the goal category displays as
+  "Targets"** (#510). On the donation page's sticky pool summary, "Edit amount" and
+  "Review →" now share the top row and the Rewards, Polls and Targets pools take equal
+  thirds of their own row below. Labels, `$0.00 / $50.00` amounts and progress bars sit
+  on shared rows at every width (below 640px the amounts drop to 14px so they stay on
+  one line), instead of wrapping raggedly beside the buttons at ~560px. **Changed:** the
+  category word is now "Targets" on every screen — it replaces "Fund goals" and "Goals"
+  across the donate flow, help, wallet and receipt screens, the pool-credit screen, the
+  admin and moderator screens and their server errors. The word comes from the Tiltify
+  `targets` list (the wire's `target` amount field is unchanged).
+
+- **Breaking: the goal vocabulary is renamed to target across the API and database**
+  (#510). Routes: `/api/targets`, `/api/admin/targets`, `/api/moderator/targets`,
+  `/api/pledge/default-target/:channelId`, `/api/lookup/target/:id`. Fields and values:
+  `default_targets`, `total_targets`, `target_id`, `kind: "TARGET"`, `category: "target"`.
+  Database: `FundGoal`/`ChannelDefaultGoal` become `FundTarget`/`ChannelDefaultTarget`
+  and `goal_id` becomes `target_id`; the migration converts stored kind and category
+  values. The `auto-goal-fallback` feature flag becomes `auto-target-fallback` (its
+  toggle state is kept), so its seed variable is now `SEED_FLAG_AUTO_TARGET_FALLBACK`.
+  Deprecated aliases: the old route paths, the `/goals` page and `?goal=` /
+  `?tab=goals` links still work. Old field and value names have no alias — callers
+  must update (see `docs/api-consumers.md`). The Tiltify-compatible wire is unchanged.
+
+- **Review rows show the auto-topped-up total** (#507, follow-up). A selection with an auto
+  top-up reads "$entered + $auto auto = $total" at review, so the donor sees what the
+  selection receives. One note per Pool explains "auto" (assigned automatically from the
+  unused Pool, in proportion); rows drop the "(locked)" tag and per-row note.
+
+- **Old and new totals on staged votes and target contributions** (#507, follow-up). While the
+  donor has an amount pending for a poll option or target, its total reads "$old → $new".
+  The total and the bar preview count only the amount the donor entered; the auto top-up
+  from the unused Pool is shown at review. In polls the new total sits in the same
+  right-aligned column as the other options' totals, with tabular digits so they line up.
+
+- **Poll bars rescale while the donor votes** (#507, follow-up). While the donor enters votes,
+  every bar in the poll scales to the projected leader: a vote that overtakes the leader becomes
+  the new 100% and the other options shrink to match. The staged vote's preview is drawn
+  stronger, with an accent edge, and the empty trough is lightly tinted on dark grounds so it
+  stays visible.
+
 - **Poll bars fill relative to the leading option** (#507). On the donation page's polls tab,
   the leading option fills 100% and the others are proportional to it (tied leaders all fill
   100%); an all-zero poll shows empty bars. The unfilled remainder is an inset, shadowed
@@ -39,7 +176,7 @@ breaking changes.
   Tiltify-compatible `campaign/{id}/milestones` now serves them instead of `[]` (an Event's
   under the Event only, a Channel's under that Channel only, inactive ones `active: false`).
   No webhook message is emitted for a milestone. The dev seed's "Charity Milestone — $5,000
-  Total" is now an Event milestone instead of a goal.
+  Total" is now an Event milestone instead of a goal.>>>>>>> 10cfd85 (fix(docker): bump the frontend busybox CVE floor to 1.37.0-r35 (two HIGH CVEs))
 
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full
@@ -57,6 +194,24 @@ breaking changes.
   reward or poll (kollekt#53). ADR-0014 also makes every Tiltify-compatible route
   and message carry the bridge's full field set (esa-dono-ui#493). A contract test
   pins the shared lists. `CONTEXT.md` defines Tiltify compatibility and native.
+
+### Upgrade notes
+
+- **The goal → target rename lands with this release** (#510). The migrations rename
+  `FundGoal`/`ChannelDefaultGoal` to `FundTarget`/`ChannelDefaultTarget` and `goal_id` to
+  `target_id`, convert stored `kind`/`category` values and the `auto-goal-fallback` flag
+  row (toggle state kept), and rewrite the stored JSON of a pledge confirmed before the
+  deploy (`PendingPledge.confirmed_plan`) and of a pool-credit batch
+  (`request_data`/`result_data`), so a pledge confirmed before the deploy and paid after
+  it is still fulfilled. The container entrypoint applies them on startup; there is no
+  separate backfill to run.
+- **Callers must send and read the new names**: `default_targets`, `total_targets`,
+  `target_id`, `kind: "TARGET"`, `category: "target"`. The old route paths keep working
+  by silent rewrite, and the old field and value names have no alias.
+  `docs/api-consumers.md` lists the callers to update.
+- **A deployment that seeds feature flags sets `SEED_FLAG_AUTO_TARGET_FALLBACK`** (it was
+  `SEED_FLAG_AUTO_GOAL_FALLBACK`); an existing flag keeps the state the migration
+  carried over.
 
 ## [0.27.0] — 2026-12-13
 

@@ -11,9 +11,9 @@ const moderatorClient = vi.hoisted(() => ({
 vi.mock('../../src/api/moderator', () => ({ default: moderatorClient }));
 
 import { ModeratorChannelFilterProvider } from '../../src/context/ModeratorChannelFilterContext';
-import ModeratorGoals from '../../src/pages/moderator/ModeratorGoals';
+import ModeratorTargets from '../../src/pages/moderator/ModeratorTargets';
 
-const goal = {
+const target = {
   id: 'g1',
   title: 'Race entry',
   description: null,
@@ -24,20 +24,20 @@ const goal = {
   channel_id: null,
 };
 
-describe('ModeratorGoals', () => {
+describe('ModeratorTargets', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
   });
 
-  it('lists fund goals', async () => {
+  it('lists targets', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
@@ -45,85 +45,85 @@ describe('ModeratorGoals', () => {
     expect(screen.getByText('$7.50 allocated / target $20.00')).toBeInTheDocument();
   });
 
-  it('creates a goal', async () => {
+  it('creates a target', async () => {
     moderatorClient.get.mockResolvedValue({ data: [] });
     moderatorClient.post.mockResolvedValue({ data: { id: 'g2' } });
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ new goal' }));
-    expect(screen.getByText('new goal')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '+ new target' }));
+    expect(screen.getByText('new target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
-      expect(moderatorClient.post).toHaveBeenCalledWith('/goals', expect.any(Object)),
+      expect(moderatorClient.post).toHaveBeenCalledWith('/targets', expect.any(Object)),
     );
   });
 
-  it('deletes a goal after confirmation', async () => {
+  it('deletes a target after confirmation', async () => {
     vi.stubGlobal(
       'confirm',
       vi.fn(() => true),
     );
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
     moderatorClient.delete.mockResolvedValue({ data: { success: true } });
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
 
-    await waitFor(() => expect(moderatorClient.delete).toHaveBeenCalledWith('/goals/g1'));
+    await waitFor(() => expect(moderatorClient.delete).toHaveBeenCalledWith('/targets/g1'));
     vi.unstubAllGlobals();
   });
 
-  it('edits a goal', async () => {
+  it('edits a target', async () => {
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? [goal] : [] }),
+      Promise.resolve({ data: path === '/targets' ? [target] : [] }),
     );
-    moderatorClient.put.mockResolvedValue({ data: { ...goal, title: 'Updated' } });
+    moderatorClient.put.mockResolvedValue({ data: { ...target, title: 'Updated' } });
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
-    expect(screen.getByText('edit goal')).toBeInTheDocument();
+    expect(screen.getByText('edit target')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>
-      expect(moderatorClient.put).toHaveBeenCalledWith('/goals/g1', expect.any(Object)),
+      expect(moderatorClient.put).toHaveBeenCalledWith('/targets/g1', expect.any(Object)),
     );
   });
 
-  it('filters goals to the selected Event', async () => {
+  it('filters targets to the selected Event', async () => {
     localStorage.setItem('moderator_event_filter', 'e1');
     const rows = [
-      { ...goal, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
-      { ...goal, id: 'g2', title: 'Other Event goal', channel_id: null, event_id: 'e2' },
+      { ...target, id: 'g1', title: 'Race entry', channel_id: null, event_id: 'e1' },
+      { ...target, id: 'g2', title: 'Other Event target', channel_id: null, event_id: 'e2' },
     ];
     moderatorClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/goals' ? rows : [] }),
+      Promise.resolve({ data: path === '/targets' ? rows : [] }),
     );
 
     render(
       <ModeratorChannelFilterProvider>
-        <ModeratorGoals />
+        <ModeratorTargets />
       </ModeratorChannelFilterProvider>,
     );
 
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
-    expect(screen.queryByText('Other Event goal')).not.toBeInTheDocument();
+    expect(screen.queryByText('Other Event target')).not.toBeInTheDocument();
   });
 });
