@@ -7,6 +7,29 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-22
+
+- **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged
+  ran its generated command strings through a shell with the filenames joined
+  unquoted, so a worktree path such as `tests review/` split into two arguments and
+  prettier and eslint rejected both fragments, failing every commit made from that
+  worktree. The prettier and eslint tasks now single-quote each filename, with POSIX
+  escaping for embedded quotes.
+
+- **Fix: the frontend image scans clean at HIGH/CRITICAL again.** The nginx runner
+  base shipped `busybox` `1.37.0-r32`, whose `busybox`, `busybox-binsh` and
+  `ssl_client` packages carry two HIGH CVEs (CVE-2026-124747, CVE-2026-38754,
+  both fixed in `1.37.0-r35`); the image's CVE floor bump now installs
+  `>=1.37.0-r35` of all three.
+
+- **Feature: PATCH writes for incentives and milestones** (#549). New
+  `PATCH /api/{admin|moderator}/{rewards|polls|targets|milestones}/{id}` changes only the
+  fields in the body, so a `{ "is_active": … }` body toggles an incentive at its source for
+  Kollekt's Activate/Deactivate control without clearing `quantity_total`/`image_url`,
+  resetting poll settings or replacing variant rows — with the same side effects and
+  lifecycle messages as the same change through `PUT`. Unknown fields and an empty body are
+  400s, never a silent no-op. `PUT` keeps its full-desired-state semantics.
+
 ## [0.29.1] — 2026-12-22
 
 - **Fix: the share button clears its "Copied!" reset timer on unmount** (#540). A reset
@@ -162,7 +185,7 @@ breaking changes.
   Tiltify-compatible `campaign/{id}/milestones` now serves them instead of `[]` (an Event's
   under the Event only, a Channel's under that Channel only, inactive ones `active: false`).
   No webhook message is emitted for a milestone. The dev seed's "Charity Milestone — $5,000
-  Total" is now an Event milestone instead of a goal.
+  Total" is now an Event milestone instead of a goal.: bump the frontend busybox CVE floor to 1.37.0-r35 (two HIGH CVEs))
 
 - **Tiltify compatibility carries every field the bridge returns** (#493, ADR-0014).
   `campaigns/{id}`, rewards, polls, targets and both messages now have the bridge's full

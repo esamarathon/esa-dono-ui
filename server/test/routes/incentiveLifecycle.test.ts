@@ -207,6 +207,133 @@ for (const role of ['admin', 'moderator']) {
       },
     );
 
+    it('changes only the fields in a PATCH body and queues the same messages (#549)', async () => {
+      const target = await prisma.webhookDestination.create({
+        data: {
+          url: 'http://127.0.0.1:1/hook',
+          secret: 's',
+          event_types: '["incentive.enabled","incentive.value_changed"]',
+        },
+      });
+      destinationIds.push(target.id);
+      const reward = await prisma.reward.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Patch reward',
+          type: 'CUSTOM',
+          custom_type_label: 'Custom',
+          cost_cents: 500,
+          quantity_total: 10,
+          image_url: '/api/uploads/missing.webp',
+          is_active: false,
+          variants: { create: [{ options: '{"size":"L"}', options_key: 'size=L' }] },
+        },
+      });
+      rewardIds.push(reward.id);
+      const poll = await prisma.poll.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Patch poll',
+          is_active: false,
+          ends_at: new Date('2026-12-01T12:00:00.000Z'),
+          allow_custom_entries: true,
+          max_entry_chars: 40,
+          auto_approve: false,
+          options: { create: { label: 'A' } },
+        },
+      });
+      pollIds.push(poll.id);
+      const fund = await prisma.fundTarget.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Patch target',
+          target_cents: 1000,
+          is_active: false,
+        },
+      });
+      targetIds.push(fund.id);
+
+      // The Kollekt Activate/Deactivate body: nothing but is_active changes.
+      for (const [category, id] of [
+        ['rewards', reward.id],
+        ['polls', poll.id],
+        ['targets', fund.id],
+      ] as const) {
+        const toggled = await request(app)
+          .patch(`/api/${role}/${category}/${id}`)
+          .set('Authorization', auth(role))
+          .send({ is_active: true })
+          .expect(200);
+        expect(toggled.body).toMatchObject({ is_active: true });
+        if (category === 'rewards')
+          expect(toggled.body).toMatchObject({
+            title: 'Patch reward',
+            cost_cents: 500,
+            quantity_total: 10,
+            image_url: '/api/uploads/missing.webp',
+            custom_type_label: 'Custom',
+          });
+        if (category === 'rewards') expect(toggled.body.variants).toHaveLength(1);
+        if (category === 'polls')
+          expect(toggled.body).toMatchObject({
+            title: 'Patch poll',
+            ends_at: '2026-12-01T12:00:00.000Z',
+            allow_custom_entries: true,
+            max_entry_chars: 40,
+            auto_approve: false,
+          });
+        if (category === 'targets')
+          expect(toggled.body).toMatchObject({ title: 'Patch target', target_cents: 1000 });
+      }
+      // A change with no message (a title), then the same value_changed the PUT sends.
+      await request(app)
+        .patch(`/api/${role}/rewards/${reward.id}`)
+        .set('Authorization', auth(role))
+        .send({ title: 'Renamed' })
+        .expect(200);
+      const ended = await request(app)
+        .patch(`/api/${role}/polls/${poll.id}`)
+        .set('Authorization', auth(role))
+        .send({ ends_at: '2027-01-01T00:00:00.000Z' })
+        .expect(200);
+      expect(ended.body).toMatchObject({
+        ends_at: '2027-01-01T00:00:00.000Z',
+        allow_custom_entries: true,
+        max_entry_chars: 40,
+        auto_approve: false,
+      });
+      const rows = await prisma.webhookDelivery.findMany({
+        where: { destination_id: target.id },
+        orderBy: { seq: 'asc' },
+      });
+      expect(rows.map((row) => row.message_type)).toEqual([
+        'incentive.enabled',
+        'incentive.enabled',
+        'incentive.enabled',
+        'incentive.value_changed',
+      ]);
+
+      // A body that cannot write anything is a 400, never a silent no-op or a 500.
+      for (const body of [
+        {},
+        { is_activ: true },
+        { is_active: 'yes' },
+        { quantity_total: 'ten' },
+        [],
+      ]) {
+        await request(app)
+          .patch(`/api/${role}/rewards/${reward.id}`)
+          .set('Authorization', auth(role))
+          .send(body)
+          .expect(400);
+      }
+      await request(app)
+        .patch(`/api/${role}/targets/${fund.id}`)
+        .set('Authorization', auth(role))
+        .send({ is_complete: true })
+        .expect(400);
+    });
+
     it('rejects manual completion on create and update and invalid prices for either role', async () => {
       for (const is_complete of [true, false, null]) {
         await request(app)

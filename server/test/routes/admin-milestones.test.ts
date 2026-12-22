@@ -146,6 +146,39 @@ describe('Admin milestones (#499)', () => {
     await admin().delete(`/api/admin/milestones/${id}`).set(AUTH).expect(404);
   });
 
+  it('patches only the fields in the body (#549)', async () => {
+    const { id } = (
+      await admin()
+        .post('/api/admin/milestones')
+        .set(AUTH)
+        .send({ title: 'Patch me', amount_cents: 1000, event_id: eventId })
+        .expect(200)
+    ).body;
+    const patched = await admin()
+      .patch(`/api/admin/milestones/${id}`)
+      .set(AUTH)
+      .send({ is_active: false })
+      .expect(200);
+    expect(patched.body).toMatchObject({
+      is_active: false,
+      title: 'Patch me',
+      amount_cents: 1000,
+    });
+    await admin()
+      .patch(`/api/admin/milestones/${id}`)
+      .set(AUTH)
+      .send({ amount_cents: 0 })
+      .expect(400);
+    await admin().patch(`/api/admin/milestones/${id}`).set(AUTH).send({}).expect(400);
+    await admin().patch(`/api/admin/milestones/${id}`).set(AUTH).send({ amount: 5 }).expect(400);
+    expect(await prisma.milestone.findUnique({ where: { id } })).toMatchObject({
+      is_active: false,
+      title: 'Patch me',
+      amount_cents: 1000,
+    });
+    await admin().delete(`/api/admin/milestones/${id}`).set(AUTH).expect(200);
+  });
+
   it('is read-only after the Event ends', async () => {
     const ended = await makeEvent();
     const { id } = (
@@ -219,6 +252,17 @@ describe('Admin milestones (#499)', () => {
       .set(auth)
       .send({ amount_cents: 0 })
       .expect(400);
+
+    // The strict partial PATCH (#549) is mounted for moderators too: is_active
+    // alone cannot touch the title or amount.
+    const patched = await admin()
+      .patch(`/api/moderator/milestones/${id}`)
+      .set(auth)
+      .send({ is_active: false })
+      .expect(200);
+    expect(patched.body).toMatchObject({ is_active: false, title: 'Renamed', amount_cents: 1000 });
+    await admin().patch(`/api/moderator/milestones/${id}`).set(auth).send({ title: 5 }).expect(400);
+    await admin().patch(`/api/moderator/milestones/${id}`).set(auth).send({}).expect(400);
 
     // Read-only after the Event ends, like the admin route.
     const ended = await makeEvent({ ended_at: new Date() });

@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.29.1'
+  version: '0.30.0'
 
 servers:
   - url: /api
@@ -2789,6 +2789,36 @@ paths:
           description: Invalid input
         '404':
           description: Reward not found
+    patch:
+      tags: [Admin]
+      summary: Partially update a reward
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `quantity_total` or
+        `image_url` clears them and an omitted `image_url` deletes the prior
+        upload). A body of `{"is_active": …}` alone toggles the reward at its
+        source with the same side effects and lifecycle messages as the same
+        change through `PUT`. Sending `variants` still replaces the set;
+        omitting the field leaves the rows unchanged. An empty body or an
+        unknown field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RewardWrite' }
+      responses:
+        '200':
+          description: Reward updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Reward not found
     delete:
       tags: [Admin]
       summary: Delete a reward
@@ -3266,6 +3296,50 @@ paths:
           description: Poll updated
         '400':
           description: Invalid input
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
+    patch:
+      tags: [Admin]
+      summary: Partially update a poll
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `ends_at`,
+        `allow_custom_entries` and `max_entry_chars` become null/false and an
+        omitted `auto_approve` becomes true). A body of `{"is_active": …}` alone
+        toggles the poll at its source with the same side effects and lifecycle
+        messages as the same change through `PUT`. An empty body or an unknown
+        field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                is_active: { type: boolean }
+                ends_at: { type: string, format: date-time, nullable: true }
+                allow_custom_entries: { type: boolean }
+                max_entry_chars: { type: integer, nullable: true }
+                auto_approve: { type: boolean }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+      responses:
+        '200':
+          description: Poll updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
         '404':
           description: Poll not found
         '409':
@@ -3977,6 +4051,49 @@ paths:
         '400': { description: Invalid input or supplied manual is_complete }
         '409':
           { description: Channel change with allocation history or a Default target list reference }
+    patch:
+      tags: [Admin]
+      summary: Partially update a fund target
+      description: >-
+        #549. Only the fields in the body change (the `PUT` body already leaves
+        omitted fields unchanged). A body of `{"is_active": …}` alone toggles
+        the target at its source with the same side effects and lifecycle
+        messages as the same change through `PUT`. `is_complete` is rejected:
+        completion is derived. An empty body or an unknown field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                target_cents: { type: integer }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+                is_active: { type: boolean }
+                is_complete:
+                  type: boolean
+                  description: 'Always rejected (400): target completion is derived from the Money total.'
+      responses:
+        '200':
+          description: Target updated; completion derives from current allocation versus target on target edits
+        '400':
+          {
+            description: 'Invalid input, an empty body, an unknown field, or a supplied manual is_complete',
+          }
+        '404': { description: Target not found }
+        '409':
+          { description: Channel change with allocation history or a Default target list reference }
     delete:
       tags: [Admin]
       summary: Reverse contributions and deactivate a fund target
@@ -4079,6 +4196,44 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Milestone' }
         '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    patch:
+      tags: [Admin]
+      summary: Partially edit or deactivate a milestone
+      description: >-
+        #549. Only the fields in the body change: a body of `{"is_active": …}`
+        alone toggles the milestone without touching its title or amount. Unlike
+        the `PUT` body, an empty body or an unknown field is a 400. Also mounted
+        for moderators at `/moderator/milestones/{id}` with the same body
+        semantics (#549).
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: 'Invalid input, an empty body, or an unknown field' }
         '404': { description: Milestone not found }
         '409': { description: The Event has ended; its milestones are read-only }
     delete:
@@ -4752,6 +4907,50 @@ paths:
           description: Poll not found
         '409':
           description: Channel change with allocation history or a Default target list reference
+    patch:
+      tags: [Moderator]
+      summary: Partially update a poll
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `ends_at`,
+        `allow_custom_entries` and `max_entry_chars` become null/false and an
+        omitted `auto_approve` becomes true). A body of `{"is_active": …}` alone
+        toggles the poll at its source (Kollekt's Activate/Deactivate) with the
+        same side effects and lifecycle messages as the same change through
+        `PUT`. An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                is_active: { type: boolean }
+                ends_at: { type: string, format: date-time, nullable: true }
+                allow_custom_entries: { type: boolean }
+                max_entry_chars: { type: integer, nullable: true }
+                auto_approve: { type: boolean }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+      responses:
+        '200':
+          description: Poll updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
     delete:
       tags: [Moderator]
       summary: Delete a poll
@@ -4972,6 +5171,36 @@ paths:
       responses:
         '200':
           description: Reward updated
+    patch:
+      tags: [Moderator]
+      summary: Partially update a reward
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `quantity_total` or
+        `image_url` clears them and an omitted `image_url` deletes the prior
+        upload). A body of `{"is_active": …}` alone toggles the reward at its
+        source (Kollekt's Activate/Deactivate) with the same side effects and
+        lifecycle messages as the same change through `PUT`. Sending `variants`
+        still replaces the set; omitting the field leaves the rows unchanged.
+        An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RewardWrite' }
+      responses:
+        '200':
+          description: Reward updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Reward not found
     delete:
       tags: [Moderator]
       summary: Delete a reward
@@ -5121,6 +5350,50 @@ paths:
         '400': { description: Invalid input or supplied manual is_complete }
         '409':
           { description: Channel change with allocation history or a Default target list reference }
+    patch:
+      tags: [Moderator]
+      summary: Partially update a fund target
+      description: >-
+        #549. Only the fields in the body change (the `PUT` body already leaves
+        omitted fields unchanged). A body of `{"is_active": …}` alone toggles
+        the target at its source (Kollekt's Activate/Deactivate) with the same
+        side effects and lifecycle messages as the same change through `PUT`.
+        `is_complete` is rejected: completion is derived. An empty body or an
+        unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                target_cents: { type: integer }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+                is_active: { type: boolean }
+                is_complete:
+                  type: boolean
+                  description: 'Always rejected (400): target completion is derived from the Money total.'
+      responses:
+        '200':
+          description: Target updated; completion derives from current allocation versus target on target edits
+        '400':
+          {
+            description: 'Invalid input, an empty body, an unknown field, or a supplied manual is_complete',
+          }
+        '404': { description: Target not found }
+        '409':
+          { description: Channel change with allocation history or a Default target list reference }
     delete:
       tags: [Moderator]
       summary: Delete a fund target
@@ -5176,6 +5449,43 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Milestone' }
         '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    patch:
+      tags: [Moderator]
+      summary: Partially edit or deactivate a milestone
+      description: >-
+        #549. Same body semantics as `PATCH /admin/milestones/{id}`: only the
+        fields in the body change, so a body of `{"is_active": …}` alone
+        toggles the milestone with the moderator key without touching its title
+        or amount. An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: 'Invalid input, an empty body, or an unknown field' }
         '404': { description: Milestone not found }
         '409': { description: The Event has ended; its milestones are read-only }
 

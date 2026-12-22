@@ -20,7 +20,7 @@ import {
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
 import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
-import { updateMilestone } from '../services/milestones.js';
+import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
 import { mountIncentiveRoutes } from './incentiveRoutes.js';
@@ -121,11 +121,18 @@ mountIncentiveRoutes(router, 'moderator');
 // Milestones (#536): edit or deactivate with the admin route's body semantics
 // (services/milestones.ts) — `is_active` in the body, undefined fields unchanged —
 // so Kollekt's Activate/Deactivate control can toggle one at the source with the
-// moderator key. Create, list and delete stay admin-only (routes/admin.ts).
+// moderator key, or send the strict partial PATCH (#549) that cannot touch fields
+// it does not send. Create, list and delete stay admin-only (routes/admin.ts).
 router.put(
   '/milestones/:id',
   handle('[moderator/milestones]', async (req, res) => {
     res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+router.patch(
+  '/milestones/:id',
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await patchMilestone(req.params.id!, req.body));
   }),
 );
 
