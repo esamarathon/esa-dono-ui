@@ -179,7 +179,7 @@ jobs:
         env:
           TAGS: ${{ steps.tags.outputs.backend_tags }}
         run: |
-          docker buildx imagetools create ${TAGS//,/ -t } $(printf "$IMAGE_PREFIX/backend@sha256:%s " *)
+          docker buildx imagetools create -t ${TAGS//,/ -t } $(printf "$IMAGE_PREFIX/backend@sha256:%s " *)
           echo "digest=$(docker buildx imagetools inspect "${TAGS%%,*}" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
 
       - name: Create frontend manifest list
@@ -188,7 +188,7 @@ jobs:
         env:
           TAGS: ${{ steps.tags.outputs.frontend_tags }}
         run: |
-          docker buildx imagetools create ${TAGS//,/ -t } $(printf "$IMAGE_PREFIX/frontend@sha256:%s " *)
+          docker buildx imagetools create -t ${TAGS//,/ -t } $(printf "$IMAGE_PREFIX/frontend@sha256:%s " *)
           echo "digest=$(docker buildx imagetools inspect "${TAGS%%,*}" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
 
       - name: Smoke-test published images
