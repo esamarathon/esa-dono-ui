@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-12-22
+
+- **Feature: moderators can edit and deactivate milestones** (#536). The new
+  `PUT /api/moderator/milestones/{id}` has the admin route's body semantics (`is_active`
+  in the body, undefined fields unchanged), so Kollekt's Activate/Deactivate control can
+  toggle a milestone at the source with the moderator key. Create, list and delete stay
+  admin-only, and milestones of an ended Event stay read-only.
+
 ## [0.28.0] — 2026-12-21
 
 - **Fix: release blockers from the `dev` review** (#531). A follow-up migration rewrites

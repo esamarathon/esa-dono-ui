@@ -20,6 +20,7 @@ import {
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
 import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
+import { updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
 import { mountIncentiveRoutes } from './incentiveRoutes.js';
@@ -116,6 +117,17 @@ mountIdentityRoutes(router);
 
 // Rewards, polls, targets and auctions shared with admins (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'moderator');
+
+// Milestones (#536): edit or deactivate with the admin route's body semantics
+// (services/milestones.ts) — `is_active` in the body, undefined fields unchanged —
+// so Kollekt's Activate/Deactivate control can toggle one at the source with the
+// moderator key. Create, list and delete stay admin-only (routes/admin.ts).
+router.put(
+  '/milestones/:id',
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
 
 router.get(
   '/unused-pool-money',

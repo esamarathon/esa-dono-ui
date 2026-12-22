@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.28.0'
+  version: '0.29.0'
 
 servers:
   - url: /api
@@ -4052,6 +4052,7 @@ paths:
     put:
       tags: [Admin]
       summary: Edit or deactivate a milestone
+      description: Also mounted for moderators at `/moderator/milestones/{id}` with the same body semantics (#536).
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -5140,6 +5141,43 @@ paths:
           description: Target not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
+
+  /moderator/milestones/{id}:
+    put:
+      tags: [Moderator]
+      summary: Edit or deactivate a milestone
+      description: >-
+        #536. Same body semantics as `PUT /admin/milestones/{id}`: `is_active` in the
+        body, undefined fields unchanged. Kollekt's Activate/Deactivate control toggles
+        `is_active` here with the moderator key. Create, list and delete stay admin-only.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
 
   /moderator/auctions:
     get:
