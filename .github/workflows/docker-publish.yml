@@ -109,12 +109,24 @@ jobs:
       backend_digest: ${{ steps.backend.outputs.digest }}
       frontend_digest: ${{ steps.frontend.outputs.digest }}
 
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dono_test
+          POSTGRES_PASSWORD: dono_test
+          POSTGRES_DB: dono_runtime_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dono_test -d dono_runtime_smoke"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -141,7 +153,7 @@ jobs:
             TAG="pr-${PR_NUMBER}"
             echo "backend_tags=${IMAGE_PREFIX}/backend:${TAG}" >> "$GITHUB_OUTPUT"
             echo "frontend_tags=${IMAGE_PREFIX}/frontend:${TAG}" >> "$GITHUB_OUTPUT"
-            echo "run_smoke_test=false" >> "$GITHUB_OUTPUT"
+            echo "smoke_tag=${TAG}" >> "$GITHUB_OUTPUT"
           else
             BRANCH_TAG="$(sanitize "$REF_NAME")"
             # The smoke test verifies this exact sha tag, not a mutable branch
@@ -154,7 +166,7 @@ jobs:
             fi
             echo "backend_tags=${BACKEND_TAGS}" >> "$GITHUB_OUTPUT"
             echo "frontend_tags=${FRONTEND_TAGS}" >> "$GITHUB_OUTPUT"
-            echo "run_smoke_test=true" >> "$GITHUB_OUTPUT"
+            echo "smoke_tag=${SHA}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Download backend digests
@@ -191,25 +203,87 @@ jobs:
           docker buildx imagetools create -t ${TAGS//,/ -t } $(printf "$IMAGE_PREFIX/frontend@sha256:%s " *)
           echo "digest=$(docker buildx imagetools inspect "${TAGS%%,*}" --format '{{.Manifest.Digest}}')" >> "$GITHUB_OUTPUT"
 
-      - name: Smoke-test published images
-        if: steps.tags.outputs.run_smoke_test == 'true'
+      - name: Validate compose file
+        env:
+          ADMIN_API_KEY: ci-test-key
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Smoke-test published images (SQLite)
         env:
           ADMIN_API_KEY: smoke-test-key
+          DATABASE_URL: file:/data/dono.db
           FRONTEND_PORT: '18080'
-          BACKEND_IMAGE_TAG: ${{ github.sha }}
-          FRONTEND_IMAGE_TAG: ${{ github.sha }}
+          COMPOSE_PROJECT_NAME: dono-smoke-sqlite
+          BACKEND_IMAGE_TAG: ${{ steps.tags.outputs.smoke_tag }}
+          FRONTEND_IMAGE_TAG: ${{ steps.tags.outputs.smoke_tag }}
         run: |
-          # Always smoke-test the sha tag just built/pushed above, not
+          # Smoke-test the tags just pushed above (pr-<n> or <sha>), not
           # :latest — that keeps this accurate on every branch, not just main,
           # and avoids racing a concurrent main build that just moved :latest.
           docker pull "${IMAGE_PREFIX}/backend:${BACKEND_IMAGE_TAG}"
           docker pull "${IMAGE_PREFIX}/frontend:${FRONTEND_IMAGE_TAG}"
           ./scripts/smoke-test.sh
 
-  # Both images must finish building before PR-only security checks start.
+      - name: Smoke-test the runtime image with PostgreSQL
+        env:
+          DATABASE_URL: postgresql://dono_test:dono_test@localhost:5432/dono_runtime_smoke
+          ADMIN_API_KEY: smoke-test-key
+          BACKEND_IMAGE_TAG: ${{ steps.tags.outputs.smoke_tag }}
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker logs dono-postgresql-smoke || true
+            docker rm -fv dono-postgresql-smoke || true
+          }
+          trap cleanup EXIT
+          # Host networking reaches the job's postgres service. Smoke the
+          # same image tag the SQLite smoke used; do not rebuild for another
+          # provider.
+          docker run --detach --name dono-postgresql-smoke --network host \
+            -e DATABASE_URL -e ADMIN_API_KEY \
+            "${IMAGE_PREFIX}/backend:${BACKEND_IMAGE_TAG}"
+          wait_for_health() {
+            for _ in $(seq 1 45); do
+              if curl --fail --silent http://localhost:3001/api/health | jq -e '.ok == true'; then
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          wait_for_health
+          curl --fail --silent --show-error http://localhost:3001/api/admin/stats \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" | jq -e '.donors == 0'
+          # #396: intake refuses an unchannelled donation unless exactly one Event
+          # is active, and migrations leave the seeded Default Event inactive.
+          # Onboard the way an operator does: Event, Channel, primary, activate.
+          event_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/events \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Smoke Event"}' | jq -r '.id')"
+          channel_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/channels \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"Smoke Main\",\"event_id\":\"${event_id}\"}" | jq -r '.id')"
+          curl --fail --silent --show-error -X PUT "http://localhost:3001/api/admin/events/${event_id}" \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d "{\"primary_channel_id\":\"${channel_id}\",\"is_active\":true}" | jq -e '.is_active == true'
+          curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/simulate-donation \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"smoke@test.com","amount_cents":2500}' | jq -e '.success == true'
+          # Re-running migrate deploy must preserve data and start cleanly.
+          docker restart dono-postgresql-smoke
+          wait_for_health
+          curl --fail --silent --show-error http://localhost:3001/api/admin/stats \
+            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" | jq -e '.donors == 1'
+
+  # Per-platform digests from the build jobs are enough to scan; do not wait
+  # for the merged manifests — the scans run in parallel with build-and-push.
   trivy-images:
     name: Trivy image (${{ matrix.image }})
-    needs: build-and-push
+    needs: [build]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -218,11 +292,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: backend
-            digest: ${{ needs.build-and-push.outputs.backend_digest }}
-          - image: frontend
-            digest: ${{ needs.build-and-push.outputs.frontend_digest }}
+        image: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
       - name: Log in to GHCR
@@ -231,11 +301,31 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Scan built image
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-${{ matrix.image }}-*
+      - name: Resolve per-platform digests
+        id: digests
+        run: |
+          for d in /tmp/digests/digests-${{ matrix.image }}-*; do
+            echo "${d##*-}=$(basename "$(ls "$d")")" >> "$GITHUB_OUTPUT"
+          done
+      - name: Scan built image (linux/amd64)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          # Scan this run's image, even if another PR build moves its tag.
-          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@${{ matrix.digest }}
+          # Scan this run's platform manifest, even if another PR build moves its tag.
+          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@sha256:${{ steps.digests.outputs.amd64 }}
+          format: table
+          exit-code: 1
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'true'
+          trivyignores: .trivyignore
+      - name: Scan built image (linux/arm64)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}@sha256:${{ steps.digests.outputs.arm64 }}
           format: table
           exit-code: 1
           severity: HIGH,CRITICAL
@@ -244,7 +334,6 @@ jobs:
 
   trivy-fs:
     # Preserve the existing check name when moving it between workflows.
-    needs: build-and-push
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:

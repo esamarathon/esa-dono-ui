@@ -122,27 +122,8 @@ jobs:
   container-test:
     name: Container test
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: dono_test
-          POSTGRES_PASSWORD: dono_test
-          POSTGRES_DB: dono_runtime_smoke
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U dono_test -d dono_runtime_smoke"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v4
-
-      - name: Validate compose file
-        env:
-          ADMIN_API_KEY: ci-test-key
-        run: docker compose -f docker-compose.yml config --quiet
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -158,92 +139,10 @@ jobs:
           cache-from: type=gha,scope=backend-amd64
           cache-to: type=gha,mode=max,scope=backend-amd64
 
-      - name: Build backend runtime image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile.backend
-          target: runtime
-          tags: ghcr.io/esamarathon/esa-dono-ui/backend:latest
-          load: true
-          cache-from: type=gha,scope=backend-amd64
-          cache-to: type=gha,mode=max,scope=backend-amd64
-
-      - name: Build frontend image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile.frontend
-          tags: ghcr.io/esamarathon/esa-dono-ui/frontend:latest
-          load: true
-          cache-from: type=gha,scope=frontend-amd64
-          cache-to: type=gha,mode=max,scope=frontend-amd64
-
       # One in-image run covers both suites and the client build. lint and
       # typecheck run in their own jobs on the runner, so MODE=ci skips them.
       - name: Run CI mode in container
         run: docker run --rm -e MODE=ci esa-dono-ui-backend:test
-
-      - name: Smoke-test runtime image with SQLite
-        env:
-          ADMIN_API_KEY: smoke-test-key
-          DATABASE_URL: file:/data/dono.db
-          FRONTEND_PORT: '18080'
-          COMPOSE_PROJECT_NAME: dono-smoke-sqlite
-        run: ./scripts/smoke-test.sh
-
-      - name: Smoke-test the same runtime image with PostgreSQL
-        env:
-          DATABASE_URL: postgresql://dono_test:dono_test@localhost:5432/dono_runtime_smoke
-          ADMIN_API_KEY: smoke-test-key
-        run: |
-          set -euo pipefail
-          cleanup() {
-            docker logs dono-postgresql-smoke || true
-            docker rm -fv dono-postgresql-smoke || true
-          }
-          trap cleanup EXIT
-          # Host networking reaches the job's published PostgreSQL service.
-          # Reuse the already-built image; do not rebuild for another provider.
-          docker run --detach --name dono-postgresql-smoke --network host \
-            -e DATABASE_URL -e ADMIN_API_KEY \
-            ghcr.io/esamarathon/esa-dono-ui/backend:latest
-          wait_for_health() {
-            for _ in $(seq 1 45); do
-              if curl --fail --silent http://localhost:3001/api/health | jq -e '.ok == true'; then
-                return 0
-              fi
-              sleep 2
-            done
-            return 1
-          }
-          wait_for_health
-          curl --fail --silent --show-error http://localhost:3001/api/admin/stats \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" | jq -e '.donors == 0'
-          # #396: intake refuses an unchannelled donation unless exactly one Event
-          # is active, and migrations leave the seeded Default Event inactive.
-          # Onboard the way an operator does: Event, Channel, primary, activate.
-          event_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/events \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
-            -H 'Content-Type: application/json' \
-            -d '{"name":"Smoke Event"}' | jq -r '.id')"
-          channel_id="$(curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/channels \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
-            -H 'Content-Type: application/json' \
-            -d "{\"name\":\"Smoke Main\",\"event_id\":\"${event_id}\"}" | jq -r '.id')"
-          curl --fail --silent --show-error -X PUT "http://localhost:3001/api/admin/events/${event_id}" \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
-            -H 'Content-Type: application/json' \
-            -d "{\"primary_channel_id\":\"${channel_id}\",\"is_active\":true}" | jq -e '.is_active == true'
-          curl --fail --silent --show-error -X POST http://localhost:3001/api/admin/simulate-donation \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" \
-            -H 'Content-Type: application/json' \
-            -d '{"email":"smoke@test.com","amount_cents":2500}' | jq -e '.success == true'
-          # Re-running migrate deploy must preserve data and start cleanly.
-          docker restart dono-postgresql-smoke
-          wait_for_health
-          curl --fail --silent --show-error http://localhost:3001/api/admin/stats \
-            -H "Authorization: Bearer key_admin_${ADMIN_API_KEY}" | jq -e '.donors == 1'
 
   changelog:
     name: Changelog
