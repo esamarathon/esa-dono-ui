@@ -181,6 +181,7 @@ function payment(overrides: Readonly<Partial<PledgeResult>> = {}): PledgeResult 
     comment: 'Server message',
     display_name: 'Server name',
     channel_id: 'c1',
+    channel_name: null,
     pledge_amount_cents: 2500,
     wallet_applied_cents: 0,
     new_money_cents: 2500,
@@ -1546,6 +1547,40 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(getRewards).not.toHaveBeenCalled();
     expect(localStorage.getItem('donation_draft_v1')).toContain('pending-one');
+  });
+
+  it('names Pool lines and the Channel in the pending review instead of raw ids (#FB-33150ba2)', async () => {
+    save(saved({ pendingToken: 'pending-one' }));
+    const pending = deferred<Pledge>();
+    vi.mocked(reconcilePledge).mockReturnValue(pending.promise);
+    renderAt('/donate');
+    const plan = planPledge({
+      pledge_amount_cents: 2500,
+      available_wallet_cents: null,
+      selections: [
+        {
+          kind: 'REWARD',
+          target_id: '4e9b2308-5580-496b-a290-8ca74ac53232',
+          amount_cents: 2500,
+          insertion_order: 0,
+          quantity: 1,
+          unit_price_cents: 2500,
+          reward_type: 'DIGITAL',
+          variant_id: 'v-small',
+        },
+      ],
+    });
+    // The server stores the plan with display labels captured at plan time.
+    const labeled = {
+      ...plan,
+      selections: plan.selections.map((s) => ({ ...s, label: 'Shirt · Small' })),
+    };
+    await act(async () =>
+      pending.resolve(payment({ channel_id: 'c1', channel_name: 'Main', plan: labeled })),
+    );
+    expect(await screen.findByText('Shirt · Small')).toBeInTheDocument();
+    expect(screen.queryByText('4e9b2308-5580-496b-a290-8ca74ac53232')).not.toBeInTheDocument();
+    expect(screen.getByText('Channel: Main')).toBeInTheDocument();
   });
 
   it('retains read-only review and blocks new checkout after a failed cancellation; only confirmed NON_PAYMENT permits editing', async () => {

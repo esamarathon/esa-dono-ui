@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Fix: the pending donation review names every Pool line instead of showing a raw
+  id** (#FB-33150ba2). The read-only review of a pending pledge rendered the Rewards
+  Pool row with the reward's UUID — display names lived only in the browser's local
+  draft, which the immutable server plan never carried. Each planned line's display
+  label (reward title with its variant options, target or option name) is now
+  captured at plan time in `plan.selections[].label`, so the review shows names on any
+  device; the Channel line shows the channel name too. The exact plan comparison
+  ignores labels, so corrected plans still round-trip.
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged

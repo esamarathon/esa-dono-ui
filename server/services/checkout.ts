@@ -12,7 +12,7 @@ import {
 export async function getPledge(token: string) {
   const pledge = await prisma.pendingPledge.findUnique({
     where: { pledge_token: token },
-    include: { items: true },
+    include: { items: true, channel: { select: { name: true } } },
   });
   if (!pledge) throw httpError(404, 'Pledge not found');
   return pledge;
