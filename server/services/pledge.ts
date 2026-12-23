@@ -7,6 +7,7 @@ import {
   claimAnswerError,
   effectiveStock,
   planPledge,
+  rewardLineLabel,
   sameVariant,
   sellableUnits,
   unitKey,
@@ -57,9 +58,23 @@ export interface CreatePledgeInput {
   top_up_cents?: unknown;
 }
 
-type StoredPledge = Prisma.PendingPledgeGetPayload<{ include: { items: true } }>;
+type StoredPledge = Prisma.PendingPledgeGetPayload<{
+  include: { items: true; channel: { select: { name: true } } };
+}>;
 
-export function pledgePaymentState(pledge: StoredPledge) {
+export function pledgePaymentState(
+  pledge: Pick<
+    StoredPledge,
+    | 'status'
+    | 'format'
+    | 'fulfilled_by_donation_id'
+    | 'non_payment_confirmed_at'
+    | 'wallet_hold_status'
+    | 'checkout_session_status'
+    | 'checkout_requested_at'
+    | 'checkout_session_id'
+  >,
+) {
   if (
     pledge.status === 'FULFILLED' ||
     pledge.status === 'LEGACY_PAID' ||
@@ -94,6 +109,8 @@ export function pledgeResponse(pledge: StoredPledge) {
     comment: pledge.comment,
     display_name: pledge.display_name,
     channel_id: pledge.channel_id,
+    /** Display name for read-only reviews; null when unassigned or the Channel is gone. */
+    channel_name: pledge.channel?.name ?? null,
     payment_state: paymentState,
     can_edit: pledge.format === 'POOLED' && paymentState === 'NON_PAYMENT',
     can_continue: canContinue,
@@ -221,7 +238,7 @@ export async function createPledge(input: CreatePledgeInput) {
           ],
         },
         orderBy: { created_at: 'desc' },
-        include: { items: true },
+        include: { items: true, channel: { select: { name: true } } },
       });
       if (existing) {
         if (existing.wallet_donor_id && existing.wallet_donor_id !== input.walletDonorId) {
@@ -256,6 +273,7 @@ export async function createPledge(input: CreatePledgeInput) {
       const comment = await cleanText(tx, input.comment, 'Comment', 500);
       const displayName = await cleanText(tx, input.display_name, 'Display name', 60);
       const selections: PledgeSelection[] = [];
+      const displayLabels: Array<string | null> = [];
       const correctedItems: PledgeItemInput[] = [];
       const quantities = new Map<string, number>();
       const variantQuantities = new Map<string, number>();
@@ -274,6 +292,7 @@ export async function createPledge(input: CreatePledgeInput) {
           insertion_order: item.insertion_order ?? index,
         };
         let corrected = item;
+        let displayLabel: string | null = null;
         if (item.kind === 'REWARD') {
           const requested = item.quantity ?? 1;
           if (!Number.isInteger(requested) || requested < 1)
@@ -349,9 +368,11 @@ export async function createPledge(input: CreatePledgeInput) {
             amount_cents: reward.cost_cents * quantity,
           };
           corrected = { ...item, quantity, amount_cents: selection.amount_cents };
+          displayLabel = rewardLineLabel(reward, variant);
         } else if (item.kind === 'TARGET') {
           const target = await tx.fundTarget.findUnique({ where: { id: item.target_id } });
           if (!target || !targetEligibility(target, channel).ok) continue;
+          displayLabel = target.title;
         } else {
           if (!item.poll_id) throw httpError(400, `${item.kind} requires poll_id`);
           const poll = await tx.poll.findUnique({ where: { id: item.poll_id } });
@@ -359,6 +380,7 @@ export async function createPledge(input: CreatePledgeInput) {
           if (item.kind === 'POLL_VOTE') {
             const option = await tx.pollOption.findUnique({ where: { id: item.target_id } });
             if (!option || !pollOptionEligibility(option, poll.id).ok) continue;
+            displayLabel = option.label;
           } else {
             if (!pollEligibility(poll, channel, new Date(), { customEntry: true }).ok) continue;
             const data =
@@ -371,9 +393,11 @@ export async function createPledge(input: CreatePledgeInput) {
             );
             if (!label) throw httpError(400, 'POLL_CUSTOM requires a label');
             corrected = { ...item, data: { label } };
+            displayLabel = label;
           }
         }
         selections.push({ ...selection, data: corrected.data ?? null });
+        displayLabels.push(displayLabel);
         correctedItems.push({ ...corrected, insertion_order: selection.insertion_order });
       }
       let plan: PledgePlan;
@@ -386,17 +410,42 @@ export async function createPledge(input: CreatePledgeInput) {
       } catch (error) {
         throw httpError(400, (error as Error).message);
       }
+      // Display names captured from the validated catalog rows at plan time.
+      // They ride in the stored plan so read-only reviews never need the live
+      // catalog; the exact comparison below ignores them — they are metadata,
+      // not money.
+      const labeledPlan: PledgePlan = {
+        ...plan,
+        selections: plan.selections.map((s, index) => ({
+          ...s,
+          label: displayLabels[index] ?? null,
+        })),
+      };
       if (Object.values(plan.overage_cents).some((cents) => cents > 0)) {
         throw Object.assign(httpError(400, 'Selections exceed the pledge amount in a Pool'), {
-          plan,
+          plan: labeledPlan,
           items: correctedItems,
         });
       }
       if (!input.plan) throw httpError(400, 'The client-shown plan is required');
-      if (!isDeepStrictEqual(input.plan, plan)) {
+      // A resubmitted corrected plan carries labels back (#67); compare money
+      // and structure only. A malformed client plan (a missing selections
+      // array, as the seed demo's `plan: {}`) must fail the comparison like any
+      // mismatch, never throw.
+      const shown: PledgePlan = {
+        ...input.plan,
+        selections: Array.isArray(input.plan.selections)
+          ? input.plan.selections.map((s) => {
+              const rest = { ...s };
+              delete rest.label;
+              return rest;
+            })
+          : input.plan.selections,
+      };
+      if (!isDeepStrictEqual(shown, plan)) {
         throw Object.assign(
           httpError(409, 'The pledge plan changed. Confirm the corrected review.'),
-          { plan, items: correctedItems },
+          { plan: labeledPlan, items: correctedItems },
         );
       }
       if (plan.wallet_applied_cents > 0) {
@@ -426,7 +475,7 @@ export async function createPledge(input: CreatePledgeInput) {
           format: 'POOLED',
           draft_id: input.draft_id,
           pledge_amount_cents: plan.pledge_amount_cents,
-          confirmed_plan: JSON.stringify(plan),
+          confirmed_plan: JSON.stringify(labeledPlan),
           new_money_cents: plan.new_money_cents,
           held_wallet_cents: plan.wallet_applied_cents,
           wallet_donor_id: donor?.id ?? null,
@@ -448,7 +497,7 @@ export async function createPledge(input: CreatePledgeInput) {
             ],
           },
         },
-        include: { items: true },
+        include: { items: true, channel: { select: { name: true } } },
       });
     });
     return pledgeResponse(pledge);
@@ -494,7 +543,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   const pledge = await prisma.$transaction(async (tx) => {
     const stored = await tx.pendingPledge.findUniqueOrThrow({
       where: { pledge_token: pledgeToken },
-      include: { items: true },
+      include: { items: true, channel: { select: { name: true } } },
     });
     if (stored.format !== 'POOLED') throw httpError(409, 'Legacy pledges are read-only');
     if (
@@ -540,7 +589,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
         checkout_requested_at: new Date(),
         checkout_request: JSON.stringify(request),
       },
-      include: { items: true },
+      include: { items: true, channel: { select: { name: true } } },
     });
   });
   if (pledge.checkout_session_id || (pledge.status !== 'OPEN' && !pledge.checkout_requested_at)) {
@@ -593,7 +642,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   }
   const latest = await prisma.pendingPledge.findUniqueOrThrow({
     where: { id: pledge.id },
-    include: { items: true },
+    include: { items: true, channel: { select: { name: true } } },
   });
   if (latest.checkout_session_id !== session.id)
     throw httpError(409, 'Checkout Session identity changed');

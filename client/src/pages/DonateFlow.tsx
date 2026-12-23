@@ -518,7 +518,9 @@ export default function DonateFlow() {
                 ))}
               </section>
             )}
-            <p className="font-data mb-2">Channel: {pending.channel_id ?? 'unassigned'}</p>
+            <p className="font-data mb-2">
+              Channel: {pending.channel_name ?? pending.channel_id ?? 'unassigned'}
+            </p>
             <p className="font-data mb-2">Display name: {pending.display_name || 'Anonymous'}</p>
             <p className="font-body mb-4">Message: {pending.comment || '(none)'}</p>
             {pending.can_continue && (
