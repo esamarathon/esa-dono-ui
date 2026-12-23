@@ -1,6 +1,10 @@
 import type { Reward, RewardVariant } from '../types';
 import { effectiveStock, sameVariant } from '@dono/shared';
 
+/** Display text helpers live in @dono/shared so the server plan captures the
+ *  same label text as the client draft (PlannedSelection.label). */
+export { optionsText, variantOptionsText, rewardLineLabel } from '@dono/shared';
+
 /** One editable variant row of a reward's replace-set (#67/D6). */
 export interface VariantRow {
   id?: string;
@@ -37,28 +41,6 @@ export function optionsKey(options: Record<string, string>): string {
     .sort()
     .map((name) => `${name}=${options[name]}`)
     .join('|');
-}
-
-/** Display text for parsed variant options: "Large / Black" (values, name order). */
-export function optionsText(options: Record<string, string>): string {
-  return Object.keys(options)
-    .sort()
-    .map((name) => options[name])
-    .join(' / ');
-}
-
-/** Display text for a variant's options JSON: "Large / Black" (values, name order). */
-export function variantOptionsText(options: string): string {
-  try {
-    return optionsText(JSON.parse(options) as Record<string, string>);
-  } catch {
-    return options;
-  }
-}
-
-/** The label text for a draft pledge line: "T-shirt · Large / Black". */
-export function rewardLineLabel(reward: Pick<Reward, 'title'>, variant?: RewardVariant | null) {
-  return variant ? `${reward.title} · ${variantOptionsText(variant.options)}` : reward.title;
 }
 
 /** Units of a reward that its OTHER draft lines (sibling variants) already take
