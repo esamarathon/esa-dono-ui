@@ -99,6 +99,57 @@ describe('Stripe shipping rows', () => {
     expect(text).not.toContain('$');
   });
 
+  it('keeps one row per variant when one reward is chosen in two variants', async () => {
+    const shirt = await createReward({
+      title: 'Race Tee',
+      type: 'PHYSICAL',
+      cost_cents: 1500,
+      quantity_total: 100,
+      event_id: DEFAULT_EVENT_ID,
+      variants: [
+        { options: { colour: 'Black', size: 'Large' }, sort_order: 0 },
+        { options: { colour: 'Black', size: 'Medium' }, sort_order: 1 },
+      ],
+    });
+    rewards.push(shirt.id);
+    const large = shirt.variants.find(
+      (variant) => variant.options_key === 'colour=Black|size=Large',
+    )!;
+    const medium = shirt.variants.find(
+      (variant) => variant.options_key === 'colour=Black|size=Medium',
+    )!;
+    const items = await rows([
+      rewardSelection(shirt.id, 'PHYSICAL', 0, large.id),
+      rewardSelection(shirt.id, 'PHYSICAL', 1, medium.id),
+    ]);
+    // Two sellable units stay two rows, each with its own options and variant id,
+    // so a packer packs one of each and Stripe gets one line item per unit.
+    expect(items.map((item) => [item.label, item.variantId, item.quantity])).toEqual([
+      ['Race Tee (colour=Black, size=Large)', large.id, 1],
+      ['Race Tee (colour=Black, size=Medium)', medium.id, 1],
+    ]);
+    expect(shippingListDescription(items)).toBe(
+      '1× Race Tee (colour=Black, size=Large); 1× Race Tee (colour=Black, size=Medium)',
+    );
+  });
+
+  it('merges repeated lines of the same variant into one row', async () => {
+    const shirt = await reward('Race Tee', 'PHYSICAL', { size: 'Large' });
+    const items = await rows([
+      rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id, 1),
+      rewardSelection(shirt.row.id, 'PHYSICAL', 1, shirt.variant!.id, 2),
+    ]);
+    expect(items).toEqual([
+      {
+        rewardId: shirt.row.id,
+        variantId: shirt.variant!.id,
+        quantity: 3,
+        label: 'Race Tee (size=Large)',
+      },
+    ]);
+    expect(shippingListDescription(items)).toBe('3× Race Tee (size=Large)');
+  });
+
   it('follows the donor review order, not the stored row order', async () => {
     const first = await reward('Second Shirt', 'PHYSICAL');
     const second = await reward('Third Shirt', 'PHYSICAL');

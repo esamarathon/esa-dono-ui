@@ -44,19 +44,30 @@ export async function pledgeShippingItems(
     ).map((row) => [row.id, row]),
   );
 
-  return shippable.map((selection) => {
+  // One row per sellable unit: two variants of one reward stay two rows, while a
+  // repeated line of the same unit merges, so the receipt never prints the same
+  // row twice. First occurrence fixes the position (unitKey ordering, #67).
+  const rows = new Map<string, ShippingItem>();
+  for (const selection of shippable) {
+    const key = `${selection.target_id}:${selection.variant_id ?? ''}`;
+    const existing = rows.get(key);
+    if (existing) {
+      existing.quantity += selection.quantity;
+      continue;
+    }
     const reward = rewards.get(selection.target_id);
     const variant = selection.variant_id
       ? reward?.variants.find((row) => row.id === selection.variant_id)
       : undefined;
     const options = variant ? optionText(variant.options) : null;
-    return {
+    rows.set(key, {
       rewardId: selection.target_id,
       variantId: selection.variant_id ?? null,
       quantity: selection.quantity,
       label: `${reward?.title ?? 'reward'}${options ? ` (${options})` : ''}`,
-    };
-  });
+    });
+  }
+  return [...rows.values()];
 }
 
 /**
