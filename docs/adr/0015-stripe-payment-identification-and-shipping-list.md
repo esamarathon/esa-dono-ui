@@ -19,8 +19,8 @@ Facts that shape the decision:
 
 ## Decision
 
-1. **The payment carries a shipping list, and only that.** The single charged line item's `product_data.description` and the PaymentIntent `description` print every physical reward line as `quantity× title (option=value, …)`, in the donor's review order. Digital, shoutout and custom rewards, poll votes, own entries and targets are omitted: they never ship, and the claim, vote and contribution records carry them. A pledge with nothing to ship gets no description at all.
-2. **No money in the description.** Per-line prices cannot sum to the charged amount, and Stripe must never display a false sum. The amount stays on the single line item.
+1. **The payment carries a shipping list, and only that.** Every physical reward line becomes its own Checkout line item — `Race Tee (colour=Black, size=Large)`, quantity — **at zero price**, with `product_data.metadata` carrying `reward_id` and `variant_id` so a Stripe-side report can join purchased items to the shipping address on the same payment. The same rows render as the text under the charged line item and on the PaymentIntent (`quantity× title (option=value, …)`, donor's review order). Digital, shoutout and custom rewards, poll votes, own entries and targets are omitted: they never ship, and the claim, vote and contribution records carry them. A pledge with nothing to ship gets no rows and no description at all.
+2. **No money on the rows, and the charge stays on one donation row.** The rows are zero-amount; the "Donation to Event name" row carries the whole charge. Item prices cannot sum to it (Wallet credit, auto-allocation), so per-row prices would either exceed it or put invented money on the receipt, and Stripe's `amount_total` must always equal the confirmed new money.
 3. **No shorthand for option names or values.** Shorthand is structural only (`2×`, `key=value`, `;` between lines). A packer must never decode `sz=L`; the character budget does not need it.
 4. **The donation id is written after payment.** `payment_intent_data.metadata.pledge_token` is set when the Session is created. The verified paid notification writes `metadata.donation_id` — the Donation UUID staff use — once intake has recorded the donation, idempotently and best-effort: a failed write is logged and never undoes, replays or reverses the payment, and a retried notification writes the same value.
 5. **The id stays out of the donor-visible text.** It is searchable metadata, not receipt copy; the description remains the shipping list.
@@ -31,15 +31,16 @@ Facts that shape the decision:
 
 - A packer reads the Stripe payment as the shipping list, with the address on the same payment. Our claim records remain the source of truth for what was bought.
 - Reaching a payment from a donation is a manual search on `external_id` today; a Stripe deep link in the admin UI would be a separate change.
-- A cart of more than roughly 22 physical reward lines would be cut with "…"; the claim records still list every line.
-- The only donor-visible change is the description line under the existing "Donation to Event name".
+- A cart of more than roughly 22 physical reward lines would be cut in the _text_ with "…"; the line-item rows are not cut (Stripe allows 100), and the claim records still list every line.
+- The donor-visible change is the shipping rows under the existing "Donation to Event name" row.
 - Two metadata keys become an external contract staff and any future search depend on: `pledge_token`, and `donation_id` once paid.
 
 ## Alternatives considered
 
 - **Put the donation id in the description.** An internal id on the donor's receipt, and the receipt is not the staff tool. Rejected.
 - **Pre-generate the Donation id at pledge creation.** Removes the after-the-fact write but rewrites intake, duplicate handling and the pooled migration for one field. Rejected.
-- **One line item per cart row.** Needs per-row prices that cannot sum to the charge, and multiplies the line-item cap for a cart that ships a handful of items. Rejected.
+- **One line item per cart row at catalog price, with a residual donation row.** Breaks when Wallet credit makes the item prices exceed the charge: the residual row would have to go negative. Rejected.
+- **Split the charge proportionally across the rows.** Sums correctly but prints invented per-item money — the false sum this decision forbids. Rejected.
 - **Describe everything the money bought** (rewards, votes, targets). A receipt is not a packing list, and poll entries and claim answers are donor text. Rejected on review: the purpose is shipping traceability.
 - **Mark each physical line with `[physical]`.** Every listed line is physical by construction, so the marker was noise. Dropped.
 - **Abbreviate option names and values.** Saves characters we do not need at 1,000 and risks a physical mistake. Rejected.

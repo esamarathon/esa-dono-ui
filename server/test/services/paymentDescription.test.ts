@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { planPledge, type PledgeSelection } from '@dono/shared';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import { createReward } from '../../services/incentiveLifecycle.js';
-import { pledgePaymentDescription } from '../../services/paymentDescription.js';
+import { pledgeShippingItems, shippingListDescription } from '../../services/paymentDescription.js';
 import { PAYMENT_DESCRIPTION_MAX } from '../../services/stripe.js';
 import { DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
 
@@ -63,18 +63,18 @@ function plan(selections: PledgeSelection[], pledgeCents = 6000) {
   });
 }
 
-function description(selections: PledgeSelection[], pledgeCents?: number) {
-  return prisma.$transaction((tx) => pledgePaymentDescription(tx, plan(selections, pledgeCents)));
+function rows(selections: PledgeSelection[], pledgeCents?: number) {
+  return prisma.$transaction((tx) => pledgeShippingItems(tx, plan(selections, pledgeCents)));
 }
 
-describe('Stripe shipping list', () => {
-  it('lists only the physical rewards, with quantity and option values', async () => {
+describe('Stripe shipping rows', () => {
+  it('keeps only the physical reward lines, with quantity, label and ids', async () => {
     const shirt = await reward('Race Tee', 'PHYSICAL', { size: 'Large', colour: 'Black' });
     const badge = await reward('Profile Badge', 'DIGITAL');
-    const text = await description([
+    const items = await rows([
       rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id, 2),
       rewardSelection(badge.row.id, 'DIGITAL', 1),
-      // Votes and targets never ship, so they never reach the shipping list.
+      // Votes and targets never ship, so they never reach the shipping rows.
       {
         kind: 'POLL_VOTE',
         target_id: 'option',
@@ -84,32 +84,40 @@ describe('Stripe shipping list', () => {
       },
       { kind: 'TARGET', target_id: 'target', amount_cents: 500, insertion_order: 3 },
     ]);
+    expect(items).toEqual([
+      {
+        rewardId: shirt.row.id,
+        variantId: shirt.variant!.id,
+        quantity: 2,
+        label: 'Race Tee (colour=Black, size=Large)',
+      },
+    ]);
+    const text = shippingListDescription(items)!;
     expect(text).toBe('2× Race Tee (colour=Black, size=Large)');
     // Non-shipping items and money stay out of the packer's list.
     expect(text).not.toContain('Profile Badge');
-    expect(text).not.toContain('Vote');
-    expect(text).not.toContain('Target');
     expect(text).not.toContain('$');
   });
 
   it('follows the donor review order, not the stored row order', async () => {
     const first = await reward('Second Shirt', 'PHYSICAL');
     const second = await reward('Third Shirt', 'PHYSICAL');
-    const text = await description([
+    const items = await rows([
       rewardSelection(second.row.id, 'PHYSICAL', 1),
       rewardSelection(first.row.id, 'PHYSICAL', 0),
     ]);
-    expect(text).toBe('1× Second Shirt; 1× Third Shirt');
+    expect(items.map((item) => item.label)).toEqual(['Second Shirt', 'Third Shirt']);
   });
 
   it('fits the PaymentIntent limit instead of failing the create', async () => {
     const long = await reward('Very Long Shirt '.repeat(80), 'PHYSICAL');
-    const text = (await description([rewardSelection(long.row.id, 'PHYSICAL', 0)]))!;
+    const items = await rows([rewardSelection(long.row.id, 'PHYSICAL', 0)]);
+    const text = shippingListDescription(items)!;
     expect(Array.from(text)).toHaveLength(PAYMENT_DESCRIPTION_MAX);
     expect(text.endsWith('…')).toBe(true);
   });
 
-  it('still prints a shippable line whose definition or catalog row is gone', async () => {
+  it('still keeps a shippable row whose definition or catalog row is gone', async () => {
     const shirt = await reward('Race Tee', 'PHYSICAL', { size: 'Large' });
     // A corrupt option definition degrades to the bare title: the create is the
     // last step before a donor can pay, so it must never throw here.
@@ -117,32 +125,30 @@ describe('Stripe shipping list', () => {
       where: { id: shirt.variant!.id },
       data: { options: 'not json' },
     });
-    expect(
-      await description([rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id)]),
-    ).toBe('1× Race Tee');
-    // A vanished reward row keeps the line with a neutral title rather than throwing.
+    const corrupt = await rows([rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id)]);
+    expect(corrupt[0]!.label).toBe('Race Tee');
+    // A vanished reward row keeps the row with a neutral title rather than throwing.
     await prisma.reward.delete({ where: { id: shirt.row.id } });
-    expect(
-      await description([rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id)]),
-    ).toBe('1× reward');
+    const orphan = await rows([rewardSelection(shirt.row.id, 'PHYSICAL', 0, shirt.variant!.id)]);
+    expect(orphan[0]!.label).toBe('reward');
   });
 
-  it('has no description when nothing ships', async () => {
-    expect(await prisma.$transaction((tx) => pledgePaymentDescription(tx, null))).toBeNull();
-    expect(await description([])).toBeNull();
+  it('has no rows when nothing ships', async () => {
+    expect(await prisma.$transaction((tx) => pledgeShippingItems(tx, null))).toEqual([]);
+    expect(await rows([])).toEqual([]);
     const badge = await reward('Profile Badge', 'DIGITAL');
-    expect(
-      await description([
-        rewardSelection(badge.row.id, 'DIGITAL', 0),
-        {
-          kind: 'POLL_VOTE',
-          target_id: 'option',
-          poll_id: 'poll',
-          amount_cents: 500,
-          insertion_order: 1,
-        },
-        { kind: 'TARGET', target_id: 'target', amount_cents: 500, insertion_order: 2 },
-      ]),
-    ).toBeNull();
+    const items = await rows([
+      rewardSelection(badge.row.id, 'DIGITAL', 0),
+      {
+        kind: 'POLL_VOTE',
+        target_id: 'option',
+        poll_id: 'poll',
+        amount_cents: 500,
+        insertion_order: 1,
+      },
+      { kind: 'TARGET', target_id: 'target', amount_cents: 500, insertion_order: 2 },
+    ]);
+    expect(items).toEqual([]);
+    expect(shippingListDescription(items)).toBeNull();
   });
 });

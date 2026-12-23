@@ -22,7 +22,7 @@ import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
 import { httpError } from '../lib/httpError.js';
 import { isStripeConfigured, createCheckoutSession, pledgeCheckoutRequest } from './stripe.js';
-import { pledgePaymentDescription } from './paymentDescription.js';
+import { pledgeShippingItems, shippingListDescription } from './paymentDescription.js';
 import type Stripe from 'stripe';
 import { intakeDonation } from './donation.js';
 import { assertEventAcceptsSpend } from './events.js';
@@ -522,6 +522,8 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
           select: { event: { select: { name: true } } },
         })
       : null;
+    const plan = stored.confirmed_plan ? (JSON.parse(stored.confirmed_plan) as PledgePlan) : null;
+    const shippingItems = await pledgeShippingItems(tx, plan);
     const request = pledgeCheckoutRequest({
       pledgeToken,
       amountCents: stored.new_money_cents!,
@@ -529,10 +531,8 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
       requiresShipping: stored.requires_shipping,
       expiresAt: stored.expires_at,
       eventName: channel?.event.name ?? null,
-      description: await pledgePaymentDescription(
-        tx,
-        stored.confirmed_plan ? (JSON.parse(stored.confirmed_plan) as PledgePlan) : null,
-      ),
+      items: shippingItems,
+      description: shippingListDescription(shippingItems),
     });
     return tx.pendingPledge.update({
       where: { id: stored.id },

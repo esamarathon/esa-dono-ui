@@ -236,14 +236,36 @@ describe('checkout lifecycle on real SQLite', () => {
       });
       await createCheckoutForPledge(pledge.pledge_token, donor);
       const request = stripe.create.mock.calls[0]![0] as {
-        line_items: Array<{ price_data: { product_data: Record<string, unknown> } }>;
+        line_items: Array<{
+          quantity: number;
+          price_data: { currency: string; unit_amount: number; product_data: unknown };
+        }>;
         payment_intent_data: Record<string, unknown>;
       };
       const description = '2× Race Tee (size=Large)';
-      expect(request.line_items[0]!.price_data.product_data).toEqual({
-        name: 'Donation to Default Event',
-        description,
-      });
+      // The shippable row is its own zero-amount line item carrying the reward and
+      // variant ids for reports; the donation row alone carries the charge.
+      expect(request.line_items).toEqual([
+        {
+          quantity: 2,
+          price_data: {
+            currency: 'usd',
+            unit_amount: 0,
+            product_data: {
+              name: 'Race Tee (size=Large)',
+              metadata: { reward_id: reward.id, variant_id: reward.variants[0]!.id },
+            },
+          },
+        },
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'usd',
+            unit_amount: 3000,
+            product_data: { name: 'Donation to Default Event', description },
+          },
+        },
+      ]);
       expect(request.payment_intent_data).toEqual({
         metadata: { pledge_token: pledge.pledge_token },
         description,

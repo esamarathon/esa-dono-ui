@@ -12,6 +12,14 @@ function getStripe(): Stripe | null {
   return new Stripe(key);
 }
 
+export interface CheckoutItem {
+  /** Reward title plus its option values: `Race Tee (colour=Black, size=Large)`. */
+  label: string;
+  quantity: number;
+  rewardId: string;
+  variantId: string | null;
+}
+
 export interface CreateCheckoutOptions {
   pledgeToken: string;
   amountCents: number;
@@ -20,7 +28,9 @@ export interface CreateCheckoutOptions {
   expiresAt: Date;
   /** Event name for the receipt line item: "Donation to <Event name>" (#401). */
   eventName?: string | null;
-  /** Shipping list, rendered by `pledgePaymentDescription()`. Already fitted. */
+  /** Shippable rows, one per physical reward line (ADR-0015). */
+  items?: readonly CheckoutItem[];
+  /** Shipping list text for the PaymentIntent; rendered from `items`. */
   description?: string | null;
 }
 
@@ -51,10 +61,11 @@ export interface CreateCheckoutResult {
  * the Stripe dashboard.
  *
  * `description` is the shipping list: the physical rewards and their options, shown
- * under the single charged line item and copied to the PaymentIntent, so a packer can
- * read what to send from the Stripe dashboard. The amount stays a single line: wallet
- * funding and proportional top-ups mean the items do not add up to the charged total,
- * and Stripe must never display a false sum.
+ * under the charged line item and copied to the PaymentIntent, so a packer can read
+ * what to send from the Stripe dashboard. `items` adds one line item per shippable
+ * reward row as well, at zero price: wallet funding and proportional top-ups mean
+ * item prices do not add up to the charged total, so the money stays on the single
+ * "Donation to <Event>" line and Stripe never displays a false sum (ADR-0015).
  *
  * When `requiresShipping` is true, Stripe collects a shipping address and adds
  * a shipping charge via the ShippingRate referenced by STRIPE_SHIPPING_RATE_ID.
@@ -68,6 +79,7 @@ export function pledgeCheckoutRequest({
   expiresAt,
   requiresShipping = false,
   eventName,
+  items = [],
   description,
 }: CreateCheckoutOptions): Stripe.Checkout.SessionCreateParams {
   const currency = process.env.STRIPE_CURRENCY || 'usd';
@@ -81,6 +93,23 @@ export function pledgeCheckoutRequest({
   return {
     mode: 'payment',
     line_items: [
+      // One row per shippable reward line, at zero price: the rows are packer and
+      // report structure, never price claims. The ids make a Stripe-side report of
+      // purchased items joinable to the shipping address on the same payment.
+      ...items.map((item) => ({
+        quantity: item.quantity,
+        price_data: {
+          currency,
+          unit_amount: 0,
+          product_data: {
+            name: item.label,
+            metadata: {
+              reward_id: item.rewardId,
+              ...(item.variantId ? { variant_id: item.variantId } : {}),
+            },
+          },
+        },
+      })),
       {
         quantity: 1,
         price_data: {

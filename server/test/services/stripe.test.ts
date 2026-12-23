@@ -158,7 +158,7 @@ describe('stripe service', () => {
     expect(request.payment_intent_data).toEqual({ metadata: { pledge_token: 'tok' } });
   });
 
-  it('carries the purchased items in the line item and on the PaymentIntent', () => {
+  it('carries the shipping list in the line item and on the PaymentIntent', () => {
     // The line item and the PaymentIntent share one shipping list.
     const description = '2× Summer T-Shirt (size=Large)';
     const request = pledgeCheckoutRequest({
@@ -183,6 +183,62 @@ describe('stripe service', () => {
       metadata: { pledge_token: 'tok' },
       description,
     });
+  });
+
+  it('adds one zero-amount line item per shippable row, with ids for reports', () => {
+    const description = '2× Summer T-Shirt (size=Large)';
+    const request = pledgeCheckoutRequest({
+      pledgeToken: 'tok',
+      amountCents: 2500,
+      expiresAt: new Date(Date.now() + 7200000),
+      eventName: 'ESA Summer 2025',
+      items: [
+        {
+          label: 'Summer T-Shirt (size=Large)',
+          quantity: 2,
+          rewardId: 'reward-1',
+          variantId: 'variant-1',
+        },
+        { label: 'Pin Set', quantity: 1, rewardId: 'reward-2', variantId: null },
+      ],
+      description,
+    });
+    expect(request.line_items).toEqual([
+      {
+        quantity: 2,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 0,
+          product_data: {
+            name: 'Summer T-Shirt (size=Large)',
+            metadata: { reward_id: 'reward-1', variant_id: 'variant-1' },
+          },
+        },
+      },
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 0,
+          product_data: { name: 'Pin Set', metadata: { reward_id: 'reward-2' } },
+        },
+      },
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 2500,
+          product_data: { name: 'Donation to ESA Summer 2025', description },
+        },
+      },
+    ]);
+    // The rows are structure at zero price; the donation row alone carries the
+    // charge, so Stripe's amount_total is exactly the confirmed new money.
+    const total = request.line_items!.reduce(
+      (sum, line) => sum + (line.price_data?.unit_amount ?? 0) * (line.quantity ?? 1),
+      0,
+    );
+    expect(total).toBe(2500);
   });
 
   it('never sends Stripe a description longer than its limit', () => {
