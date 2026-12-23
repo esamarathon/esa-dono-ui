@@ -7,6 +7,9 @@ import {
   isStripeConfigured,
   createPaymentRefund,
   listPaymentRefunds,
+  tagPaymentIntentDonation,
+  fitPaymentDescription,
+  PAYMENT_DESCRIPTION_MAX,
 } from '../../services/stripe.js';
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   constructEvent: vi.fn(),
   refundsCreate: vi.fn(),
   refundsList: vi.fn(),
+  intentsUpdate: vi.fn(),
 }));
 
 vi.mock('stripe', () => ({
@@ -21,6 +25,7 @@ vi.mock('stripe', () => ({
     checkout = { sessions: { create: mocks.sessionsCreate } };
     webhooks = { constructEvent: mocks.constructEvent };
     refunds = { create: mocks.refundsCreate, list: mocks.refundsList };
+    paymentIntents = { update: mocks.intentsUpdate };
   },
 }));
 
@@ -132,6 +137,74 @@ describe('stripe service', () => {
         },
       },
     ]);
+  });
+
+  it('pledgeCheckoutRequest omits the description when a pledge bought nothing', () => {
+    const request = pledgeCheckoutRequest({
+      pledgeToken: 'tok',
+      amountCents: 2500,
+      expiresAt: new Date(Date.now() + 7200000),
+    });
+    expect(request.line_items).toEqual([
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 2500,
+          product_data: { name: 'Donation' },
+        },
+      },
+    ]);
+    expect(request.payment_intent_data).toEqual({ metadata: { pledge_token: 'tok' } });
+  });
+
+  it('carries the purchased items in the line item and on the PaymentIntent', () => {
+    // The line item and the PaymentIntent share one shipping list.
+    const description = '2× Summer T-Shirt (size=Large)';
+    const request = pledgeCheckoutRequest({
+      pledgeToken: 'tok',
+      amountCents: 2500,
+      expiresAt: new Date(Date.now() + 7200000),
+      eventName: 'ESA Summer 2025',
+      description,
+    });
+    expect(request.line_items).toEqual([
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: 2500,
+          product_data: { name: 'Donation to ESA Summer 2025', description },
+        },
+      },
+    ]);
+    // The payment itself, not only the Session, must say what was bought.
+    expect(request.payment_intent_data).toEqual({
+      metadata: { pledge_token: 'tok' },
+      description,
+    });
+  });
+
+  it('never sends Stripe a description longer than its limit', () => {
+    const long = 'a'.repeat(PAYMENT_DESCRIPTION_MAX + 50);
+    expect(Array.from(fitPaymentDescription(long))).toHaveLength(PAYMENT_DESCRIPTION_MAX);
+    expect(fitPaymentDescription(long).endsWith('…')).toBe(true);
+    expect(fitPaymentDescription('short')).toBe('short');
+  });
+
+  it('tags the PaymentIntent with the recorded donation id', async () => {
+    process.env.STRIPE_SECRET_KEY = 'sk_test';
+    await tagPaymentIntentDonation('pi_test', 'donation-1');
+    expect(mocks.intentsUpdate).toHaveBeenCalledWith('pi_test', {
+      metadata: { donation_id: 'donation-1' },
+    });
+  });
+
+  it('tagPaymentIntentDonation throws without a key', async () => {
+    delete process.env.STRIPE_SECRET_KEY;
+    await expect(tagPaymentIntentDonation('pi_test', 'donation-1')).rejects.toThrow(
+      'STRIPE_SECRET_KEY is not configured',
+    );
   });
 
   it('verifyWebhook parses raw JSON when no secret is set', async () => {

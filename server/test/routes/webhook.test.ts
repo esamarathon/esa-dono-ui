@@ -13,7 +13,12 @@ beforeAll(async () => {
 });
 import webhookRouter from '../../routes/webhook.js';
 
-const stripe = vi.hoisted(() => ({ create: vi.fn(), retrieve: vi.fn(), expire: vi.fn() }));
+const stripe = vi.hoisted(() => ({
+  create: vi.fn(),
+  retrieve: vi.fn(),
+  expire: vi.fn(),
+  intentsUpdate: vi.fn(),
+}));
 vi.mock('stripe', async (importOriginal) => {
   const actual = await importOriginal<typeof import('stripe')>();
   return {
@@ -24,6 +29,7 @@ vi.mock('stripe', async (importOriginal) => {
         this.checkout.sessions.create = stripe.create;
         this.checkout.sessions.retrieve = stripe.retrieve;
         this.checkout.sessions.expire = stripe.expire;
+        this.paymentIntents.update = stripe.intentsUpdate;
       }
     },
   };
@@ -276,15 +282,22 @@ describe('Stripe webhook with real SQLite intake/reconciliation', () => {
           ...session,
           amount_total: 250,
           total_details: { amount_shipping: 200 },
+          payment_intent: 'pi_shipping',
           shipping_details: { address: { line1: 'Private address marker' } },
         })
       ).status,
     ).toBe(200);
-    const donation = await prisma.donation.findUnique({ where: { external_id: session.id } });
+    const donation = await prisma.donation.findUniqueOrThrow({
+      where: { external_id: session.id },
+    });
     expect(donation).toMatchObject({ amount_cents: 50, shipping_cents: 200 });
     expect(JSON.stringify(donation)).not.toContain('Private address marker');
     expect(await prisma.donor.findUnique({ where: { id: donor.id } })).toMatchObject({
       total_donated: 50,
+    });
+    // The Stripe payment names the donation row it paid for.
+    expect(stripe.intentsUpdate).toHaveBeenCalledWith('pi_shipping', {
+      metadata: { donation_id: donation.id },
     });
   });
   it('ignores unrelated events and malformed sessions without creating money', async () => {

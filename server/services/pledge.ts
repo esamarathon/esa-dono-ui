@@ -22,6 +22,7 @@ import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
 import { httpError } from '../lib/httpError.js';
 import { isStripeConfigured, createCheckoutSession, pledgeCheckoutRequest } from './stripe.js';
+import { pledgePaymentDescription } from './paymentDescription.js';
 import type Stripe from 'stripe';
 import { intakeDonation } from './donation.js';
 import { assertEventAcceptsSpend } from './events.js';
@@ -512,8 +513,9 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
     // immutable two-hour deadline to make a delayed first checkout possible.
     if (stored.expires_at.getTime() < Date.now() + 30 * 60 * 1000)
       throw httpError(409, 'Checkout deadline is too close. Cancel this pledge before editing.');
-    // The frozen request carries the receipt line item, so the Event name is
-    // resolved here, once, with it (#401).
+    // The frozen request carries the receipt line item and the shipping list,
+    // so the Event name and the item labels are resolved here, once, with it
+    // (#401). Retries replay both verbatim.
     const channel = stored.channel_id
       ? await tx.channel.findUnique({
           where: { id: stored.channel_id },
@@ -527,6 +529,10 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
       requiresShipping: stored.requires_shipping,
       expiresAt: stored.expires_at,
       eventName: channel?.event.name ?? null,
+      description: await pledgePaymentDescription(
+        tx,
+        stored.confirmed_plan ? (JSON.parse(stored.confirmed_plan) as PledgePlan) : null,
+      ),
     });
     return tx.pendingPledge.update({
       where: { id: stored.id },

@@ -7,6 +7,20 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: a Stripe payment names the donation it paid and the physical items it ships.**
+  The single charged line item and the PaymentIntent now carry a shipping list: each
+  physical reward with its quantity and chosen option values, e.g.
+  `2× Race Tee (colour=Black, size=Large)`. A packer reads what to send from the Stripe
+  dashboard, where the shipping address lives. Only physical rewards appear: digital
+  rewards, votes, entries and targets never ship and stay on their own records, and a
+  pledge with nothing to ship gets no description. The verified paid notification writes
+  the recorded `donation_id` onto the PaymentIntent metadata once intake has created the
+  donation (the row exists only after payment); a failed tag write is logged and never
+  undoes, replays or reverses the recorded payment. The text is fitted to Stripe's
+  1,000-character PaymentIntent description limit and carries no money (Wallet funding
+  and top-ups mean the items do not add up to the total), no comment, email, address or
+  claim answer (ADR-0015).
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged

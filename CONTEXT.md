@@ -46,6 +46,15 @@ guess which concept is meant.
 | **Money total**         | The money raised by a Channel or an Event. Incentive progress is not money: the sum of incentive totals can be more than the money total.                                                                                                                                                                                                                                                                                                | amount raised (for incentives)                                                       |
 | **Milestone**           | A named amount on the Money total of an Event or of one Channel. It is reached while that Money total is at or above the amount, so a Chargeback or Payment refund can un-reach it. It is not an incentive: it has no funding of its own, and donors never select it. An Event milestone is not listed under the Event's Channels.                                                                                                       | target, target, stretch target ("Targets" is the target category, never a Milestone) |
 
+## Rewards and options
+
+| Term                | Means                                                                                                                                                                                                                                                                                 | Avoid                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| **Reward variant**  | One sellable unit of a reward: one combination of its option values (`colour=Black, size=Large`), with its own stock sub-cap and its per-donation and per-account caps. A reward with option sets sells only its variants; a reward without them sells a single unit with no options. | option (alone), SKU              |
+| **Option set**      | A named axis of choice on a reward (`size`), with its ordered values.                                                                                                                                                                                                                 | property, attribute, option type |
+| **Option value**    | One value of an option set (`Large`). The chosen value of every set identifies the Reward variant.                                                                                                                                                                                    | option (alone)                   |
+| **Physical reward** | A reward of type physical: it ships, so it needs a shipping address, which only Stripe Checkout collects. The paid Checkout payment carries the **shipping list** of physical rewards and their option values (ADR-0015). Wallet credit and Pool credit cannot fund it.               | physical item, merch, product    |
+
 ## Donor-facing display
 
 Donor-facing copy follows these rules; internal code, staff screens and the Tiltify
@@ -98,7 +107,9 @@ reward keywords"):
 - The bound Event is named wherever the donor commits money: the flow header, the
   review line above the pay button ("You are donating to **Event name**"), the
   Stripe checkout line item ("Donation to Event name") and the wallet email body.
-  The pay button shows the amount only.
+  The pay button shows the amount only. The line item's description is the
+  **shipping list**: the physical rewards and their option values, so the payment
+  itself says what to send (ADR-0015).
 
 ## Theme colour roles
 

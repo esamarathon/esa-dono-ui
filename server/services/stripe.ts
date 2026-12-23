@@ -20,6 +20,23 @@ export interface CreateCheckoutOptions {
   expiresAt: Date;
   /** Event name for the receipt line item: "Donation to <Event name>" (#401). */
   eventName?: string | null;
+  /** Shipping list, rendered by `pledgePaymentDescription()`. Already fitted. */
+  description?: string | null;
+}
+
+/**
+ * Stripe's hard limit for a PaymentIntent description. The line item's
+ * `product_data.description` allows 40,000 characters, but one text fills both
+ * fields, so this limit binds. A cut keeps the payment creatable and marks itself
+ * with "…"; the claim records stay complete in the database.
+ */
+export const PAYMENT_DESCRIPTION_MAX = 1000;
+
+/** Cut on code points, and say so: a silent cut reads as a complete item list. */
+export function fitPaymentDescription(text: string): string {
+  const characters = Array.from(text);
+  if (characters.length <= PAYMENT_DESCRIPTION_MAX) return text;
+  return `${characters.slice(0, PAYMENT_DESCRIPTION_MAX - 1).join('')}…`;
 }
 
 export interface CreateCheckoutResult {
@@ -29,8 +46,15 @@ export interface CreateCheckoutResult {
 
 /**
  * Create a hosted Checkout Session for a pledge.
- * The pledge token is carried in client_reference_id and metadata for
- * deterministic linkage on the completed webhook.
+ * The pledge token is carried in client_reference_id, in the Session metadata and
+ * on the PaymentIntent for deterministic linkage on the completed webhook and in
+ * the Stripe dashboard.
+ *
+ * `description` is the shipping list: the physical rewards and their options, shown
+ * under the single charged line item and copied to the PaymentIntent, so a packer can
+ * read what to send from the Stripe dashboard. The amount stays a single line: wallet
+ * funding and proportional top-ups mean the items do not add up to the charged total,
+ * and Stripe must never display a false sum.
  *
  * When `requiresShipping` is true, Stripe collects a shipping address and adds
  * a shipping charge via the ShippingRate referenced by STRIPE_SHIPPING_RATE_ID.
@@ -44,6 +68,7 @@ export function pledgeCheckoutRequest({
   expiresAt,
   requiresShipping = false,
   eventName,
+  description,
 }: CreateCheckoutOptions): Stripe.Checkout.SessionCreateParams {
   const currency = process.env.STRIPE_CURRENCY || 'usd';
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
@@ -61,12 +86,19 @@ export function pledgeCheckoutRequest({
         price_data: {
           currency,
           unit_amount: amountCents,
-          product_data: { name: eventName ? `Donation to ${eventName}` : 'Donation' },
+          product_data: {
+            name: eventName ? `Donation to ${eventName}` : 'Donation',
+            ...(description ? { description } : {}),
+          },
         },
       },
     ],
     client_reference_id: pledgeToken,
     metadata: { pledge_token: pledgeToken },
+    payment_intent_data: {
+      metadata: { pledge_token: pledgeToken },
+      ...(description ? { description } : {}),
+    },
     customer_email: email || undefined,
     success_url: `${baseUrl}/pledge/${pledgeToken}`,
     cancel_url: `${baseUrl}/pledge/${pledgeToken}?cancelled=1`,
@@ -177,6 +209,21 @@ export async function createPaymentRefund(
     },
     { idempotencyKey: input.refundId },
   );
+}
+
+/**
+ * Bind the recorded donation to its Stripe payment. The donation row exists only
+ * after intake, so this runs after the verified paid notification, never at
+ * Session creation. Stripe merges metadata keys, which keeps `pledge_token` and
+ * makes a repeated write the same value.
+ */
+export async function tagPaymentIntentDonation(
+  paymentIntent: string,
+  donationId: string,
+): Promise<void> {
+  const stripe = getStripe();
+  if (!stripe) throw new Error('STRIPE_SECRET_KEY is not configured');
+  await stripe.paymentIntents.update(paymentIntent, { metadata: { donation_id: donationId } });
 }
 
 /** Auto-pagination is exhaustive, with no age window or silent first-page limit. */
