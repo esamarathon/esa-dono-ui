@@ -15,6 +15,7 @@ import {
   ChatIcon,
   SlidersIcon,
   ShareIcon,
+  KeyIcon,
   MoneyIcon,
   PlusCircleIcon,
   AuctionIcon,
@@ -60,6 +61,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/admin/feedback', label: 'feedback', icon: ChatIcon },
       { to: '/admin/feature-flags', label: 'feature flags', icon: SlidersIcon },
       { to: '/admin/destinations', label: 'destinations', icon: ShareIcon },
+      { to: '/admin/tokens', label: 'service tokens', icon: KeyIcon },
     ],
   },
   {

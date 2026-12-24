@@ -7,6 +7,109 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-24
+
+### Added
+
+- **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
+  `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
+  so two Destinations on the same transport (e.g. two `RABBITMQ` ones) are tellable apart
+  in the overview panels. The reference stall alert is unchanged: it joins on
+  `destination_id` only.
+
+- **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
+  a dono Event, its Crew Corner schedule Channel and the incentive proposals of
+  a Crew Corner event (approved and shortlisted by default, `--statuses` widens
+  it; goals → FundGoals, bid wars → Polls, naming/chain/other → Rewards).
+  Imported incentives start inactive and are stamped with their Crew Corner id,
+  so re-runs update only imported rows. Operating procedure:
+  `.agents/skills/crew-corner-import/SKILL.md`.
+
+- **Feature: Service tokens with permission scopes (#561, ADR-0016).** A machine consumer
+  now authenticates with a named, scoped, revocable **Service token**
+  (`Authorization: Bearer svc_<id>_<secret>`) instead of borrowing an operational key: each
+  of the 34 **Scopes** (`admin:donations`, `moderator:polls`, `feed:read`, `metrics:read`, …)
+  names one surface-resource, and a route reached under a Scope the token does not carry
+  answers 403 `Scope required`. Admins mint tokens at `/admin/tokens` or
+  `POST /api/admin/tokens`; the secret is disclosed once at create and once at rotate, is
+  stored hashed, and a token is revoked or rotated without a redeploy. Token management
+  takes no Scope, so no token can widen itself. The four env keys
+  (`key_admin_`/`key_mod_`/`key_metrics_`/`key_feed_`) stay as break-glass with their class's
+  full permission; `METRICS_API_KEY`/`FEED_API_KEY` no longer disable their surface while a
+  live Service token carries its scope. Request logs and traces carry the token id and name
+  (never the secret) and `last_used_at` is written at most once per minute. A router-stack
+  test fails any gated route that declares no Scope.
+
+- **The demo seeds a campaign-shaped sample set instead of test fixtures.** `seed-dev.sh`
+  now models the real W2026 incentive sheet. Rewards are the sheet's per-unit perks — the
+  $10 pets in units of a hundred, the $15 badge, the $50 Crochet Chocobo with its staff
+  label — with the two Tiltify merch items kept for the shipping demo. Naming is a Poll,
+  not a bought Reward: a closing base-name choice and a shared party-name choice list the
+  candidate names as options, and "Name the Trainer" takes 10-character write-ins that a
+  moderator approves. The other two polls are the sheet's closing language and
+  character-colour choices, and the four targets are its showcase unlocks ($100–$1,000,
+  named for the outcome, "If met, …"). A fifth target, "1v1 Multiplayer Match", is seeded
+  disabled so the inactive state is covered: staff lists show its toggle, the donate flow
+  never offers it, and the simulator's discovery skips it. Each Channel also gets a Default target list, so
+  unallocated target-Pool money demonstrably auto-allocates, and the single $5,000
+  milestone becomes a $5,000/$10,000/$25,000/$100,000 Event ladder. The seed shell test
+  follows the new fixtures.
+
+- **The simulator runs clean against the new sample set: open incentives only, and a
+  corrected pledge review is confirmed.** `discover()` now catalogs only incentives that
+  can still accept money — a sold-out reward (including exhausted variant sub-caps), a
+  completed target, an ended or disabled poll is skipped — so a long-lived demo no longer
+  re-picks items the server will always reject until the next reset. Refs stay numbered
+  from the raw endpoint lists, so closing one item does not re-point a replayed decision
+  log. The pledge path now confirms the server's corrected review once when the plan
+  drifts (auto-allocation to the Channel's Default target list is not part of the pure
+  shared plan) and records `plan corrected by review` on the outcome; a 409 without a
+  corrected plan is still a rejection. Against the seeded demo this removes every
+  rejection except the intended "insufficient balance" ones.
+
+- **The seeded T-shirt sells in five sizes (#67).** `seed-dev.sh` gives the
+  "ESA T-Shirt" a `size` option set (S, M, L, XL, 2XL), one variant line per size on
+  the shared 500-unit pool, so a tester picks a size in the donate flow and the cart,
+  pledge plan and staff claims lists show `ESA T-Shirt · Large`. The demo's physical
+  pledge now names the Large variant — a reward with variant rows sells only those
+  units — and the seed shell test seeds the same sizes.
+
+- **Fix: the pending donation review names every Pool line instead of showing a raw
+  id** (#FB-33150ba2). The read-only review of a pending pledge rendered the Rewards
+  Pool row with the reward's UUID — display names lived only in the browser's local
+  draft, which the immutable server plan never carried. Each planned line's display
+  label (reward title with its variant options, target or option name) is now
+  captured at plan time in `plan.selections[].label`, so the review shows names on any
+  device; the Channel line shows the channel name too. The exact plan comparison
+  ignores labels, so corrected plans still round-trip.
+
+- **Feature: a Stripe payment names the donation it paid and the physical items it ships.**
+  Every physical reward line is its own zero-amount Stripe line item
+  (`Race Tee (colour=Black, size=Large)`, quantity, `metadata` `reward_id`/`variant_id`),
+  and the same rows render as the shipping list under the charged line item and on the
+  PaymentIntent — so a packer reads what to send from the Stripe dashboard, where the
+  shipping address lives, and a Stripe-side report can join the items to that address.
+  The money stays on the one "Donation to Event name" row: item prices never sum to the
+  charge (Wallet funding and top-ups). Only physical rewards appear: digital rewards,
+  votes, entries and targets never ship and stay on their own records, and a pledge with
+  nothing to ship gets no rows and no description. The verified paid notification writes
+  the recorded `donation_id` onto the PaymentIntent metadata once intake has created the
+  donation (the row exists only after payment); a failed tag write is logged and never
+  undoes, replays or reverses the recorded payment. The text is fitted to Stripe's
+  1,000-character PaymentIntent description limit and carries no money, no comment,
+  email, address or claim answer (ADR-0015).
+
+### Fixed
+
+- **A Service token can no longer widen itself into an admin (ADR-0016).** The donor list
+  no longer returns magic tokens, `simulate-donation` omits the donor's token when a Service
+  token calls it, and changing a donor's role, regenerating a donor's token or creating a
+  MODERATOR/ADMIN donor is refused for every Service token. Starting or previewing a Stripe
+  Payment refund on a claim now needs `admin:payment-refunds` instead of `admin:claims`.
+  Request logs now carry the Service token's id and name (the field was always empty), and
+  a token created at `/admin/tokens` stays valid through the end of the chosen expiry day
+  instead of ending at its first minute UTC.
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged

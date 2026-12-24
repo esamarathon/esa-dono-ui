@@ -8,7 +8,8 @@ import type { Request, Response, RequestHandler } from 'express';
  * friendly), a concise human-readable line in development — switched by
  * `NODE_ENV`. Sensitive query values (`?token=` and friends) are redacted
  * before anything is logged; headers, cookies, bodies and Authorization values
- * are never logged.
+ * are never logged. A request carried by a **Service token** (ADR-0016) logs
+ * the token's id and name — never the secret.
  *
  * Response time and the finish/close handling come from pino-http: its
  * completion handler removes its own 'finish'/'close'/'error' listeners before
@@ -83,6 +84,18 @@ function envFlag(name: string): boolean {
 }
 
 /**
+ * Which machine credential carried the request (ADR-0016): id and name only. A
+ * donor session logs nothing here — that identity is the span's. Read at
+ * completion: `req` is serialized before the auth middleware sets the credential.
+ */
+function serviceTokenFields(req: Request) {
+  const credential = req.credential;
+  return credential?.kind === 'service-token'
+    ? { service_token: { id: credential.id, name: credential.name } }
+    : {};
+}
+
+/**
  * Express middleware factory. Owns its pino logger so tests can capture output
  * via `write` instead of real stdout.
  */
@@ -139,6 +152,8 @@ export function requestLogger(options: RequestLoggerOptions = {}): RequestHandle
     },
     customLogLevel: (_req, res) =>
       res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+    customSuccessObject: (req, _res, fields) => ({ ...fields, ...serviceTokenFields(req) }),
+    customErrorObject: (req, _res, _err, fields) => ({ ...fields, ...serviceTokenFields(req) }),
     serializers: {
       // Bounded field set: never headers, cookies, bodies or Authorization.
       req(req) {

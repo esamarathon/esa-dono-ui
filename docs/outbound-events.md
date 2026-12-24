@@ -499,7 +499,7 @@ GET /api/feed/donations?since=2026-01-01T00:00:00Z&limit=100&format=native
 Authorization: Bearer key_feed_<FEED_API_KEY>
 ```
 
-- **Credential.** Its own read-only key (`FEED_API_KEY`, sent as `key_feed_<key>`). Unset means the feed is disabled (404). Never the admin key.
+- **Credential.** Its own read-only credential: `key_feed_<FEED_API_KEY>`, or a **Service token** carrying `feed:read` (ADR-0016, sent as `svc_<id>_<secret>`). Unset key and no live token with the scope means the feed is disabled (404). Never the admin key.
 - **`format`** defaults to `native`. `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak Tiltify.
 - **`since`** is required on a first call and filters the Donation's **creation** time. A state change inside the window always shows, because every item carries current state. To repair, re-read from a point before the suspected loss; a full re-read from the start of the Event rebuilds everything, refunds and hidden donations included.
 - **`cursor`** continues a scan (opaque; `next_cursor` is always returned) and wins over `since`. `has_more` says another page is already waiting.
@@ -508,7 +508,7 @@ Authorization: Bearer key_feed_<FEED_API_KEY>
 
 ### Metrics and alerts
 
-These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id` and `destination_type`.
+These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id`, `destination_type` and `payload_format` (`NATIVE` or `TILTIFY`) — the format separates Destinations that share a transport, e.g. two `RABBITMQ` Destinations.
 
 | Metric                                                    | Meaning                                                                                                |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -530,5 +530,8 @@ Reference alert rules. They are deployed from `esamarathon/esa-observability`. T
 - alert: WebhookMessageFailed
   expr: dono_webhook_queue_failed > 0
 ```
+
+The `and on (destination_id)` join in `WebhookQueueStalled` ignores the other labels, so
+adding or changing a Destination label does not break it.
 
 A 5-minute threshold is well above normal latency. A healthy queue drains in under a second, and even a message that has been retried at the 180 s ceiling stays under 5 minutes. There is no rule on last-success age alone, because an idle Destination would fire it.

@@ -182,6 +182,7 @@ describe('Admin donor management', () => {
     expect(res.status).toBe(200);
     expect(prisma.donor.create).toHaveBeenCalledWith({
       data: { email: 'mod@b.com', role: 'MODERATOR' },
+      select: expect.not.objectContaining({ magic_token: expect.anything() }),
     });
     expect(res.body.email).toBe('mod@b.com');
     expect(res.body.role).toBe('MODERATOR');
@@ -198,6 +199,7 @@ describe('Admin donor management', () => {
     expect(res.status).toBe(200);
     expect(prisma.donor.create).toHaveBeenCalledWith({
       data: { email: 'x@b.com', role: 'USER' },
+      select: expect.not.objectContaining({ magic_token: expect.anything() }),
     });
   });
 

@@ -169,4 +169,10 @@ recovery visible through the admin Payment refund list even after item resolutio
          - targets: ['donations.example.com']
    ```
 
+Since ADR-0016 the scraper can instead hold a **Service token** carrying `metrics:read`,
+created at `/admin/tokens` or `POST /api/admin/tokens`, and send
+`Authorization: Bearer svc_<id>_<secret>`. `METRICS_API_KEY` can then stay unset: the
+endpoint serves the token, and stays hidden (404) from everyone else until at least one
+live Service token carries `metrics:read`.
+
 Since the endpoint is public, it's also rate-limited per IP (`RATE_LIMIT_METRICS`, default 30/min) as a backstop against unauthenticated scraping/scanning traffic.

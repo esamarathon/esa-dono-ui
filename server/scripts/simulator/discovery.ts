@@ -3,15 +3,28 @@
  * catalog of currently-open incentives (#34). Synthetic refs (`r1`, `p2o3`, …)
  * decouple the reproducible decision log from server ids, so a log generated
  * once replays against a freshly reset demo DB where ids differ.
+ *
+ * "Currently-open" is the filter below, not just a description: an incentive
+ * that can no longer accept money (a sold-out reward, a completed target, an
+ * ended poll) is skipped here, so a long-lived demo does not spend the rest of
+ * its runs re-picking items the server will always reject. Items discovered as
+ * open can still close mid-run; those rejections stay useful outcomes.
  */
 import type { Catalog } from './types.js';
 
 interface HasId {
   id: string;
 }
+interface StockedRow {
+  quantity_total?: number | null;
+  quantity_claimed?: number | null;
+  is_active?: boolean;
+}
 interface PollShape {
   id: string;
   channel_id?: string | null;
+  is_active?: boolean;
+  ends_at?: string | null;
   options: { id: string }[];
 }
 interface RewardShape {
@@ -20,12 +33,52 @@ interface RewardShape {
   cost_cents: number;
   custom_type_label?: string | null;
   channel_id?: string | null;
+  is_active?: boolean;
   /** Sellable variant rows (#67); absent/empty for a variant-less reward. */
-  variants?: { id: string }[];
+  variants?: (StockedRow & { id: string })[];
+  quantity_total?: number | null;
+  quantity_claimed?: number | null;
 }
 interface TargetShape {
   id: string;
   channel_id?: string | null;
+  is_active?: boolean;
+  is_complete?: boolean;
+  target_cents?: number;
+  current_cents?: number;
+}
+
+/** Units one row can still sell: `null`/absent stock is unlimited. */
+function stockLeft(row: StockedRow): number {
+  if (row.quantity_total == null) return Infinity;
+  return Math.max(0, row.quantity_total - (row.quantity_claimed ?? 0));
+}
+
+/** A reward is open while at least one sellable unit has stock (#67). */
+function rewardIsOpen(reward: RewardShape): boolean {
+  if (reward.is_active === false) return false;
+  const pool = stockLeft(reward);
+  const variants = reward.variants ?? [];
+  if (!variants.length) return pool > 0;
+  return variants.some(
+    (variant) => variant.is_active !== false && Math.min(pool, stockLeft(variant)) > 0,
+  );
+}
+
+/** A target is open while it is active and below its target (#201). */
+function targetIsOpen(target: TargetShape): boolean {
+  if (target.is_active === false || target.is_complete === true) return false;
+  return (
+    target.current_cents == null ||
+    target.target_cents == null ||
+    target.current_cents < target.target_cents
+  );
+}
+
+/** A poll is open while it is active and before its `ends_at` (if any). */
+function pollIsOpen(poll: PollShape): boolean {
+  if (poll.is_active === false) return false;
+  return poll.ends_at == null || Date.parse(poll.ends_at) > Date.now();
 }
 
 async function getJson<T>(baseUrl: string, path: string): Promise<T> {
@@ -93,7 +146,10 @@ export async function discover(baseUrl: string): Promise<Catalog> {
   // specific channel can be paired with that same channelRef (#58).
   const channelIdToRef = new Map(cat.channels.map((ref) => [resolve[ref], ref]));
 
+  // Refs are numbered from the raw endpoint lists, not from what stayed open:
+  // closing one incentive must not shift the refs a --replay log resolves to.
   rewards.forEach((r, i) => {
+    if (!rewardIsOpen(r)) return;
     const ref = `r${i + 1}`;
     cat.rewards.push(ref);
     resolve[ref] = r.id;
@@ -101,14 +157,17 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     cat.rewardCostCents[ref] = r.cost_cents;
     cat.rewardType[ref] = r.type;
     cat.rewardCustomLabel[ref] = r.custom_type_label ?? null;
-    cat.rewardVariants[ref] = (r.variants ?? []).map((v, j) => {
+    cat.rewardVariants[ref] = (r.variants ?? []).reduce<string[]>((open, v, j) => {
+      if (v.is_active === false || Math.min(stockLeft(r), stockLeft(v)) <= 0) return open;
       const vRef = `${ref}v${j + 1}`;
       resolve[vRef] = v.id;
-      return vRef;
-    });
+      open.push(vRef);
+      return open;
+    }, []);
     if (r.type !== 'PHYSICAL') cat.pledgeableRewards.push(ref);
   });
   polls.forEach((p, i) => {
+    if (!pollIsOpen(p)) return;
     const pollRef = `p${i + 1}`;
     resolve[pollRef] = p.id;
     channelOf[pollRef] = p.channel_id ? (channelIdToRef.get(p.channel_id) ?? null) : undefined;
@@ -120,6 +179,7 @@ export async function discover(baseUrl: string): Promise<Catalog> {
     cat.polls.push({ pollRef, options });
   });
   targets.forEach((g, i) => {
+    if (!targetIsOpen(g)) return;
     const ref = `g${i + 1}`;
     cat.targets.push(ref);
     resolve[ref] = g.id;

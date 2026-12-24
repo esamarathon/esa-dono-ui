@@ -428,6 +428,49 @@ describe('Simulator Executor', () => {
     expect(outcome.note).toContain('pledge payment failed');
   });
 
+  it('confirms the corrected review when the server recomputes the plan', async () => {
+    await fund();
+    const correctedPlan = {
+      pledge_amount_cents: 100,
+      selections: [],
+      usage_cents: { target: 100 },
+    };
+    const correctedItems = [{ kind: 'TARGET', target_id: 'target-id', amount_cents: 100 }];
+    fetchMock.mockResolvedValueOnce(response({ balance_remaining: 5000 }));
+    fetchMock.mockResolvedValueOnce(
+      response(
+        {
+          error: 'The pledge plan changed. Confirm the corrected review.',
+          plan: correctedPlan,
+          items: correctedItems,
+        },
+        409,
+      ),
+    );
+    fetchMock.mockResolvedValueOnce(
+      response({ pledge_token: 'confirmed', status: 'OPEN', new_money_cents: 0 }),
+    );
+    fetchMock.mockResolvedValueOnce(response({ format: 'POOLED', status: 'FULFILLED' }));
+    const outcome = await executor.execute(pledge());
+    expect(outcome).toMatchObject({ status: 200, accepted: true });
+    expect(outcome.note).toContain('plan corrected by review');
+    const posts = fetchMock.mock.calls.filter(
+      ([url, init]) => url === `${baseUrl}/api/pledge` && init?.method === 'POST',
+    );
+    expect(posts).toHaveLength(2);
+    const confirmed = JSON.parse(posts[1]![1]!.body as string);
+    expect(confirmed).toMatchObject({ plan: correctedPlan, items: correctedItems });
+  });
+
+  it('rejects a 409 review that carries no corrected plan', async () => {
+    await fund();
+    fetchMock.mockResolvedValueOnce(response({ balance_remaining: 5000 }));
+    fetchMock.mockResolvedValueOnce(response({ error: 'The pledge plan changed.' }, 409));
+    const outcome = await executor.execute(pledge());
+    expect(outcome).toMatchObject({ status: 409, accepted: false });
+    expect(outcome.note).toContain('no corrected plan');
+  });
+
   const actions: DecisionEntry[] = [
     decision('DONATE', { params: { amountCents: 500 } }),
     decision('CLAIM_REWARD', { targetRef: { rewardRef: 'reward' } }),
