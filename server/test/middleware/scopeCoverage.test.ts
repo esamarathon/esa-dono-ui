@@ -8,8 +8,8 @@ import { OPERATOR_ONLY } from '../../middleware/requireScope.js';
 
 /**
  * Fail closed for scopes (ADR-0016, issue #561): every gated route must declare
- * exactly one Scope — or, on `/tokens` alone, `OPERATOR_ONLY`, because token
- * management is deliberately not a scope. This walks the real Express router
+ * exactly one Scope — or `OPERATOR_ONLY` on the few routes that could widen the
+ * calling token (token management, donor roles, donor session tokens). This walks the real Express router
  * stacks, so a new route that declares nothing fails here (CI-level deny by
  * default; runtime deny by default would need every route behind a wrapper).
  */
@@ -37,6 +37,15 @@ function declarations(router: unknown): Array<{
   }
   return out;
 }
+
+const OPERATOR_ONLY_ROUTES = [
+  'GET /tokens',
+  'POST /tokens',
+  'POST /tokens/:id/revoke',
+  'POST /tokens/:id/rotate',
+  'PATCH /donors/:id/role',
+  'POST /donors/:id/regenerate-token',
+];
 
 const CASES: Array<{ name: string; router: unknown; surface: string }> = [
   { name: 'admin', router: adminRouter, surface: 'admin:' },
@@ -68,12 +77,13 @@ describe('scope declarations', () => {
         ).toEqual([]);
       });
 
-      it('use the operator marker only where there is no scope (token management)', () => {
-        const operatorMarked = routes.filter((route) => route.scopes[0] === OPERATOR_ONLY);
-        for (const route of operatorMarked) {
-          expect(route.path.startsWith('/tokens'), `${route.method} ${route.path}`).toBe(true);
-        }
-        if (name !== 'admin') expect(operatorMarked).toEqual([]);
+      it('use the operator marker on exactly the routes that could widen a token', () => {
+        const operatorMarked = routes
+          .filter((route) => route.scopes[0] === OPERATOR_ONLY)
+          .map((route) => `${route.method} ${route.path}`);
+        expect(operatorMarked.sort()).toEqual(
+          name === 'admin' ? [...OPERATOR_ONLY_ROUTES].sort() : [],
+        );
       });
     });
   }

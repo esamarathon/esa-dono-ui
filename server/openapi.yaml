@@ -2887,7 +2887,7 @@ paths:
                 send_email:
                   type: boolean
                   default: true
-                  description: Set false for synthetic/simulator donors whose addresses are undeliverable (e.g. @demo.test) so the magic-link email is not sent; the response still returns the token. Real recorded donations keep the default.
+                  description: Set false for synthetic/simulator donors whose addresses are undeliverable (e.g. @demo.test) so the magic-link email is not sent; the response still returns the token (never to a Service token). Real recorded donations keep the default.
       responses:
         '200':
           description: Donation added
@@ -2897,7 +2897,11 @@ paths:
                 type: object
                 properties:
                   success: { enum: [true] }
-                  token: { type: string, description: 'Donor magic token' }
+                  token:
+                    {
+                      type: string,
+                      description: 'Donor magic token. Omitted when the caller is a Service token (ADR-0016)',
+                    }
                   donor:
                     type: object
                     properties:
@@ -2921,6 +2925,7 @@ paths:
     get:
       tags: [Admin]
       summary: List donors
+      description: Never returns a donor's magic token or its expiry.
       security: [{ AdminKey: [] }]
       parameters:
         - name: q
@@ -2952,7 +2957,7 @@ paths:
         Lets an admin provision a donor record ahead of time (e.g. to grant
         MODERATOR/ADMIN role before the person has donated). The donor can
         later log in via a regenerated magic-link token or via SSO with a
-        matching email.
+        matching email. A Service token can create USER donors only.
       security: [{ AdminKey: [] }]
       requestBody:
         required: true
@@ -2969,6 +2974,8 @@ paths:
           description: Donor created
         '400':
           description: Missing email or invalid role
+        '403':
+          description: A Service token asked for a MODERATOR or ADMIN role
         '409':
           description: Donor with this email already exists
 
@@ -2992,6 +2999,7 @@ paths:
     patch:
       tags: [Admin]
       summary: Set a donor's role (USER, MODERATOR, or ADMIN)
+      description: Operator-only. A Service token gets 403 whatever its Scopes.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -3039,6 +3047,7 @@ paths:
     post:
       tags: [Admin]
       summary: Regenerate donor magic token
+      description: Operator-only. A Service token gets 403 whatever its Scopes.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
