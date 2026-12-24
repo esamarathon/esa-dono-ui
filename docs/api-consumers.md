@@ -11,6 +11,23 @@ cd /var/lib/ai-workspace/projects/esa && rg -uu -n \
   --glob '!esa-dono-ui*/**' '<endpoint path or field name>'
 ```
 
+## Machine credentials (#561)
+
+A machine caller holds a **Service token** with the narrowest **Scopes** below (ADR-0016),
+not an operational key. Minimum per known consumer:
+
+- **esa-observability** (`GET /metrics` scrape): `metrics:read`.
+- **kollekt and esa-layouts-v2** (Donation feed **catch-up**): `feed:read`. Their other
+  reads — the Tiltify-compatible API, the public donate lists — need no credential at all.
+- **`staging/*.py` and `scripts/e2e-*.ts`**: `admin:simulate-donation`, `admin:donations`,
+  and the incentive/identity scopes a script drives (`admin:events`, `admin:channels`,
+  `admin:rewards`, `admin:polls`, `admin:targets`, `admin:auctions`, `admin:pledges` for
+  `check-stripe`); `scripts/e2e-incentives.ts` also drives moderator routes, which need the
+  matching `moderator:*` scopes.
+
+The operational keys (`key_admin_`/`key_mod_`/`key_metrics_`/`key_feed_`) stay as
+break-glass and bootstrap and grant their class's full permission (ADR-0016 Decision 5).
+
 Paths below are relative to `/api`.
 
 ## Message and read-API consumers

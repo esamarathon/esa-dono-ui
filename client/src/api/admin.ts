@@ -1,4 +1,5 @@
 import axios, { type AxiosInstance } from 'axios';
+import type { ServiceToken, ServiceTokenScope, ServiceTokenWithSecret } from '@dono/shared';
 import type {
   AdminClaim,
   AdminDonation,
@@ -256,6 +257,40 @@ export async function requeueFailedDeliveries(
   destinationId: string,
 ): Promise<{ requeued: number; skipped_unbuilt: number }> {
   const { data } = await adminClient.post(`/destinations/${destinationId}/requeue-failed`);
+  return data;
+}
+
+// ─── Service tokens (ADR-0016) ───
+
+export interface CreateServiceTokenInput {
+  name: string;
+  scopes: ServiceTokenScope[];
+  /** Null (or omitted) = no expiry. */
+  expires_at?: string | null;
+}
+
+export async function listServiceTokens(): Promise<ServiceToken[]> {
+  const { data } = await adminClient.get('/tokens');
+  return data;
+}
+
+/** 201 with the one-time secret: the full wire credential `svc_<id>_<secret>`. */
+export async function createServiceToken(
+  input: CreateServiceTokenInput,
+): Promise<ServiceTokenWithSecret> {
+  const { data } = await adminClient.post('/tokens', input);
+  return data;
+}
+
+/** Idempotent when the Service token is already revoked. */
+export async function revokeServiceToken(id: string): Promise<ServiceToken> {
+  const { data } = await adminClient.post(`/tokens/${id}/revoke`);
+  return data;
+}
+
+/** Replaces the secret on the same row; the new secret is disclosed once. */
+export async function rotateServiceToken(id: string): Promise<ServiceTokenWithSecret> {
+  const { data } = await adminClient.post(`/tokens/${id}/rotate`);
   return data;
 }
 

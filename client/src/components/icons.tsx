@@ -94,6 +94,18 @@ export function ClipboardIcon(props: IconProps) {
   );
 }
 
+export function KeyIcon(props: IconProps) {
+  return base(
+    <>
+      <circle cx="6.5" cy="10" r="2.75" />
+      <path d="M9.25 10h7.5" />
+      <path d="M13.5 10v2.5" />
+      <path d="M16 10v2" />
+    </>,
+    props,
+  );
+}
+
 export function ShareIcon(props: IconProps) {
   return base(
     <>

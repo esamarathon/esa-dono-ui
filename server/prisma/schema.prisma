@@ -784,3 +784,26 @@ model Broadcast {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 }
+
+/// A machine credential (ADR-0016, CONTEXT.md **Service token**): named, scoped,
+/// revocable. The wire value is `svc_<id>_<secret>`; the secret is disclosed once
+/// at create and once at rotate and is stored hashed (`token_hash` is SHA-256
+/// hex over the raw secret). `scopes` is a JSON string of `<surface>:<resource>`
+/// names (SQLite has no JSON column) and is immutable after issue — a change is
+/// revoke + create (ADR-0016).
+model ServiceToken {
+  id           String    @id @default(uuid())
+  name         String    @unique
+  token_hash   String
+  scopes       String    @default("[]")
+  /// Null = no expiry.
+  expires_at   DateTime?
+  /// Plain audit label (Feedback.resolved_by precedent): the admin donor's
+  /// email, or 'admin' when the operational API key performed the write.
+  created_by   String
+  created_at   DateTime  @default(now())
+  /// Written at most once per 60 s per token (ADR-0016).
+  last_used_at DateTime?
+  revoked_at   DateTime?
+  revoked_by   String?
+}

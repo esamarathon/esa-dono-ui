@@ -23,5 +23,6 @@ export async function donorAuthOptional(req: Request, res: Response, next: NextF
     ...donor,
     role: resolveEffectiveRole(donor.email, donor.role, donor.email_verified),
   };
+  req.credential = { kind: 'donor', donorId: donor.id };
   next();
 }
