@@ -22,6 +22,40 @@ breaking changes.
   (never the secret) and `last_used_at` is written at most once per minute. A router-stack
   test fails any gated route that declares no Scope.
 
+- **The demo seeds a campaign-shaped sample set instead of test fixtures.** `seed-dev.sh`
+  now models the real W2026 incentive sheet. Rewards are the sheet's per-unit perks — the
+  $10 pets in units of a hundred, the $15 badge, the $50 Crochet Chocobo with its staff
+  label — with the two Tiltify merch items kept for the shipping demo. Naming is a Poll,
+  not a bought Reward: a closing base-name choice and a shared party-name choice list the
+  candidate names as options, and "Name the Trainer" takes 10-character write-ins that a
+  moderator approves. The other two polls are the sheet's closing language and
+  character-colour choices, and the four targets are its showcase unlocks ($100–$1,000,
+  named for the outcome, "If met, …"). A fifth target, "1v1 Multiplayer Match", is seeded
+  disabled so the inactive state is covered: staff lists show its toggle, the donate flow
+  never offers it, and the simulator's discovery skips it. Each Channel also gets a Default target list, so
+  unallocated target-Pool money demonstrably auto-allocates, and the single $5,000
+  milestone becomes a $5,000/$10,000/$25,000/$100,000 Event ladder. The seed shell test
+  follows the new fixtures.
+
+- **The simulator runs clean against the new sample set: open incentives only, and a
+  corrected pledge review is confirmed.** `discover()` now catalogs only incentives that
+  can still accept money — a sold-out reward (including exhausted variant sub-caps), a
+  completed target, an ended or disabled poll is skipped — so a long-lived demo no longer
+  re-picks items the server will always reject until the next reset. Refs stay numbered
+  from the raw endpoint lists, so closing one item does not re-point a replayed decision
+  log. The pledge path now confirms the server's corrected review once when the plan
+  drifts (auto-allocation to the Channel's Default target list is not part of the pure
+  shared plan) and records `plan corrected by review` on the outcome; a 409 without a
+  corrected plan is still a rejection. Against the seeded demo this removes every
+  rejection except the intended "insufficient balance" ones.
+
+- **The seeded T-shirt sells in five sizes (#67).** `seed-dev.sh` gives the
+  "ESA T-Shirt" a `size` option set (S, M, L, XL, 2XL), one variant line per size on
+  the shared 500-unit pool, so a tester picks a size in the donate flow and the cart,
+  pledge plan and staff claims lists show `ESA T-Shirt · Large`. The demo's physical
+  pledge now names the Large variant — a reward with variant rows sells only those
+  units — and the seed shell test seeds the same sizes.
+
 - **Fix: the pending donation review names every Pool line instead of showing a raw
   id** (#FB-33150ba2). The read-only review of a pending pledge rendered the Rewards
   Pool row with the reward's UUID — display names lived only in the browser's local
