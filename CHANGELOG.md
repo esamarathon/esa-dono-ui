@@ -7,6 +7,17 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **Staging ops-file sync and drift check.** The staging host's ops files (demo reset
+  chain, simulator chain, seed helper, systemd units) are copies that went stale one
+  file at a time. `scripts/staging-files.sha256` is now the bill of lading for that set:
+  `scripts/deploy-staging.sh` syncs it to the host as one unit (backup +
+  checksum-verified replace, `--check` reports drift), `server/test/scripts/staging-manifest.test.ts`
+  keeps the manifest honest in CI, and `demo-reset.service` warns in the journal before
+  every reset when a host copy lags the manifest baked into the running image
+  (`scripts/check-staging-drift.sh`, warn-only).
+
 ## [0.31.0] — 2026-12-24
 
 ### Added

@@ -14,6 +14,11 @@ Environment=DEMO_RESET_ALLOWED=1
 # running backend.
 EnvironmentFile=/home/ubuntu/projects/esa-dono-ui/.env
 ExecStart=/home/ubuntu/projects/esa-dono-ui/scripts/reset-demo.sh
+# Warn-only ops-file drift check before every run (the `-` prefix ignores a
+# failure, and the script exits 0 on every outcome): it names any host copy
+# that lags the manifest baked into the running image. See
+# scripts/check-staging-drift.sh.
+ExecStartPre=-/home/ubuntu/projects/esa-dono-ui/scripts/check-staging-drift.sh
 # Reasonable defaults; override by adding an Environment= line here (e.g.
 # Environment=ADMIN_API_KEY=...) if the key is not in the .env. See
 # scripts/reset-demo.sh for the optional positional args.
