@@ -7,6 +7,15 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Crew Corner import is safe to re-run and to apply against a live server.** The CLI only
+  queues webhook messages and leaves delivery to the running server, so a message is no
+  longer sent twice. A proposal whose type changed is reported as a SKIP instead of becoming
+  a second incentive, stray spaces or repeats in option labels no longer add options on every
+  run, and a taken Channel name or an incentive imported into another Event stops the run,
+  dry run included, before anything is written.
+
 ## [0.31.0] — 2026-12-24
 
 ### Added
