@@ -1148,6 +1148,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           data: i.data as DraftSelection['data'],
           label:
             d.selections.find((o) => o.kind === i.kind && o.target_id === i.target_id)?.label ??
+            i.label ??
             i.target_id,
           channel_id:
             d.selections.find((o) => o.kind === i.kind && o.target_id === i.target_id)

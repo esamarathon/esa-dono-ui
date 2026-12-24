@@ -499,7 +499,7 @@ GET /api/feed/donations?since=2026-01-01T00:00:00Z&limit=100&format=native
 Authorization: Bearer key_feed_<FEED_API_KEY>
 ```
 
-- **Credential.** Its own read-only key (`FEED_API_KEY`, sent as `key_feed_<key>`). Unset means the feed is disabled (404). Never the admin key.
+- **Credential.** Its own read-only credential: `key_feed_<FEED_API_KEY>`, or a **Service token** carrying `feed:read` (ADR-0016, sent as `svc_<id>_<secret>`). Unset key and no live token with the scope means the feed is disabled (404). Never the admin key.
 - **`format`** defaults to `native`. `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak Tiltify.
 - **`since`** is required on a first call and filters the Donation's **creation** time. A state change inside the window always shows, because every item carries current state. To repair, re-read from a point before the suspected loss; a full re-read from the start of the Event rebuilds everything, refunds and hidden donations included.
 - **`cursor`** continues a scan (opaque; `next_cursor` is always returned) and wins over `since`. `has_more` says another page is already waiting.

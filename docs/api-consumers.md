@@ -11,9 +11,31 @@ cd /var/lib/ai-workspace/projects/esa && rg -uu -n \
   --glob '!esa-dono-ui*/**' '<endpoint path or field name>'
 ```
 
+## Machine credentials (#561)
+
+A machine caller holds a **Service token** with the narrowest **Scopes** below (ADR-0016),
+not an operational key. Minimum per known consumer:
+
+- **esa-observability** (`GET /metrics` scrape): `metrics:read`.
+- **kollekt and esa-layouts-v2** (Donation feed **catch-up**): `feed:read`. Their other
+  reads — the Tiltify-compatible API, the public donate lists — need no credential at all.
+- **`staging/*.py` and `scripts/e2e-*.ts`**: `admin:simulate-donation`, `admin:donations`,
+  and the incentive/identity scopes a script drives (`admin:events`, `admin:channels`,
+  `admin:rewards`, `admin:polls`, `admin:targets`, `admin:auctions`, `admin:pledges` for
+  `check-stripe`); `scripts/e2e-incentives.ts` also drives moderator routes, which need the
+  matching `moderator:*` scopes.
+
+The operational keys (`key_admin_`/`key_mod_`/`key_metrics_`/`key_feed_`) stay as
+break-glass and bootstrap and grant their class's full permission (ADR-0016 Decision 5).
+
 Paths below are relative to `/api`.
 
 ## Message and read-API consumers
+
+- **Incentive rows carry `external_id`** (on `Reward`, `Poll` and `FundGoal` in every
+  list/detail response): nullable import provenance (e.g. `"crew-corner:incentive:12"`,
+  the `Donation.external_id` convention), null for hand-made rows. Purely additive —
+  existing consumers are unaffected. Documented in `server/openapi.yaml`.
 
 - **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
   that resolves a reward, poll, target, auction or channel id to its owning Event —
@@ -202,7 +224,14 @@ New POST/GET responses have `format: POOLED`, `pledge_amount_cents`, `plan`,
 `wallet_applied_cents`, `new_money_cents` and `requires_shipping`. They never expose
 `total_cents`, `top_up_cents` or `wallet_discount_cents`. GET still supports a read-only
 `format: LEGACY` variant with historical totals/items; it is not a new pledge contract.
-No donor email or session token is exposed by this read endpoint.
+No donor email or session token is exposed by this read endpoint. Every read shape also
+carries `channel_name` next to `channel_id` (null when unassigned or the Channel is gone)
+so a read-only review never has to render a raw id.
+
+Stored `plan.selections[]` rows carry `label` — the display name captured at plan time
+(reward title with its variant options, or the target/option name). It is display-only
+metadata: the exact plan comparison ignores it, so a corrected 409 plan can be
+resubmitted unchanged, and plans stored before this field simply omit it.
 
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not
