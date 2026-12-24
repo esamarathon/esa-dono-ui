@@ -6,6 +6,7 @@ import {
   expireCheckoutSession,
   retrieveCheckoutSession,
   findPledgeCheckoutSessions,
+  tagPaymentIntentDonation,
   type CheckoutSession,
 } from './stripe.js';
 
@@ -108,6 +109,25 @@ async function recordNonPayment(
   return pledgeResponse(await getPledge(token));
 }
 
+/**
+ * The donation row exists only after intake, so its id is written onto the
+ * Stripe payment here, after the fact. A failed write must never undo, replay or
+ * reverse a recorded payment: the id is recoverable from the donation, and a
+ * retried notification writes the same value again.
+ */
+async function bindDonationToPaymentIntent(session: CheckoutSession, donationId?: string | null) {
+  const intent =
+    typeof session.payment_intent === 'string'
+      ? session.payment_intent
+      : session.payment_intent?.id;
+  if (!intent || !donationId) return;
+  try {
+    await tagPaymentIntentDonation(intent, donationId);
+  } catch (error) {
+    console.error('Stripe payment tag error (non-fatal):', error);
+  }
+}
+
 async function recordPaidSession(
   session: CheckoutSession,
   token?: string | null,
@@ -116,7 +136,7 @@ async function recordPaidSession(
   const email = session.customer_details?.email ?? session.customer_email ?? fallbackEmail;
   if (!email || session.amount_total === null || session.amount_total === undefined)
     throw httpError(409, 'Paid Checkout Session is missing payment facts');
-  await intakeDonation({
+  const intake = await intakeDonation({
     source: 'stripe',
     externalId: session.id,
     email,
@@ -129,6 +149,18 @@ async function recordPaidSession(
         ? session.payment_intent
         : session.payment_intent?.id,
   });
+  // A duplicate notification records nothing new, but may be the first one to
+  // reach the tag write after an earlier failure. Resolve the same donation.
+  const donationId =
+    'donation' in intake
+      ? intake.donation.id
+      : (
+          await prisma.donation.findUnique({
+            where: { external_id: session.id },
+            select: { id: true },
+          })
+        )?.id;
+  await bindDonationToPaymentIntent(session, donationId);
 }
 
 async function reconcileSession(
