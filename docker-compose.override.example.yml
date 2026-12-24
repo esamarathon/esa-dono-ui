@@ -1,0 +1,75 @@
+# docker-compose.override.example.yml — worked example, NOT loaded automatically.
+#
+# Compose merges `docker-compose.override.yml` on top of `docker-compose.yml`
+# automatically. The tracked file is generic (image tags from `.env`, no
+# networks of its own, `latest` tag defaults); a real deployment adds this
+# override for what is true only on that host. Copy it to
+# `docker-compose.override.yml` (gitignored) and fill in the values.
+#
+# The pattern, in one paragraph: the overlay network below is shared with other
+# compose projects that call this API. A fixed subnet plus a pinned backend IP
+# and a network-only alias (`dono-backend-pollers`) give those consumers a
+# stable address and a source IP that can be exempted from the API rate limit;
+# the containers keep their ordinary project network (`app`) for everything
+# else (a message broker, other services). The external proxy reaches the
+# frontend over its own network, so the SPA needs no host port at all.
+#
+# Pins and ports belong in `.env` next to the secrets:
+#   BACKEND_IMAGE_TAG=dev
+#   FRONTEND_IMAGE_TAG=dev
+#   # The tracked file publishes ${FRONTEND_PORT:-8080}:8080. With the SPA served
+#   # through the proxy network, nothing needs that on the host's public
+#   # interface; a loopback host in the port spec keeps it on localhost only.
+#   FRONTEND_PORT=127.0.0.1:8080
+
+services:
+  dono-backend:
+    environment:
+      # The tracked file defaults APP_BASE_URL and EMAIL_FROM to
+      # localhost/example.com values. A real deployment must set both in `.env`
+      # next to the secrets, or magic-link emails and OAuth redirects point at
+      # the wrong host and mail leaves from the wrong From address:
+      #   APP_BASE_URL=https://donate.example.com
+      #   EMAIL_FROM="Example Marathon - Staging <noreply@example.com>"
+      #
+      # Proxy hops in front of Express (#140): 2 = an external proxy (Caddy)
+      # plus the frontend nginx. One is the tracked file's default and is wrong
+      # behind anything but the bundled nginx: every visitor would share one
+      # rate-limit bucket.
+      TRUST_PROXY: 2
+      # Consumers call this API from these pinned pollers-network addresses;
+      # only RATE_LIMIT_API is skipped for them.
+      RATE_LIMIT_EXEMPT_IPS: 172.29.47.10,172.29.47.11
+      # Schedule feed override (here: a non-production Crew Corner instance).
+      SCHEDULE_SOURCE_BASE_URL: https://crewcorner-dev.example.com
+    networks:
+      app: {}
+      pollers:
+        ipv4_address: 172.29.47.2
+        # Resolves only on this network, so consumer requests always come from
+        # their pinned pollers IPs.
+        aliases: [dono-backend-pollers]
+
+  dono-frontend:
+    networks:
+      app: {}
+      proxy: {}
+
+volumes:
+  dono-data: {}
+
+networks:
+  app: {}
+  # Internal-only: backend <-> external consumers. Pinned IPs keep the
+  # RATE_LIMIT_EXEMPT_IPS entries stable across recreates.
+  pollers:
+    name: esa-dono-pollers
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.47.0/28
+          gateway: 172.29.47.1
+  # Network owned by the external proxy stack (Caddy / TLS terminator).
+  proxy:
+    external: true
+    name: example_proxy_net
