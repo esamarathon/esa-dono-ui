@@ -261,6 +261,7 @@ export type PollData = Pick<
   Prisma.PollUncheckedCreateInput,
   | 'title'
   | 'description'
+  | 'external_id'
   | 'is_active'
   | 'ends_at'
   | 'allow_custom_entries'
@@ -361,7 +362,7 @@ export async function updatePollOption(id: string, label: string, image_url?: st
 
 export type TargetData = Pick<
   Prisma.FundTargetUncheckedCreateInput,
-  'title' | 'description' | 'target_cents' | 'is_active' | 'channel_id' | 'event_id'
+  'title' | 'description' | 'external_id' | 'target_cents' | 'is_active' | 'channel_id' | 'event_id'
 >;
 
 export async function createTarget(input: CreateInput<TargetData> & { is_complete?: unknown }) {
@@ -436,6 +437,7 @@ export type RewardData = Pick<
   Prisma.RewardUncheckedCreateInput,
   | 'title'
   | 'description'
+  | 'external_id'
   | 'type'
   | 'cost_cents'
   | 'quantity_total'

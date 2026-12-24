@@ -32,6 +32,11 @@ Paths below are relative to `/api`.
 
 ## Message and read-API consumers
 
+- **Incentive rows carry `external_id`** (on `Reward`, `Poll` and `FundGoal` in every
+  list/detail response): nullable import provenance (e.g. `"crew-corner:incentive:12"`,
+  the `Donation.external_id` convention), null for hand-made rows. Purely additive —
+  existing consumers are unaffected. Documented in `server/openapi.yaml`.
+
 - **Public stale-link Event resolver (`GET /lookup/:kind/:id`) (#398)**: new public read
   that resolves a reward, poll, target, auction or channel id to its owning Event —
   `{ kind, id, event: { id, name, slug, is_active } }` — including inactive and ended

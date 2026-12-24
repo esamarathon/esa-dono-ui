@@ -7025,6 +7025,12 @@ components:
       description: A reward row. Staff lists add allocation summary fields and all `variants` rows.
       properties:
         id: { type: string, format: uuid }
+        external_id:
+          {
+            type: string,
+            nullable: true,
+            description: 'Import provenance (e.g. "crew-corner:incentive:12", the Donation convention); null for hand-made rows',
+          }
         title: { type: string }
         description: { type: string, nullable: true }
         type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
@@ -7079,6 +7085,7 @@ components:
           items: { $ref: '#/components/schemas/RewardVariant' }
       example:
         id: aaaaaaaa-0000-4000-8000-000000000001
+        external_id: null
         title: Signed poster
         description: null
         type: DIGITAL
@@ -7230,6 +7237,12 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        external_id:
+          {
+            type: string,
+            nullable: true,
+            description: 'Import provenance (e.g. "crew-corner:incentive:12", the Donation convention); null for hand-made rows',
+          }
         title: { type: string }
         description: { type: string, nullable: true }
         is_active: { type: boolean }
@@ -7254,6 +7267,7 @@ components:
           items: { $ref: '#/components/schemas/PollOption' }
       example:
         id: bbbbbbbb-0000-4000-8000-000000000001
+        external_id: null
         title: Next bonus game
         description: null
         is_active: true
@@ -7278,6 +7292,12 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        external_id:
+          {
+            type: string,
+            nullable: true,
+            description: 'Import provenance (e.g. "crew-corner:incentive:12", the Donation convention); null for hand-made rows',
+          }
         title: { type: string }
         description: { type: string, nullable: true }
         target_cents: { type: integer }
@@ -7297,6 +7317,7 @@ components:
         updated_at: { type: string, format: date-time }
       example:
         id: dddddddd-0000-4000-8000-000000000001
+        external_id: null
         title: Blindfolded run
         description: null
         target_cents: 60000
