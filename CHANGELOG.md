@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.31.0] — 2026-12-24
+
 ### Added
 
 - **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
