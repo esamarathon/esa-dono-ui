@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Restore the optional consumers after donation-app resets; never reset data."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+root = Path(__file__).resolve().parent
+lock = (root / '.reconcile.lock').open('a')
+try:
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    raise SystemExit(0)
+
+credentials = json.loads((root / 'credentials.json').read_text())
+backend = json.loads(subprocess.check_output(['docker', 'inspect', 'esa-dono-ui-dono-backend-1']))[0]
+backend_env = dict(entry.split('=', 1) for entry in backend['Config']['Env'] if '=' in entry)
+ip = backend['NetworkSettings']['Networks']['esa-dono-ui_app']['IPAddress']
+base = 'http://' + ip + ':3001/api'
+
+def api(path, body=None, method=None):
+    headers = {'Content-Type': 'application/json'}
+    if path.startswith('/admin/'):
+        headers['Authorization'] = 'Bearer key_admin_' + backend_env['ADMIN_API_KEY']
+    request = Request(base + path, headers=headers,
+                      data=None if body is None else json.dumps(body).encode(),
+                      method=method or ('GET' if body is None else 'POST'))
+    with urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+
+def save_changed(path, data):
+    if path.exists():
+        os.chmod(path, 0o640)
+        if json.loads(path.read_text()) == data:
+            return False
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as temporary:
+        os.fchmod(temporary.fileno(), 0o640)
+        json.dump(data, temporary, indent=2)
+        temporary.write('\n')
+    os.replace(temporary.name, path)
+    return True
+
+
+channels = api('/channels')
+main = next(channel for channel in channels if channel['slug'] == 'main-marathon' and channel['is_active'])
+event = next(event for event in api('/admin/events') if event['id'] == main['event_id'])
+amqp_url = (
+    'amqp://' + quote(credentials['rabbit_user'], safe='') + ':'
+    + quote(credentials['rabbit_password'], safe='') + '@rabbitmq:5672/'
+    + quote(credentials['rabbit_vhost'], safe='') + '?heartbeat=30'
+)
+# A separate vhost preserves the existing NATIVE publisher and its tap queue.
+destination_data = {
+    'description': 'Staging: Kollekt + overlay (TILTIFY)',
+    'destination_type': 'RABBITMQ', 'payload_format': 'TILTIFY',
+    'amqp_url': amqp_url, 'amqp_exchange': 'tiltify', 'is_active': True,
+}
+destination = next((d for d in api('/admin/destinations')
+                    if d['description'] == destination_data['description']), None)
+if destination is None:
+    destination = api('/admin/destinations', destination_data)
+    print('Created the staging-consumer TILTIFY destination.')
+elif any(destination.get(key) != value for key, value in destination_data.items()):
+    destination = api('/admin/destinations/' + destination['id'], destination_data, 'PUT')
+    print('Reconciled the staging-consumer TILTIFY destination.')
+
+cfg = root / 'cfg'
+cfg.mkdir(mode=0o750, exist_ok=True)
+os.chmod(cfg, 0o750)
+nodecg = {'host': '0.0.0.0', 'port': 9090,
+          'baseURL': 'donate.codescales.xyz', 'login': {'enabled': False},
+          'logging': {'console': {'enabled': True, 'level': 'info'}}}
+layouts = {
+    'stream2': False,
+    'rabbitmq': {
+        'enabled': True, 'url': 'amqp://rabbitmq:5672/' + quote(credentials['rabbit_vhost'], safe='') + '?heartbeat=30',
+        'username': credentials['rabbit_user'], 'password': credentials['rabbit_password'],
+        'event': 'esa-staging', 'queuePrepend': 'esa-staging-nodecg',
+    },
+    'tiltify': {
+        # Pollers-only alias: requests leave from the pinned, rate-limit-exempt IP.
+        'api': {'enabled': True, 'url': 'http://dono-backend-pollers:3001/api/tiltify/'},
+        'teamCampaign': {'id': event['id'], 'slug': event['slug']},
+        'campaigns': [{'id': main['id'], 'slug': main['slug'], 'thisStream': True}],
+    },
+}
+changed = save_changed(cfg / 'nodecg.json', nodecg)
+changed = save_changed(cfg / 'esa-layouts-v2.json', layouts) or changed
+if changed:
+    # Channel UUIDs change on daily resets. Only restart this overlay; its named
+    # DB/assets/logs volumes and the stored schedule remain intact.
+    container = subprocess.run(['docker', 'compose', '-f', str(root / 'compose.yml'),
+                                'ps', '-q', 'overlay'], capture_output=True, text=True,
+                               env=dict(os.environ, DB_PASSWORD=credentials['db_password'],
+                                        AMQP_URL=amqp_url, CONFIG_GID=str(os.getgid())))
+    if container.returncode == 0 and container.stdout.strip():
+        subprocess.run(['python3', str(root / 'deploy.py'), 'restart', 'overlay'], check=True)
+        print('Reloaded overlay campaign configuration; data volumes preserved.')
+print('PASS: staging destination and overlay channel configuration reconciled; secrets hidden.')

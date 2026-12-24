@@ -15,8 +15,9 @@ donor).
 ## How to run
 
 1. **Fresh sandbox stack**: esa-dono-ui backend + RabbitMQ + the NodeCG overlay
-   (esa-layouts-v2) + Kollekt API/web/PostgreSQL; [`tests/e2e/`](../tests/e2e/README.md)
-   builds it. Pin the producer and consumer source/image revisions you are testing.
+   (esa-layouts-v2) + Kollekt API/web/PostgreSQL. [`tests/e2e-harness/`](../tests/e2e-harness/README.md)
+   starts it and runs the scripted checks; [`tests/e2e/`](../tests/e2e/README.md) is the manual
+   form of the same stack. Pin the producer and consumer source/image revisions you are testing.
 2. **Cold first, then warm.** Run the hydration rows against consumers with empty
    caches (no prewarmed data), then repeat warm. Unit or wire tests and prewarmed
    caches are not combined runtime acceptance.
@@ -211,16 +212,16 @@ they are where past breaks were found.
 
 ## 14. Tooling coverage
 
-What the existing scripts already exercise (parent-folder tooling per
+What the existing scripts already exercise (tooling tracked here, see
 [`api-consumers.md`](api-consumers.md) § Test and staging tooling):
 
-| Script                              | Covers                                                                                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `scripts/e2e-incentives.ts`         | R1–R2, R5, P1–P4 (auto-approved + moderated write-in approve), G1, D12, L1 (mixed cart) end-to-end incl. overlay Replicant and Kollekt progress observations |
-| `scripts/e2e-overlay.ts`            | C1–C2 setup, D1, D7, T1, delivery-log `SUCCESS` checks, email-not-in-ticker privacy                                                                          |
-| `staging/smoke-test.py`             | D1 on staging: ticker, totals, Kollekt row, delivery log, privacy                                                                                            |
-| `staging/incentive-test.py`         | L1 pooled multi-incentive pledge with oracle top-up rows; all four redeems; per-target amounts                                                               |
-| `esa-dono-ui/scripts/smoke-test.sh` | Container health, admin setup, write path, volume persistence                                                                                                |
+| Script                                        | Covers                                                                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/e2e-harness/scripts/e2e-incentives.ts` | R1–R2, R5, P1–P4 (auto-approved + moderated write-in approve), G1, D12, L1 (mixed cart) end-to-end incl. overlay Replicant and Kollekt progress observations |
+| `tests/e2e-harness/scripts/e2e-overlay.ts`    | C1–C2 setup, D1, D7, T1, delivery-log `SUCCESS` checks, email-not-in-ticker privacy                                                                          |
+| `staging/smoke-test.py`                       | D1 on staging: ticker, totals, Kollekt row, delivery log, privacy                                                                                            |
+| `staging/incentive-test.py`                   | L1 pooled multi-incentive pledge with oracle top-up rows; all four redeems; per-target amounts                                                               |
+| `scripts/smoke-test.sh`                       | Container health, admin setup, write path, volume persistence                                                                                                |
 
 **Not covered by any script — run these rows manually:** M1–M6 (moderation), R3–R4,
 R6–R10, P5–P12, G3–G9, L2–L4, V1–V8 (reversals/refunds/chargebacks), I1–I6 (lifecycle

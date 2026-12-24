@@ -24,3 +24,7 @@ sim-runs/
 
 # E2E overlay config written from the example (tests/e2e/README.md)
 tests/e2e/overlay-cfg/esa-layouts-v2.json
+
+# Staging host private values (deploy.py reads ./credentials.json; ./cfg is host-owned)
+staging/credentials.json
+staging/cfg/

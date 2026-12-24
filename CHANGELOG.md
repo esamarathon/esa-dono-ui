@@ -11,6 +11,14 @@ breaking changes.
 
 ### Added
 
+- **E2E harness and staging probes are tracked in the repo.** `tests/e2e-harness/` holds the
+  sandbox Compose stack, its runner scripts and the incentive matrix, and `staging/` holds the
+  staging-host deployment and probes. Both were an untracked folder beside the checkout (now
+  gone), so clones, worktrees and agents could not find them. The captured callers run against
+  the current target contract (`/targets`, `FundTarget`, `kind: 'TARGET'`).
+  `scripts/check-e2e-callers.py` replaces the patch-based caller check, whose patch had already
+  drifted from the callers it validated.
+
 - **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
   `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
   so two Destinations on the same transport (e.g. two `RABBITMQ` ones) are tellable apart
@@ -20,7 +28,7 @@ breaking changes.
 - **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
   a dono Event, its Crew Corner schedule Channel and the incentive proposals of
   a Crew Corner event (approved and shortlisted by default, `--statuses` widens
-  it; goals → FundGoals, bid wars → Polls, naming/chain/other → Rewards).
+  it; goals → Targets, bid wars → Polls, naming/chain/other → Rewards).
   Imported incentives start inactive and are stamped with their Crew Corner id,
   so re-runs update only imported rows. Operating procedure:
   `.agents/skills/crew-corner-import/SKILL.md`.

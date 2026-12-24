@@ -1,14 +1,19 @@
-# API consumers outside this repo
+# API consumers
 
-Callers of this backend that live in sibling folders of this repo, under
-`/var/lib/ai-workspace/projects/esa/`. That parent folder is not a git repository. Check this
+Callers of this backend outside this repository, plus the test and staging tooling that is
+tracked here. The consumer applications live in sibling folders of this repo, under
+`/var/lib/ai-workspace/projects/esa/`; that parent folder is not a git repository. Check this
 list before you rename, remove or reshape an endpoint or a response field. Then confirm it,
 because the list can be stale:
 
 ```bash
+# Sibling applications (this repository excluded)
 cd /var/lib/ai-workspace/projects/esa && rg -uu -n \
   --glob '!**/node_modules/**' --glob '!**/.git/**' --glob '!**/dist/**' --glob '!**/.venv/**' \
   --glob '!esa-dono-ui*/**' '<endpoint path or field name>'
+
+# Tooling tracked here
+rg -n '<endpoint path or field name>' tests staging
 ```
 
 ## Machine credentials (#561)
@@ -38,7 +43,7 @@ Paths below are relative to `/api`.
   `token_expires_at`, for any credential. `POST /admin/donors/:id/regenerate-token` is the
   way to obtain a donor's token, and is closed to Service tokens.
 
-- **Incentive rows carry `external_id`** (on `Reward`, `Poll` and `FundGoal` in every
+- **Incentive rows carry `external_id`** (on `Reward`, `Poll` and `FundTarget` in every
   list/detail response): nullable import provenance (e.g. `"crew-corner:incentive:12"`,
   the `Donation.external_id` convention), null for hand-made rows. Purely additive —
   existing consumers are unaffected. Documented in `server/openapi.yaml`.
@@ -56,8 +61,8 @@ Paths below are relative to `/api`.
   Event are absent. Staff (admin/moderator) lists are unchanged and still see every
   Event. The Tiltify-compatible `/tiltify` API builds its own queries and is unchanged.
   Consumers of these lists confirmed with the sibling search above: `staging/reconcile.py`
-  and `staging/smoke-test.py` (`GET /channels`), `scripts/e2e-incentives.ts` (`/polls`,
-  `/goals`, `/rewards`), and the planned esamarathon.com integration
+  and `staging/smoke-test.py` (`GET /channels`), `tests/e2e-harness/scripts/e2e-incentives.ts` (`/polls`,
+  `/targets`, `/rewards`), and the planned esamarathon.com integration
   (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`).
   All of them run against active-Event fixtures, so no caller change is required.
 - **`POST /admin/simulate-donation` unchannelled donations (#396)**: without `channel_id`
@@ -65,8 +70,8 @@ Paths below are relative to `/api`.
   when exactly one Event is active; with 0 or 2+ active Events the intake now returns
   400 instead of recording an unassigned donation (Stripe and Wallet intake still record
   paid money unassigned). All known callers pass `channel_id`
-  (`staging/smoke-test.py`, `staging/incentive-test.py`, `scripts/e2e-incentives.ts`,
-  `scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
+  (`staging/smoke-test.py`, `staging/incentive-test.py`, `tests/e2e-harness/scripts/e2e-incentives.ts`,
+  `tests/e2e-harness/scripts/e2e-overlay.ts`) and are unaffected. New pledges and direct incentive spends
   against a non-active Event return 409 (pool-credit apply is exempt until Event end).
 - **Milestones (#499)**: new public `GET /milestones?event=<id>[&channel=<id>]`, shaped
   like `/targets` (bare array of rows: `id`, `title`, `amount_cents`, `is_active`, `event_id`,
@@ -109,8 +114,9 @@ Paths below are relative to `/api`.
   by silent rewrite (`server/middleware/legacyPaths.ts`), so callers that only use the
   old paths are unaffected. The old **wire names** have no alias: a caller that sends
   `kind: "GOAL"` or reads `default_goals`, `total_goals`, `goal_id` or
-  `category: "goal"` breaks. `scripts/e2e-incentives.ts` (pledge items, spend routes,
-  `POST /admin/goals`) and the planned esamarathon.com integration need updating;
+  `category: "goal"` breaks. The tracked callers (`tests/e2e-harness/scripts/`,
+  `staging/incentive-test.py`) use the target names throughout; the planned
+  esamarathon.com integration still needs updating;
   `staging/reconcile.py` and `staging/smoke-test.py` call no renamed path, but their
   `GET /channels` responses now carry `default_targets` instead of `default_goals`
   (not verified from this repo whether they read it). The
@@ -118,12 +124,12 @@ Paths below are relative to `/api`.
 
 Sweep confirmation (2026-12-05, #405): the sibling search above was re-run for every
 endpoint and field the donate-flow scoping changed — `lookup/`, `event_totals`, the
-public lists (`/channels`, `/rewards`, `/polls`, `/goals`, `/auctions`),
+public lists (`/channels`, `/rewards`, `/polls`, `/targets`, `/auctions`),
 `simulate-donation`, `/admin/stats` and `/moderator/stats`. The scoping entries above
 (#395, #396, #398) are accurate and their consumer set is unchanged:
 `staging/reconcile.py` and `staging/smoke-test.py` read `GET /channels`,
-`scripts/e2e-incentives.ts` reads `/polls`, `/goals` and `/rewards`,
-`scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
+`tests/e2e-harness/scripts/e2e-incentives.ts` reads `/polls`, `/targets` and `/rewards`,
+`tests/e2e-harness/scripts/test-e2e.sh` reads `GET /admin/stats` (status code only), and the planned
 esamarathon.com integration
 (`esamarathon.com/.scratch/site-migration/issues/04-dono-ui-integration-surface.md`)
 lists the same public lists and spend routes. Nothing outside this repo references
@@ -200,17 +206,17 @@ values and preserves processed claim state on donation replacement. The original
 do not establish combined-consumer release readiness: cold and warm runtime checks must
 use pinned source/image revisions without prewarming, list widening or donation rerouting.
 
-## Test and staging tooling (parent folder)
+## Test and staging tooling (tracked here)
 
-| Caller                      | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                            |
-| --------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging/reconcile.py`      | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                           |
-| `scripts/e2e-incentives.ts` | `scripts/test-incentives.sh`                                   | `POST /pledge`, `GET /pledge/:token`, public poll/goal/reward spend routes, `POST /admin/{polls,goals,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
-| `scripts/e2e-overlay.ts`    | `scripts/e2e-common.sh`                                        | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                 |
-| `scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                 |
-| `scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                        |
-| `staging/smoke-test.py`     | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                |
-| `staging/incentive-test.py` | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly; after applying the tracked #194 patch it uses explicit D/draft/plan and `pledge.new_money_cents`.                                                                              |
+| Caller                                        | How it runs                                                    | Endpoints                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging/reconcile.py`                        | **systemd timer on staging** (`esa-consumers-reconcile.timer`) | `GET /channels`, `GET /admin/events`, `GET`/`POST`/`PUT /admin/destinations`, `/tiltify/…`                                                                                                                                                                                                               |
+| `tests/e2e-harness/scripts/e2e-incentives.ts` | `tests/e2e-harness/scripts/test-incentives.sh`                 | `POST /pledge`, `GET /pledge/:token`, public poll/target/reward spend routes, `POST /admin/{polls,targets,rewards,simulate-donation}`, `GET /admin/donations`, `GET /admin/claims`, `GET /moderator/polls/:id/custom-entries`, `PATCH /moderator/polls/custom-entries/:id`, `GET /tiltify/campaigns/:id` |
+| `tests/e2e-harness/scripts/e2e-overlay.ts`    | `tests/e2e-harness/scripts/e2e-common.sh`                      | `GET`/`POST`/`PUT /admin/events`, `GET`/`POST`/`PUT /admin/channels`, `/admin/destinations` (incl. `/:id/deliveries`), `POST /admin/simulate-donation`, `GET /tiltify/campaigns/:id`                                                                                                                     |
+| `tests/e2e-harness/scripts/test-e2e.sh`       | manual / E2E                                                   | `GET /health`, `GET /admin/stats` (status code only)                                                                                                                                                                                                                                                     |
+| `tests/e2e-harness/scripts/start-e2e.sh`      | E2E startup                                                    | `GET /health`                                                                                                                                                                                                                                                                                            |
+| `staging/smoke-test.py`                       | manual                                                         | `/admin/destinations`, `POST /admin/simulate-donation`, `GET /channels`, `GET /tiltify/campaigns/:id`                                                                                                                                                                                                    |
+| `staging/incentive-test.py`                   | manual                                                         | `POST /admin/simulate-donation`. It also imports `services/pledge.ts` `createPledge` and the shared planner directly, with explicit D/draft/plan and `pledge.new_money_cents`.                                                                                                                           |
 
 ## Amount-first pledge contract (#185)
 
@@ -244,10 +250,11 @@ run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does 
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled
 donor/auto rows are combined per option/target and allocations remain distinct from money.
 
-**Coordinated rollout (#194):** apply the tracked `scripts/parent-pledge-callers.patch`
-from the ESA parent root as described in `docs/deployment.md`. The parent is not a Git
-repository; the patch is the version-controlled delivery artifact. Until applied, those
-external files still use the obsolete contract and must not run against this release.
+**Coordinated rollout (#194):** the callers are tracked here
+(`tests/e2e-harness/scripts/e2e-incentives.ts`, `tests/e2e-harness/scripts/e2e-incentives-browser.ts`,
+`staging/incentive-test.py`), so no patch has to be applied beside the checkout. Run them at the
+revision of this repository you are testing, as described in `docs/deployment.md` and
+`tests/e2e-harness/README.md`.
 The public caller confirms a real corrected-409 plan and independently tests D1500:
 reward1500, polls500+1000, targets643+857 (money1500, not category sum4500). The direct
 staging caller uses the shared planner. Both settle through admin simulated intake,
