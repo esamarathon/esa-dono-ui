@@ -39,13 +39,13 @@ services:
       TRUST_PROXY: 2
       # Consumers call this API from these pinned pollers-network addresses;
       # only RATE_LIMIT_API is skipped for them.
-      RATE_LIMIT_EXEMPT_IPS: 172.29.47.10,172.29.47.11
+      RATE_LIMIT_EXEMPT_IPS: 10.99.0.10,10.99.0.11
       # Schedule feed override (here: a non-production Crew Corner instance).
       SCHEDULE_SOURCE_BASE_URL: https://crewcorner-dev.example.com
     networks:
       app: {}
       pollers:
-        ipv4_address: 172.29.47.2
+        ipv4_address: 10.99.0.2
         # Resolves only on this network, so consumer requests always come from
         # their pinned pollers IPs.
         aliases: [dono-backend-pollers]
@@ -61,14 +61,15 @@ volumes:
 networks:
   app: {}
   # Internal-only: backend <-> external consumers. Pinned IPs keep the
-  # RATE_LIMIT_EXEMPT_IPS entries stable across recreates.
+  # RATE_LIMIT_EXEMPT_IPS entries stable across recreates. The `name` is what
+  # other compose projects attach to; the addresses below are placeholders.
   pollers:
-    name: esa-dono-pollers
+    name: example-pollers
     internal: true
     ipam:
       config:
-        - subnet: 172.29.47.0/28
-          gateway: 172.29.47.1
+        - subnet: 10.99.0.0/28
+          gateway: 10.99.0.1
   # Network owned by the external proxy stack (Caddy / TLS terminator).
   proxy:
     external: true
