@@ -172,6 +172,13 @@ that update also brought the Stream 1/Stream 2 Channel names, the sample
 blocked words, the Commemorative Badge reward variants and the optional
 `DEMO_SCHEDULE_*` schedule. Previous copy: `seed-dev.sh.bak-20261219T034116Z`.
 
+Newer sample content is not in that copy yet: the W2026-shaped rewards (per-unit
+perks plus the two merch items), the language, colour, name-choice and naming
+polls (the last with moderated write-ins), the four showcase targets with the
+two Default target lists, and the milestone ladder. Copy
+`seed-dev.sh` again with the steps above before the next reset, or the reset keeps
+seeding the older samples.
+
 ### Preserved state (survives every reset)
 
 `down -v` removes demo data by design, but three kinds of state are not demo
