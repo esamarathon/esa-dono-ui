@@ -20,10 +20,12 @@ import {
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
 import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
+import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
 import { mountIncentiveRoutes } from './incentiveRoutes.js';
 import { moderatorAuth } from '../middleware/moderatorAuth.js';
+import { requireScope } from '../middleware/requireScope.js';
 import { upload, processAndStore, publicUrlFor } from '../lib/uploads.js';
 
 // INVARIANT: no handler in this file may select/include `donor.email` (or
@@ -65,7 +67,7 @@ function bannerView<T extends { updated_by: string | null }>(row: T): T {
 
 // Site-wide banner (#61/#99): the singleton lives in services/banner.ts. The
 // moderator read is the only surface that returns updated_by/updated_at.
-router.get('/banner', async (req, res) => {
+router.get('/banner', requireScope('moderator:banner'), async (req, res) => {
   const broadcast = await getBanner();
   res.json(
     broadcast
@@ -81,7 +83,7 @@ router.get('/banner', async (req, res) => {
   );
 });
 
-router.put('/banner', async (req, res) => {
+router.put('/banner', requireScope('moderator:banner'), async (req, res) => {
   const { message, level } = req.body;
   if (typeof message !== 'string') {
     return res.status(400).json({ error: 'message must be a string' });
@@ -100,25 +102,46 @@ router.put('/banner', async (req, res) => {
 });
 
 // Clear = soft clear: the row keeps its message for easy re-posting (#98).
-router.delete('/banner', async (req, res) => {
+router.delete('/banner', requireScope('moderator:banner'), async (req, res) => {
   await clearBanner(bannerActor(req));
   res.json({ success: true });
 });
 
 // Dashboard stats
-router.get('/stats', async (_req, res) => {
+router.get('/stats', requireScope('moderator:stats'), async (_req, res) => {
   const stats = await prisma.$transaction((tx) => readAccountingStatsTx(tx));
   res.json(stats.moderator);
 });
 
 // Channels and Events (routes/identityRoutes.ts)
-mountIdentityRoutes(router);
+mountIdentityRoutes(router, 'moderator');
 
-// Rewards, polls, goals and auctions shared with admins (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with admins (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'moderator');
+
+// Milestones (#536): edit or deactivate with the admin route's body semantics
+// (services/milestones.ts) — `is_active` in the body, undefined fields unchanged —
+// so Kollekt's Activate/Deactivate control can toggle one at the source with the
+// moderator key, or send the strict partial PATCH (#549) that cannot touch fields
+// it does not send. Create, list and delete stay admin-only (routes/admin.ts).
+router.put(
+  '/milestones/:id',
+  requireScope('moderator:milestones'),
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await updateMilestone(req.params.id!, req.body ?? {}));
+  }),
+);
+router.patch(
+  '/milestones/:id',
+  requireScope('moderator:milestones'),
+  handle('[moderator/milestones]', async (req, res) => {
+    res.json(await patchMilestone(req.params.id!, req.body));
+  }),
+);
 
 router.get(
   '/unused-pool-money',
+  requireScope('moderator:unused-pool-money'),
   handle('[moderator/unused]', async (req, res) => {
     res.json(
       await prisma.$transaction((tx) =>
@@ -133,6 +156,7 @@ router.get(
 );
 router.get(
   '/donations/:id/unused-pool-money/targets',
+  requireScope('moderator:donations'),
   handle('[moderator/unused]', async (req, res) => {
     const category = unusedCategory(req.query.category);
     res.json(await prisma.$transaction((tx) => unusedTargetsTx(tx, req.params.id!, category)));
@@ -140,6 +164,7 @@ router.get(
 );
 router.post(
   '/donations/:id/unused-pool-money',
+  requireScope('moderator:donations'),
   handle('[moderator/unused]', async (req, res) => {
     const category = unusedCategory(req.body?.category);
     if (typeof req.body?.target_id !== 'string') throw httpError(400, 'target_id required');
@@ -160,6 +185,7 @@ router.post(
 );
 router.post(
   '/unused-pool-money/:category/:id/undo',
+  requireScope('moderator:unused-pool-money'),
   handle('[moderator/unused]', async (req, res) => {
     const category = unusedCategory(req.params.category);
     res.json(
@@ -171,7 +197,7 @@ router.post(
 );
 
 // Polls CRUD
-router.get('/polls', async (req, res) => {
+router.get('/polls', requireScope('moderator:polls'), async (req, res) => {
   res.json(
     await prisma.$transaction(async (tx) =>
       Promise.all(
@@ -186,13 +212,13 @@ router.get('/polls', async (req, res) => {
   );
 });
 
-router.patch('/polls/options/:id', async (req, res) => {
+router.patch('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {
   const { label } = req.body;
   const option = await updatePollOption(req.params.id, label);
   res.json(option);
 });
 
-router.delete('/polls/options/:id', async (req, res) => {
+router.delete('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {
   try {
     await removeIncentive('POLL_OPTION', req.params.id);
     res.json({ success: true });
@@ -202,7 +228,7 @@ router.delete('/polls/options/:id', async (req, res) => {
 });
 
 // Custom entries
-router.get('/polls/:id/custom-entries', async (req, res) => {
+router.get('/polls/:id/custom-entries', requireScope('moderator:polls'), async (req, res) => {
   const entries = await prisma.pollCustomEntry.findMany({
     where: { poll_id: req.params.id },
     include: {
@@ -213,7 +239,7 @@ router.get('/polls/:id/custom-entries', async (req, res) => {
   res.json(entries);
 });
 
-router.patch('/polls/custom-entries/:id', async (req, res) => {
+router.patch('/polls/custom-entries/:id', requireScope('moderator:polls'), async (req, res) => {
   const { status } = req.body;
   if (!['APPROVED', 'REJECTED'].includes(status)) {
     return res.status(400).json({ error: 'Status must be APPROVED or REJECTED' });
@@ -234,15 +260,20 @@ router.patch('/polls/custom-entries/:id', async (req, res) => {
 // Image upload — returns { url } for storing in reward.image_url.
 // Accepts jpeg/png/webp/gif up to 8 MB; resizes to ≤800 px wide and
 // re-encodes to webp (~80 quality) before writing to disk.
-router.post('/uploads', upload.single('file'), async (req: Request, res: Response) => {
-  if (!req.file) return res.status(400).json({ error: 'No file provided' });
-  try {
-    const filename = await processAndStore(req.file.buffer);
-    res.json({ url: publicUrlFor(filename) });
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
+router.post(
+  '/uploads',
+  requireScope('moderator:uploads'),
+  upload.single('file'),
+  async (req: Request, res: Response) => {
+    if (!req.file) return res.status(400).json({ error: 'No file provided' });
+    try {
+      const filename = await processAndStore(req.file.buffer);
+      res.json({ url: publicUrlFor(filename) });
+    } catch (err) {
+      res.status(500).json({ error: (err as Error).message });
+    }
+  },
+);
 
 // Multer error handler (file-type rejection, size exceeded, etc.)
 router.use('/uploads', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -256,7 +287,7 @@ router.use('/uploads', (err: unknown, _req: Request, res: Response, _next: NextF
 // Read-only from the moderator side: fulfillment status is not
 // displayed/tracked here (admin retains its own status toggle at
 // admin.ts's PATCH /claims/:id, which is unrelated and untouched).
-router.get('/claims', async (req, res) => {
+router.get('/claims', requireScope('moderator:claims'), async (req, res) => {
   res.json(await prisma.$transaction((tx) => readStaffClaimsTx(tx, true)));
 });
 
@@ -266,7 +297,7 @@ router.get('/claims', async (req, res) => {
 // regardless of who the donor is. `donor_name` is a plain column on
 // Donation — do not add `include: { donor: { select: { email: true } } }`
 // (see file-level invariant above; caught by moderator-donor-email.test.ts).
-router.get('/donations', async (req, res) => {
+router.get('/donations', requireScope('moderator:donations'), async (req, res) => {
   const donations = await prisma.donation.findMany({
     include: {
       channel: { select: { id: true, name: true, slug: true, event_id: true } },
@@ -279,14 +310,16 @@ router.get('/donations', async (req, res) => {
   // (#58) — e.g. "Best Runner: Runner A" or "T-shirt", never a raw
   // target_id/uuid — so a moderator can see at a glance what a donor
   // selected/pledged toward. target_id is polymorphic by kind (reward_id |
-  // poll_option_id | goal_id | poll_id for a POLL_CUSTOM write-in), so there's
+  // poll_option_id | target_id | poll_id for a POLL_CUSTOM write-in), so there's
   // no direct Prisma relation to include — resolve it via a few batched
   // lookups instead of one query per item.
   const allItems = donations.flatMap((d) => d.pledge?.items ?? []);
   const rewardIds = [
     ...new Set(allItems.filter((i) => i.kind === 'REWARD').map((i) => i.target_id)),
   ];
-  const goalIds = [...new Set(allItems.filter((i) => i.kind === 'GOAL').map((i) => i.target_id))];
+  const targetIds = [
+    ...new Set(allItems.filter((i) => i.kind === 'TARGET').map((i) => i.target_id)),
+  ];
   const optionIds = [
     ...new Set(allItems.filter((i) => i.kind === 'POLL_VOTE').map((i) => i.target_id)),
   ];
@@ -299,16 +332,16 @@ router.get('/donations', async (req, res) => {
     ),
   ];
 
-  const [rewards, goals, options, polls] = await Promise.all([
+  const [rewards, targets, options, polls] = await Promise.all([
     rewardIds.length
       ? prisma.reward.findMany({
           where: { id: { in: rewardIds } },
           select: { id: true, title: true },
         })
       : [],
-    goalIds.length
-      ? prisma.fundGoal.findMany({
-          where: { id: { in: goalIds } },
+    targetIds.length
+      ? prisma.fundTarget.findMany({
+          where: { id: { in: targetIds } },
           select: { id: true, title: true },
         })
       : [],
@@ -324,7 +357,7 @@ router.get('/donations', async (req, res) => {
   ]);
 
   const rewardMap = new Map(rewards.map((r) => [r.id, r.title]));
-  const goalMap = new Map(goals.map((g) => [g.id, g.title]));
+  const targetMap = new Map(targets.map((g) => [g.id, g.title]));
   const optionMap = new Map(options.map((o) => [o.id, o.label]));
   const pollMap = new Map(polls.map((p) => [p.id, p.title]));
 
@@ -339,7 +372,7 @@ router.get('/donations', async (req, res) => {
       const title = rewardMap.get(item.target_id) ?? 'Unknown reward';
       return item.quantity > 1 ? `${item.quantity}× ${title}` : title;
     }
-    if (item.kind === 'GOAL') return goalMap.get(item.target_id) ?? 'Unknown goal';
+    if (item.kind === 'TARGET') return targetMap.get(item.target_id) ?? 'Unknown target';
     if (item.kind === 'POLL_VOTE') {
       const pollTitle = item.poll_id ? pollMap.get(item.poll_id) : undefined;
       const optionLabel = optionMap.get(item.target_id) ?? 'Unknown option';
@@ -396,7 +429,7 @@ router.get('/donations', async (req, res) => {
  *   without `completed_at` when hidden, the full donation when shown; §T5–T6).
  *   Setting the value it already has publishes nothing.
  */
-router.patch('/donations/:id', async (req, res) => {
+router.patch('/donations/:id', requireScope('moderator:donations'), async (req, res) => {
   const { moderated, hidden_from_overlay: hidden } = req.body;
   if (moderated === undefined && hidden === undefined) {
     return res
@@ -435,20 +468,20 @@ router.patch('/donations/:id', async (req, res) => {
   res.json(donation);
 });
 
-// Goals CRUD
-router.delete('/goals/:id', async (req, res) => {
+// Targets CRUD
+router.delete('/targets/:id', requireScope('moderator:targets'), async (req, res) => {
   try {
-    await removeIncentive('GOAL', req.params.id);
+    await removeIncentive('TARGET', req.params.id);
     res.json({ success: true });
   } catch (err) {
-    sendError(res, err, '[moderator/goals]');
+    sendError(res, err, '[moderator/targets]');
   }
 });
 
 // Auction offer/bid views (the rest is shared): never expose
 // donor.email (see file-level invariant above); donor_id is fine since it's
 // an opaque identifier, not personal data.
-router.get('/auctions/:id/offers', async (req, res) => {
+router.get('/auctions/:id/offers', requireScope('moderator:auctions'), async (req, res) => {
   const offers = await prisma.auctionOffer.findMany({
     where: { auction_id: req.params.id },
     orderBy: { rank: 'asc' },
@@ -458,7 +491,7 @@ router.get('/auctions/:id/offers', async (req, res) => {
 
 // All bids for an auction, newest first. Exposes only the opaque donor_id
 // (never donor.email — see file-level invariant), same as the offers view.
-router.get('/auctions/:id/bids', async (req, res) => {
+router.get('/auctions/:id/bids', requireScope('moderator:auctions'), async (req, res) => {
   const bids = await prisma.bid.findMany({
     where: { auction_id: req.params.id },
     orderBy: { created_at: 'desc' },

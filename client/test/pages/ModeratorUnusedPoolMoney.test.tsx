@@ -15,7 +15,7 @@ function donation(unused: number, assigned: number) {
     comment: 'runner choice',
     channel_id: 'main',
     event: { id: 'e1', name: 'Marathon', ended_at: null },
-    unused_cents: { poll: unused, goal: 0 },
+    unused_cents: { poll: unused, target: 0 },
     assignments: [
       {
         id: 'a1',
@@ -29,8 +29,13 @@ function donation(unused: number, assigned: number) {
   };
 }
 function Filter() {
-  const { setSelectedChannelId } = useModeratorChannelFilter();
-  return <button onClick={() => setSelectedChannelId('side')}>side channel</button>;
+  const { setSelectedChannelId, setSelectedEventId } = useModeratorChannelFilter();
+  return (
+    <>
+      <button onClick={() => setSelectedChannelId('side')}>side channel</button>
+      <button onClick={() => setSelectedEventId('e2')}>winter event</button>
+    </>
+  );
 }
 function renderPage() {
   return render(
@@ -121,7 +126,7 @@ it('shows stale errors, keeps the choice for review and never retries an assignm
   expect(client.post).toHaveBeenCalledTimes(1);
 });
 
-it('states the capped goal amount instead of the whole Unused amount (#201)', async () => {
+it('states the capped target amount instead of the whole Unused amount (#201)', async () => {
   client.get.mockImplementation((path: string) =>
     Promise.resolve({
       data:
@@ -132,7 +137,7 @@ it('states the capped goal amount instead of the whole Unused amount (#201)', as
                 amount_cents: 37,
                 targets: [
                   {
-                    id: 'goal-1',
+                    id: 'target-1',
                     label: 'Glitch run',
                     channel_id: null,
                     before_cents: 990,
@@ -141,15 +146,38 @@ it('states the capped goal amount instead of the whole Unused amount (#201)', as
                   },
                 ],
               }
-            : [{ ...donation(0, 0), unused_cents: { poll: 0, goal: 37 }, assignments: [] }],
+            : [{ ...donation(0, 0), unused_cents: { poll: 0, target: 37 }, assignments: [] }],
     }),
   );
   renderPage();
-  fireEvent.click(await screen.findByRole('button', { name: 'assign goal…' }));
-  expect(
-    await screen.findByText(/A fund goal takes only what its target still needs/),
-  ).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'assign target…' }));
+  expect(await screen.findByText(/A target takes only what it still needs/)).toBeVisible();
   expect(screen.getByText(/\$9.90 → \$10.00 of \$10.00/)).toBeInTheDocument();
   fireEvent.click(screen.getByLabelText(/Glitch run/));
   expect(screen.getByRole('button', { name: 'assign $0.10 of $0.37' })).toBeEnabled();
+});
+it('narrows donations to the selected Event', async () => {
+  client.get.mockImplementation((path: string) =>
+    Promise.resolve({
+      data:
+        path === '/channels'
+          ? [{ id: 'main', name: 'Main' }]
+          : [
+              donation(37, 20),
+              {
+                ...donation(37, 20),
+                id: 'd2',
+                donor_name: 'Bob',
+                event: { id: 'e2', name: 'Winter', ended_at: null },
+              },
+            ],
+    }),
+  );
+  client.post.mockResolvedValue({ data: {} });
+  renderPage();
+
+  expect(await screen.findByText('Alice')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'winter event' }));
+  expect(await screen.findByText('Bob')).toBeInTheDocument();
+  expect(screen.queryByText('Alice')).not.toBeInTheDocument();
 });

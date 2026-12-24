@@ -1,0 +1,18 @@
+{
+  "rabbitmq": {
+    "enabled": true,
+    "url": "amqp://rabbitmq:5672/e2e",
+    "event": "e2e",
+    "queuePrepend": "esa-layouts-v2-e2e",
+    "username": "esa",
+    "password": "esa-e2e"
+  },
+  "tiltify": {
+    "api": { "enabled": true, "url": "http://dono-backend:3001/api/tiltify" },
+    "teamCampaign": { "slug": "EVENT_SLUG", "id": "EVENT_ID" },
+    "campaigns": [
+      { "slug": "CHANNEL_1_SLUG", "id": "CHANNEL_1_ID", "thisStream": true },
+      { "slug": "CHANNEL_2_SLUG", "id": "CHANNEL_2_ID", "thisStream": false }
+    ]
+  }
+}

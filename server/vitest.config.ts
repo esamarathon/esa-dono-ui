@@ -29,6 +29,7 @@ export default defineConfig({
       // These replay historical SQLite databases, not the current schema.
       ...(postgresql
         ? [
+            'test/scripts/goal-json-migration.test.ts',
             'test/scripts/pooled-migration.test.ts',
             'test/scripts/payment-refund-migration.test.ts',
             'test/scripts/shared-incentive-migration.test.ts',

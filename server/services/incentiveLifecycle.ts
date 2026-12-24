@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { httpError } from '../lib/httpError.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
 import { resolveEventId } from './channels.js';
-import { refundGoalContributions, refundPollOptionVotes } from './incentiveReversal.js';
+import { refundTargetContributions, refundPollOptionVotes } from './incentiveReversal.js';
 import { withWebhooks, type EmitWebhook } from './webhooks/outbox.js';
 import {
   buildIncentiveCreatedPayload,
@@ -11,7 +11,7 @@ import {
   buildIncentiveValueChangedPayload,
 } from './webhooks/delivery.js';
 
-type IncentiveKind = 'REWARD' | 'POLL' | 'GOAL';
+type IncentiveKind = 'REWARD' | 'POLL' | 'TARGET';
 
 type Tx = Prisma.TransactionClient;
 const MAX_INT = 2147483647; // Prisma Int / SQLite connector representability, not a policy limit.
@@ -92,7 +92,7 @@ async function protectMove(tx: Tx, kind: IncentiveKind, id: string) {
         ? await tx.pollVote.count({
             where: { OR: [{ poll_id: id }, { poll_option: { poll_id: id } }] },
           })
-        : await tx.fundContribution.count({ where: { goal_id: id } }),
+        : await tx.fundContribution.count({ where: { target_id: id } }),
   );
 }
 function validateReward(data: Partial<RewardData>, required = false) {
@@ -143,7 +143,7 @@ function normalizeOptionSets(value: unknown): string | null {
 }
 function noManualCompletion(data: { is_complete?: unknown }) {
   if (data.is_complete !== undefined)
-    throw httpError(400, 'Goal completion is derived. Deactivate the goal to close it early.');
+    throw httpError(400, 'Target completion is derived. Deactivate the target to close it early.');
 }
 
 function protectHistory(count: number) {
@@ -184,13 +184,16 @@ export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: s
         await tx.pollOption.delete({ where: { id } });
         return [prior.image_url];
       }
-      case 'GOAL': {
-        if (!(await tx.fundGoal.findUnique({ where: { id } })))
-          throw httpError(404, 'Goal not found');
-        protectHistory(await tx.fundContribution.count({ where: { goal_id: id } }));
-        if (await tx.channelDefaultGoal.count({ where: { goal_id: id } }))
-          throw httpError(409, 'Remove this goal from its Default goal lists before deleting it.');
-        await tx.fundGoal.delete({ where: { id } });
+      case 'TARGET': {
+        if (!(await tx.fundTarget.findUnique({ where: { id } })))
+          throw httpError(404, 'Target not found');
+        protectHistory(await tx.fundContribution.count({ where: { target_id: id } }));
+        if (await tx.channelDefaultTarget.count({ where: { target_id: id } }))
+          throw httpError(
+            409,
+            'Remove this target from its Default target lists before deleting it.',
+          );
+        await tx.fundTarget.delete({ where: { id } });
         return [];
       }
     }
@@ -200,7 +203,7 @@ export async function removeIncentive(kind: IncentiveKind | 'POLL_OPTION', id: s
 }
 /** Admin-only at the router: preserve the existing soft-delete and refund response. */
 export async function reverseAndDeactivate(
-  kind: 'GOAL' | 'POLL_OPTION',
+  kind: 'TARGET' | 'POLL_OPTION',
   id: string,
   actor: string,
 ) {
@@ -210,11 +213,11 @@ export async function reverseAndDeactivate(
       await tx.pollOption.update({ where: { id }, data: { status: 'REJECTED' } });
       return refund;
     }
-    const prior = await tx.fundGoal.findUnique({ where: { id } });
-    if (!prior) throw httpError(404, 'Goal not found');
-    const refund = await refundGoalContributions(tx, id, actor, publisher);
-    const updated = await tx.fundGoal.update({ where: { id }, data: { is_active: false } });
-    await publishActivation(emit, 'GOAL', prior, updated);
+    const prior = await tx.fundTarget.findUnique({ where: { id } });
+    if (!prior) throw httpError(404, 'Target not found');
+    const refund = await refundTargetContributions(tx, id, actor, publisher);
+    const updated = await tx.fundTarget.update({ where: { id }, data: { is_active: false } });
+    await publishActivation(emit, 'TARGET', prior, updated);
     return refund;
   });
 }
@@ -254,7 +257,7 @@ async function publishActivation(
   }
 }
 
-type PollData = Pick<
+export type PollData = Pick<
   Prisma.PollUncheckedCreateInput,
   | 'title'
   | 'description'
@@ -291,6 +294,7 @@ export async function createPoll(
       buildIncentiveCreatedPayload({
         ...identity('POLL', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         endsAt: created.ends_at,
       }),
     );
@@ -356,24 +360,25 @@ export async function updatePollOption(id: string, label: string, image_url?: st
   return option;
 }
 
-type GoalData = Pick<
-  Prisma.FundGoalUncheckedCreateInput,
+export type TargetData = Pick<
+  Prisma.FundTargetUncheckedCreateInput,
   'title' | 'description' | 'external_id' | 'target_cents' | 'is_active' | 'channel_id' | 'event_id'
 >;
 
-export async function createGoal(input: CreateInput<GoalData> & { is_complete?: unknown }) {
+export async function createTarget(input: CreateInput<TargetData> & { is_complete?: unknown }) {
   return withWebhooks(async (tx, emit) => {
     const data = { ...input };
     noManualCompletion(data);
     const event_id = await createIdentity(tx, data);
     integer(data.target_cents, 'target_cents', 1);
-    const created = await tx.fundGoal.create({
+    const created = await tx.fundTarget.create({
       data: { ...data, event_id, is_complete: undefined },
     });
     await emit('incentive.created', () =>
       buildIncentiveCreatedPayload({
-        ...identity('GOAL', created),
+        ...identity('TARGET', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         targetCents: created.target_cents,
       }),
     );
@@ -381,26 +386,29 @@ export async function createGoal(input: CreateInput<GoalData> & { is_complete?: 
   });
 }
 
-export async function updateGoal(id: string, data: Partial<GoalData> & { is_complete?: unknown }) {
+export async function updateTarget(
+  id: string,
+  data: Partial<TargetData> & { is_complete?: unknown },
+) {
   return withWebhooks(async (tx, emit) => {
     data = { ...data };
     noManualCompletion(data);
     await validateIdentity(tx, data);
     if (data.target_cents !== undefined) integer(data.target_cents, 'target_cents', 1);
-    const prior = await tx.fundGoal.findUnique({ where: { id } });
-    if (!prior) throw httpError(404, 'Goal not found');
+    const prior = await tx.fundTarget.findUnique({ where: { id } });
+    if (!prior) throw httpError(404, 'Target not found');
     await keepEvent(tx, data, prior);
     if (data.channel_id !== undefined && data.channel_id !== prior.channel_id) {
-      await protectMove(tx, 'GOAL', id);
+      await protectMove(tx, 'TARGET', id);
       if (
         data.channel_id !== null &&
-        (await tx.channelDefaultGoal.count({
-          where: { goal_id: id, channel_id: { not: data.channel_id } },
+        (await tx.channelDefaultTarget.count({
+          where: { target_id: id, channel_id: { not: data.channel_id } },
         }))
       )
-        throw httpError(409, 'Remove this goal from its Default goal lists before moving it.');
+        throw httpError(409, 'Remove this target from its Default target lists before moving it.');
     }
-    const updated = await tx.fundGoal.update({
+    const updated = await tx.fundTarget.update({
       where: { id },
       data: {
         ...data,
@@ -410,11 +418,11 @@ export async function updateGoal(id: string, data: Partial<GoalData> & { is_comp
           : {}),
       },
     });
-    await publishActivation(emit, 'GOAL', prior, updated);
+    await publishActivation(emit, 'TARGET', prior, updated);
     if (prior.target_cents !== updated.target_cents) {
       await emit('incentive.value_changed', () =>
         buildIncentiveValueChangedPayload({
-          ...identity('GOAL', updated),
+          ...identity('TARGET', updated),
           changedFields: ['target_cents'],
           oldTargetCents: prior.target_cents,
           newTargetCents: updated.target_cents,
@@ -425,7 +433,7 @@ export async function updateGoal(id: string, data: Partial<GoalData> & { is_comp
   });
 }
 
-type RewardData = Pick<
+export type RewardData = Pick<
   Prisma.RewardUncheckedCreateInput,
   | 'title'
   | 'description'
@@ -685,6 +693,7 @@ export async function createReward(
       buildIncentiveCreatedPayload({
         ...identity('REWARD', created),
         isActive: created.is_active,
+        createdAt: created.created_at,
         costCents: created.cost_cents,
       }),
     );

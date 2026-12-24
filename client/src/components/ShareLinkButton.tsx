@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShareIcon } from './icons';
 
 /**
@@ -6,16 +6,33 @@ import { ShareIcon } from './icons';
  * confirmation so the runner gets feedback without a toast system. The tooltip
  * describes what the link does in its own context (#80 D3); the aria-label
  * matches it exactly.
+ *
+ * The confirmation reset is a pending timer owned by this component: it must
+ * not outlive it. A timer surviving unmount fires `setCopied` after teardown
+ * ("window is not defined" in the test run, #540), so it is cleared on unmount
+ * and on every repeat copy.
  */
 export default function ShareLinkButton({ path, label }: { path: string; label: string }) {
   const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+    },
+    [],
+  );
 
   const handleCopy = async () => {
     const url = `${window.location.origin}${path}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+      resetTimer.current = setTimeout(() => {
+        setCopied(false);
+        resetTimer.current = null;
+      }, 1500);
     } catch {
       // Clipboard unavailable (e.g. insecure context) — do nothing.
     }

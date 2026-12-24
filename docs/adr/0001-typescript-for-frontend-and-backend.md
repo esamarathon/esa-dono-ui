@@ -77,7 +77,7 @@ The highest-risk surfaces have no static type safety:
 
 ### Decision Drivers
 
-- Type safety and maintainability (the actual goal), not runtime performance.
+- Type safety and maintainability (the actual target), not runtime performance.
 - Reuse of already-generated Prisma types.
 - Keeping client↔server contract in sync via shared types.
 

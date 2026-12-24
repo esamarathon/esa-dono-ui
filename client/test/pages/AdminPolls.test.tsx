@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 const mocks = vi.hoisted(() => ({
   adminClient: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   refundPollOption: vi.fn(),
-  refundGoal: vi.fn(),
+  refundTarget: vi.fn(),
   getReversalPreview: vi.fn(),
   uploadRewardImage: vi.fn(),
 }));
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../src/api/admin', () => ({
   default: mocks.adminClient,
   refundPollOption: mocks.refundPollOption,
-  refundGoal: mocks.refundGoal,
+  refundTarget: mocks.refundTarget,
   getReversalPreview: mocks.getReversalPreview,
   uploadRewardImage: mocks.uploadRewardImage,
 }));

@@ -16,16 +16,16 @@ import { httpError } from '../lib/httpError.js';
 import {
   claimedUnitsByDonorTx,
   claimRewardTx,
-  contributeGoalTx,
-  goalRemainingCents,
+  contributeTargetTx,
+  targetRemainingCents,
   votePollTx,
   type CreditSpend,
 } from './spend.js';
 import type { DonationPublisher } from './webhooks/donationPublisher.js';
 import { requestedPaymentRefundWhere } from './poolAccounting.js';
 type Tx = Prisma.TransactionClient;
-const categories: PoolCategory[] = ['reward', 'poll', 'goal'];
-const zero = (): CreditAmounts => ({ reward: 0, poll: 0, goal: 0 });
+const categories: PoolCategory[] = ['reward', 'poll', 'target'];
+const zero = (): CreditAmounts => ({ reward: 0, poll: 0, target: 0 });
 const grantSelect = {
   id: true,
   category: true,
@@ -84,7 +84,7 @@ async function summaryTx(tx: Tx, donorId: string, eventId: string): Promise<Cred
     event: { ...event, ended_at: event.ended_at?.toISOString() ?? null },
     outstanding_cents: outstanding,
     available_cents: spendable,
-    reasons: { reward: null, poll: null, goal: null },
+    reasons: { reward: null, poll: null, target: null },
   };
 }
 export async function readPoolCreditSummaryTx(tx: Tx, donorId: string) {
@@ -112,7 +112,7 @@ export async function readPoolCreditEventTx(
   const summary = await summaryTx(tx, donorId, eventId);
   const scope = { event_id: eventId };
   const channel = { select: { id: true, name: true, slug: true } };
-  const [rewards, polls, goals, history] = await Promise.all([
+  const [rewards, polls, targets, history] = await Promise.all([
     tx.reward.findMany({
       where: { ...scope, is_active: true, type: { not: 'PHYSICAL' }, cost_cents: { gt: 0 } },
       orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
@@ -158,7 +158,7 @@ export async function readPoolCreditEventTx(
         },
       },
     }),
-    tx.fundGoal.findMany({
+    tx.fundTarget.findMany({
       where: { ...scope, is_active: true, is_complete: false },
       orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
       select: { id: true, title: true, channel, target_cents: true, current_cents: true },
@@ -176,7 +176,7 @@ export async function readPoolCreditEventTx(
         cleared_at: true,
         source_claim: { select: { id: true, reward: { select: { title: true } } } },
         source_vote: { select: { id: true, poll: { select: { title: true } } } },
-        source_contribution: { select: { id: true, goal: { select: { title: true } } } },
+        source_contribution: { select: { id: true, target: { select: { title: true } } } },
         redemptions: {
           orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
           select: {
@@ -222,7 +222,7 @@ export async function readPoolCreditEventTx(
         };
       }),
     polls: polls.filter((p) => p.options.length),
-    goals,
+    targets: targets,
   };
   for (const category of categories) {
     if (!summary.outstanding_cents[category]) continue;
@@ -236,7 +236,7 @@ export async function readPoolCreditEventTx(
             !catalog.rewards.some((r) => r.cost_cents <= summary.available_cents.reward)
           ? 'No affordable open non-physical reward; the remainder stays credit.'
           : (category === 'poll' && !catalog.polls.length) ||
-              (category === 'goal' && !catalog.goals.length)
+              (category === 'target' && !catalog.targets.length)
             ? 'No open incentive accepts this category; your credit remains available.'
             : null;
   }
@@ -256,7 +256,7 @@ export async function readPoolCreditEventTx(
             : {
                 kind: 'contribution',
                 id: source_contribution!.id,
-                title: source_contribution!.goal.title,
+                title: source_contribution!.target.title,
               },
         redemptions: redemptions.map(({ claim, vote, contribution, ...r }) => ({
           ...r,
@@ -317,8 +317,8 @@ export async function applyPoolCreditTx(
     throw httpError(400, 'Select at least one incentive (maximum 100)');
   const spent = zero(),
     seen = new Set<string>(),
-    /** #201: the part of a goal pick its live remaining need can take. */
-    goalCents = new Map<string, number>(),
+    /** #201: the part of a target pick its live remaining need can take. */
+    targetCents = new Map<string, number>(),
     /** Requested units per reward, summed across its variants. */
     rewardUnits = new Map<string, number>();
   for (const pick of request.selections) {
@@ -369,7 +369,7 @@ export async function applyPoolCreditTx(
       const answerError = claimAnswerError(pick.claim_data, reward);
       if (answerError) throw httpError(400, answerError);
       spent.reward += pick.quantity * pick.unit_price_cents;
-    } else if (pick.kind === 'POLL_VOTE' || pick.kind === 'GOAL') {
+    } else if (pick.kind === 'POLL_VOTE' || pick.kind === 'TARGET') {
       if (!Number.isSafeInteger(pick.amount_cents) || pick.amount_cents <= 0)
         throw httpError(400, 'Credit allocations require positive integer cents');
       if (
@@ -379,13 +379,13 @@ export async function applyPoolCreditTx(
         )
       )
         throw httpError(409, 'Poll option closed or changed; refresh and review');
-      if (pick.kind === 'GOAL') {
-        const goal = state.catalog.goals.find((g) => g.id === pick.target_id);
-        if (!goal) throw httpError(409, 'Goal closed or changed; refresh and review');
+      if (pick.kind === 'TARGET') {
+        const target = state.catalog.targets.find((g) => g.id === pick.target_id);
+        if (!target) throw httpError(409, 'Target closed or changed; refresh and review');
         // Cap at the pick, before the oldest-first draw: the capped amount is
         // drawn and the remainder stays credit, never auto-allocated (#236 D2).
-        goalCents.set(goal.id, Math.min(pick.amount_cents, goalRemainingCents(goal)));
-        spent.goal += goalCents.get(goal.id)!;
+        targetCents.set(target.id, Math.min(pick.amount_cents, targetRemainingCents(target)));
+        spent.target += targetCents.get(target.id)!;
       } else spent.poll += pick.amount_cents;
     } else throw httpError(400, 'Invalid credit category');
   }
@@ -461,11 +461,11 @@ export async function applyPoolCreditTx(
         }
       } else {
         const cents =
-          pick.kind === 'GOAL' ? (goalCents.get(pick.target_id) ?? 0) : pick.amount_cents;
-        // A goal that filled after review takes nothing; its credit stays credit.
+          pick.kind === 'TARGET' ? (targetCents.get(pick.target_id) ?? 0) : pick.amount_cents;
+        // A target that filled after review takes nothing; its credit stays credit.
         if (cents <= 0) continue;
-        const funding = draw(pick.kind === 'GOAL' ? 'goal' : 'poll', cents);
-        // Poll/goal rows stay source-linked. Multiple grants of one source can fund one row.
+        const funding = draw(pick.kind === 'TARGET' ? 'target' : 'poll', cents);
+        // Poll/target rows stay source-linked. Multiple grants of one source can fund one row.
         for (const id of [
           ...new Set(funding.map((r) => grants.find((g) => g.id === r.credit_id)!.donation_id)),
         ]) {
@@ -473,10 +473,11 @@ export async function applyPoolCreditTx(
             (r) => grants.find((g) => g.id === r.credit_id)!.donation_id === id,
           );
           const cents = components.reduce((sum, r) => sum + r.amount_cents, 0);
-          if (pick.kind === 'GOAL')
+          if (pick.kind === 'TARGET')
             result.contribution_ids.push(
-              ...(await contributeGoalTx(tx, donorId, pick.target_id, cents, mode(components, id)))
-                .contribution_ids,
+              ...(
+                await contributeTargetTx(tx, donorId, pick.target_id, cents, mode(components, id))
+              ).contribution_ids,
             );
           else
             result.vote_ids.push(

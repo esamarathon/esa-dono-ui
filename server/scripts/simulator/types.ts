@@ -8,7 +8,7 @@
  */
 
 export type ActionType =
-  'DONATE' | 'CLAIM_REWARD' | 'VOTE_POLL' | 'CONTRIBUTE_GOAL' | 'BID_AUCTION' | 'PLEDGE_CHECKOUT';
+  'DONATE' | 'CLAIM_REWARD' | 'VOTE_POLL' | 'CONTRIBUTE_TARGET' | 'BID_AUCTION' | 'PLEDGE_CHECKOUT';
 
 export type DonorProfile = 'casual' | 'regular' | 'collector' | 'voter';
 export type TrafficPhase = 'quiet' | 'normal' | 'busy';
@@ -24,7 +24,7 @@ export type PledgeDecisionItem =
       quantity: number;
     }
   | { kind: 'POLL_VOTE'; pollRef: string; optionRef: string; amountCents: number }
-  | { kind: 'GOAL'; goalRef: string; amountCents: number };
+  | { kind: 'TARGET'; targetRef: string; amountCents: number };
 
 /** One intended action — the reproducible contract entry (#32.6). Intent only. */
 export interface DecisionEntry {
@@ -68,12 +68,12 @@ export interface Catalog {
   channels: string[]; // synthetic channelRef -> resolved separately
   rewards: string[];
   polls: { pollRef: string; options: string[] }[];
-  goals: string[];
+  targets: string[];
   auctions: string[];
   /** Maps synthetic ref -> real server id, resolved at execution time (#34). */
   resolve: Record<string, string>;
   /**
-   * Synthetic channelRef each reward/poll/goal belongs to, or undefined when
+   * Synthetic channelRef each reward/poll/target belongs to, or undefined when
    * shared (channel_id is null server-side). A null mapping means its channel
    * was not discovered, so it is NOT eligible for any pledge channel. This
    * preserves the real donor cart flow's "no mixing channels" rule.

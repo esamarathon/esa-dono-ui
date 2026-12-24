@@ -291,7 +291,7 @@ never rides another step's release.
 
 | Version | Step                                                              | Tickets  |
 | ------- | ----------------------------------------------------------------- | -------- |
-| 0.5.0   | Cap goal contributions at the remaining target                    | #201     |
+| 0.5.0   | Cap target contributions at the remaining target                  | #201     |
 | 0.6.0   | Email/privacy disclosure in checkout                              | #81      |
 | 0.7.0   | Reward claim required fields and keyword definitions              | #78      |
 | 0.8.0   | Poll flow redesign                                                | #76      |
@@ -468,7 +468,7 @@ every id is a UUID:
   state (feature flags, non-demo users, feedback).
 
 **Shared incentive owner (ADR-0012).** `20261017000000_shared_incentive_event` gives
-every reward, poll, goal and auction an `event_id`: the Event of its Channel; for a
+every reward, poll, target and auction an `event_id`: the Event of its Channel; for a
 shared incentive the only Event, else the one Event in which it has allocations
 (donations or Pool credit batches). If any shared incentive has no single Event, the
 migration fails, changes nothing and records a failed migration. Find those rows
@@ -478,7 +478,7 @@ before deploying, on a backup copy:
 -- Shared incentives; with two or more Events, each needs allocations in exactly one.
 SELECT 'Reward' AS kind, id, title FROM Reward WHERE channel_id IS NULL
 UNION ALL SELECT 'Poll', id, title FROM Poll WHERE channel_id IS NULL
-UNION ALL SELECT 'FundGoal', id, title FROM FundGoal WHERE channel_id IS NULL
+UNION ALL SELECT 'FundTarget', id, title FROM FundTarget WHERE channel_id IS NULL
 UNION ALL SELECT 'Auction', id, title FROM Auction WHERE channel_id IS NULL;
 ```
 
@@ -656,7 +656,7 @@ explicit DB/report mounts, and no backend process, rather than inheriting live s
     Destination editor/API, preserving their other `event_types`. TILTIFY format stays
     unchanged. Decide update opt-in before publication if native correction delivery is
     required; enabling it afterward does not replay missed updates automatically.
-11. At next go-live, populate each Channel's ordered `default_goals` list (own/shared goals),
+11. At next go-live, populate each Channel's ordered `default_targets` list (own/shared targets),
     inspect live fallback and own/shared scope, activate the primary Channel then other
     intended Channels, then activate the Event. Ended Events require explicit reviewed
     Undo End first. Remove the external freeze only after all financial, binding, caller
@@ -752,7 +752,7 @@ SELECT scope, count(DISTINCT CASE WHEN ms>:backup_ms THEN id END) AS dated_rows,
 ```
 
 These counts are **diagnostics, never a no-write proof**: Donation has no `updated_at`,
-PollOption/ChannelDefaultGoal have no timestamps, reductions can update old redemptions,
+PollOption/ChannelDefaultTarget have no timestamps, reductions can update old redemptions,
 and deletes leave no timestamp at all. Migration-induced dates also appear. The checkpoint
 hashes **every table's schema and full rows**, including timestamp-less joins, all ledgers,
 auction/config/auth data and migration history, without exposing their secrets. Run while

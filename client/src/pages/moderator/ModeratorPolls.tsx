@@ -14,7 +14,6 @@ import {
   defaultOwner,
   ownerLabel,
   ownerPayload,
-  useStaffEvents,
 } from '../../utils/incentiveOwner';
 import { DEFAULT_MAX_ENTRY_CHARS } from '@dono/shared';
 
@@ -62,15 +61,16 @@ export default function ModeratorPolls() {
   const [entriesPanel, setEntriesPanel] = useState<string | null>(null);
   const [entries, setEntries] = useState<CustomEntry[]>([]);
   const [entriesError, setEntriesError] = useState('');
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
-  const events = useStaffEvents(moderatorClient);
+  const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/polls').then((r) => setPolls(r.data));
   useEffect(() => {
     reload().finally(() => setLoading(false));
   }, []);
 
-  const filteredPolls = polls.filter((p) => availableOnSelected(p, channels, selectedChannelId));
+  const filteredPolls = polls.filter((p) =>
+    availableOnSelected(p, { channels, events, selectedEventId, selectedChannelId }),
+  );
 
   const openCreate = () => {
     setForm({ ...EMPTY, ...defaultOwner(events) });

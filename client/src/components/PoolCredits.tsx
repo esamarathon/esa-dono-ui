@@ -13,13 +13,13 @@ import { applyPoolCredits, getPoolCreditEvent, getPoolCredits } from '../api/don
 import { apiErrorMessage } from '../types';
 import ProgressBar from './ProgressBar';
 import RewardClaimModal from './incentives/RewardClaimModal';
+import { CATEGORY_DISPLAY } from '../lib/categoryWords';
 import { claimFieldsFor } from '../lib/rewardClaimFields';
 import { variantOptionsText } from '../lib/rewardVariants';
-const categories: PoolCategory[] = ['poll', 'goal', 'reward'];
-const labels = { reward: 'Rewards', poll: 'Polls', goal: 'Goals' };
+const categories: PoolCategory[] = ['poll', 'target', 'reward'];
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const categoryOf = (pick: CreditSelection): PoolCategory =>
-  pick.kind === 'REWARD' ? 'reward' : pick.kind === 'GOAL' ? 'goal' : 'poll';
+  pick.kind === 'REWARD' ? 'reward' : pick.kind === 'TARGET' ? 'target' : 'poll';
 const cost = (pick: CreditSelection) =>
   pick.kind === 'REWARD' ? pick.quantity * pick.unit_price_cents : pick.amount_cents;
 
@@ -194,9 +194,9 @@ function CreditPlanner({
   useEffect(() => {
     onLocked(busy || uncertain);
   }, [busy, uncertain, onLocked]);
-  const used: CreditAmounts = { reward: 0, poll: 0, goal: 0 };
+  const used: CreditAmounts = { reward: 0, poll: 0, target: 0 };
   for (const pick of picks) used[categoryOf(pick)] += cost(pick);
-  const remaining: CreditAmounts = { reward: 0, poll: 0, goal: 0 };
+  const remaining: CreditAmounts = { reward: 0, poll: 0, target: 0 };
   for (const c of categories) remaining[c] = (state?.available_cents[c] ?? 0) - used[c];
   const variantOf = (p: CreditSelection) => (p.kind === 'REWARD' ? (p.variant_id ?? null) : null);
   const select = (pick: CreditSelection) => {
@@ -296,8 +296,8 @@ function CreditPlanner({
         ? `${reward?.title} · ${variantOptionsText(variant.options)}`
         : (reward?.title ?? '');
     }
-    return pick.kind === 'GOAL'
-      ? (state.catalog.goals.find((g) => g.id === pick.target_id)?.title ?? '')
+    return pick.kind === 'TARGET'
+      ? (state.catalog.targets.find((g) => g.id === pick.target_id)?.title ?? '')
       : (state.catalog.polls
           .find((p) => p.id === pick.poll_id)
           ?.options.find((o) => o.id === pick.target_id)?.label ?? '');
@@ -326,7 +326,7 @@ function CreditPlanner({
           >
             {categories.map((c) => (
               <span key={c}>
-                {labels[c]} {fmt(remaining[c])} left
+                {CATEGORY_DISPLAY[c]} {fmt(remaining[c])} left
               </span>
             ))}
             <button
@@ -377,9 +377,9 @@ function CreditPlanner({
                 </article>
               ))}
             </section>
-            <section aria-label="Goals incentives" className="mb-8">
-              <h2 className="font-display text-3xl mb-4">Goals</h2>
-              {state.catalog.goals.map((g) => (
+            <section aria-label="Targets incentives" className="mb-8">
+              <h2 className="font-display text-3xl mb-4">Targets</h2>
+              {state.catalog.targets.map((g) => (
                 <article key={g.id} className="btrl-panel p-4 mb-3">
                   <p className="font-data font-bold text-lg">
                     {g.title}
@@ -396,9 +396,9 @@ function CreditPlanner({
                   <AmountControl
                     label={g.title}
                     value={amount(g.id)}
-                    max={remaining.goal + amount(g.id)}
+                    max={remaining.target + amount(g.id)}
                     onSet={(cents) =>
-                      select({ kind: 'GOAL', target_id: g.id, amount_cents: cents })
+                      select({ kind: 'TARGET', target_id: g.id, amount_cents: cents })
                     }
                   />
                 </article>
@@ -530,10 +530,10 @@ function CreditPlanner({
           {categories.map((c) => (
             <div key={c} className="mb-4">
               <p className={remaining[c] < 0 ? 'text-red' : ''}>
-                {labels[c]} <strong>{fmt(remaining[c])}</strong> left
+                {CATEGORY_DISPLAY[c]} <strong>{fmt(remaining[c])}</strong> left
               </p>
               <meter
-                aria-label={`${labels[c]} credit remaining`}
+                aria-label={`${CATEGORY_DISPLAY[c]} credit remaining`}
                 value={Math.max(0, remaining[c])}
                 max={Math.max(1, state.available_cents[c])}
                 className="w-full"
@@ -623,7 +623,7 @@ function CreditPlanner({
         <ul>
           {state.history.map((row) => (
             <li key={row.id} className="mt-3">
-              {labels[row.category]} · {fmt(row.amount_cents)} from {row.origin.title} ·{' '}
+              {CATEGORY_DISPLAY[row.category]} · {fmt(row.amount_cents)} from {row.origin.title} ·{' '}
               {new Date(row.created_at).toLocaleDateString()} · donation {row.donation_id} ·{' '}
               {fmt(row.remaining_cents)} remaining
               {row.redemptions.map((r) => (

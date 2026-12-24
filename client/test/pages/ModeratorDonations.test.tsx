@@ -25,6 +25,7 @@ const donation = {
 describe('ModeratorDonations', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it('lists donations', async () => {
@@ -50,7 +51,7 @@ describe('ModeratorDonations', () => {
       allocations: {
         reward: [{ id: 'c1', label: 'T-shirt', amount_cents: 500, source: 'donor' }],
         poll: [{ id: 'v1', label: 'Best Runner: Runner A', amount_cents: 400, source: 'auto' }],
-        goal: [],
+        target: [],
       },
       top_up_cents: 1000,
     };
@@ -149,5 +150,29 @@ describe('ModeratorDonations', () => {
       }),
     );
     vi.unstubAllGlobals();
+  });
+
+  it('narrows donations to the selected Event', async () => {
+    localStorage.setItem('moderator_event_filter', 'e1');
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/donations'
+            ? [
+                { ...donation, event_id: 'e1' },
+                { ...donation, id: 'd2', donor_name: 'Bob', event_id: 'e2' },
+              ]
+            : [],
+      }),
+    );
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorDonations />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    expect(await screen.findByText('Alice')).toBeInTheDocument();
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument();
   });
 });

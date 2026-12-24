@@ -3,7 +3,7 @@ info:
   title: ESA Dono API
   description: |
     Donation platform with amount-first pledges, independent incentive Pools,
-    held Wallet funding, Stripe checkout, rewards, polls, fund goals, Channels,
+    held Wallet funding, Stripe checkout, rewards, polls, targets, Channels,
     and moderator/admin tooling.
 
     ## Authentication
@@ -39,7 +39,7 @@ info:
 
     Every pledge routes to exactly one Channel (`GET /api/channels` lists the active
     ones); a donation without a pledge may remain unassigned until admin routing.
-    Every reward, poll, fund goal and auction belongs to one Event (`event_id`,
+    Every reward, poll, fund target and auction belongs to one Event (`event_id`,
     ADR-0012). It also belongs to one Channel (`channel_id` set), or it is shared
     by every Channel of its Event (`channel_id` null), and by no other Event. `POST /api/pledge` requires `channel_id`; removed
     foreign selections return a corrected review (409), with no pledge or hold.
@@ -61,11 +61,11 @@ info:
     ## Staff incentive validation
 
     Both staff roles share transactional incentiveLifecycle validation. Titles and option labels
-    are trimmed and nonempty. Reward prices and goal targets must be positive safe integer cents
+    are trimmed and nonempty. Reward prices and target amounts must be positive safe integer cents
     representable by Prisma Int (maximum 2147483647). Stock is a nonnegative representable integer
     or null (unlimited); zero may close future availability even with claims. Channel ids must be
     null or valid. Channel/reward-type changes with any live or reversed allocation history return
-    409; malformed input returns 400. Manual goal is_complete input is rejected on create/update;
+    409; malformed input returns 400. Manual target is_complete input is rejected on create/update;
     completion is derived on actual target changes (unchanged targets/text edits retain existing exceptions).
     Staff incentive list reads add allocated_cents, allocated_source_cents (donor/auto/moderator)
     and live_count. These sum recorded effective financial components and count reward entitlements once,
@@ -76,7 +76,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.25.0'
+  version: '0.30.0'
 
 servers:
   - url: /api
@@ -94,7 +94,7 @@ tags:
   - name: Auth
   - name: Rewards
   - name: Polls
-  - name: Goals
+  - name: Targets
   - name: Channels
   - name: Pledge
   - name: Webhook
@@ -104,6 +104,10 @@ tags:
     description: Public feedback widget (POST, gated on the `feedback` feature flag) and the admin-only resolver queue
   - name: Tiltify
     description: Tiltify-compatible read API for kollekt and esa-layouts-v2 (PRD-0002 §R)
+  - name: Feed
+    description: >-
+      Donation feed: catch-up reads for webhook consumers (#118). Read-only, on
+      its own key. Tiltify is legacy; the native payload format is the default.
 
 paths:
   # ─── Health ───
@@ -215,10 +219,11 @@ paths:
       tags: [Campaign]
       summary: Get a donation total (overall, per Event, or per Channel)
       description: >-
-        The money total for API consumers (#148 amendment). The donor site does not
-        display it; the stream overlay owns the public fundraising display. Without a
-        scope parameter this is the deployment-wide total. There is no goal. The
-        pre-0.10.0 shape (name, description, amount_raised, goal) is gone.
+        The money total for API consumers (#148 amendment). The stream overlay owns the
+        public fundraising display; the donor site shows an Event's total on its donation
+        page only while the `event-total` feature flag is on. Without a
+        scope parameter this is the deployment-wide total. There is no target. The
+        pre-0.10.0 shape (name, description, amount_raised, target) is gone.
       parameters:
         - name: event
           in: query
@@ -265,6 +270,14 @@ paths:
                 type: object
                 properties:
                   error: { type: string }
+        '500':
+          description: Campaign total lookup failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
 
   # ─── Banner ───
   /banner:
@@ -303,11 +316,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, feedback, seasonal-themes]
+                required: [auctions, event-total, feedback, seasonal-themes]
                 properties:
                   auctions:
                     type: boolean
                     description: Donor-facing auction system is enabled
+                  event-total:
+                    type: boolean
+                    description: The donation page shows its Event's money raised so far (read from GET /api/campaign?event=<slug>)
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
@@ -320,15 +336,26 @@ paths:
     get:
       tags: [Donor]
       summary: Get current donor profile
-      description: Returns the authenticated donor with nested donations (including each donation's channel, #53), claims, votes, contributions, and custom entries.
+      description: >-
+        Returns the authenticated donor row verbatim — including every scalar
+        column, such as `magic_token` and `token_expires_at` — with nested
+        donations (including each donation's channel, #53), reward claims,
+        votes, contributions, custom entries, bids, sent auction offers and
+        auction wins. The top-level `role` is the effective role resolved from
+        the allowlists, not the raw persisted value.
       security: [{ DonorSession: [] }, { DonorBearer: [] }]
       responses:
         '200':
           description: Donor profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DonorProfile' }
         '401':
           description: Missing/invalid/expired token
         '403':
           description: Account frozen
+        '404':
+          description: Donor not found
 
   /donor/pool-credits:
     get:
@@ -353,7 +380,7 @@ paths:
     get:
       tags: [Donor]
       summary: Safe Pool credit catalog and source history for one Event
-      description: Includes any open own-Event Channel or shared incentive, never physical rewards. Positive unspendable credit remains visible with a reason. Ended reward credit expires; ended poll/goal credit is derived Unused pool money. Choices are not stored here.
+      description: Includes any open own-Event Channel or shared incentive, never physical rewards. Positive unspendable credit remains visible with a reason. Ended reward credit expires; ended poll/target credit is derived Unused pool money. Choices are not stored here.
       security: [{ DonorSession: [] }, { DonorBearer: [] }]
       parameters:
         - { name: eventId, in: path, required: true, schema: { type: string } }
@@ -371,7 +398,7 @@ paths:
       tags: [Donor]
       summary: Atomically apply one reviewed Pool credit batch
       description: |
-        Any positive poll/goal cents and whole nonphysical reward units at current price/stock.
+        Any positive poll/target cents and whole nonphysical reward units at current price/stock.
         Combined category budgets must match the reviewed totals. Partial spending is allowed;
         no auto-allocation or Wallet debit. Sources are drawn oldest donation (created_at/id),
         then oldest grant (created_at/id). A reward is ONE entitlement per unit, even when
@@ -432,7 +459,7 @@ paths:
         '403': { description: Frozen donor }
         '404': { description: Event not found }
         '409':
-          description: Reviewed credit/target/price/stock changed, wrong Event, physical reward, ended Event, unavailable or REQUESTED source, or reused key with different request. Nothing applied; refresh and reconfirm.
+          description: Reviewed credit/target/price/stock changed, wrong Event, physical reward, ended Event, unavailable or REQUESTED source, a selection quantity outside 1–1000, or reused key with different request. Nothing applied; refresh and reconfirm.
           content:
             application/json:
               schema: { type: object, required: [error], properties: { error: { type: string } } }
@@ -469,6 +496,14 @@ paths:
           description: Invalid email address
         '429':
           description: Rate limit exceeded
+        '500':
+          description: Token rotation or mail delivery failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
 
   /auth/session:
     get:
@@ -609,9 +644,11 @@ paths:
       summary: OAuth sign-in callback
       description: |
         Verifies state, exchanges the authorization code for a verified email,
-        upserts the donor (creating an empty one on first sign-in), and
-        redirects to the wallet with a fresh magic token. On failure redirects
-        to the wallet with an `error` query param.
+        upserts the donor (creating an empty one on first sign-in), sets the
+        `dono_session` httpOnly cookie and redirects to the wallet. The
+        redirect carries no token (unlike /auth/magic, the credential is only
+        in the cookie). On failure redirects to the wallet with an `error`
+        query param.
       parameters:
         - name: provider
           in: path
@@ -627,7 +664,7 @@ paths:
           schema: { type: string }
       responses:
         '302':
-          description: Redirect to the wallet (with token or error)
+          description: Redirect to the wallet (with an `error` query param on failure; never a token)
         '404':
           description: Unknown provider
 
@@ -644,6 +681,8 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Reward' }
+        '403':
+          description: A supplied donor credential belongs to a frozen account (anonymous reads are allowed)
 
   /rewards/{id}/claim:
     post:
@@ -670,6 +709,8 @@ paths:
                   type: string
                   description: Active Channel the donor spends on. Required.
                 claim_data:
+                  type: object
+                  additionalProperties: true
                   description: >-
                     The claim answer, keyed by the collecting client (e.g. the answer
                     field or the shoutout message). A CUSTOM reward whose Custom Label
@@ -680,7 +721,12 @@ paths:
                   type: integer
                   minimum: 1
                   default: 1
-                  description: Number of units of this reward to claim in one call. Decrements quantity_total by this amount and creates one RewardClaim row per unit (claim_data is shared across all of them).
+                  description: >-
+                    Number of units of this reward to claim in one call.
+                    Values that are not positive integers fall back to 1 and
+                    never fail validation. Increments `quantity_claimed` and
+                    creates one RewardClaim row per unit (claim_data is shared
+                    across all of them).
                 variant_id:
                   type: string
                   nullable: true
@@ -688,8 +734,21 @@ paths:
       responses:
         '200':
           description: Claim created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { enum: [true] }
         '400':
-          description: Insufficient balance / sold out / physical reward; blank claim answer on a labeled CUSTOM reward, or a claim answer over 200 characters; `channel_id is required`; or the reward is not available on this Channel (nothing is debited or written)
+          description: >-
+            Insufficient balance / sold out / physical reward; a missing or
+            unavailable variant (`Reward variant required` / `Reward variant
+            unavailable`); the per-donation or per-account unit cap was
+            reached; blank claim answer on a labeled CUSTOM reward, or a claim
+            answer over 200 characters; `channel_id is required`; or the reward
+            is not available on this Channel (nothing is debited or written)
         '404':
           description: Reward not found or inactive; Channel not found or inactive
         '409':
@@ -706,7 +765,10 @@ paths:
       summary: List active polls
       responses:
         '200':
-          description: Active polls of active Events with ACTIVE options ordered by votes_cents descending
+          description: >-
+            Active polls of active Events, newest first (`created_at`
+            descending), each carrying only its `ACTIVE` options ordered by
+            `votes_cents` descending
           content:
             application/json:
               schema:
@@ -737,7 +799,11 @@ paths:
                 channel_id:
                   type: string
                   description: Active Channel the donor spends on. Required.
-                label: { type: string, maxLength: 500 }
+                label:
+                  type: string
+                  description: >-
+                    At most the poll's `max_entry_chars` characters (default
+                    40); never a fixed 500.
                 amount_cents: { type: integer, minimum: 100 }
       responses:
         '200':
@@ -746,9 +812,19 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [success, entry, pending_approval]
                 properties:
                   success: { enum: [true] }
-                  entry: { type: object }
+                  entry:
+                    type: object
+                    required: [id, label, status]
+                    properties:
+                      id: { type: string }
+                      label: { type: string }
+                      status:
+                        type: string
+                        enum: [PENDING_APPROVAL, ACTIVE]
+                        description: ACTIVE when the poll auto-approves, otherwise PENDING_APPROVAL
                   pending_approval: { type: boolean }
         '400':
           description: Validation error; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
@@ -756,6 +832,10 @@ paths:
           description: Poll not found or inactive; Channel not found or inactive
         '409':
           description: The Channel's Event is not active (#396)
+        '401':
+          description: Token required
+        '429':
+          description: Rate limited
 
   /polls/{id}/vote:
     post:
@@ -786,34 +866,81 @@ paths:
       responses:
         '200':
           description: Vote recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { enum: [true] }
         '400':
-          description: Validation error / insufficient balance / poll ended; `channel_id is required`; or the poll is not available on this Channel (nothing is debited or written)
+          description: >-
+            Validation error / insufficient balance / poll ended / the option
+            was rejected; `channel_id is required`; or the poll is not
+            available on this Channel (nothing is debited or written)
         '404':
-          description: Poll or option not found; Channel not found or inactive
+          description: Poll (or its option) not found or inactive; Channel not found or inactive
         '409':
           description: The Channel's Event is not active (#396)
+        '401':
+          description: Token required
+        '429':
+          description: Rate limited
 
-  # ─── Goals ───
-  /goals:
+  # ─── Targets ───
+  /targets:
     get:
-      tags: [Goals]
-      summary: List active fund goals
+      tags: [Targets]
+      summary: List active targets
       responses:
         '200':
-          description: Active goals of active Events ordered by created_at descending
+          description: Active targets of active Events ordered by created_at descending
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/FundGoal' }
+                items: { $ref: '#/components/schemas/FundTarget' }
 
-  /goals/{id}/contribute:
-    post:
-      tags: [Goals]
-      summary: Contribute to a fund goal
+  # ─── Milestones ───
+  /milestones:
+    get:
+      tags: [Targets]
+      summary: List active milestones of an Event or one Channel
       description: >-
-        Spends Wallet credit on one Channel (ADR-0012). The goal must be available on
-        `channel_id`: owned by that Channel, or shared by the Channel's Event. A goal
+        Milestones (#499): a named amount on the Money total of an Event or of one
+        Channel. Not an incentive. Reached (Money total at least `amount_cents`) is
+        computed by the reader. Without `channel`, the Event's own milestones; with it,
+        only that Channel's own. An Event's milestones are never listed under its Channels.
+      parameters:
+        - name: event
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: channel
+          in: query
+          required: false
+          description: A Channel of the Event. Lists that Channel's own milestones.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: >-
+            Active milestones, ordered by amount_cents then created_at. Empty for an
+            inactive Event or a Channel of another Event.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Milestone' }
+        '400':
+          description: event is missing
+
+  /targets/{id}/contribute:
+    post:
+      tags: [Targets]
+      summary: Contribute to a fund target
+      description: >-
+        Spends Wallet credit on one Channel (ADR-0012). The target must be available on
+        `channel_id`: owned by that Channel, or shared by the Channel's Event. A target
         takes at most its live remaining need (#201); money that does not fit stays in
         the wallet.
       security: [{ DonorSession: [] }, { DonorBearer: [] }]
@@ -836,7 +963,7 @@ paths:
                 amount_cents: { type: integer, minimum: 100 }
       responses:
         '200':
-          description: Contribution recorded, capped at the goal's remaining need
+          description: Contribution recorded, capped at the target's remaining need
           content:
             application/json:
               schema:
@@ -846,13 +973,17 @@ paths:
                   success: { type: boolean }
                   cost:
                     type: integer
-                    description: Cents actually placed. 0 means the goal already reached its target; the wallet is not debited.
+                    description: Cents actually placed. 0 means the target already reached its target; the wallet is not debited.
         '400':
-          description: Validation error / insufficient balance; `channel_id is required`; or the goal is not available on this Channel (nothing is debited or written)
+          description: Validation error / insufficient balance; `channel_id is required`; or the target is not available on this Channel (nothing is debited or written)
         '404':
-          description: Goal not found, inactive, or complete; Channel not found or inactive
+          description: Target not found, inactive, or complete; Channel not found or inactive
         '409':
           description: The Channel's Event is not active (#396)
+        '401':
+          description: Token required
+        '429':
+          description: Rate limited
 
   # ─── Auctions ───
   # Bids are non-binding commitments — no wallet deduction. At close, the
@@ -869,6 +1000,11 @@ paths:
       responses:
         '200':
           description: Active auctions of active Events ordered by ends_at ascending
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Auction' }
         '404':
           description: Not found — the `auctions` feature flag is disabled (gated features are indistinguishable from missing routes)
 
@@ -883,18 +1019,22 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Auction detail
+          description: Auction detail with its most recent bids
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuctionDetail' }
         '404':
-          description: Auction not found, or the `auctions` feature flag is disabled
+          description: Auction not found or inactive, or the `auctions` feature flag is disabled
 
   /auctions/{id}/bid:
     post:
       tags: [Auctions]
       summary: Place a bid on an open auction
       description: |
-        Requires a verified email and at least one prior completed donation.
-        No balance is deducted — bids are commitments settled by the
-        post-close payment cascade.
+        Requires a donor session with a verified email, at least one prior
+        completed donation, and an unfrozen account. No balance is deducted —
+        bids are commitments settled by the post-close payment cascade.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }]
       parameters:
         - name: id
           in: path
@@ -908,14 +1048,35 @@ paths:
               type: object
               required: [amount_cents]
               properties:
-                amount_cents: { type: integer }
+                amount_cents:
+                  type: integer
+                  minimum: 100
+                  description: Cents; must also reach the auction's minimum next bid
       responses:
         '200':
           description: Bid placed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success]
+                properties:
+                  success: { enum: [true] }
+        '400':
+          description: >-
+            `amount_cents` missing or below the minimum spend (100) or the
+            minimum next bid, already the highest bidder, or the auction is not
+            open (ended or otherwise closed)
+        '401':
+          description: Token required
+        '403':
+          description: Email not verified, no prior completed donation, or frozen account
         '404':
-          description: Auction not found, or the `auctions` feature flag is disabled
+          description: Auction not found or inactive, or the `auctions` feature flag is disabled
         '409':
           description: The auction's Event is not active (#396)
+        '429':
+          description: Rate limited
 
   # ─── Channels ───
   /channels:
@@ -924,7 +1085,7 @@ paths:
       summary: List active channels
       description: |
         Every donation is routed to exactly one channel (for correct overlay
-        routing). Rewards, polls, and fund goals may be tied to a specific
+        routing). Rewards, polls, and targets may be tied to a specific
         channel (`channel_id` set) or shared by every channel of their Event
         (`channel_id` null, `event_id` set). Used by the /donate channel picker.
       responses:
@@ -936,6 +1097,19 @@ paths:
                 type: array
                 items:
                   type: object
+                  required:
+                    [
+                      id,
+                      name,
+                      slug,
+                      event_id,
+                      is_active,
+                      schedule_slug,
+                      schedule_stream_id,
+                      created_at,
+                      updated_at,
+                      default_targets,
+                    ]
                   properties:
                     id: { type: string }
                     name: { type: string }
@@ -946,6 +1120,20 @@ paths:
                       type: string
                       description: Id of the Event this Channel belongs to
                     is_active: { type: boolean }
+                    schedule_slug:
+                      type: string
+                      nullable: true
+                      description: Crew Corner schedule slug for the donor-site strip; null = no schedule
+                    schedule_stream_id:
+                      type: integer
+                      nullable: true
+                      description: Crew Corner stream id for the strip; null = the event's first stream
+                    created_at: { type: string, format: date-time }
+                    updated_at: { type: string, format: date-time }
+                    default_targets:
+                      type: array
+                      items: { type: string }
+                      description: Ordered target ids that receive auto-allocated target-Pool money
 
   # ─── Events ───
   /events:
@@ -993,7 +1181,7 @@ paths:
   /lookup/{kind}/{id}:
     get:
       tags: [Events]
-      summary: Resolve a reward, poll, goal, auction or channel id to its owning Event
+      summary: Resolve a reward, poll, target, auction or channel id to its owning Event
       description: |
         Public read for stale deep links: names the Event a row belonged to, so
         the donate page can explain a dead link and offer the current Event.
@@ -1004,7 +1192,7 @@ paths:
         - name: kind
           in: path
           required: true
-          schema: { type: string, enum: [reward, poll, goal, auction, channel] }
+          schema: { type: string, enum: [reward, poll, target, auction, channel] }
         - name: id
           in: path
           required: true
@@ -1026,9 +1214,10 @@ paths:
       summary: Tiltify campaign (Channel) or team campaign (Event)
       description: |
         Public, read-only replacement for ESATiltifyBridge `GET /campaigns/{id}`,
-        read by kollekt and esa-layouts-v2. A Channel has `team_id` = its Event id;
-        an Event has `team_id: null`. `total_amount_raised` is the same number as
-        the `<slug>.fact.updated` message (COMPLETED + REFUNDED donations).
+        read by kollekt and esa-layouts-v2, with every field the bridge returns
+        (ADR-0014). A Channel is a stream (`team_campaign_id` = its Event id); an
+        Event is a team campaign. Both have `team_id: null`. The body is the same
+        object as the `<slug>.fact.updated` message (COMPLETED + REFUNDED donations).
         Inactive Channels and Events still resolve. Bare object (no `data` wrapper).
       parameters:
         - name: id
@@ -1057,6 +1246,7 @@ paths:
         ones (no channel). An Event (team campaign) lists its shared incentives,
         like Tiltify team-level incentives (ADR-0012).
         Deactivated incentives are listed with `active: false`. Bare array (no `data` wrapper).
+        Rows are ordered by `created_at` ascending.
       parameters:
         - name: id
           in: path
@@ -1103,10 +1293,11 @@ paths:
       tags: [Tiltify]
       summary: Targets of a Tiltify campaign
       description: |
-        Our FundGoals. A Channel lists its own incentives plus its Event's shared
+        Our FundTargets. A Channel lists its own incentives plus its Event's shared
         ones (no channel). An Event (team campaign) lists its shared incentives,
         like Tiltify team-level incentives (ADR-0012).
         Deactivated incentives are listed with `active: false`. Bare array (no `data` wrapper).
+        Rows are ordered by `created_at` ascending.
       parameters:
         - name: id
           in: path
@@ -1157,6 +1348,8 @@ paths:
         ones (no channel). An Event (team campaign) lists its shared incentives,
         like Tiltify team-level incentives (ADR-0012).
         Deactivated incentives are listed with `active: false`. Bare array (no `data` wrapper).
+        Rows are ordered by `created_at` ascending; each poll's `options` are
+        `ACTIVE` only, ordered by `votes_cents` descending.
       parameters:
         - name: id
           in: path
@@ -1332,9 +1525,12 @@ paths:
   /tiltify/campaign/{id}/milestones:
     get:
       tags: [Tiltify]
-      summary: Milestones (always empty)
+      summary: Milestones of the campaign
       description: |
-        We have no milestones; `[]` for a known campaign id.
+        Milestones (#499, ADR-0014 Decision 9), ordered by amount then creation, inactive
+        ones included with `active: false`. An Event id (team campaign) lists the Event's
+        own milestones; a Channel id (stream) lists only the Channel's own. An Event's
+        milestones are not repeated under its Channels, as on Tiltify.
       parameters:
         - name: id
           in: path
@@ -1369,8 +1565,7 @@ paths:
             application/json:
               schema:
                 type: array
-                maxItems: 0
-                items: { type: object }
+                items: { $ref: '#/components/schemas/TiltifyMilestone' }
         '404':
           description: Unknown Channel or Event id
         '429':
@@ -1382,13 +1577,23 @@ paths:
       summary: Donation matches (always empty)
       description: |
         We have no donation matches; `[]` for a known campaign id. esa-layouts-v2
-        sends `status` and `limit`, which are ignored.
+        sends `status` and `limit`; both are accepted and ignored.
       parameters:
         - name: id
           in: path
           required: true
           description: A Channel id (Tiltify campaign) or an Event id (Tiltify team campaign)
           schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          description: Accepted and ignored (there are no matches)
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Accepted and ignored (every list is one page)
+          schema: { type: integer }
       responses:
         '200':
           description: OK
@@ -1404,10 +1609,10 @@ paths:
           description: Global API rate limit (RATE_LIMIT_API per minute per IP)
 
   # ─── Pledge ───
-  /pledge/default-goal/{channelId}:
+  /pledge/default-target/{channelId}:
     get:
       tags: [Pledge]
-      summary: Read-only preview of the Channel's current default goal
+      summary: Read-only preview of the Channel's current default target
       description: Uses the fulfillment resolver (own list, primary list, closest own/shared). No reservation; eligibility is checked again at payment completion. No donor data.
       parameters:
         - in: path
@@ -1416,14 +1621,14 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Current eligible goal, or null when no goal can take money
+          description: Current eligible target, or null when no target can take money
           content:
             application/json:
               schema:
                 type: object
-                required: [goal, chain]
+                required: [target, chain]
                 properties:
-                  goal:
+                  target:
                     type: object
                     nullable: true
                     required: [id, title]
@@ -1433,7 +1638,7 @@ paths:
                   chain:
                     type: array
                     maxItems: 5
-                    description: Up to five goals that would take goal-Pool money, in resolver order, each with its live remaining need.
+                    description: Up to five targets that would take target-Pool money, in resolver order, each with its live remaining need.
                     items:
                       type: object
                       required: [id, title, remaining_cents]
@@ -1450,7 +1655,7 @@ paths:
       tags: [Pledge]
       summary: Confirm an amount-first pooled pledge
       description: |
-        Each reward, poll and goal Pool independently equals pledge_amount_cents.
+        Each reward, poll and target Pool independently equals pledge_amount_cents.
         Anonymous requests are allowed. A valid donor session is resolved before
         planning; email alone never authorizes Wallet credit. Physical reward
         prices are funded by new money and shipping is a separate fee outside
@@ -1482,12 +1687,19 @@ paths:
               required: [items, channel_id, pledge_amount_cents, draft_id, plan]
               properties:
                 pledge_amount_cents: { type: integer, minimum: 100, maximum: 2147483647 }
-                draft_id: { type: string, minLength: 1, maxLength: 128 }
+                draft_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: Stable per-attempt id; whitespace-only values are rejected
                 plan: { $ref: '#/components/schemas/PledgePlan' }
                 email:
                   type: string
                   format: email
-                  description: Donor email (for Stripe pre-fill and magic link delivery)
+                  description: >-
+                    Donor email (for Stripe pre-fill and magic link delivery).
+                    Only a non-empty string is required server-side; a malformed
+                    address is not a 400 and surfaces later as checkout_error.
                 comment:
                   type: string
                   maxLength: 500
@@ -1507,13 +1719,13 @@ paths:
                     properties:
                       kind:
                         type: string
-                        enum: [REWARD, POLL_VOTE, GOAL, POLL_CUSTOM]
+                        enum: [REWARD, POLL_VOTE, TARGET, POLL_CUSTOM]
                       target_id:
                         type: string
-                        description: reward_id | poll_option_id | goal_id | poll_id (POLL_CUSTOM)
+                        description: reward_id | poll_option_id | target_id | poll_id (POLL_CUSTOM)
                       amount_cents:
                         type: integer
-                        description: Required for POLL_VOTE, GOAL, POLL_CUSTOM (min 100)
+                        description: Required for POLL_VOTE, TARGET, POLL_CUSTOM (min 100)
                       poll_id:
                         type: string
                         description: Required for POLL_VOTE and POLL_CUSTOM
@@ -1546,17 +1758,34 @@ paths:
                       checkout_error: { type: string, nullable: true }
         '400':
           description: Obsolete donate contract, missing draft/plan, invalid cents/text or category overage
-        '403':
-          description: The existing pledge's Wallet funding belongs to another donor session
-        '404':
-          description: Channel not found or inactive
-        '409':
-          description: The Channel's Event is not active (#396, plain error); or the plan changed — confirm the corrected review; no pledge or Wallet hold was created (this case carries the plan body below)
           content:
             application/json:
               schema:
                 type: object
-                required: [error, plan, items]
+                required: [error]
+                properties:
+                  error: { type: string }
+                  plan:
+                    allOf: [{ $ref: '#/components/schemas/PledgePlan' }]
+                    description: Present on a category-overage rejection
+                  items:
+                    type: array
+                    items: { type: object }
+                    description: Present on a category-overage rejection
+        '403':
+          description: >-
+            The existing pledge's Wallet funding belongs to another donor
+            session, or the wallet donor vanished or was frozen mid-request
+            (`Donor unavailable`)
+        '404':
+          description: Channel not found or inactive
+        '409':
+          description: The Channel's Event is not active (#396, plain `{error}` only); or the plan changed — confirm the corrected review; no pledge or Wallet hold was created (this case carries `plan` and `items`)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
                 properties:
                   error: { type: string }
                   plan: { $ref: '#/components/schemas/PledgePlan' }
@@ -1673,10 +1902,22 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [received]
                 properties:
                   received: { enum: [true] }
+                  skipped:
+                    type: string
+                    description: Present when the event carried no usable Session object, e.g. 'no session object'
         '400':
           description: Invalid signature
+        '500':
+          description: Webhook processing failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
 
   # ─── Admin ───
   /admin/stats:
@@ -1797,7 +2038,7 @@ paths:
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: Channels ordered by created_at ascending, ordered default_goals ids, default_goal and fallback_goal (id/title or null) from the fulfillment resolver, has_eligible_default boolean. Ineligible entries stay listed; no donor data.
+          description: Channels ordered by created_at ascending, ordered default_targets ids, default_target and fallback_target (id/title or null) from the fulfillment resolver, has_eligible_default boolean. Ineligible entries stay listed; no donor data.
     post:
       tags: [Admin]
       summary: Create a channel
@@ -1826,6 +2067,14 @@ paths:
                   type: string
                   description: Optional. The Event this Channel belongs to; defaults to the only Event when one exists.
                 is_active: { type: boolean, default: true }
+                schedule_slug:
+                  type: string
+                  nullable: true
+                  description: Crew Corner schedule slug for the donor-site strip; empty clears it
+                schedule_stream_id:
+                  type: integer
+                  nullable: true
+                  description: Crew Corner stream id for the strip; empty clears it (the event's first stream applies)
       responses:
         '200':
           description: Channel created
@@ -1841,9 +2090,9 @@ paths:
       description: |
         A Channel's `slug` cannot change while it is active, and the primary
         Channel of an active Event cannot be deactivated or moved to another Event.
-        default_goals replaces the ordered own/shared goal-id list; another
-        Channel's goal is rejected with 400. Ineligible entries are preserved.
-        Channel list/update responses include the ordered default_goals ids.
+        default_targets replaces the ordered own/shared target-id list; another
+        Channel's target is rejected with 400. Ineligible entries are preserved.
+        Channel list/update responses include the ordered default_targets ids.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -1862,7 +2111,15 @@ paths:
                   description: Only accepted while the Channel is inactive.
                 event_id: { type: string }
                 is_active: { type: boolean }
-                default_goals: { $ref: '#/components/schemas/DefaultGoals' }
+                schedule_slug:
+                  type: string
+                  nullable: true
+                  description: Crew Corner schedule slug for the strip; empty clears it
+                schedule_stream_id:
+                  type: integer
+                  nullable: true
+                  description: Crew Corner stream id for the strip; empty clears it
+                default_targets: { $ref: '#/components/schemas/DefaultTargets' }
       responses:
         '200':
           description: Channel updated
@@ -1871,7 +2128,7 @@ paths:
         '404':
           description: Channel not found
         '409':
-          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, duplicate name, or slug already in use
+          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, moving a channel that owns incentives or milestones to another event, duplicate name, or slug already in use
     delete:
       tags: [Admin]
       summary: Deactivate a channel
@@ -1892,6 +2149,10 @@ paths:
                 properties:
                   success: { type: boolean }
                   channel: { type: object, description: The deactivated Channel row }
+        '404':
+          description: Channel not found
+        '409':
+          description: The Channel is the primary Channel of an active Event, or it still has incentives
 
   /admin/events:
     get:
@@ -1913,8 +2174,9 @@ paths:
       summary: Create an event
       description: |
         Creates an Event. `slug` is optional; when omitted it is derived from
-        `name` and made unique across Events and Channels. New Events start
-        inactive — activating one requires a primary Channel of that same Event.
+        `name` and made unique across Events and Channels. New Events are
+        created inactive; `is_active: true` on create is rejected (409) — create
+        the Event, add a primary Channel, then activate it.
       security: [{ AdminKey: [] }]
       requestBody:
         required: true
@@ -1931,16 +2193,12 @@ paths:
                 is_active:
                   type: boolean
                   default: false
-                  description: Must be a boolean when present. Activating on create requires primary_channel_id.
-                primary_channel_id:
-                  type: string
-                  nullable: true
-                  description: Channel that receives donations naming no Channel; must be a Channel of this Event and active while the Event is active.
+                  description: Must be a boolean when present. `true` is rejected on create; activate after setting a primary Channel.
                 theme:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it, so the calendar season applies.
       responses:
         '200':
           description: The created Event
@@ -1950,7 +2208,7 @@ paths:
         '400':
           description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
-          description: Name or slug already in use (by an Event or a Channel), or activation without a valid primary Channel
+          description: 'Slug already in use (by an Event or a Channel), or `is_active: true` on create. Event names are not unique.'
 
   /admin/events/{id}:
     put:
@@ -1986,7 +2244,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it, so the calendar season applies.
       responses:
         '200':
           description: The updated Event
@@ -1998,7 +2256,7 @@ paths:
         '404':
           description: Event not found
         '409':
-          description: Slug change on an active event, activation without an active primary channel of this event, clearing the primary channel of an active event, or duplicate name/slug
+          description: Slug change on an active event, activation without an active primary channel of this event, clearing the primary channel of an active event, or duplicate slug (names are not unique)
     delete:
       tags: [Admin]
       summary: Deactivate an event
@@ -2036,6 +2294,8 @@ paths:
       responses:
         '200':
           description: All Donation scalar fields, admin-only donor email, Channel/Event identity, live source-local allocations, flags/needs_attention, unused_cents and category Pools. Array shape retained, ordered by created_at descending. Action eligibility is provided by the detail endpoint.
+        '400':
+          description: Invalid status filter (allowed values PENDING, COMPLETED, REFUNDED, CHARGEBACK)
 
   /admin/donations/{id}:
     get:
@@ -2085,7 +2345,7 @@ paths:
             (`Only pending claims can be reversed; mark fulfilled claims pending first`), claim
             CANCELLING, charged-back source, or REQUESTED Payment refund source
 
-  /admin/goals/{id}/reversal-preview:
+  /admin/targets/{id}/reversal-preview:
     get:
       tags: [Admin]
       summary: Preview all live contribution destinations before reverse or reverse-and-deactivate
@@ -2161,26 +2421,26 @@ paths:
                     properties:
                       reward: { type: integer }
                       poll: { type: integer }
-                      goal: { type: integer }
+                      target: { type: integer }
                   reversed_allocation_ids:
                     type: object
-                    required: [reward, poll, goal]
+                    required: [reward, poll, target]
                     properties:
                       reward: { type: array, items: { type: string } }
                       poll: { type: array, items: { type: string } }
-                      goal: { type: array, items: { type: string } }
+                      target: { type: array, items: { type: string } }
                   cleared_unused_cents:
                     type: object
                     properties:
                       poll: { type: integer }
-                      goal: { type: integer }
+                      target: { type: integer }
                   retained_claim_ids: { type: array, items: { type: string } }
                   cleared_pool_credit_cents:
                     type: object
                     properties:
                       reward: { type: integer }
                       poll: { type: integer }
-                      goal: { type: integer }
+                      target: { type: integer }
         '400': { description: 'Invalid status, terminal donation, or zero-money chargeback' }
         '404': { description: Donation not found }
         '409': { description: A Payment refund is REQUESTED }
@@ -2195,8 +2455,8 @@ paths:
         REFUNDED grants the max-rule Wallet difference (legacy: live linked sum), records
         WALLET_REFUND and keeps money counted. CHARGEBACK returns original Wallet funding
         minus prior grants (legacy: live linked sum minus money), caps a negative adjustment
-        at available Wallet credit, flags shipped claims, preserves completed goals and
-        removes the remaining money from totals. Ordinary reversals recompute goal completion
+        at available Wallet credit, flags shipped claims, preserves completed targets and
+        removes the remaining money from totals. Ordinary reversals recompute target completion
         against its target. Both statuses are terminal; old terminal history is not repaired.
         Chargeback is blocked when money is zero. All changes and messages commit atomically.
       security: [{ AdminKey: [] }]
@@ -2220,6 +2480,19 @@ paths:
       responses:
         '200':
           description: Donation updated
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                description: The updated Donation row (all scalar fields) with the admin-only donor email join
+                properties:
+                  id: { type: string }
+                  status: { type: string, enum: [REFUNDED, CHARGEBACK] }
+                  donor:
+                    type: object
+                    properties:
+                      email: { type: string, description: Joined only in routes/admin.ts }
         '400':
           description: Invalid status, unchanged status, terminal donation or zero-money chargeback
         '404':
@@ -2272,13 +2545,13 @@ paths:
         '404':
           description: Donation not found
         '409':
-          description: The donation already has a Channel or an Event (a donation is never reassigned)
+          description: The donation already has a Channel or an Event (a donation is never reassigned), or a Payment refund is REQUESTED for it
 
   /admin/claims/{id}/payment-refund-preview:
     get:
       tags: [Admin]
       summary: Physical Payment refund eligibility and current server-computed impact
-      description: Confirmed type and direct funding determine eligibility, not a changed catalog type. Source must be COMPLETED, pooled, Stripe-backed and in a non-ended Event. Shipping is separate. Ended polls and completed goals are included and stay ended/complete.
+      description: Confirmed type and direct funding determine eligibility, not a changed catalog type. Source must be COMPLETED, pooled, Stripe-backed and in a non-ended Event. Shipping is separate. Ended polls and completed targets are included and stay ended/complete.
       security: [{ AdminKey: [] }, { DonorSession: [] }, { DonorBearer: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -2474,7 +2747,7 @@ paths:
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: All rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
+          description: All rewards ordered by created_at descending. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
     post:
       tags: [Admin]
       summary: Create a reward
@@ -2485,15 +2758,20 @@ paths:
           application/json:
             schema:
               allOf: [{ $ref: '#/components/schemas/RewardWrite' }]
-              required: [title, type, cost_cents]
+              required: [title, cost_cents]
       responses:
         '200':
           description: Reward created
+        '400':
+          description: Missing title/cost_cents or invalid numeric fields. `type` is stored as text and is not validated.
 
   /admin/rewards/{id}:
     put:
       tags: [Admin]
       summary: Update a reward
+      description: >-
+        Omitted `quantity_total` and `image_url` clear to null (and an omitted
+        `image_url` deletes the prior upload) — send the full desired state.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -2507,6 +2785,40 @@ paths:
       responses:
         '200':
           description: Reward updated
+        '400':
+          description: Invalid input
+        '404':
+          description: Reward not found
+    patch:
+      tags: [Admin]
+      summary: Partially update a reward
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `quantity_total` or
+        `image_url` clears them and an omitted `image_url` deletes the prior
+        upload). A body of `{"is_active": …}` alone toggles the reward at its
+        source with the same side effects and lifecycle messages as the same
+        change through `PUT`. Sending `variants` still replaces the set;
+        omitting the field leaves the rows unchanged. An empty body or an
+        unknown field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RewardWrite' }
+      responses:
+        '200':
+          description: Reward updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Reward not found
     delete:
       tags: [Admin]
       summary: Delete a reward
@@ -2519,6 +2831,8 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Reward not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
 
@@ -2544,9 +2858,15 @@ paths:
               type: object
               required: [email, amount_cents]
               properties:
-                email: { type: string, format: email }
+                email:
+                  type: string
+                  format: email
+                  description: Only a truthy string is required server-side; not format-validated
                 donor_name: { type: string }
-                amount_cents: { type: integer, minimum: 100 }
+                amount_cents:
+                  type: integer
+                  minimum: 100
+                  description: Numeric strings are coerced with Number(); a non-numeric value is a 400
                 comment: { type: string }
                 pledge_token: { type: string }
                 channel_id:
@@ -2614,6 +2934,16 @@ paths:
       responses:
         '200':
           description: Paginated donor list (capped at 50)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [donors, total]
+                properties:
+                  donors:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+                  total: { type: integer }
 
     post:
       tags: [Admin]
@@ -2654,7 +2984,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Private admin donor identity, donated cash, balance_remaining (available Wallet) and balance_held_cents separately, role/token/freeze metadata, nested recorded spend histories and balance adjustments. Claims add canonical funding_donation_ids. pool_credits is the safe readPoolCreditSummaryTx contract (wallet_credit_cents and per-Event/category outstanding/available/reasons); only routes/admin.ts joins email.
+          description: Private admin donor identity, donated cash, balance_remaining (available Wallet) and balance_held_cents separately, role/freeze metadata, nested recorded spend histories and balance adjustments. Claims add canonical funding_donation_ids. pool_credits is the safe readPoolCreditSummaryTx contract (wallet_credit_cents and per-Event/category outstanding/available/reasons); only routes/admin.ts joins email.
         '404':
           description: Donor not found
 
@@ -2787,7 +3117,9 @@ paths:
                   email: { type: string }
                   balance_before: { type: integer }
                   balance_after: { type: integer }
-                  adjustment: { type: object }
+                  adjustment:
+                    type: integer
+                    description: The signed cents delta applied to available Wallet credit
 
   /admin/donors/sweep-credits:
     post:
@@ -2848,7 +3180,7 @@ paths:
         Legacy/unlinked rows credit their recorded amount as REFUND. Claims use their
         recorded price and restore stock. FULFILLED claims must first be marked PENDING.
         Every row linked to CHARGEBACK is blocked. REQUESTED Payment refunds block conflicts.
-        Goal completion is recomputed from remaining allocated cents against its target.
+        Target completion is recomputed from remaining allocated cents against its target.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -2889,7 +3221,7 @@ paths:
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: All polls with nested options. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: All polls with nested options. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries.
     post:
       tags: [Admin]
       summary: Create a poll
@@ -2925,11 +3257,17 @@ paths:
       responses:
         '200':
           description: Poll created
+        '400':
+          description: Invalid input
 
   /admin/polls/{id}:
     put:
       tags: [Admin]
       summary: Update a poll
+      description: >-
+        Omitted optional fields reset: `ends_at`, `allow_custom_entries` and
+        `max_entry_chars` become null/false and `auto_approve` becomes true —
+        send the full desired state.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -2956,6 +3294,56 @@ paths:
       responses:
         '200':
           description: Poll updated
+        '400':
+          description: Invalid input
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
+    patch:
+      tags: [Admin]
+      summary: Partially update a poll
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `ends_at`,
+        `allow_custom_entries` and `max_entry_chars` become null/false and an
+        omitted `auto_approve` becomes true). A body of `{"is_active": …}` alone
+        toggles the poll at its source with the same side effects and lifecycle
+        messages as the same change through `PUT`. An empty body or an unknown
+        field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                is_active: { type: boolean }
+                ends_at: { type: string, format: date-time, nullable: true }
+                allow_custom_entries: { type: boolean }
+                max_entry_chars: { type: integer, nullable: true }
+                auto_approve: { type: boolean }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+      responses:
+        '200':
+          description: Poll updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
     delete:
       tags: [Admin]
       summary: Delete a poll
@@ -2968,6 +3356,8 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Poll not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
 
@@ -2993,6 +3383,8 @@ paths:
       responses:
         '200':
           description: Option created
+        '404':
+          description: Poll not found
 
   /admin/polls/options/{id}:
     patch:
@@ -3025,6 +3417,8 @@ paths:
           description: Option updated
         '400':
           description: label is required
+        '404':
+          description: Poll option not found
     delete:
       tags: [Admin]
       summary: Reverse votes and deactivate a poll option
@@ -3037,6 +3431,10 @@ paths:
       responses:
         '200':
           description: Removed after refunding unreversed votes; historical records are preserved
+        '404':
+          description: Poll option not found
+        '409':
+          description: A Payment refund is REQUESTED for a funding donation
 
   /admin/polls/options/{id}/refund:
     post:
@@ -3153,6 +3551,8 @@ paths:
       responses:
         '200':
           description: Word added
+        '400':
+          description: Missing or blank word
         '409':
           description: Word already exists
 
@@ -3208,6 +3608,139 @@ paths:
 
   # Broadcast banner management moved to the moderator tier (#99):
   # /moderator/banner.
+
+  # Service tokens (#561, ADR-0016): named, scoped machine credentials. These
+  # routes take no Scope (`admin:tokens` does not exist) — an ADMIN donor session
+  # or the operational admin key only, never a Service token.
+  /admin/tokens:
+    get:
+      tags: [Admin]
+      summary: List Service tokens
+      description: Metadata only — the secret is never part of a list response.
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Service tokens ordered by created_at descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceToken'
+    post:
+      tags: [Admin]
+      summary: Create a Service token
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, description: 'Unique display name.' }
+                scopes:
+                  type: array
+                  minItems: 1
+                  description: 'Scopes are immutable after issue — a change is revoke + create (ADR-0016).'
+                  items:
+                    type: string
+                    enum:
+                      [
+                        admin:donors,
+                        admin:donations,
+                        admin:claims,
+                        admin:payment-refunds,
+                        admin:pledges,
+                        admin:events,
+                        admin:channels,
+                        admin:milestones,
+                        admin:targets,
+                        admin:polls,
+                        admin:rewards,
+                        admin:auctions,
+                        admin:auction-wins,
+                        admin:blocked-words,
+                        admin:destinations,
+                        admin:feedback,
+                        admin:feature-flags,
+                        admin:stats,
+                        admin:simulate-donation,
+                        moderator:donations,
+                        moderator:claims,
+                        moderator:events,
+                        moderator:channels,
+                        moderator:polls,
+                        moderator:targets,
+                        moderator:rewards,
+                        moderator:auctions,
+                        moderator:milestones,
+                        moderator:unused-pool-money,
+                        moderator:banner,
+                        moderator:uploads,
+                        moderator:stats,
+                        feed:read,
+                        metrics:read,
+                      ]
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: 'Null or omitted = no expiry.'
+      responses:
+        '201':
+          description: Created; the secret is disclosed once, here only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTokenWithSecret'
+        '400':
+          description: name, scopes or expires_at invalid
+        '409':
+          description: name already in use
+  /admin/tokens/{id}/revoke:
+    post:
+      tags: [Admin]
+      summary: Revoke a Service token
+      description: Immediate and permanent. Revoking an already revoked token is a no-op.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The revoked token's projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceToken'
+        '404':
+          description: No such token
+  /admin/tokens/{id}/rotate:
+    post:
+      tags: [Admin]
+      summary: Rotate a Service token's secret
+      description: Replaces the secret on the same token and invalidates the old one at once. Scopes are untouched.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The token with its new secret, disclosed once here only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTokenWithSecret'
+        '404':
+          description: No such token
+        '409':
+          description: Cannot rotate a revoked token
 
   /admin/feedback:
     get:
@@ -3477,8 +4010,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebhookDestinationWithSecret'
-        '404':
-          description: Endpoint not found
+        '500':
+          description: Destination not found (Prisma P2025 is mapped to a generic server error, not 404)
 
   /admin/destinations/{id}/deliveries:
     get:
@@ -3584,17 +4117,17 @@ paths:
         '404':
           description: Endpoint not found
 
-  /admin/goals:
+  /admin/targets:
     get:
       tags: [Admin]
-      summary: List all fund goals
+      summary: List all targets
       security: [{ AdminKey: [] }]
       responses:
         '200':
-          description: All goals ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: All targets ordered by created_at descending. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries.
     post:
       tags: [Admin]
-      summary: Create a fund goal
+      summary: Create a fund target
       security: [{ AdminKey: [] }]
       requestBody:
         required: true
@@ -3617,12 +4150,14 @@ paths:
                 is_active: { type: boolean, default: true }
       responses:
         '200':
-          description: Goal created
+          description: Target created
+        '400':
+          description: Invalid input
 
-  /admin/goals/{id}:
+  /admin/targets/{id}:
     put:
       tags: [Admin]
-      summary: Update a fund goal
+      summary: Update a fund target
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -3645,13 +4180,56 @@ paths:
                 is_active: { type: boolean }
       responses:
         '200':
-          description: Goal updated; completion derives from current allocation versus target on target edits
+          description: Target updated; completion derives from current allocation versus target on target edits
         '400': { description: Invalid input or supplied manual is_complete }
         '409':
-          { description: Channel change with allocation history or a Default goal list reference }
+          { description: Channel change with allocation history or a Default target list reference }
+    patch:
+      tags: [Admin]
+      summary: Partially update a fund target
+      description: >-
+        #549. Only the fields in the body change (the `PUT` body already leaves
+        omitted fields unchanged). A body of `{"is_active": …}` alone toggles
+        the target at its source with the same side effects and lifecycle
+        messages as the same change through `PUT`. `is_complete` is rejected:
+        completion is derived. An empty body or an unknown field is a 400.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                target_cents: { type: integer }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+                is_active: { type: boolean }
+                is_complete:
+                  type: boolean
+                  description: 'Always rejected (400): target completion is derived from the Money total.'
+      responses:
+        '200':
+          description: Target updated; completion derives from current allocation versus target on target edits
+        '400':
+          {
+            description: 'Invalid input, an empty body, an unknown field, or a supplied manual is_complete',
+          }
+        '404': { description: Target not found }
+        '409':
+          { description: Channel change with allocation history or a Default target list reference }
     delete:
       tags: [Admin]
-      summary: Reverse contributions and deactivate a fund goal
+      summary: Reverse contributions and deactivate a fund target
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -3661,12 +4239,157 @@ paths:
       responses:
         '200':
           description: Removed after refunding unreversed contributions; historical records are preserved
+        '404':
+          description: Target not found
+        '409':
+          description: A Payment refund is REQUESTED for a funding donation
 
-  /admin/goals/{id}/refund:
+  /admin/milestones:
+    get:
+      tags: [Admin]
+      summary: List all milestones
+      description: Admin-only (#499). Every milestone of every Event, including inactive ones and those of ended Events.
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Milestones ordered by amount_cents, then created_at
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Milestone' }
     post:
       tags: [Admin]
-      summary: Reverse all live contributions to a fund goal
-      description: Pooled donor/auto funding becomes goal Pool credit; moderator funding becomes Unused pool money. Legacy/unlinked rows receive Wallet REFUND; old CHARGEBACK rows receive zero. Goal completion is recomputed against its target. REQUESTED Payment refunds block conflicts.
+      summary: Create a milestone
+      description: >-
+        Admin-only (#499, ADR-0014 Decision 9). A milestone is a named amount on the Money
+        total of an Event (no `channel_id`) or of one Channel. It is not an incentive and
+        emits no webhook message.
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, amount_cents]
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id:
+                  type: string
+                  nullable: true
+                  description: A Channel of the Event. Omit or null for the Event's own milestone.
+                event_id:
+                  type: string
+                  description: |
+                    Owning Event. With channel_id it must be that Channel's Event.
+                    Without channel_id it defaults to the only Event; when two or more
+                    Events exist it is required.
+                is_active: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Milestone created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400':
+          description: Invalid input (empty title, amount not a positive integer, or a Channel of another Event)
+        '409':
+          description: The Event has ended; its milestones are read-only
+
+  /admin/milestones/{id}:
+    put:
+      tags: [Admin]
+      summary: Edit or deactivate a milestone
+      description: Also mounted for moderators at `/moderator/milestones/{id}` with the same body semantics (#536).
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    patch:
+      tags: [Admin]
+      summary: Partially edit or deactivate a milestone
+      description: >-
+        #549. Only the fields in the body change: a body of `{"is_active": …}`
+        alone toggles the milestone without touching its title or amount. Unlike
+        the `PUT` body, an empty body or an unknown field is a 400. Also mounted
+        for moderators at `/moderator/milestones/{id}` with the same body
+        semantics (#549).
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: 'Invalid input, an empty body, or an unknown field' }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    delete:
+      tags: [Admin]
+      summary: Delete a milestone
+      description: Hard delete; nothing references a milestone.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Deleted
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+
+  /admin/targets/{id}/refund:
+    post:
+      tags: [Admin]
+      summary: Reverse all live contributions to a fund target
+      description: Pooled donor/auto funding becomes target Pool credit; moderator funding becomes Unused pool money. Legacy/unlinked rows receive Wallet REFUND; old CHARGEBACK rows receive zero. Target completion is recomputed against its target. REQUESTED Payment refunds block conflicts.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -3684,6 +4407,10 @@ paths:
                   success: { type: boolean }
                   refunded_count: { type: integer }
                   refunded_cents: { type: integer }
+        '404':
+          description: Target not found
+        '409':
+          description: A Payment refund is REQUESTED for a funding donation
 
   /admin/auctions:
     get:
@@ -3696,6 +4423,9 @@ paths:
     post:
       tags: [Admin]
       summary: Create an auction
+      description: >-
+        `type` is stored as text and is not validated server-side (known values:
+        DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM).
       security: [{ AdminKey: [] }]
       requestBody:
         required: true
@@ -3726,11 +4456,17 @@ paths:
       responses:
         '200':
           description: Auction created
+        '400':
+          description: Invalid input
 
   /admin/auctions/{id}:
     put:
       tags: [Admin]
       summary: Update an auction
+      description: >-
+        Omitted `channel_id` and `image_url` clear to null. `starting_price_cents`,
+        `min_increment_cents` and `ends_at` are ignored unless the auction is OPEN.
+        `type` is stored as text and is not validated server-side.
       security: [{ AdminKey: [] }]
       parameters:
         - name: id
@@ -3759,6 +4495,10 @@ paths:
       responses:
         '200':
           description: Auction updated
+        '400':
+          description: Invalid input
+        '404':
+          description: Auction not found
     delete:
       tags: [Admin]
       summary: Delete an auction (only if it has no bids)
@@ -3771,8 +4511,10 @@ paths:
       responses:
         '200':
           description: Deleted
+        '404':
+          description: Auction not found
         '409':
-          description: Cannot delete an auction with existing bids
+          description: Cannot delete an auction with existing bids; cancel or deactivate it instead
 
   /admin/auctions/{id}/offers:
     get:
@@ -3815,6 +4557,8 @@ paths:
       responses:
         '200':
           description: Auction reopened (status OPEN)
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /admin/auctions/{id}/close:
     post:
@@ -3829,6 +4573,8 @@ paths:
       responses:
         '200':
           description: Auction closed; rank-1 offer sent, or UNSOLD if no bids
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /admin/auctions/{id}/cancel:
     post:
@@ -3843,6 +4589,8 @@ paths:
       responses:
         '200':
           description: Auction cancelled
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /admin/auctions/{id}/skip-offer:
     post:
@@ -3857,6 +4605,7 @@ paths:
       responses:
         '200':
           description: Advanced to the next offer, or UNSOLD if the list is exhausted
+        '400': { description: No active offer to skip }
 
   /admin/auctions/{id}/resend-offer:
     post:
@@ -3871,6 +4620,7 @@ paths:
       responses:
         '200':
           description: Offer email resent
+        '400': { description: No active offer to resend }
 
   /admin/auction-wins:
     get:
@@ -3939,7 +4689,7 @@ paths:
                   pending_entries: { type: integer }
                   active_polls: { type: integer }
                   total_rewards: { type: integer }
-                  total_goals: { type: integer }
+                  total_targets: { type: integer }
                   event_totals:
                     type: array
                     description: Lifetime money totals and counted donation counts per Event (#397), as in the admin stats read but without the per-Channel `channels` rows (per-Channel staff stats are admin-only). No donor email.
@@ -3954,7 +4704,11 @@ paths:
                         donations: { type: integer }
                   unused_pool:
                     type: object
-                    description: Distinct donations with positive Unused poll or goal cents, for Events not ended; comments must be nonblank. No donor email.
+                    description: >-
+                      Distinct donations with positive Unused poll or target cents,
+                      for Events not ended. `with_comment` holds only donations
+                      with a nonblank comment; `all` holds every matching
+                      donation. No donor email.
                     required: [with_comment, all]
                     properties:
                       with_comment:
@@ -3981,8 +4735,9 @@ paths:
       summary: Create an event
       description: |
         Creates an Event. `slug` is optional; when omitted it is derived from
-        `name` and made unique across Events and Channels. New Events start
-        inactive — activating one requires a primary Channel of that same Event.
+        `name` and made unique across Events and Channels. New Events are
+        created inactive; `is_active: true` on create is rejected (409) — create
+        the Event, add a primary Channel, then activate it.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       requestBody:
         required: true
@@ -3996,13 +4751,15 @@ paths:
                 slug:
                   type: string
                   description: Optional. Lowercase URL- and AMQP-routing-safe name; derived from `name` when omitted.
-                is_active: { type: boolean, default: false }
-                primary_channel_id: { type: string, nullable: true }
+                is_active:
+                  type: boolean
+                  default: false
+                  description: Must be a boolean when present. `true` is rejected on create; activate after setting a primary Channel.
                 theme:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it, so the calendar season applies.
       responses:
         '200':
           description: The created Event
@@ -4012,7 +4769,7 @@ paths:
         '400':
           description: Missing name, invalid slug, non-boolean is_active, or an unknown theme
         '409':
-          description: Name or slug already in use, or activation without a valid primary Channel
+          description: 'Slug already in use (by an Event or a Channel), or `is_active: true` on create. Event names are not unique.'
 
   /moderator/events/{id}:
     put:
@@ -4038,7 +4795,7 @@ paths:
                   type: string
                   nullable: true
                   enum: [winter, summer, none]
-                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it — `seasonal` (the default choice) then falls back to the calendar season, `standard` stays base.
+                  description: Optional. Seasonal theme override (`winter` or `summer`); `none` or null clears it, so the calendar season applies.
       responses:
         '200':
           description: The updated Event
@@ -4050,7 +4807,7 @@ paths:
         '404':
           description: Event not found
         '409':
-          description: Slug change on an active event, activation without an active primary channel, clearing the primary channel of an active event, or duplicate name/slug
+          description: Slug change on an active event, activation without an active primary channel, clearing the primary channel of an active event, or duplicate slug (names are not unique)
     delete:
       tags: [Moderator]
       summary: Deactivate an event
@@ -4081,7 +4838,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Channels ordered by created_at ascending, ordered default_goals ids, default_goal and fallback_goal (id/title or null) from the fulfillment resolver, has_eligible_default boolean. Ineligible entries stay listed; no donor data.
+          description: Channels ordered by created_at ascending, ordered default_targets ids, default_target and fallback_target (id/title or null) from the fulfillment resolver, has_eligible_default boolean. Ineligible entries stay listed; no donor data.
     post:
       tags: [Moderator]
       summary: Create a channel
@@ -4110,6 +4867,14 @@ paths:
                   type: string
                   description: Optional. The Event this Channel belongs to; defaults to the only Event when one exists.
                 is_active: { type: boolean, default: true }
+                schedule_slug:
+                  type: string
+                  nullable: true
+                  description: Crew Corner schedule slug for the donor-site strip; empty clears it
+                schedule_stream_id:
+                  type: integer
+                  nullable: true
+                  description: Crew Corner stream id for the strip; empty clears it (the event's first stream applies)
       responses:
         '200':
           description: Channel created
@@ -4125,9 +4890,9 @@ paths:
       description: |
         A Channel's `slug` cannot change while it is active, and the primary
         Channel of an active Event cannot be deactivated or moved to another Event.
-        default_goals replaces the ordered own/shared goal-id list; another
-        Channel's goal is rejected with 400. Ineligible entries are preserved.
-        Channel list/update responses include the ordered default_goals ids.
+        default_targets replaces the ordered own/shared target-id list; another
+        Channel's target is rejected with 400. Ineligible entries are preserved.
+        Channel list/update responses include the ordered default_targets ids.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4146,7 +4911,15 @@ paths:
                   description: Only accepted while the Channel is inactive.
                 event_id: { type: string }
                 is_active: { type: boolean }
-                default_goals: { $ref: '#/components/schemas/DefaultGoals' }
+                schedule_slug:
+                  type: string
+                  nullable: true
+                  description: Crew Corner schedule slug for the strip; empty clears it
+                schedule_stream_id:
+                  type: integer
+                  nullable: true
+                  description: Crew Corner stream id for the strip; empty clears it
+                default_targets: { $ref: '#/components/schemas/DefaultTargets' }
       responses:
         '200':
           description: Channel updated
@@ -4155,7 +4928,7 @@ paths:
         '404':
           description: Channel not found
         '409':
-          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, duplicate name, or slug already in use
+          description: Slug change on an active channel, deactivating/moving the primary channel of an active event, moving a channel that owns incentives or milestones to another event, duplicate name, or slug already in use
     delete:
       tags: [Moderator]
       summary: Deactivate a channel
@@ -4176,6 +4949,10 @@ paths:
                 properties:
                   success: { type: boolean }
                   channel: { type: object, description: The deactivated Channel row }
+        '404':
+          description: Channel not found
+        '409':
+          description: The Channel is the primary Channel of an active Event, or it still has incentives
 
   /moderator/polls:
     get:
@@ -4184,7 +4961,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Polls with options and custom entries. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: Polls with options and custom entries. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries.
     post:
       tags: [Moderator]
       summary: Create a poll
@@ -4220,11 +4997,17 @@ paths:
       responses:
         '200':
           description: Poll created
+        '400':
+          description: Invalid input
 
   /moderator/polls/{id}:
     put:
       tags: [Moderator]
       summary: Update a poll
+      description: >-
+        Omitted optional fields reset: `ends_at`, `allow_custom_entries` and
+        `max_entry_chars` become null/false and `auto_approve` becomes true —
+        send the full desired state.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4251,6 +5034,56 @@ paths:
       responses:
         '200':
           description: Poll updated
+        '400':
+          description: Invalid input
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
+    patch:
+      tags: [Moderator]
+      summary: Partially update a poll
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `ends_at`,
+        `allow_custom_entries` and `max_entry_chars` become null/false and an
+        omitted `auto_approve` becomes true). A body of `{"is_active": …}` alone
+        toggles the poll at its source (Kollekt's Activate/Deactivate) with the
+        same side effects and lifecycle messages as the same change through
+        `PUT`. An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                is_active: { type: boolean }
+                ends_at: { type: string, format: date-time, nullable: true }
+                allow_custom_entries: { type: boolean }
+                max_entry_chars: { type: integer, nullable: true }
+                auto_approve: { type: boolean }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+      responses:
+        '200':
+          description: Poll updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Poll not found
+        '409':
+          description: Channel change with allocation history or a Default target list reference
     delete:
       tags: [Moderator]
       summary: Delete a poll
@@ -4263,6 +5096,8 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Poll not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
 
@@ -4288,6 +5123,8 @@ paths:
       responses:
         '200':
           description: Option created
+        '404':
+          description: Poll not found
 
   /moderator/polls/options/{id}:
     patch:
@@ -4313,6 +5150,8 @@ paths:
           description: Option updated
         '400':
           description: label is required
+        '404':
+          description: Poll option not found
     delete:
       tags: [Moderator]
       summary: Delete a poll option
@@ -4325,6 +5164,8 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Poll option not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
 
@@ -4341,6 +5182,14 @@ paths:
       responses:
         '200':
           description: Custom entries with option details (no donor email)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+                  description: A PollCustomEntry row (status PENDING, APPROVED or REJECTED) with its `option` and that option's latest vote
 
   /moderator/polls/custom-entries/{id}:
     patch:
@@ -4373,6 +5222,12 @@ paths:
       responses:
         '200':
           description: Entry updated
+        '400':
+          description: Status must be APPROVED or REJECTED, or the entry is not pending
+        '404':
+          description: Entry, option or funding vote not found
+        '409':
+          description: A Payment refund is REQUESTED for the funding donation
 
   /moderator/uploads:
     post:
@@ -4413,7 +5268,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Rewards ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
+          description: Rewards ordered by created_at descending. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries and all `variants` rows.
     post:
       tags: [Moderator]
       summary: Create a reward
@@ -4433,6 +5288,9 @@ paths:
     put:
       tags: [Moderator]
       summary: Update a reward
+      description: >-
+        Omitted `quantity_total` and `image_url` clear to null (and an omitted
+        `image_url` deletes the prior upload) — send the full desired state.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4446,6 +5304,36 @@ paths:
       responses:
         '200':
           description: Reward updated
+    patch:
+      tags: [Moderator]
+      summary: Partially update a reward
+      description: >-
+        #549. Only the fields in the body change: an omitted field is never
+        cleared or reset (unlike `PUT`, where an omitted `quantity_total` or
+        `image_url` clears them and an omitted `image_url` deletes the prior
+        upload). A body of `{"is_active": …}` alone toggles the reward at its
+        source (Kollekt's Activate/Deactivate) with the same side effects and
+        lifecycle messages as the same change through `PUT`. Sending `variants`
+        still replaces the set; omitting the field leaves the rows unchanged.
+        An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RewardWrite' }
+      responses:
+        '200':
+          description: Reward updated
+        '400':
+          description: Invalid input, an empty body, or an unknown field
+        '404':
+          description: Reward not found
     delete:
       tags: [Moderator]
       summary: Delete a reward
@@ -4458,6 +5346,8 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Reward not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
 
@@ -4468,7 +5358,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Live-only claims (unreversed PENDING/FULFILLED/CANCELLING), recorded amount_cents, reward current price, parsed claim_data and funding_donation_ids. donor_name comes from the own donation, including a null name; ONLY an unlinked claim falls back to the donor's newest donation. No donor object or donor email.
+          description: Live-only claims (unreversed PENDING/FULFILLED/CANCELLING), recorded amount_cents, reward current price, parsed claim_data, funding_donation_ids, `toggle_disabled_reason` and each variant's `options`. donor_name comes from the own donation, including a null name; ONLY an unlinked claim falls back to the donor's newest donation. No donor object or donor email.
 
   /moderator/donations:
     get:
@@ -4477,7 +5367,7 @@ paths:
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Safe current donation state with source-local live allocation labels, assignment actor/time, flags, needs_attention and unused_cents per poll/goal. No donor join/email or Pools/Pool-credit projection. Legacy pledge_items/top_up_cents remain for API compatibility only, not the staff display.
+          description: Safe current donation state with source-local live allocation labels, assignment actor/time, flags, needs_attention and unused_cents per poll/target. No donor join/email or Pools/Pool-credit projection. Legacy pledge_items/top_up_cents remain for API compatibility only, not the staff display.
           content:
             application/json:
               schema:
@@ -4494,8 +5384,9 @@ paths:
 
         `moderated` sets `moderated`, `moderated_at`, and `moderated_by` so
         downstream tools (exports, leaderboards, Discord role sync, etc.) can
-        rely on which donations a human has reviewed. It is a review flag only
-        and does not republish to Tiltify destinations.
+        rely on which donations a human has reviewed. It publishes native
+        `donation.moderated` to subscribed destinations; the Tiltify format is
+        unchanged (identical content is suppressed).
 
         `hidden_from_overlay` hides the donation from the stream overlay. It
         publishes native `donation.hidden`/`donation.unhidden` messages and
@@ -4525,17 +5416,17 @@ paths:
         '404':
           description: Donation not found
 
-  /moderator/goals:
+  /moderator/targets:
     get:
       tags: [Moderator]
-      summary: List all fund goals
+      summary: List all targets
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       responses:
         '200':
-          description: Goals ordered by created_at descending. Rows have the Reward/Poll/FundGoal fields, including `event_id` and `channel_id`, plus allocation summaries.
+          description: Targets ordered by created_at descending. Rows have the Reward/Poll/FundTarget fields, including `event_id` and `channel_id`, plus allocation summaries.
     post:
       tags: [Moderator]
-      summary: Create a fund goal
+      summary: Create a fund target
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       requestBody:
         required: true
@@ -4558,12 +5449,14 @@ paths:
                 is_active: { type: boolean, default: true }
       responses:
         '200':
-          description: Goal created
+          description: Target created
+        '400':
+          description: Invalid input
 
-  /moderator/goals/{id}:
+  /moderator/targets/{id}:
     put:
       tags: [Moderator]
-      summary: Update a fund goal
+      summary: Update a fund target
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4586,13 +5479,61 @@ paths:
                 is_active: { type: boolean }
       responses:
         '200':
-          description: Goal updated; completion derives from current allocation versus target on target edits
+          description: Target updated; completion derives from current allocation versus target on target edits
         '400': { description: Invalid input or supplied manual is_complete }
         '409':
-          { description: Channel change with allocation history or a Default goal list reference }
+          { description: Channel change with allocation history or a Default target list reference }
+    patch:
+      tags: [Moderator]
+      summary: Partially update a fund target
+      description: >-
+        #549. Only the fields in the body change (the `PUT` body already leaves
+        omitted fields unchanged). A body of `{"is_active": …}` alone toggles
+        the target at its source (Kollekt's Activate/Deactivate) with the same
+        side effects and lifecycle messages as the same change through `PUT`.
+        `is_complete` is rejected: completion is derived. An empty body or an
+        unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                target_cents: { type: integer }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; an incentive never moves to another Event (ADR-0012).
+                is_active: { type: boolean }
+                is_complete:
+                  type: boolean
+                  description: 'Always rejected (400): target completion is derived from the Money total.'
+      responses:
+        '200':
+          description: Target updated; completion derives from current allocation versus target on target edits
+        '400':
+          {
+            description: 'Invalid input, an empty body, an unknown field, or a supplied manual is_complete',
+          }
+        '404': { description: Target not found }
+        '409':
+          { description: Channel change with allocation history or a Default target list reference }
     delete:
       tags: [Moderator]
-      summary: Delete a fund goal
+      summary: Delete a fund target
+      description: >-
+        A target still referenced by a Default target list returns 409 "Remove this
+        target from its Default target lists before deleting it." in addition to the
+        shared allocation-history conflict.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4602,8 +5543,84 @@ paths:
       responses:
         '200':
           description: Deleted (no allocation history)
+        '404':
+          description: Target not found
         '409':
           $ref: '#/components/responses/AllocationHistoryConflict'
+
+  /moderator/milestones/{id}:
+    put:
+      tags: [Moderator]
+      summary: Edit or deactivate a milestone
+      description: >-
+        #536. Same body semantics as `PUT /admin/milestones/{id}`: `is_active` in the
+        body, undefined fields unchanged. Kollekt's Activate/Deactivate control toggles
+        `is_active` here with the moderator key. Create, list and delete stay admin-only.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: Invalid input }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
+    patch:
+      tags: [Moderator]
+      summary: Partially edit or deactivate a milestone
+      description: >-
+        #549. Same body semantics as `PATCH /admin/milestones/{id}`: only the
+        fields in the body change, so a body of `{"is_active": …}` alone
+        toggles the milestone with the moderator key without touching its title
+        or amount. An empty body or an unknown field is a 400.
+      security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                amount_cents: { type: integer, minimum: 1 }
+                channel_id: { type: string, nullable: true }
+                event_id:
+                  type: string
+                  description: Must be the current Event; a milestone never moves to another Event.
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Milestone' }
+        '400': { description: 'Invalid input, an empty body, or an unknown field' }
+        '404': { description: Milestone not found }
+        '409': { description: The Event has ended; its milestones are read-only }
 
   /moderator/auctions:
     get:
@@ -4616,6 +5633,9 @@ paths:
     post:
       tags: [Moderator]
       summary: Create an auction
+      description: >-
+        `type` is stored as text and is not validated server-side (known values:
+        DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM).
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       requestBody:
         required: true
@@ -4646,11 +5666,17 @@ paths:
       responses:
         '200':
           description: Auction created
+        '400':
+          description: Invalid input
 
   /moderator/auctions/{id}:
     put:
       tags: [Moderator]
       summary: Update an auction
+      description: >-
+        Omitted `channel_id` and `image_url` clear to null. `starting_price_cents`,
+        `min_increment_cents` and `ends_at` are ignored unless the auction is OPEN.
+        `type` is stored as text and is not validated server-side.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -4721,6 +5747,8 @@ paths:
       responses:
         '200':
           description: Auction reopened (status OPEN)
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /moderator/auctions/{id}/close:
     post:
@@ -4735,6 +5763,8 @@ paths:
       responses:
         '200':
           description: Auction closed; rank-1 offer sent, or UNSOLD if no bids
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /moderator/auctions/{id}/cancel:
     post:
@@ -4749,6 +5779,8 @@ paths:
       responses:
         '200':
           description: Auction cancelled
+        '400': { description: Auction is not in a state that allows this action }
+        '404': { description: Auction not found }
 
   /moderator/auctions/{id}/skip-offer:
     post:
@@ -4763,6 +5795,7 @@ paths:
       responses:
         '200':
           description: Advanced to the next offer, or UNSOLD if the list is exhausted
+        '400': { description: No active offer to skip }
 
   /moderator/auctions/{id}/resend-offer:
     post:
@@ -4777,6 +5810,7 @@ paths:
       responses:
         '200':
           description: Offer email resent
+        '400': { description: No active offer to resend }
 
   /moderator/unused-pool-money:
     get:
@@ -4805,11 +5839,11 @@ paths:
             name: category,
             in: query,
             required: true,
-            schema: { type: string, enum: [poll, goal] },
+            schema: { type: string, enum: [poll, target] },
           }
       responses:
         '200':
-          description: All category unused cents and eligible targets; positive cents, goals capped at their remaining need, no age limit
+          description: All category unused cents and eligible targets; positive cents, targets capped at their remaining need, no age limit
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UnusedPicker' }
@@ -4819,8 +5853,14 @@ paths:
   /moderator/donations/{id}/unused-pool-money:
     post:
       tags: [Moderator]
-      summary: Atomically assign all of one unused category and publish the donation
-      description: Requires an ACTIVE option of an open poll or an active incomplete goal. Event end does not prohibit assignment. Records source moderator and allocated_at; allocated_by is the session email or moderator fallback. No Wallet or Pool credit grant.
+      summary: Atomically assign one unused category and publish the donation
+      description: >-
+        Requires an ACTIVE option of an open poll or an active incomplete target.
+        The allocation is capped by the target's remaining need, so
+        `amount_cents` can be less than `expected_amount_cents`; the remainder
+        stays Unused pool money. Event end does not prohibit assignment.
+        Records source moderator and allocated_at; allocated_by is the session
+        email or moderator fallback. No Wallet or Pool credit grant.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -4832,7 +5872,7 @@ paths:
               type: object
               required: [category, target_id, expected_amount_cents]
               properties:
-                category: { type: string, enum: [poll, goal] }
+                category: { type: string, enum: [poll, target] }
                 target_id: { type: string }
                 expected_amount_cents: { type: integer, minimum: 1 }
       responses:
@@ -4862,11 +5902,16 @@ paths:
       description: Returns funding to computed Unused pool money, never Wallet or Pool credit. Publishes changed donation state atomically through the common reversal boundary.
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
-        - { name: category, in: path, required: true, schema: { type: string, enum: [poll, goal] } }
+        - {
+            name: category,
+            in: path,
+            required: true,
+            schema: { type: string, enum: [poll, target] },
+          }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: Assignment reversed }
-        '400': { description: Category is not poll or goal }
+        '400': { description: Category is not poll or target }
         '404': { description: Moderator assignment not found }
         '409':
           {
@@ -4876,7 +5921,7 @@ paths:
     get:
       tags: [Admin]
       summary: Preview explicit Event end, not deactivation
-      security: [{ DonorSession: [] }, { DonorBearer: [] }, { AdminKey: [] }]
+      security: [{ AdminKey: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -4890,7 +5935,7 @@ paths:
     get:
       tags: [Admin]
       summary: Preview restored Pool credit and any consuming post-end assignments
-      security: [{ DonorSession: [] }, { DonorBearer: [] }, { AdminKey: [] }]
+      security: [{ AdminKey: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -4905,7 +5950,7 @@ paths:
       tags: [Admin]
       summary: Explicitly end an inactive Event with slug confirmation
       description: No REQUESTED Payment refund may exist. Sets ended_at/by and appends EventEndAudit; credit conversion/expiry is derived, never transferred. Ended Events cannot reactivate.
-      security: [{ DonorSession: [] }, { DonorBearer: [] }, { AdminKey: [] }]
+      security: [{ AdminKey: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -4927,7 +5972,7 @@ paths:
       tags: [Admin]
       summary: Undo Event end without a time limit
       description: Clears ended_at/by, leaves the Event inactive, restores derived credit and the Payment refund window, records end_undone_at/by and appends EventEndAudit. Reverse live post-end assignments consuming converted credit first; assignments funded entirely by original Unused do not block.
-      security: [{ DonorSession: [] }, { DonorBearer: [] }, { AdminKey: [] }]
+      security: [{ AdminKey: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -4990,9 +6035,110 @@ paths:
                   success: { type: boolean }
                   id: { type: string }
                   ref: { type: string, example: FB-1a2b3c4d }
-        '400': { description: Missing/over-long text or an invalid screenshot type }
+        '400':
+          description: >-
+            Missing/over-long text, an invalid screenshot type, or an oversized
+            single uploaded file (multipart `LIMIT_FILE_SIZE`)
         '404': { description: The feedback feature flag is disabled }
-        '413': { description: Multipart body over the screenshot+snapshot cap }
+        '413':
+          description: >-
+            Content-Length pre-gate: multipart body over the
+            screenshot+snapshot cap before parsing
+        '429': { description: Rate limited per IP }
+
+  # ─── Donation feed ───
+  /feed/donations:
+    get:
+      tags: [Feed]
+      summary: Donation feed for consumer catch-up
+      description: |
+        The **Donation feed** (CONTEXT.md): the read surface a consumer uses for
+        **catch-up** after missing webhook messages (#118). Each item is a
+        **state statement** generated on read — never a queued message — and is
+        byte-identical to the body the queue sends for that same state
+        (ADR-0013), so consumers upsert on the payload `id` exactly as they do
+        for a delivered message.
+
+        Items are Donations in creation order, each carrying its **current**
+        state, so a repair is a re-read from a point before the suspected loss.
+        `since` filters the Donation's creation time only; a state change inside
+        the window always shows. Unassigned donations are skipped, as the queue
+        skips them. Donor email is never included.
+
+        The feed reads Donations, not delivery rows, so the webhook retention
+        sweep does not bound it.
+      security: [{ FeedKey: [] }]
+      parameters:
+        - in: query
+          name: format
+          schema: { type: string, enum: [native, tiltify], default: native }
+          description: >-
+            Payload format of each item. `native` is the default and the future;
+            `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak it.
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+          description: >-
+            Start of the scan, ISO 8601, inclusive, on the Donation's creation
+            time. Required on a first call (400 without it or a cursor), so no
+            window is silently chosen for the caller.
+        - in: query
+          name: cursor
+          schema: { type: string }
+          description: >-
+            Opaque continuation token from a previous `next_cursor`. Continues a
+            scan; when present it wins and `since` is ignored.
+        - in: query
+          name: limit
+          schema: { type: integer, default: 100, minimum: 1, maximum: 500 }
+          description: Page size. Anything outside 1-500 is a 400.
+      responses:
+        '200':
+          description: >-
+            Donations after the cursor, oldest first. `next_cursor` is always
+            present: pass it back as `cursor` to continue from exactly here.
+            `server_time` lets a caller choose a fresh `since` without trusting
+            its own clock.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, has_more, server_time]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [routing_key, payload]
+                      properties:
+                        routing_key:
+                          type: string
+                          nullable: true
+                          description: >-
+                            The AMQP routing key the queued body carries
+                            (`<slug>.donation` in the Tiltify format). Null in
+                            the native format.
+                        payload:
+                          type: object
+                          additionalProperties: true
+                          description: >-
+                            The message body exactly as the queue sends it: a
+                            **state statement** whose `id` is the Donation's id.
+                  next_cursor: { type: string }
+                  has_more:
+                    type: boolean
+                    description: Another page is already waiting; drain before polling again.
+                  server_time: { type: string, format: date-time }
+        '400':
+          description: >-
+            `format` unknown, `limit` outside 1-500, `cursor` not a feed cursor,
+            `since` not ISO 8601, or neither `since` nor `cursor` given
+        '401':
+          description: Missing or wrong feed key
+        '404':
+          description: '`FEED_API_KEY` is unset (the feed is disabled)'
+        '429':
+          description: Rate limited
 
 components:
   responses:
@@ -5045,6 +6191,14 @@ components:
       type: http
       scheme: bearer
       description: '`Authorization: Bearer <magic_token>` (or `donor_<magic_token>`), for non-browser clients.'
+    FeedKey:
+      type: http
+      scheme: bearer
+      description: '`Authorization: Bearer key_feed_<FEED_API_KEY>` for the Donation feed. Read-only; never the admin or moderator key. A Service token carrying `feed:read` is accepted too.'
+    ServiceToken:
+      type: http
+      scheme: bearer
+      description: '`Authorization: Bearer svc_<id>_<secret>` — a named, scoped machine credential (ADR-0016). Only the routes its Scopes name accept it; `/admin/tokens` never does.'
   schemas:
     ScheduleSlot:
       type: object
@@ -5084,7 +6238,7 @@ components:
                   type: string,
                   enum: [Wallet credit, Pool credit, Unused pool money, Expired reward Pool credit],
                 }
-              category: { type: string, enum: [reward, poll, goal] }
+              category: { type: string, enum: [reward, poll, target] }
               donation_id: { type: string, nullable: true }
               credit_id:
                 {
@@ -5147,14 +6301,54 @@ components:
         amount_cents: { type: integer }
         pledge_amount_cents: { type: integer, nullable: true }
         wallet_applied_cents: { type: integer }
+        donor_name:
+          type: string
+          nullable: true
+          description: Public display name; null for an anonymous donor
+        comment: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        moderated: { type: boolean }
+        moderated_at: { type: string, format: date-time, nullable: true }
+        moderated_by:
+          type: string
+          nullable: true
+          description: Operator attribution, never the donor
+        hidden_from_overlay: { type: boolean }
+        event_id: { type: string, nullable: true }
+        channel_id: { type: string, nullable: true }
+        channel:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+            slug: { type: string }
+            event_id: { type: string }
+        event:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            name: { type: string }
+            ended_at: { type: string, format: date-time, nullable: true }
+        pledge_items:
+          type: array
+          nullable: true
+          items: { type: object }
+          description: Legacy pledge items, retained only for additive compatibility
+        top_up_cents:
+          type: integer
+          nullable: true
+          description: Legacy field, retained only for additive compatibility
         status: { type: string, enum: [PENDING, COMPLETED, REFUNDED, CHARGEBACK] }
         allocations:
           type: object
-          required: [reward, poll, goal]
+          required: [reward, poll, target]
           properties:
             reward: { type: array, items: { $ref: '#/components/schemas/StaffAllocation' } }
             poll: { type: array, items: { $ref: '#/components/schemas/StaffAllocation' } }
-            goal: { type: array, items: { $ref: '#/components/schemas/StaffAllocation' } }
+            target: { type: array, items: { $ref: '#/components/schemas/StaffAllocation' } }
         flags: { type: array, items: { type: string } }
         needs_attention: { type: boolean }
         ended_target_changes:
@@ -5164,7 +6358,7 @@ components:
             type: object
             properties:
               payment_refund_id: { type: string }
-              category: { type: string, enum: [poll, goal] }
+              category: { type: string, enum: [poll, target] }
               target_id: { type: string }
               poll_id: { type: string, nullable: true }
               label: { type: string }
@@ -5176,7 +6370,7 @@ components:
           type: object
           properties:
             poll: { type: integer }
-            goal: { type: integer }
+            target: { type: integer }
     AdminDonationDetail:
       allOf:
         - { $ref: '#/components/schemas/StaffDonationRead' }
@@ -5190,11 +6384,11 @@ components:
                 email: { type: string, description: Joined only in routes/admin.ts }
             pools:
               type: object
-              required: [reward, poll, goal]
+              required: [reward, poll, target]
               properties:
                 reward: { $ref: '#/components/schemas/CategoryAccounting' }
                 poll: { $ref: '#/components/schemas/CategoryAccounting' }
-                goal: { $ref: '#/components/schemas/CategoryAccounting' }
+                target: { $ref: '#/components/schemas/CategoryAccounting' }
             action_disabled_reasons:
               type: object
               required: [REFUNDED, CHARGEBACK]
@@ -5336,11 +6530,11 @@ components:
         failed_payment_wallet_credit_cents: { type: integer }
         affected_targets:
           type: array
-          description: Aggregated target progress before/after including safe labels, ended polls and completed goals. Pending-option funding does not lower its public tally.
+          description: Aggregated target progress before/after including safe labels, ended polls and completed targets. Pending-option funding does not lower its public tally.
           items:
             type: object
             properties:
-              category: { type: string, enum: [poll, goal] }
+              category: { type: string, enum: [poll, target] }
               target_id: { type: string }
               poll_id: { type: string, nullable: true }
               label: { type: string }
@@ -5364,7 +6558,7 @@ components:
             properties:
               kind: { type: string, enum: [claim, vote, contribution, redemption, credit] }
               id: { type: string }
-              category: { type: string, enum: [reward, poll, goal] }
+              category: { type: string, enum: [reward, poll, target] }
               before_cents: { type: integer }
               after_cents: { type: integer }
               target_id: { type: string, nullable: true }
@@ -5389,11 +6583,11 @@ components:
         available_cents: { $ref: '#/components/schemas/PoolAmounts' }
         reasons:
           type: object
-          required: [reward, poll, goal]
+          required: [reward, poll, target]
           properties:
             reward: { type: string, nullable: true }
             poll: { type: string, nullable: true }
-            goal: { type: string, nullable: true }
+            target: { type: string, nullable: true }
     CreditCatalogTarget:
       type: object
       required: [id, title, channel]
@@ -5416,7 +6610,7 @@ components:
           properties:
             catalog:
               type: object
-              required: [rewards, polls, goals]
+              required: [rewards, polls, targets]
               properties:
                 rewards:
                   type: array
@@ -5436,20 +6630,38 @@ components:
                               The CUSTOM answer field's label; when set, the claim
                               answer is required (maximum 200 characters).
                           max_per_donation: { type: integer, nullable: true, minimum: 1 }
+                          max_per_account: { type: integer, nullable: true, minimum: 1 }
+                          remaining_per_account:
+                            type: integer
+                            nullable: true
+                            description: >-
+                              The donor's remaining per-account allowance for the
+                              variant-less unit; null when uncapped
                           variants:
                             type: array
                             description: >-
-                              Active sellable variant rows (#67); `remaining` applies the
-                              shared pool and the variant sub-cap.
+                              Every variant row of the reward, inactive rows
+                              included — filter on `is_active` for sellable ones.
+                              `remaining` applies the shared pool and the variant
+                              sub-cap and can be 0 on a sold-out row.
                             items:
                               type: object
-                              required: [id, options, sort_order, remaining, is_active]
+                              required:
+                                [
+                                  id,
+                                  options,
+                                  sort_order,
+                                  remaining,
+                                  is_active,
+                                  remaining_per_account,
+                                ]
                               properties:
                                 id: { type: string }
                                 options: { type: string }
                                 sort_order: { type: integer }
-                                remaining: { type: integer, nullable: true }
+                                remaining: { type: integer, minimum: 0, nullable: true }
                                 is_active: { type: boolean }
+                                remaining_per_account: { type: integer, nullable: true }
                 polls:
                   type: array
                   items:
@@ -5468,7 +6680,7 @@ components:
                                 id: { type: string }
                                 label: { type: string }
                                 votes_cents: { type: integer, minimum: 0 }
-                goals:
+                targets:
                   type: array
                   items:
                     allOf:
@@ -5497,7 +6709,7 @@ components:
                 properties:
                   id: { type: string }
                   donation_id: { type: string }
-                  category: { type: string, enum: [reward, poll, goal] }
+                  category: { type: string, enum: [reward, poll, target] }
                   amount_cents: { type: integer, minimum: 1 }
                   remaining_cents: { type: integer, minimum: 0 }
                   created_at: { type: string, format: date-time }
@@ -5570,7 +6782,7 @@ components:
         - type: object
           required: [kind, target_id, amount_cents]
           properties:
-            kind: { type: string, enum: [GOAL] }
+            kind: { type: string, enum: [TARGET] }
             target_id: { type: string }
             amount_cents: { type: integer, minimum: 1 }
     NativeRewardAllocation:
@@ -5595,11 +6807,11 @@ components:
           }
     UnusedPoolAmounts:
       type: object
-      required: [poll, goal]
+      required: [poll, target]
       additionalProperties: false
       properties:
         poll: { type: integer, minimum: 0 }
-        goal: { type: integer, minimum: 0 }
+        target: { type: integer, minimum: 0 }
     UnusedPoolWork:
       type: object
       required: [donations, cents]
@@ -5609,12 +6821,12 @@ components:
           $ref: '#/components/schemas/UnusedPoolAmounts'
     PoolAmounts:
       type: object
-      required: [reward, poll, goal]
+      required: [reward, poll, target]
       additionalProperties: false
       properties:
         reward: { type: integer, minimum: 0 }
         poll: { type: integer, minimum: 0 }
-        goal: { type: integer, minimum: 0 }
+        target: { type: integer, minimum: 0 }
     PlannedSelection:
       type: object
       required:
@@ -5631,7 +6843,7 @@ components:
           data,
         ]
       properties:
-        kind: { type: string, enum: [REWARD, POLL_VOTE, POLL_CUSTOM, GOAL] }
+        kind: { type: string, enum: [REWARD, POLL_VOTE, POLL_CUSTOM, TARGET] }
         target_id: { type: string }
         poll_id: { type: string, nullable: true }
         amount_cents: { type: integer, minimum: 100 }
@@ -5650,6 +6862,12 @@ components:
           {
             nullable: true,
             description: 'Opaque claim/write-in data; validated by the server, not the pure planner',
+          }
+        label:
+          {
+            type: string,
+            nullable: true,
+            description: 'Display name captured at plan time ("T-shirt · Large / Black"). Server-stored plans carry it; it is display metadata and the exact plan comparison ignores it. Older stored plans omit it.',
           }
     PledgePlan:
       type: object
@@ -5672,7 +6890,7 @@ components:
         overage_cents: { $ref: '#/components/schemas/PoolAmounts' }
         top_up_rows:
           type: array
-          description: Flat poll/goal proportional auto amounts, largest remainder, insertion-order ties. No reward top-up.
+          description: Flat poll/target proportional auto amounts, largest remainder, insertion-order ties. No reward top-up.
           items:
             type: object
             required: [selection_index, amount_cents]
@@ -5706,12 +6924,19 @@ components:
           comment,
           display_name,
           channel_id,
+          channel_name,
         ]
       properties:
         comment: { type: string, nullable: true, description: Immutable confirmed public message }
         display_name:
           { type: string, nullable: true, description: Immutable public name; null means Anonymous }
         channel_id: { type: string, nullable: true }
+        channel_name:
+          {
+            type: string,
+            nullable: true,
+            description: 'Channel display name captured with the read; null when unassigned or the Channel is gone',
+          }
         payment_state:
           type: string
           enum:
@@ -5744,7 +6969,7 @@ components:
           items:
             type: object
             properties:
-              kind: { type: string, enum: [REWARD, POLL_VOTE, POLL_CUSTOM, GOAL] }
+              kind: { type: string, enum: [REWARD, POLL_VOTE, POLL_CUSTOM, TARGET] }
               target_id: { type: string }
               poll_id: { type: string, nullable: true }
               variant_id:
@@ -5790,10 +7015,10 @@ components:
             format: { type: string, enum: [LEGACY] }
             total_cents: { type: integer }
             top_up_cents: { type: integer }
-    DefaultGoals:
+    DefaultTargets:
       type: array
       uniqueItems: true
-      description: Ordered own/shared goal ids. Inactive/completed entries are preserved; another Channel's goal returns 400.
+      description: Ordered own/shared target ids. Inactive/completed entries are preserved; another Channel's target returns 400.
       items: { type: string }
     Reward:
       type: object
@@ -5845,11 +7070,12 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         remaining_per_account:
-          {
-            type: integer,
-            nullable: true,
-            description: "The donor's remaining per-account allowance for the variant-less unit; only on GET /rewards with a donor session (#67)",
-          }
+          type: integer
+          nullable: true
+          description: >-
+            Always emitted on GET /rewards: the donor's remaining per-account
+            allowance for the variant-less unit, or the configured cap for an
+            anonymous visitor. Null when `max_per_account` is null. (#67)
         variants:
           type: array
           description: >-
@@ -5902,7 +7128,12 @@ components:
         quantity_claimed: { type: integer }
         is_active: { type: boolean }
         remaining_per_account:
-          { type: integer, nullable: true, description: Only on GET /rewards with a donor session }
+          type: integer
+          nullable: true
+          description: >-
+            Always emitted on GET /rewards: the donor's remaining per-account
+            allowance for this variant, or the configured cap for an anonymous
+            visitor. Null when `max_per_account` is null.
       example:
         id: aaaaaaaa-0000-4000-8000-000000000002
         options: '{"color":"Black","size":"Large"}'
@@ -5920,11 +7151,14 @@ components:
         Event, and without channel_id (a shared incentive) it defaults to the only
         Event (required when two or more exist); on update it must be the current
         Event — an incentive never moves to another Event. Create requires
-        `title`, `type` and `cost_cents`.
+        `title` and `cost_cents`; `type` is stored as text and is not validated
+        server-side (known values: DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM).
       properties:
         title: { type: string }
         description: { type: string }
-        type: { type: string, enum: [DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM] }
+        type:
+          type: string
+          description: 'Known values: DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM (stored as text, not validated server-side)'
         cost_cents: { type: integer }
         quantity_total: { type: integer, nullable: true }
         option_sets:
@@ -6054,7 +7288,7 @@ components:
             votes_cents: 1500
             status: ACTIVE
             custom_entry_id: null
-    FundGoal:
+    FundTarget:
       type: object
       properties:
         id: { type: string, format: uuid }
@@ -6094,60 +7328,246 @@ components:
         event_id: eeeeeeee-0000-4000-8000-000000000001
         created_at: '2026-01-24T18:30:00.000Z'
         updated_at: '2026-01-24T18:30:00.000Z'
+    Milestone:
+      type: object
+      description: >-
+        A named amount on the Money total of an Event or of one Channel (#499, CONTEXT.md).
+        Not an incentive. Reached means the Money total is at least `amount_cents`;
+        readers compute it, so a refund or chargeback can un-reach it.
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        amount_cents: { type: integer, minimum: 1 }
+        is_active: { type: boolean }
+        channel_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The Channel whose Money total it measures, or null for the Event's own milestone.
+        event_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      example:
+        id: 77777777-0000-4000-8000-000000000001
+        title: Charity Milestone
+        amount_cents: 500000
+        is_active: true
+        channel_id: null
+        event_id: eeeeeeee-0000-4000-8000-000000000001
+        created_at: '2026-01-24T18:30:00.000Z'
+        updated_at: '2026-01-24T18:30:00.000Z'
+    Auction:
+      type: object
+      description: >-
+        A donor-facing auction row (Prisma row verbatim) plus the computed
+        bidding fields. `type` is stored as free text and is not validated
+        server-side.
+      required:
+        [
+          id,
+          title,
+          description,
+          type,
+          custom_type_label,
+          image_url,
+          starting_price_cents,
+          min_increment_cents,
+          current_bid_cents,
+          current_bidder_id,
+          ends_at,
+          status,
+          current_offer_id,
+          channel_id,
+          event_id,
+          is_active,
+          created_at,
+          updated_at,
+          min_next_bid_cents,
+          is_current_highest_bidder,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        type:
+          {
+            type: string,
+            description: 'Known values: DIGITAL, PHYSICAL, SHOUTOUT, CUSTOM (stored as text, not enforced)',
+          }
+        custom_type_label: { type: string, nullable: true }
+        image_url: { type: string, nullable: true }
+        starting_price_cents: { type: integer }
+        min_increment_cents: { type: integer }
+        current_bid_cents: { type: integer, nullable: true }
+        current_bidder_id:
+          type: string
+          nullable: true
+          description: The donor id currently holding the high bid
+        ends_at: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [OPEN, CLOSED, AWAITING_PAYMENT, SETTLED, UNSOLD, CANCELLED]
+        current_offer_id: { type: string, nullable: true }
+        channel_id:
+          type: string
+          nullable: true
+          description: The owning Channel, or null for a shared incentive of `event_id`
+        event_id: { type: string, format: uuid }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        min_next_bid_cents:
+          type: integer
+          nullable: true
+          description: The next acceptable bid; null unless the auction is OPEN
+        is_current_highest_bidder:
+          type: boolean
+          description: False for an anonymous request
+    AuctionBid:
+      type: object
+      required: [id, amount_cents, status, created_at]
+      properties:
+        id: { type: string }
+        amount_cents: { type: integer }
+        status: { type: string, enum: [ACTIVE, OUTBID, OFFERED, WON, PASSED] }
+        created_at: { type: string, format: date-time }
+    AuctionDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Auction' }
+        - type: object
+          required: [bids]
+          properties:
+            bids:
+              type: array
+              description: The last 20 bids, newest first
+              items: { $ref: '#/components/schemas/AuctionBid' }
     TiltifyAmount:
       type: object
       properties:
         currency: { type: string, example: USD, description: Upper-case currency code }
-        value: { type: string, example: '12.50', description: Decimal string with 2 places }
+        value:
+          type: string
+          example: '12.50'
+          description: |
+            Decimal string. A counted amount (raised, donated) has 2 places; an entered
+            one (a cost, a target) has no trailing zeros (`"50"`, `"12.5"`), as on Tiltify.
+    TiltifyImage:
+      type: object
+      description: We store no alt text or size. No image is all null and 0.
+      properties:
+        alt: { type: string, nullable: true }
+        src: { type: string, nullable: true }
+        height: { type: integer }
+        width: { type: integer }
     TiltifyCampaign:
       type: object
+      description: |
+        The bridge's campaign object (ADR-0014). Fields we have no equivalent for carry
+        Tiltify's "none" value. `campaign_id`, `supporting_type` and `team_campaign_id`
+        are sent for a Channel (stream) only.
       properties:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
-        team_id:
+        description: { type: string, nullable: true }
+        team_id: { type: string, nullable: true, description: Always null; we have no Tiltify team }
+        team_campaign_id: { type: string, format: uuid, description: 'Channel only: its Event id' }
+        campaign_id: { type: string, nullable: true, description: 'Channel only: null' }
+        supporting_type: { type: string, enum: [none], description: 'Channel only' }
+        currency_code:
           {
             type: string,
-            format: uuid,
             nullable: true,
-            description: The Event id for a Channel; null for an Event,
+            description: The currency for an Event; null for a Channel,
           }
-        currency_code: { type: string }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
         total_amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        supporting_amount_raised:
+          allOf: [{ $ref: '#/components/schemas/TiltifyAmount' }]
+          nullable: true
+          description: The Event total for an Event; null for a Channel
+        target: { $ref: '#/components/schemas/TiltifyAmount' }
+        original_goal: { $ref: '#/components/schemas/TiltifyAmount' }
+        url: { type: string, description: Our donate page }
+        donate_url: { type: string, description: Our donate page }
+        avatar: { $ref: '#/components/schemas/TiltifyImage' }
+        has_schedule: { type: boolean }
+        legacy_id: { type: integer, description: Always 0 }
         status: { type: string, enum: [published, retired] }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        published_at: { type: string, format: date-time }
+        retired_at: { type: string, format: date-time, nullable: true }
+        supportable: { type: string, nullable: true }
+        team: { type: object, nullable: true }
+        user: { type: object, nullable: true }
+        user_id: { type: string, nullable: true }
+        cause_id: { type: string, nullable: true }
+        fundraising_event_id: { type: string, nullable: true }
+        livestream: { type: object, nullable: true }
+        directed_funds: { type: object, nullable: true }
+        parent_facts:
+          type: array
+          description: For a Channel, its Event as `team_event`; empty for an Event
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              usage_type: { type: string, enum: [team_event] }
     TiltifyReward:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         description: { type: string, nullable: true }
         active: { type: boolean }
+        highlighted: { type: boolean, description: Always false }
         amount: { $ref: '#/components/schemas/TiltifyAmount' }
+        fair_market_value: { $ref: '#/components/schemas/TiltifyAmount' }
+        image: { $ref: '#/components/schemas/TiltifyImage' }
         quantity: { type: integer, nullable: true }
         quantity_remaining:
           { type: integer, nullable: true, description: null when stock is unlimited }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     TiltifyTarget:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         active: { type: boolean }
         amount: { $ref: '#/components/schemas/TiltifyAmount' }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        ends_at: { type: string, format: date-time, nullable: true }
+        inserted_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TiltifyMilestone:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
+        name: { type: string }
+        active: { type: boolean }
+        amount:
+          allOf: [{ $ref: '#/components/schemas/TiltifyAmount' }]
+          description: An entered amount, without trailing zeros ("5000", "12.5").
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     TiltifyPoll:
       type: object
       properties:
         id: { type: string, format: uuid }
+        legacy_id: { type: integer, description: Always 0 }
         name: { type: string }
         active: { type: boolean, description: Active and not past its end time }
         amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+        target: { type: object, nullable: true, description: Always null }
+        ends_at: { type: string, format: date-time, nullable: true }
         inserted_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         options:
@@ -6157,8 +7577,11 @@ components:
             type: object
             properties:
               id: { type: string, format: uuid }
+              legacy_id: { type: integer, description: Always 0 }
               name: { type: string }
               amount_raised: { $ref: '#/components/schemas/TiltifyAmount' }
+              inserted_at: { type: string, format: date-time, description: The poll's }
+              updated_at: { type: string, format: date-time, description: The poll's }
     EsaDonoRewardLookup:
       type: object
       required: [campaign_id, incentive]
@@ -6225,14 +7648,14 @@ components:
           type: object
           properties:
             poll: { type: integer }
-            goal: { type: integer }
+            target: { type: integer }
         assignments:
           type: array
           items:
             type: object
             properties:
               id: { type: string }
-              category: { type: string, enum: [poll, goal] }
+              category: { type: string, enum: [poll, target] }
               label: { type: string }
               amount_cents: { type: integer }
               allocated_at: { type: string, format: date-time, nullable: true }
@@ -6265,7 +7688,7 @@ components:
           properties:
             reward: { type: integer }
             poll: { type: integer }
-            goal: { type: integer }
+            target: { type: integer }
         unshipped_physical_donations:
           {
             type: integer,
@@ -6279,7 +7702,7 @@ components:
             type: object
             properties:
               donation_id: { type: string }
-              category: { type: string, enum: [poll, goal] }
+              category: { type: string, enum: [poll, target] }
               assignment_ids: { type: array, items: { type: string } }
     Event:
       type: object
@@ -6312,11 +7735,11 @@ components:
         updated_at: { type: string, format: date-time }
     OwnershipLookup:
       type: object
-      description: The owning Event of a reward, poll, goal, auction or channel id — public identity only (#398).
+      description: The owning Event of a reward, poll, target, auction or channel id — public identity only (#398).
       required: [kind, id, event]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [reward, poll, goal, auction, channel] }
+        kind: { type: string, enum: [reward, poll, target, auction, channel] }
         id: { type: string, format: uuid }
         event:
           type: object
@@ -6353,6 +7776,88 @@ components:
               slug: { type: string }
               event_id: { type: string }
               is_active: { type: boolean }
+    DonorProfile:
+      type: object
+      description: >-
+        The authenticated donor row spread verbatim plus the relations
+        included by the route. Nested rows are stored Prisma rows (with the
+        listed relations), not the public or staff donation projections.
+      required:
+        [
+          id,
+          email,
+          email_verified,
+          magic_token,
+          token_expires_at,
+          role,
+          total_donated,
+          balance_remaining,
+          balance_held_cents,
+          is_frozen,
+          created_at,
+          updated_at,
+          donations,
+          reward_claims,
+          poll_votes,
+          fund_contributions,
+          custom_entries,
+          bids,
+          auction_offers,
+          auction_wins,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        email_verified: { type: boolean }
+        magic_token:
+          type: string
+          nullable: true
+          description: >-
+            The donor's current magic-link token, returned because the row is
+            spread verbatim. It is this account's own session credential.
+        token_expires_at: { type: string, format: date-time, nullable: true }
+        role:
+          type: string
+          enum: [USER, MODERATOR, ADMIN]
+          description: Effective allowlist-resolved role, not the raw persisted value
+        total_donated: { type: integer, description: Cumulative donor total in cents }
+        balance_remaining: { type: integer, description: Available Wallet credit in cents }
+        balance_held_cents: { type: integer, description: Wallet credit held by pending pledges }
+        is_frozen: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        donations:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `channel` (id, name, slug, event_id)
+        reward_claims:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `reward` and its variant `options`
+        poll_votes:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `poll` and `poll_option`
+        fund_contributions:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `target`
+        custom_entries:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `poll` and `option`
+        bids:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `auction` (title, status)
+        auction_offers:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, SENT offers only, each with its `auction` (title)
+        auction_wins:
+          type: array
+          items: { type: object, additionalProperties: true }
+          description: Newest first, each with its `auction` (title)
     FeedbackQueueItem:
       type: object
       description: One feedback report for the admin resolver queue. Diagnostics hold client errors and failed request lines only — never form values, bodies, or secrets in URLs.
@@ -6366,6 +7871,12 @@ components:
         scroll_y: { type: integer }
         status: { type: string, enum: [NEW, SEEN, DONE, DECLINED] }
         created_at: { type: string, format: date-time }
+        user_agent: { type: string, nullable: true }
+        diagnostics:
+          type: object
+          nullable: true
+          description: Bounded parsed client error record; present only when the submitted diagnostics were valid
+          additionalProperties: true
         sender:
           type: object
           nullable: true
@@ -6446,6 +7957,36 @@ components:
             secret:
               type: string
               description: 'Disclosed only on create and rotate-secret. Copy it then; list and update never return it.'
+    ServiceToken:
+      type: object
+      description: 'A named, scoped machine credential (CONTEXT.md **Service token**). Everything but the secret.'
+      required: [id, name, scopes, created_by, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+          description: '<surface>:<resource> Scope names; immutable after issue.'
+        expires_at: { type: string, format: date-time, nullable: true }
+        created_by:
+          {
+            type: string,
+            description: "The creating admin donor's email, or `admin` for the operational key.",
+          }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        revoked_by: { type: string, nullable: true }
+    ServiceTokenWithSecret:
+      allOf:
+        - $ref: '#/components/schemas/ServiceToken'
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: 'The whole wire credential `svc_<id>_<secret>`, disclosed only on create and rotate.'
     WebhookDelivery:
       type: object
       properties:

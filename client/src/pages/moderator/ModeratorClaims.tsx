@@ -6,6 +6,7 @@ import ChannelPill from '../../components/ChannelPill';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
 import type { AdminClaim } from '../../types';
 import { variantOptionsText } from '../../lib/rewardVariants';
+import { availableOnSelected } from '../../utils/incentiveOwner';
 
 function claimField(claim: AdminClaim, key: 'name' | 'message'): string | undefined {
   const data = claim.claim_data as Record<string, unknown> | null | undefined;
@@ -16,7 +17,7 @@ function claimField(claim: AdminClaim, key: 'name' | 'message'): string | undefi
 export default function ModeratorClaims() {
   const [claims, setClaims] = useState<AdminClaim[]>([]);
   const [loading, setLoading] = useState(true);
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
+  const { channels, events, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/claims').then((r) => setClaims(r.data));
   useEffect(() => {
@@ -28,11 +29,15 @@ export default function ModeratorClaims() {
     return channels.find((e) => e.id === c.reward?.channel_id)?.name ?? 'unknown channel';
   };
 
+  // A claim follows its reward's owner (ADR-0012). A claim whose reward is
+  // missing is never scoped away: moderators must still see the money.
   const filteredClaims = claims.filter(
     (c) =>
-      !selectedChannelId ||
-      c.reward?.channel_id === selectedChannelId ||
-      c.reward?.channel_id == null,
+      !c.reward ||
+      availableOnSelected(
+        { channel_id: c.reward.channel_id ?? null, event_id: c.reward.event_id },
+        { channels, events, selectedEventId, selectedChannelId },
+      ),
   );
 
   if (loading) return <LoadingSpinner />;

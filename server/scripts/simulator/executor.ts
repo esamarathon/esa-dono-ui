@@ -139,10 +139,10 @@ export class Executor {
           amount_cents: p.amountCents,
         });
 
-      case 'CONTRIBUTE_GOAL':
+      case 'CONTRIBUTE_TARGET':
         return this.spend(
           donorRef,
-          `/api/goals/${this.ref(entry.targetRef!.goalRef!)}/contribute`,
+          `/api/targets/${this.ref(entry.targetRef!.targetRef!)}/contribute`,
           {
             channel_id: this.spendChannelId(entry),
             amount_cents: p.amountCents,
@@ -184,10 +184,10 @@ export class Executor {
                   poll_id: this.ref(item.pollRef),
                   amount_cents: item.amountCents,
                 };
-              case 'GOAL':
+              case 'TARGET':
                 return {
                   kind: item.kind,
-                  target_id: this.ref(item.goalRef),
+                  target_id: this.ref(item.targetRef),
                   amount_cents: item.amountCents,
                 };
             }
@@ -196,7 +196,7 @@ export class Executor {
         }
 
         // V1 replay: one cart line stored in params + targetRef.
-        const itemKind = p.itemKind as 'REWARD' | 'POLL_VOTE' | 'GOAL';
+        const itemKind = p.itemKind as 'REWARD' | 'POLL_VOTE' | 'TARGET';
         let item: CheckoutItem;
         if (itemKind === 'REWARD') {
           const variantRef = entry.targetRef!.variantRef;
@@ -216,8 +216,8 @@ export class Executor {
           };
         } else {
           item = {
-            kind: 'GOAL',
-            target_id: this.ref(entry.targetRef!.goalRef!),
+            kind: 'TARGET',
+            target_id: this.ref(entry.targetRef!.targetRef!),
             amount_cents: p.amountCents as number,
           };
         }
@@ -316,22 +316,42 @@ export class Executor {
       .createHash('sha256')
       .update(JSON.stringify([this.opts.runId, donorRef, seq]))
       .digest('hex');
-    const res = await fetch(`${this.opts.baseUrl}/api/pledge`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        items,
-        pledge_amount_cents: amount,
-        draft_id: draftId,
-        plan,
-        channel_id: channelId,
-        comment: params.comment,
-        display_name: params.displayName,
-      }),
-    });
+    const body = {
+      items,
+      pledge_amount_cents: amount,
+      draft_id: draftId,
+      plan,
+      channel_id: channelId,
+      comment: params.comment,
+      display_name: params.displayName,
+    };
+    const post = (payload: unknown) =>
+      fetch(`${this.opts.baseUrl}/api/pledge`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+    let res = await post(body);
+    let corrected = false;
+    if (res.status === 409) {
+      // The review is authoritative and its plan can differ from the pure shared
+      // one — auto-allocation to the Channel's Default target list is not part of
+      // planPledge. "Confirm the corrected review" is the API's own protocol (and
+      // what seed-dev.sh's physical demo pledge does), so post it once; the drift
+      // still shows on the outcome as a note rather than ending the pledge.
+      const review = (await res.json()) as { plan?: unknown; items?: unknown[] };
+      if (!review.plan)
+        return { status: 409, accepted: false, note: 'plan changed; review has no corrected plan' };
+      res = await post({
+        ...body,
+        plan: review.plan,
+        ...(review.items ? { items: review.items } : {}),
+      });
+      corrected = true;
+    }
     if (!res.ok) return { status: res.status, accepted: false };
 
     const json = (await res.json()) as {
@@ -369,7 +389,9 @@ export class Executor {
       status: res.status,
       accepted: fulfilled,
       note: fulfilled
-        ? undefined
+        ? corrected
+          ? 'plan corrected by review before confirmation'
+          : undefined
         : 'pledge not fulfilled; confirmed funding stays held until non-payment is reconciled',
     };
   }

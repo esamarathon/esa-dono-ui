@@ -14,7 +14,7 @@ import {
   type DonationReversalPreview,
   type PoolCategory,
 } from '../../types';
-const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'goal'];
+const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'target'];
 const TABS = ['pools', 'payment refunds', 'flags & ended targets', 'details'];
 export default function AdminDonationDetail() {
   const { id } = useParams();
@@ -163,7 +163,7 @@ export default function AdminDonationDetail() {
             </span>
             <span>
               Unused pool money{' '}
-              <InfoTip text="Poll or goal Pool budget that is neither allocated nor Pool credit. Staff can assign it; donors cannot spend it. Rewards have no Unused pool money." />
+              <InfoTip text="Poll or target Pool budget that is neither allocated nor Pool credit. Staff can assign it; donors cannot spend it. Rewards have no Unused pool money." />
             </span>
           </div>
           <div className="overflow-x-auto">
@@ -194,7 +194,7 @@ export default function AdminDonationDetail() {
                       <td title="The donor can choose again in this category in the same Event, except physical rewards. Not Wallet credit.">
                         {fmt(d.pools[category].pool_credit_cents)}
                       </td>
-                      <td title="Not allocated or Pool credit. Staff can assign poll and goal Unused pool money; donors cannot spend it.">
+                      <td title="Not allocated or Pool credit. Staff can assign poll and target Unused pool money; donors cannot spend it.">
                         {category === 'reward' ? 'n/a' : fmt(d.pools[category].unused_cents)}
                       </td>
                       <td>
@@ -248,7 +248,7 @@ export default function AdminDonationDetail() {
           <p className="font-body text-sm text-off-white/55">
             Pool credit lets the donor choose again in one category in the same Event (not physical
             rewards). Unused pool money is for staff assignment, not donor spending. At Event end
-            poll/goal credit becomes Unused pool money; reward credit expires.
+            poll/target credit becomes Unused pool money; reward credit expires.
           </p>
         </>
       )}

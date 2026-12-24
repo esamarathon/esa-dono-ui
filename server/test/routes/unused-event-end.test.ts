@@ -144,7 +144,7 @@ it('moderator list/picker/assign/undo are safe and session attribution is not th
     .set('Authorization', auth);
   expect(list.status).toBe(200);
   expect(list.body.find((row: { id: string }) => row.id === f.donation.id)).toMatchObject({
-    unused_cents: { poll: 25, goal: 25 },
+    unused_cents: { poll: 25, target: 25 },
   });
   const picker = await request(app)
     .get(`/api/moderator/donations/${f.donation.id}/unused-pool-money/targets?category=poll`)

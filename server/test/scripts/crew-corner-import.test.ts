@@ -2,7 +2,7 @@
 //
 // Load-bearing claims:
 //  - dry-run writes nothing and plans exactly what --apply does;
-//  - the mapping lands: goal → FundGoal, bidwar/open_bidwar → Poll (options
+//  - the mapping lands: goal → FundTarget, bidwar/open_bidwar → Poll (options
 //    from the proposal), naming/chain/other → Reward (CUSTOM);
 //  - imported incentives start INACTIVE and are stamped
 //    "crew-corner:incentive:<id>"; re-runs update only stamped rows and never
@@ -98,7 +98,7 @@ describe('mapProposal', () => {
 
   it('maps every proposal type to its dono incentive', () => {
     expect(mapProposal(rows[0]!, DEFAULT_STATUSES)).toMatchObject({
-      mapping: { kind: 'GOAL', targetCents: 50_000 },
+      mapping: { kind: 'TARGET', targetCents: 50_000 },
     });
     expect(mapProposal(rows[1]!, DEFAULT_STATUSES)).toMatchObject({
       mapping: {
@@ -133,7 +133,7 @@ describe('mapProposal', () => {
     });
     expect(mapProposal(proposed, DEFAULT_STATUSES)).toMatchObject({ notImported: true });
     expect(mapProposal(proposed, ['proposed'])).toMatchObject({
-      mapping: { kind: 'GOAL', targetCents: 10_000 },
+      mapping: { kind: 'TARGET', targetCents: 10_000 },
     });
   });
 });
@@ -165,10 +165,10 @@ describe('runImport', () => {
     expect(channel.schedule_stream_id).toBe(3);
     expect(event.primary_channel_id).toBe(channel.id);
 
-    const goal = await prisma.fundGoal.findUniqueOrThrow({
+    const target = await prisma.fundTarget.findUniqueOrThrow({
       where: { external_id: incentiveExternalId(base + 1) },
     });
-    expect(goal).toMatchObject({
+    expect(target).toMatchObject({
       event_id: event.id,
       channel_id: null,
       title: 'New capture card',
@@ -214,7 +214,7 @@ describe('runImport', () => {
 
     // A hand-made goal with the same title as an imported one.
     const event = await prisma.event.findUniqueOrThrow({ where: { slug } });
-    const handmade = await prisma.fundGoal.create({
+    const handmade = await prisma.fundTarget.create({
       data: {
         title: 'New capture card',
         target_cents: 1,
@@ -246,10 +246,10 @@ describe('runImport', () => {
     const report = await runImport(changed, { slug }, { apply: true });
     expect(report.counts).toMatchObject({ create: 0, update: 2, unchanged: 2 });
 
-    const goal = await prisma.fundGoal.findUniqueOrThrow({
+    const target = await prisma.fundTarget.findUniqueOrThrow({
       where: { external_id: incentiveExternalId(base + 1) },
     });
-    expect(goal).toMatchObject({ title: 'Capture card + mic', target_cents: 75_000 });
+    expect(target).toMatchObject({ title: 'Capture card + mic', target_cents: 75_000 });
 
     const poll = await prisma.poll.findUniqueOrThrow({
       where: { external_id: incentiveExternalId(base + 2) },
@@ -260,7 +260,7 @@ describe('runImport', () => {
     expect(labels.sort()).toEqual(['Badeline', 'Granny', 'Madeline', 'Theo']);
 
     // The hand-made row is never touched, even with a colliding title.
-    const untouched = await prisma.fundGoal.findUniqueOrThrow({ where: { id: handmade.id } });
+    const untouched = await prisma.fundTarget.findUniqueOrThrow({ where: { id: handmade.id } });
     expect(untouched).toMatchObject({ target_cents: 1, external_id: null });
   });
 
@@ -304,9 +304,13 @@ describe('runImport', () => {
     );
     expect(widened.counts).toMatchObject({ create: 1, unchanged: 4, skip: 1, notImported: 1 });
 
-    const goal = await prisma.fundGoal.findUniqueOrThrow({
+    const target = await prisma.fundTarget.findUniqueOrThrow({
       where: { external_id: incentiveExternalId(base + 7) },
     });
-    expect(goal).toMatchObject({ title: 'Uncurated goal', target_cents: 10_000, is_active: false });
+    expect(target).toMatchObject({
+      title: 'Uncurated goal',
+      target_cents: 10_000,
+      is_active: false,
+    });
   });
 });

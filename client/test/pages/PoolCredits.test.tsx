@@ -14,14 +14,14 @@ vi.mock('../../src/api/donor', () => ({
 }));
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn().mockResolvedValue([]) }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/channels', () => ({
   getChannels: vi
     .fn()
     .mockResolvedValue([{ id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true }]),
 }));
 vi.mock('../../src/api/pledge', () => ({
-  getDefaultGoalPreview: vi.fn().mockResolvedValue({ goal: null }),
+  getDefaultTargetPreview: vi.fn().mockResolvedValue({ target: null }),
   reconcilePledge: vi.fn(),
 }));
 vi.mock('../../src/lib/tracing', () => ({ track: vi.fn(), identifyDonor: vi.fn() }));
@@ -70,7 +70,7 @@ function creditScenario({
     event: { id: 'e1', name: 'ESA Summer', slug: 'summer', ended_at: null },
     outstanding_cents: outstandingCents,
     available_cents: availableCents,
-    reasons: { reward: null, poll: null, goal: null },
+    reasons: { reward: null, poll: null, target: null },
     catalog: {
       rewards: [
         {
@@ -95,7 +95,7 @@ function creditScenario({
           options: [{ id: 'o1', label: 'Glitch', votes_cents: 0 }],
         },
       ],
-      goals: [
+      targets: [
         { id: 'g1', title: 'Bonus run', channel: null, current_cents: 0, target_cents: 10000 },
       ],
     },
@@ -161,8 +161,8 @@ beforeEach(() => {
 it('unconfirmed choices clear on leaving/re-entering under the same real provider', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 0, poll: 1000, goal: 0 },
-    availableCents: { reward: 0, poll: 1000, goal: 0 },
+    outstandingCents: { reward: 0, poll: 1000, target: 0 },
+    availableCents: { reward: 0, poll: 1000, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 1000,
@@ -180,8 +180,8 @@ it('unconfirmed choices clear on leaving/re-entering under the same real provide
 it('stale batch error applies nothing in the page and requires a refreshed review', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 1000, poll: 0, goal: 0 },
-    availableCents: { reward: 1000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 1000, poll: 0, target: 0 },
+    availableCents: { reward: 1000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 0,
@@ -204,8 +204,8 @@ it('stale batch error applies nothing in the page and requires a refreshed revie
 it('lost response retains the frozen batch key and choices for a safe retry', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 1000, poll: 0, goal: 0 },
-    availableCents: { reward: 1000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 1000, poll: 0, target: 0 },
+    availableCents: { reward: 1000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 0,
@@ -214,7 +214,7 @@ it('lost response retains the frozen batch key and choices for a safe retry', as
     .mockRejectedValueOnce(new Error('Lost response'))
     .mockResolvedValue({
       batch_id: 'batch1',
-      spent_cents: { reward: 1000, poll: 0, goal: 0 },
+      spent_cents: { reward: 1000, poll: 0, target: 0 },
       claim_ids: ['claim1'],
       vote_ids: [],
       contribution_ids: [],
@@ -235,19 +235,19 @@ it('lost response retains the frozen batch key and choices for a safe retry', as
 it('positive credit with no eligible item remains visible with its reason and Wallet stays separate', async () => {
   const event = creditScenario({
     walletCents: 123,
-    outstandingCents: { reward: 34, poll: 1000, goal: 0 },
-    availableCents: { reward: 34, poll: 1000, goal: 0 },
+    outstandingCents: { reward: 34, poll: 1000, target: 0 },
+    availableCents: { reward: 34, poll: 1000, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 1000,
   });
   vi.mocked(getPoolCreditEvent).mockResolvedValue({
     ...event,
-    catalog: { rewards: [], polls: [], goals: [] },
+    catalog: { rewards: [], polls: [], targets: [] },
     reasons: {
       reward: 'No affordable open non-physical reward; the remainder stays credit.',
       poll: 'No open incentive accepts this category; your credit remains available.',
-      goal: null,
+      target: null,
     },
   });
   renderPage();
@@ -259,8 +259,8 @@ it('positive credit with no eligible item remains visible with its reason and Wa
 it('ended credits show positive recorded amounts and the conversion reason without permitting another spend', async () => {
   const event = creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 1000, poll: 1000, goal: 1000 },
-    availableCents: { reward: 0, poll: 0, goal: 0 },
+    outstandingCents: { reward: 1000, poll: 1000, target: 1000 },
+    availableCents: { reward: 0, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 1000,
@@ -271,7 +271,7 @@ it('ended credits show positive recorded amounts and the conversion reason witho
     reasons: {
       reward: 'Event ended: reward Pool credit expired.',
       poll: 'Event ended: this Pool credit is now Unused pool money.',
-      goal: 'Event ended: this Pool credit is now Unused pool money.',
+      target: 'Event ended: this Pool credit is now Unused pool money.',
     },
   });
   renderPage();
@@ -285,8 +285,8 @@ it('ended credits show positive recorded amounts and the conversion reason witho
 it('invalid fractional-cent input and over-budget allocations cannot be reviewed', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 0, poll: 1000, goal: 0 },
-    availableCents: { reward: 0, poll: 1000, goal: 0 },
+    outstandingCents: { reward: 0, poll: 1000, target: 0 },
+    availableCents: { reward: 0, poll: 1000, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 1000,
@@ -303,8 +303,8 @@ it('invalid fractional-cent input and over-budget allocations cannot be reviewed
 it('whole reward minus/plus stops at one unit of stock while credit can fund two', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 2000, poll: 0, goal: 0 },
-    availableCents: { reward: 2000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 2000, poll: 0, target: 0 },
+    availableCents: { reward: 2000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 0,
@@ -321,8 +321,8 @@ it('whole reward minus/plus stops at one unit of stock while credit can fund two
 it('whole reward units stop at category credit while multiple units remain in stock', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 1000, poll: 0, goal: 0 },
-    availableCents: { reward: 1000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 1000, poll: 0, target: 0 },
+    availableCents: { reward: 1000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 3,
     pollHistoryCents: 0,
@@ -340,15 +340,15 @@ it('whole reward units stop at category credit while multiple units remain in st
 it('routed real provider: visible set/max and whole units, one review/apply, history and mobile bar, without changing ordinary draft', async () => {
   creditScenario({
     walletCents: 123,
-    outstandingCents: { reward: 1000, poll: 1000, goal: 1000 },
-    availableCents: { reward: 1000, poll: 1000, goal: 1000 },
+    outstandingCents: { reward: 1000, poll: 1000, target: 1000 },
+    availableCents: { reward: 1000, poll: 1000, target: 1000 },
     rewardPriceCents: 1000,
     rewardStock: 1,
     pollHistoryCents: 1000,
   });
   vi.mocked(applyPoolCredits).mockResolvedValue({
     batch_id: 'batch1',
-    spent_cents: { reward: 1000, poll: 1, goal: 1000 },
+    spent_cents: { reward: 1000, poll: 1, target: 1000 },
     claim_ids: ['claim1'],
     vote_ids: ['vote1'],
     contribution_ids: ['contribution1'],
@@ -365,7 +365,7 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
     comment: 'Keep draft',
     displayName: 'Name',
     lastStep: 'review',
-    tab: 'goals',
+    tab: 'targets',
     pendingToken: null,
   });
   localStorage.setItem('donation_draft_v1', draft);
@@ -385,7 +385,7 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
   expect(request.selections).toEqual(
     expect.arrayContaining([
       { kind: 'POLL_VOTE', poll_id: 'p1', target_id: 'o1', amount_cents: 1 },
-      { kind: 'GOAL', target_id: 'g1', amount_cents: 1000 },
+      { kind: 'TARGET', target_id: 'g1', amount_cents: 1000 },
       {
         kind: 'REWARD',
         target_id: 'r1',
@@ -405,8 +405,8 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
 it('collects the claim answer for a labeled CUSTOM reward and carries it per claim (#78)', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 1000, poll: 0, goal: 0 },
-    availableCents: { reward: 1000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 1000, poll: 0, target: 0 },
+    availableCents: { reward: 1000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 2,
     pollHistoryCents: 0,
@@ -416,7 +416,7 @@ it('collects the claim answer for a labeled CUSTOM reward and carries it per cla
   });
   vi.mocked(applyPoolCredits).mockResolvedValue({
     batch_id: 'batch1',
-    spent_cents: { reward: 1000, poll: 0, goal: 0 },
+    spent_cents: { reward: 1000, poll: 0, target: 0 },
     claim_ids: ['claim1'],
     vote_ids: [],
     contribution_ids: [],
@@ -455,8 +455,8 @@ it('collects the claim answer for a labeled CUSTOM reward and carries it per cla
 it("caps the spend stepper by the donor's remaining per-account allowance (#67)", async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 5000, poll: 0, goal: 0 },
-    availableCents: { reward: 5000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 5000, poll: 0, target: 0 },
+    availableCents: { reward: 5000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 10,
     pollHistoryCents: 0,
@@ -473,8 +473,8 @@ it("caps the spend stepper by the donor's remaining per-account allowance (#67)"
 it('applies the per-account allowance per variant unit, not across them (#67)', async () => {
   creditScenario({
     walletCents: 0,
-    outstandingCents: { reward: 5000, poll: 0, goal: 0 },
-    availableCents: { reward: 5000, poll: 0, goal: 0 },
+    outstandingCents: { reward: 5000, poll: 0, target: 0 },
+    availableCents: { reward: 5000, poll: 0, target: 0 },
     rewardPriceCents: 1000,
     rewardStock: 10,
     pollHistoryCents: 0,

@@ -31,8 +31,8 @@ import {
   updateReward,
   createPoll,
   updatePoll,
-  createGoal,
-  updateGoal,
+  createTarget,
+  updateTarget,
   createPollOption,
   updatePollOption,
   removeIncentive,
@@ -48,7 +48,7 @@ const committed = createDatabaseClient();
 
 const rewardIds: string[] = [];
 const pollIds: string[] = [];
-const goalIds: string[] = [];
+const targetIds: string[] = [];
 const donorIds: string[] = [];
 const destinationIds: string[] = [];
 
@@ -86,9 +86,9 @@ afterEach(async () => {
   donorIds.length = 0;
   await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
   await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
-  await prisma.channelDefaultGoal.deleteMany({ where: { channel_id: { in: channelIds } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goalIds } } });
-  pollIds.length = goalIds.length = 0;
+  await prisma.channelDefaultTarget.deleteMany({ where: { channel_id: { in: channelIds } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
+  pollIds.length = targetIds.length = 0;
   await prisma.channel.deleteMany({ where: { id: { in: channelIds } } });
   channelIds.length = 0;
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinationIds } } });
@@ -101,7 +101,7 @@ afterAll(async () => {
 
 describe('Incentive lifecycle on SQLite', () => {
   it('updates reward activation and price, but ignores unchanged values and title-only changes', async () => {
-    const target = await destination();
+    const targetDest = await destination();
     const reward = await prisma.reward.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Old', type: 'DIGITAL', cost_cents: 500 },
     });
@@ -109,7 +109,7 @@ describe('Incentive lifecycle on SQLite', () => {
     await updateReward(reward.id, { title: 'New', is_active: false, cost_cents: 700 });
     await updateReward(reward.id, { title: 'Renamed', is_active: false, cost_cents: 700 });
     await updateReward(reward.id, { is_active: true });
-    expect(await messages(target)).toEqual([
+    expect(await messages(targetDest)).toEqual([
       expect.objectContaining({
         type: 'incentive.disabled',
         data: {
@@ -151,7 +151,7 @@ describe('Incentive lifecycle on SQLite', () => {
     });
   });
   it('keeps the old image and record when an update rolls back, and deletes the image only on success', async () => {
-    const target = await destination();
+    const targetDest = await destination();
     await ensureUploadsDir();
     const filename = `${crypto.randomUUID()}.webp`;
     const imagePath = join(UPLOADS_DIR, filename);
@@ -170,12 +170,12 @@ describe('Incentive lifecycle on SQLite', () => {
       if (path === imagePath)
         deletedStates.push(await committed.reward.findUnique({ where: { id: reward.id } }));
     });
-    await prisma.webhookDelivery.deleteMany({ where: { destination_id: target } });
+    await prisma.webhookDelivery.deleteMany({ where: { destination_id: targetDest } });
     await createFailTrigger(prisma, {
       name: 'fail_lifecycle_delivery',
       table: 'WebhookDelivery',
       operation: 'INSERT',
-      when: `NEW."destination_id" = '${target}' AND NEW."event_type" = 'incentive.value_changed'`,
+      when: `NEW."destination_id" = '${targetDest}' AND NEW."event_type" = 'incentive.value_changed'`,
       message: 'forced delivery failure',
     });
     await expect(
@@ -191,7 +191,7 @@ describe('Incentive lifecycle on SQLite', () => {
       is_active: true,
       image_url: `/api/uploads/${filename}`,
     });
-    expect(await messages(target)).toEqual([]);
+    expect(await messages(targetDest)).toEqual([]);
     await dropFailTrigger(prisma, 'fail_lifecycle_delivery');
     await updateReward(reward.id, { cost_cents: 700, image_url: '/api/uploads/new.webp' });
     await expect(access(imagePath)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -205,7 +205,7 @@ describe('Incentive lifecycle on SQLite', () => {
   });
 
   it('creates and updates a poll with options, activation and end-time messages in order', async () => {
-    const target = await destination();
+    const targetDest = await destination();
     const poll = await createPoll({
       event_id: DEFAULT_EVENT_ID,
       title: 'Poll',
@@ -226,7 +226,7 @@ describe('Incentive lifecycle on SQLite', () => {
       ends_at: new Date('2026-12-01T12:00:00Z'),
     });
     await updatePoll(poll.id, { is_active: false, ends_at: null });
-    expect(await messages(target)).toEqual([
+    expect(await messages(targetDest)).toEqual([
       expect.objectContaining({
         type: 'incentive.created',
         data: {
@@ -275,27 +275,29 @@ describe('Incentive lifecycle on SQLite', () => {
     });
   });
 
-  it('derives goal completion on target edits and rejects a manual completion override', async () => {
-    const target = await destination();
-    const goal = await createGoal({
+  it('derives target completion on target edits and rejects a manual completion override', async () => {
+    const targetDest = await destination();
+    const target = await createTarget({
       event_id: DEFAULT_EVENT_ID,
-      title: 'Goal',
+      title: 'Target',
       target_cents: 1000,
     });
-    goalIds.push(goal.id);
-    await expect(updateGoal(goal.id, { is_complete: true })).rejects.toMatchObject({ status: 400 });
-    await updateGoal(goal.id, { target_cents: 2000, is_active: false });
-    await updateGoal(goal.id, { description: 'Changed text', target_cents: 2000 });
-    await updateGoal(goal.id, { is_active: true });
-    expect(await messages(target)).toEqual([
+    targetIds.push(target.id);
+    await expect(updateTarget(target.id, { is_complete: true })).rejects.toMatchObject({
+      status: 400,
+    });
+    await updateTarget(target.id, { target_cents: 2000, is_active: false });
+    await updateTarget(target.id, { description: 'Changed text', target_cents: 2000 });
+    await updateTarget(target.id, { is_active: true });
+    expect(await messages(targetDest)).toEqual([
       expect.objectContaining({
         type: 'incentive.created',
         data: {
-          incentive_kind: 'GOAL',
-          incentive_id: goal.id,
+          incentive_kind: 'TARGET',
+          incentive_id: target.id,
           channel_id: null,
           event_id: DEFAULT_EVENT_ID,
-          title: 'Goal',
+          title: 'Target',
           is_active: true,
           target_cents: 1000,
         },
@@ -304,11 +306,11 @@ describe('Incentive lifecycle on SQLite', () => {
       expect.objectContaining({
         type: 'incentive.value_changed',
         data: {
-          incentive_kind: 'GOAL',
-          incentive_id: goal.id,
+          incentive_kind: 'TARGET',
+          incentive_id: target.id,
           channel_id: null,
           event_id: DEFAULT_EVENT_ID,
-          title: 'Goal',
+          title: 'Target',
           changed_fields: ['target_cents'],
           old_target_cents: 1000,
           new_target_cents: 2000,
@@ -316,7 +318,7 @@ describe('Incentive lifecycle on SQLite', () => {
       }),
       expect.objectContaining({ type: 'incentive.enabled' }),
     ]);
-    expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       target_cents: 2000,
       current_cents: 0,
       is_active: true,
@@ -325,20 +327,20 @@ describe('Incentive lifecycle on SQLite', () => {
   });
 
   it('validates representable positive cents, titles, labels, nullable Channels and stock', async () => {
-    const goal = await createGoal({
+    const target = await createTarget({
       event_id: DEFAULT_EVENT_ID,
-      title: '  Goal  ',
+      title: '  Target  ',
       target_cents: 1000,
     });
-    goalIds.push(goal.id);
-    expect(goal.title).toBe('Goal');
-    for (const target of [0, -1, 0.5, 2147483648, Number.MAX_SAFE_INTEGER]) {
-      await expect(updateGoal(goal.id, { target_cents: target })).rejects.toMatchObject({
+    targetIds.push(target.id);
+    expect(target.title).toBe('Target');
+    for (const badTarget of [0, -1, 0.5, 2147483648, Number.MAX_SAFE_INTEGER]) {
+      await expect(updateTarget(target.id, { target_cents: badTarget })).rejects.toMatchObject({
         status: 400,
       });
     }
-    await expect(updateGoal(goal.id, { title: '  ' })).rejects.toMatchObject({ status: 400 });
-    await expect(updateGoal(goal.id, { channel_id: 'missing' })).rejects.toMatchObject({
+    await expect(updateTarget(target.id, { title: '  ' })).rejects.toMatchObject({ status: 400 });
+    await expect(updateTarget(target.id, { channel_id: 'missing' })).rejects.toMatchObject({
       status: 400,
     });
     const reward = await createReward({
@@ -413,7 +415,7 @@ describe('Incentive lifecycle on SQLite', () => {
     },
   );
 
-  it.each(['REWARD', 'POLL', 'GOAL'] as const)(
+  it.each(['REWARD', 'POLL', 'TARGET'] as const)(
     'blocks %s Channel changes with reversed history but permits text edits',
     async (kind) => {
       const a = await createTestChannel(prisma);
@@ -471,20 +473,24 @@ describe('Incentive lifecycle on SQLite', () => {
           title: 'Edited',
         });
       } else {
-        const goal = await createGoal({ title: 'Original', channel_id: a.id, target_cents: 100 });
-        goalIds.push(goal.id);
+        const target = await createTarget({
+          title: 'Original',
+          channel_id: a.id,
+          target_cents: 100,
+        });
+        targetIds.push(target.id);
         await prisma.fundContribution.create({
           data: {
             donor_id: owner.id,
-            goal_id: goal.id,
+            target_id: target.id,
             amount_cents: 100,
             reversed_at: new Date(),
           },
         });
-        await expect(updateGoal(goal.id, { channel_id: b.id })).rejects.toMatchObject({
+        await expect(updateTarget(target.id, { channel_id: b.id })).rejects.toMatchObject({
           status: 409,
         });
-        expect(await updateGoal(goal.id, { title: 'Edited' })).toMatchObject({
+        expect(await updateTarget(target.id, { title: 'Edited' })).toMatchObject({
           channel_id: a.id,
           title: 'Edited',
         });
@@ -493,7 +499,7 @@ describe('Incentive lifecycle on SQLite', () => {
   );
 
   it('derives completion only for actual target edits, retaining terminal-shrink exceptions during text edits', async () => {
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Completed before shrink',
@@ -502,35 +508,45 @@ describe('Incentive lifecycle on SQLite', () => {
         is_complete: true,
       },
     });
-    goalIds.push(goal.id);
-    expect(await updateGoal(goal.id, { title: 'Renamed', target_cents: 1000 })).toMatchObject({
+    targetIds.push(target.id);
+    expect(await updateTarget(target.id, { title: 'Renamed', target_cents: 1000 })).toMatchObject({
       is_complete: true,
     });
-    expect(await updateGoal(goal.id, { target_cents: 1200 })).toMatchObject({ is_complete: false });
-    expect(await updateGoal(goal.id, { target_cents: 400 })).toMatchObject({ is_complete: true });
+    expect(await updateTarget(target.id, { target_cents: 1200 })).toMatchObject({
+      is_complete: false,
+    });
+    expect(await updateTarget(target.id, { target_cents: 400 })).toMatchObject({
+      is_complete: true,
+    });
   });
 
-  it('protects an unused goal referenced by a Default goal list without blocking a still-valid move to shared', async () => {
+  it('protects an unused target referenced by a Default target list without blocking a still-valid move to shared', async () => {
     const a = await createTestChannel(prisma);
     const b = await createTestChannel(prisma);
     channelIds.push(a.id, b.id);
-    const goal = await createGoal({ title: 'Setup goal', target_cents: 1000, channel_id: a.id });
-    goalIds.push(goal.id);
-    await prisma.channelDefaultGoal.create({
-      data: { channel_id: a.id, goal_id: goal.id, position: 0 },
+    const target = await createTarget({
+      title: 'Setup target',
+      target_cents: 1000,
+      channel_id: a.id,
     });
-    await expect(removeIncentive('GOAL', goal.id)).rejects.toMatchObject({
+    targetIds.push(target.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: a.id, target_id: target.id, position: 0 },
+    });
+    await expect(removeIncentive('TARGET', target.id)).rejects.toMatchObject({
       status: 409,
-      message: 'Remove this goal from its Default goal lists before deleting it.',
+      message: 'Remove this target from its Default target lists before deleting it.',
     });
-    expect(await updateGoal(goal.id, { channel_id: null })).toMatchObject({ channel_id: null });
-    await expect(updateGoal(goal.id, { channel_id: b.id })).rejects.toMatchObject({ status: 409 });
-    await prisma.channelDefaultGoal.deleteMany({ where: { goal_id: goal.id } });
-    expect(await updateGoal(goal.id, { channel_id: b.id })).toMatchObject({ channel_id: b.id });
+    expect(await updateTarget(target.id, { channel_id: null })).toMatchObject({ channel_id: null });
+    await expect(updateTarget(target.id, { channel_id: b.id })).rejects.toMatchObject({
+      status: 409,
+    });
+    await prisma.channelDefaultTarget.deleteMany({ where: { target_id: target.id } });
+    expect(await updateTarget(target.id, { channel_id: b.id })).toMatchObject({ channel_id: b.id });
   });
 
   it('adds and renames poll options without queueing messages', async () => {
-    const target = await destination();
+    const targetDest = await destination();
     const poll = await prisma.poll.create({
       data: { event_id: DEFAULT_EVENT_ID, title: 'Options' },
     });
@@ -545,13 +561,13 @@ describe('Incentive lifecycle on SQLite', () => {
       poll_id: poll.id,
       label: 'B',
     });
-    expect(await messages(target)).toEqual([]);
+    expect(await messages(targetDest)).toEqual([]);
   });
 
-  it.each(['REWARD', 'POLL', 'POLL_OPTION', 'GOAL'] as const)(
+  it.each(['REWARD', 'POLL', 'POLL_OPTION', 'TARGET'] as const)(
     'removes an unused %s, leaving no messages',
     async (kind) => {
-      const target = await destination();
+      const targetDest = await destination();
       const reward = await prisma.reward.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
@@ -570,12 +586,14 @@ describe('Incentive lifecycle on SQLite', () => {
         include: { options: true },
       });
       pollIds.push(poll.id);
-      const goal = await prisma.fundGoal.create({
-        data: { event_id: DEFAULT_EVENT_ID, title: 'Unused goal', target_cents: 1000 },
+      const target = await prisma.fundTarget.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Unused target', target_cents: 1000 },
       });
-      goalIds.push(goal.id);
+      targetIds.push(target.id);
       const option = poll.options[0]!;
-      const id = { REWARD: reward.id, POLL: poll.id, POLL_OPTION: option.id, GOAL: goal.id }[kind];
+      const id = { REWARD: reward.id, POLL: poll.id, POLL_OPTION: option.id, TARGET: target.id }[
+        kind
+      ];
       await removeIncentive(kind, id);
       const removed =
         kind === 'REWARD'
@@ -584,11 +602,11 @@ describe('Incentive lifecycle on SQLite', () => {
             ? await prisma.poll.findUnique({ where: { id } })
             : kind === 'POLL_OPTION'
               ? await prisma.pollOption.findUnique({ where: { id } })
-              : await prisma.fundGoal.findUnique({ where: { id } });
+              : await prisma.fundTarget.findUnique({ where: { id } });
       expect(removed).toBeNull();
       if (kind === 'POLL')
         expect(await prisma.pollOption.findUnique({ where: { id: option.id } })).toBeNull();
-      expect(await messages(target)).toEqual([]);
+      expect(await messages(targetDest)).toEqual([]);
     },
   );
 
@@ -599,10 +617,10 @@ describe('Incentive lifecycle on SQLite', () => {
     ['POLL', true],
     ['POLL_OPTION', false],
     ['POLL_OPTION', true],
-    ['GOAL', false],
-    ['GOAL', true],
+    ['TARGET', false],
+    ['TARGET', true],
   ] as const)('protects %s allocation history (reversed-only: %s)', async (kind, reversed) => {
-    const target = await destination();
+    const targetDest = await destination();
     const owner = await prisma.donor.create({
       data: { email: `history-${crypto.randomUUID()}@example.com` },
     });
@@ -617,10 +635,10 @@ describe('Incentive lifecycle on SQLite', () => {
     });
     pollIds.push(poll.id);
     const option = poll.options[0]!;
-    const goal = await prisma.fundGoal.create({
-      data: { event_id: DEFAULT_EVENT_ID, title: 'Goal', target_cents: 1000 },
+    const target = await prisma.fundTarget.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 1000 },
     });
-    goalIds.push(goal.id);
+    targetIds.push(target.id);
     const reversedAt = reversed ? new Date('2026-01-01') : null;
     const claim = await prisma.rewardClaim.create({
       data: {
@@ -640,9 +658,16 @@ describe('Incentive lifecycle on SQLite', () => {
       },
     });
     const contribution = await prisma.fundContribution.create({
-      data: { goal_id: goal.id, donor_id: owner.id, amount_cents: 500, reversed_at: reversedAt },
+      data: {
+        target_id: target.id,
+        donor_id: owner.id,
+        amount_cents: 500,
+        reversed_at: reversedAt,
+      },
     });
-    const id = { REWARD: reward.id, POLL: poll.id, POLL_OPTION: option.id, GOAL: goal.id }[kind];
+    const id = { REWARD: reward.id, POLL: poll.id, POLL_OPTION: option.id, TARGET: target.id }[
+      kind
+    ];
     await expect(removeIncentive(kind, id)).rejects.toMatchObject({
       status: 409,
       message: 'This has allocation history. Deactivate it instead.',
@@ -652,33 +677,33 @@ describe('Incentive lifecycle on SQLite', () => {
       expect.objectContaining({ id: poll.id, title: 'Poll' }),
     );
     expect(await prisma.pollOption.findUnique({ where: { id: option.id } })).toEqual(option);
-    expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toEqual(goal);
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toEqual(target);
     expect(await prisma.rewardClaim.findUnique({ where: { id: claim.id } })).toEqual(claim);
     expect(await prisma.pollVote.findUnique({ where: { id: vote.id } })).toEqual(vote);
     expect(await prisma.fundContribution.findUnique({ where: { id: contribution.id } })).toEqual(
       contribution,
     );
-    expect(await messages(target)).toEqual([]);
+    expect(await messages(targetDest)).toEqual([]);
   });
 
-  it.each(['GOAL', 'POLL_OPTION'] as const)(
+  it.each(['TARGET', 'POLL_OPTION'] as const)(
     'reverses live %s allocations once, deactivates and preserves history',
     async (kind) => {
-      const target = await destination();
+      const targetDest = await destination();
       const owner = await prisma.donor.create({
         data: { email: `reverse-${crypto.randomUUID()}@example.com`, balance_remaining: 100 },
       });
       donorIds.push(owner.id);
-      const goal = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
-          title: 'Goal',
+          title: 'Target',
           target_cents: 500,
           current_cents: 750,
           is_complete: true,
         },
       });
-      goalIds.push(goal.id);
+      targetIds.push(target.id);
       const poll = await prisma.poll.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
@@ -692,10 +717,10 @@ describe('Incentive lifecycle on SQLite', () => {
       const option = poll.options[0]!;
       for (const amount of [250, 500, 900]) {
         const reversedAt = amount === 900 ? new Date('2026-01-01') : null;
-        if (kind === 'GOAL')
+        if (kind === 'TARGET')
           await prisma.fundContribution.create({
             data: {
-              goal_id: goal.id,
+              target_id: target.id,
               donor_id: owner.id,
               amount_cents: amount,
               reversed_at: reversedAt,
@@ -712,7 +737,7 @@ describe('Incentive lifecycle on SQLite', () => {
             },
           });
       }
-      const id = kind === 'GOAL' ? goal.id : option.id;
+      const id = kind === 'TARGET' ? target.id : option.id;
       const results = await Promise.all([
         reverseAndDeactivate(kind, id, 'admin'),
         reverseAndDeactivate(kind, id, 'admin'),
@@ -745,25 +770,25 @@ describe('Incentive lifecycle on SQLite', () => {
           created_by: 'admin',
         }),
       ]);
-      if (kind === 'GOAL') {
-        expect(await prisma.fundGoal.findUnique({ where: { id } })).toMatchObject({
+      if (kind === 'TARGET') {
+        expect(await prisma.fundTarget.findUnique({ where: { id } })).toMatchObject({
           is_active: false,
           is_complete: false,
           current_cents: 0,
         });
-        expect(await prisma.fundContribution.count({ where: { goal_id: id } })).toBe(3);
+        expect(await prisma.fundContribution.count({ where: { target_id: id } })).toBe(3);
         expect(
-          await prisma.fundContribution.count({ where: { goal_id: id, reversed_at: null } }),
+          await prisma.fundContribution.count({ where: { target_id: id, reversed_at: null } }),
         ).toBe(0);
-        expect(await messages(target)).toEqual([
+        expect(await messages(targetDest)).toEqual([
           expect.objectContaining({
             type: 'incentive.disabled',
             data: {
-              incentive_kind: 'GOAL',
+              incentive_kind: 'TARGET',
               incentive_id: id,
               channel_id: null,
               event_id: DEFAULT_EVENT_ID,
-              title: 'Goal',
+              title: 'Target',
             },
           }),
         ]);
@@ -779,24 +804,29 @@ describe('Incentive lifecycle on SQLite', () => {
         expect(
           await prisma.pollVote.count({ where: { poll_option_id: id, reversed_at: null } }),
         ).toBe(0);
-        expect(await messages(target)).toEqual([]);
+        expect(await messages(targetDest)).toEqual([]);
       }
       await expect(removeIncentive(kind, id)).rejects.toMatchObject({ status: 409 });
     },
   );
 
-  it.each(['GOAL', 'POLL_OPTION'] as const)(
+  it.each(['TARGET', 'POLL_OPTION'] as const)(
     'rolls back %s reversals if deactivation fails',
     async (kind) => {
-      const target = await destination();
+      const targetDest = await destination();
       const owner = await prisma.donor.create({
         data: { email: `rollback-${crypto.randomUUID()}@example.com`, balance_remaining: 100 },
       });
       donorIds.push(owner.id);
-      const goal = await prisma.fundGoal.create({
-        data: { event_id: DEFAULT_EVENT_ID, title: 'Goal', target_cents: 500, current_cents: 500 },
+      const target = await prisma.fundTarget.create({
+        data: {
+          event_id: DEFAULT_EVENT_ID,
+          title: 'Target',
+          target_cents: 500,
+          current_cents: 500,
+        },
       });
-      goalIds.push(goal.id);
+      targetIds.push(target.id);
       const poll = await prisma.poll.create({
         data: {
           event_id: DEFAULT_EVENT_ID,
@@ -809,7 +839,7 @@ describe('Incentive lifecycle on SQLite', () => {
       pollIds.push(poll.id);
       const option = poll.options[0]!;
       const contribution = await prisma.fundContribution.create({
-        data: { goal_id: goal.id, donor_id: owner.id, amount_cents: 500 },
+        data: { target_id: target.id, donor_id: owner.id, amount_cents: 500 },
       });
       const vote = await prisma.pollVote.create({
         data: {
@@ -821,22 +851,22 @@ describe('Incentive lifecycle on SQLite', () => {
       });
       await createFailTrigger(prisma, {
         name: 'fail_lifecycle_deactivation',
-        table: kind === 'GOAL' ? 'WebhookDelivery' : 'PollOption',
-        operation: kind === 'GOAL' ? 'INSERT' : 'UPDATE',
+        table: kind === 'TARGET' ? 'WebhookDelivery' : 'PollOption',
+        operation: kind === 'TARGET' ? 'INSERT' : 'UPDATE',
         when:
-          kind === 'GOAL'
-            ? `NEW."destination_id" = '${target}' AND NEW."event_type" = 'incentive.disabled'`
+          kind === 'TARGET'
+            ? `NEW."destination_id" = '${targetDest}' AND NEW."event_type" = 'incentive.disabled'`
             : `NEW."id" = '${option.id}' AND NEW."status" = 'REJECTED'`,
         message: 'forced failure',
       });
       await expect(
-        reverseAndDeactivate(kind, kind === 'GOAL' ? goal.id : option.id, 'admin'),
+        reverseAndDeactivate(kind, kind === 'TARGET' ? target.id : option.id, 'admin'),
       ).rejects.toMatchObject({ code: 'P2003' });
       expect(await prisma.donor.findUnique({ where: { id: owner.id } })).toMatchObject({
         balance_remaining: 100,
       });
       expect(await prisma.balanceAdjustment.count({ where: { donor_id: owner.id } })).toBe(0);
-      expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toEqual(goal);
+      expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toEqual(target);
       expect(await prisma.pollOption.findUnique({ where: { id: option.id } })).toEqual(option);
       expect(await prisma.poll.findUnique({ where: { id: poll.id } })).toMatchObject({
         total_votes_cents: 500,
@@ -845,14 +875,14 @@ describe('Incentive lifecycle on SQLite', () => {
         contribution,
       );
       expect(await prisma.pollVote.findUnique({ where: { id: vote.id } })).toEqual(vote);
-      expect(await messages(target)).toEqual([]);
+      expect(await messages(targetDest)).toEqual([]);
     },
   );
 
-  it.each(['REWARD', 'POLL', 'GOAL'] as const)(
+  it.each(['REWARD', 'POLL', 'TARGET'] as const)(
     'concurrent %s updates compare the committed prior state and publish each change once',
     async (kind) => {
-      const target = await destination();
+      const targetDest = await destination();
       const reward = await prisma.reward.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Reward', type: 'DIGITAL', cost_cents: 500 },
       });
@@ -861,18 +891,18 @@ describe('Incentive lifecycle on SQLite', () => {
         data: { event_id: DEFAULT_EVENT_ID, title: 'Poll' },
       });
       pollIds.push(poll.id);
-      const goal = await prisma.fundGoal.create({
-        data: { event_id: DEFAULT_EVENT_ID, title: 'Goal', target_cents: 1000 },
+      const target = await prisma.fundTarget.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Target', target_cents: 1000 },
       });
-      goalIds.push(goal.id);
+      targetIds.push(target.id);
       const update = () =>
         kind === 'REWARD'
           ? updateReward(reward.id, { is_active: false, cost_cents: 700 })
           : kind === 'POLL'
             ? updatePoll(poll.id, { is_active: false, ends_at: new Date('2026-12-01') })
-            : updateGoal(goal.id, { is_active: false, target_cents: 2000 });
+            : updateTarget(target.id, { is_active: false, target_cents: 2000 });
       await Promise.all([update(), update()]);
-      expect((await messages(target)).map((message) => message.type)).toEqual([
+      expect((await messages(targetDest)).map((message) => message.type)).toEqual([
         'incentive.disabled',
         'incentive.value_changed',
       ]);
@@ -884,16 +914,16 @@ describe('Incentive lifecycle on SQLite', () => {
       data: { email: `deactivate-${crypto.randomUUID()}@example.com`, balance_remaining: 100 },
     });
     donorIds.push(owner.id);
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
-        title: 'Goal',
+        title: 'Target',
         target_cents: 500,
         current_cents: 500,
         is_complete: true,
       },
     });
-    goalIds.push(goal.id);
+    targetIds.push(target.id);
     const poll = await prisma.poll.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
@@ -905,7 +935,7 @@ describe('Incentive lifecycle on SQLite', () => {
     });
     pollIds.push(poll.id);
     const contribution = await prisma.fundContribution.create({
-      data: { goal_id: goal.id, donor_id: owner.id, amount_cents: 500 },
+      data: { target_id: target.id, donor_id: owner.id, amount_cents: 500 },
     });
     const vote = await prisma.pollVote.create({
       data: {
@@ -915,9 +945,9 @@ describe('Incentive lifecycle on SQLite', () => {
         amount_cents: 500,
       },
     });
-    await updateGoal(goal.id, { is_active: false });
+    await updateTarget(target.id, { is_active: false });
     await updatePoll(poll.id, { is_active: false });
-    expect(await prisma.fundGoal.findUnique({ where: { id: goal.id } })).toMatchObject({
+    expect(await prisma.fundTarget.findUnique({ where: { id: target.id } })).toMatchObject({
       is_active: false,
       current_cents: 500,
       is_complete: true,
@@ -939,16 +969,16 @@ describe('Incentive lifecycle on SQLite', () => {
     expect(await prisma.balanceAdjustment.count({ where: { donor_id: owner.id } })).toBe(0);
   });
 
-  it.each(['REWARD', 'POLL', 'GOAL'] as const)(
+  it.each(['REWARD', 'POLL', 'TARGET'] as const)(
     'rolls back %s creation when the outbox write fails',
     async (kind) => {
-      const target = await destination();
+      const targetDest = await destination();
       const title = `Failed ${crypto.randomUUID()}`;
       await createFailTrigger(prisma, {
         name: 'fail_lifecycle_delivery',
         table: 'WebhookDelivery',
         operation: 'INSERT',
-        when: `NEW."destination_id" = '${target}'`,
+        when: `NEW."destination_id" = '${targetDest}'`,
         message: 'forced delivery failure',
       });
       const create =
@@ -960,18 +990,18 @@ describe('Incentive lifecycle on SQLite', () => {
                 title,
                 options: { create: { label: title } },
               })
-            : createGoal({ event_id: DEFAULT_EVENT_ID, title, target_cents: 1000 });
+            : createTarget({ event_id: DEFAULT_EVENT_ID, title, target_cents: 1000 });
       await expect(create).rejects.toMatchObject({ code: 'P2003' });
       expect(await prisma.reward.count({ where: { title } })).toBe(0);
       expect(await prisma.poll.count({ where: { title } })).toBe(0);
       expect(await prisma.pollOption.count({ where: { label: title } })).toBe(0);
-      expect(await prisma.fundGoal.count({ where: { title } })).toBe(0);
-      expect(await messages(target)).toEqual([]);
+      expect(await prisma.fundTarget.count({ where: { title } })).toBe(0);
+      expect(await messages(targetDest)).toEqual([]);
     },
   );
 
   it('creates a reward and queues its committed values', async () => {
-    const target = await destination();
+    const targetDest = await destination();
     const reward = await createReward({
       event_id: DEFAULT_EVENT_ID,
       title: `Reward ${crypto.randomUUID()}`,
@@ -984,7 +1014,7 @@ describe('Incentive lifecycle on SQLite', () => {
       cost_cents: 500,
       is_active: false,
     });
-    expect(await messages(target)).toEqual([
+    expect(await messages(targetDest)).toEqual([
       expect.objectContaining({
         type: 'incentive.created',
         data: {

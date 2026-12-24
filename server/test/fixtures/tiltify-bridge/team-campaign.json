@@ -1,0 +1,87 @@
+{
+  "amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "avatar": {
+    "alt": null,
+    "src": null,
+    "height": 0,
+    "width": 0
+  },
+  "currency_code": "USD",
+  "description": "Campaign description.",
+  "donate_url": "https://donate.tiltify.com/+example-team/example-event",
+  "goal": {
+    "currency": "USD",
+    "value": "500000"
+  },
+  "has_schedule": false,
+  "id": "7077b65a-687b-42f5-b4e3-b223df510664",
+  "inserted_at": "2026-12-17T17:26:14.819953Z",
+  "legacy_id": 653701,
+  "name": "Example Event",
+  "original_goal": {
+    "currency": "USD",
+    "value": "100"
+  },
+  "published_at": "2026-12-17T17:26:14Z",
+  "retired_at": null,
+  "slug": "example-event",
+  "status": "published",
+  "supportable": "public",
+  "supporting_amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "team": {
+    "avatar": {
+      "alt": null,
+      "src": null,
+      "height": 0,
+      "width": 0
+    },
+    "description": "Team.",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "legacy_id": 269117,
+    "name": "Example Team",
+    "username": null,
+    "slug": "example-team",
+    "social": {
+      "twitch": null,
+      "twitter": null,
+      "facebook": null,
+      "discord": null,
+      "website": null,
+      "snapchat": null,
+      "instagram": null,
+      "youtube": null,
+      "tiktok": null
+    },
+    "total_amount_raised": {
+      "currency": "USD",
+      "value": "0.00"
+    },
+    "url": "https://tiltify.com/+example-team"
+  },
+  "team_id": "00000000-0000-4000-8000-000000000002",
+  "user": null,
+  "user_id": null,
+  "total_amount_raised": {
+    "currency": "USD",
+    "value": "0.00"
+  },
+  "updated_at": "2026-12-18T11:28:24.754607Z",
+  "url": "https://tiltify.com/+example-team/example-event",
+  "cause_id": "62d9dc92-023c-4f5d-9371-cd75dd3d9d39",
+  "fundraising_event_id": null,
+  "parent_facts": [
+    {
+      "id": "836764ef-e64f-49d4-9de1-b4ec47e8d522",
+      "name": "Save the Children",
+      "usage_type": "cause"
+    }
+  ],
+  "livestream": null,
+  "directed_funds": null
+}

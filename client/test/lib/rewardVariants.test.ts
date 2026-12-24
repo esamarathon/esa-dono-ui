@@ -43,7 +43,7 @@ describe('siblingQuantity', () => {
     { kind: 'REWARD', target_id: 'r', variant_id: 'l', quantity: 4 },
     { kind: 'REWARD', target_id: 'r', variant_id: 'm', quantity: 2 },
     { kind: 'REWARD', target_id: 'other', variant_id: 'l', quantity: 7 },
-    { kind: 'GOAL', target_id: 'r', variant_id: null, quantity: 9 },
+    { kind: 'TARGET', target_id: 'r', variant_id: null, quantity: 9 },
   ];
   it('sums the other variant lines of the same reward only', () => {
     expect(siblingQuantity(lines, 'r', 'm')).toBe(4);

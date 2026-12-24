@@ -74,7 +74,7 @@ Key flags: `--seed` (int or string; the repro handle), `--events`/`--duration` (
 
 Each run writes `decisions.jsonl` (the reproducible intent log), `outcomes.jsonl` (observed server responses, keyed by `seq`), and `manifest.json` (seed, simVersion, args, git SHA) under `--out`.
 
-**V2 behavior:** donors have seeded activity levels, spend preferences, names, and preferred channels. Their first action is always a donation; subsequent visits have a `--repeat-donation-chance` (default `0.3`, range `0`–`1`). Amounts mix popular round values with cent-level variation. Pledges contain 1–4 channel-compatible items, with reward quantities of 1–3; comments vary in presence and length. A reward line on a variant reward (#67) picks one variant and sends it as `variant_id`, so variants are exercised as distinct claim lines and the quantity caps are hit naturally. Physical rewards are excluded from pledges and direct Wallet claims because they need a Stripe checkout. Wallet sufficiency is not guaranteed: rejected spends remain useful outcomes.
+**V2 behavior:** donors have seeded activity levels, spend preferences, names, and preferred channels. Their first action is always a donation; subsequent visits have a `--repeat-donation-chance` (default `0.3`, range `0`–`1`). Amounts mix popular round values with cent-level variation. Pledges contain 1–4 channel-compatible items, with reward quantities of 1–3; comments vary in presence and length. A reward line on a variant reward (#67) picks one variant and sends it as `variant_id`, so variants are exercised as distinct claim lines and the quantity caps are hit naturally. Physical rewards are excluded from pledges and direct Wallet claims because they need a Stripe checkout. Wallet sufficiency is not guaranteed: rejected spends remain useful outcomes. Discovery catalogs only incentives that can still accept money — a sold-out reward (or one whose variant sub-caps are all exhausted), a completed target, an ended or disabled poll is skipped — so a long-lived demo does not re-pick items the server will always reject; items discovered as open can still close mid-run. Refs stay numbered from the raw endpoint lists, so closing one item does not re-point a replayed decision log.
 
 **Pooled executor (#185):** it reads the actual `/api/donor` Wallet balance and live reward
 prices/types, computes the same pure shared plan as the server, and posts amount, plan
@@ -82,8 +82,12 @@ and a stable run/donor/sequence draft id. An explicit `params.pledgeAmountCents`
 older logs without it use the smallest independent Pools that fit their selections,
 not the old cart sum. An empty selection set is a valid message-only pledge. Acceptance
 is checked by `GET /api/pledge/:token` (`POOLED` + `FULFILLED`), never by obsolete
-`total_cents`/discount fields or a zero-charge estimate. A 409 is logged for correction,
-not silently reconfirmed. A pledge that needs new money is paid like Option C: the
+`total_cents`/discount fields or a zero-charge estimate. A 409 review is confirmed once:
+the review's plan can differ from the pure shared one (auto-allocation to the Channel's
+Default target list is not part of `planPledge`), and "Confirm the corrected review" is
+the protocol the API itself names. The correction is recorded on the outcome as `plan
+corrected by review`, so the drift stays visible instead of ending the pledge; a 409
+without a corrected plan is still a rejection. A pledge that needs new money is paid like Option C: the
 executor posts its confirmed `new_money_cents` and pledge token to `simulate-donation`,
 so it becomes one donation with its incentive lines. It never completes a Stripe
 payment, but `/api/pledge` still creates a Checkout Session when Stripe is configured.

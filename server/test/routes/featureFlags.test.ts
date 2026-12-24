@@ -50,18 +50,28 @@ it('returns only the fixed public shape and never other flag rows', async () => 
 
   const res = await request(createApp()).get('/api/feature-flags');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({ auctions: true, feedback: false, 'seasonal-themes': true });
+  expect(res.body).toEqual({
+    auctions: true,
+    'event-total': false,
+    feedback: false,
+    'seasonal-themes': true,
+  });
   // only catalogued flags are served; unknown rows stay private
   expect(res.body).not.toHaveProperty(SECRET);
 });
 
 it('always answers with every public key as a boolean, false when the rows are missing', async () => {
   await prisma.featureFlag.deleteMany({
-    where: { name: { in: ['auctions', 'feedback', 'seasonal-themes'] } },
+    where: { name: { in: ['auctions', 'event-total', 'feedback', 'seasonal-themes'] } },
   });
   invalidateFlagCache();
 
   const res = await request(createApp()).get('/api/feature-flags');
   expect(res.status).toBe(200);
-  expect(res.body).toEqual({ auctions: false, feedback: false, 'seasonal-themes': false });
+  expect(res.body).toEqual({
+    auctions: false,
+    'event-total': false,
+    feedback: false,
+    'seasonal-themes': false,
+  });
 });

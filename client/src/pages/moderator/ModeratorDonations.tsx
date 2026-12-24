@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import moderatorClient from '../../api/moderator';
 import Card from '../../components/Card';
+import { CATEGORY_NOUN } from '../../lib/categoryWords';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ChannelPill from '../../components/ChannelPill';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
@@ -15,7 +16,7 @@ export default function ModeratorDonations() {
   const [donations, setDonations] = useState<AdminDonation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const undo = async (category: 'poll' | 'goal', id: string) => {
+  const undo = async (category: 'poll' | 'target', id: string) => {
     setError('');
     try {
       await moderatorClient.post(`/unused-pool-money/${category}/${id}/undo`);
@@ -24,7 +25,7 @@ export default function ModeratorDonations() {
       setError(apiErrorMessage(e, 'Undo failed'));
     }
   };
-  const { channels, selectedChannelId } = useModeratorChannelFilter();
+  const { channels, selectedEventId, selectedChannelId } = useModeratorChannelFilter();
 
   const reload = () => moderatorClient.get('/donations').then((r) => setDonations(r.data));
   useEffect(() => {
@@ -59,7 +60,9 @@ export default function ModeratorDonations() {
   };
 
   const filteredDonations = donations.filter(
-    (d) => !selectedChannelId || d.channel?.id === selectedChannelId || d.channel == null,
+    (d) =>
+      (!selectedEventId || d.event_id === selectedEventId) &&
+      (!selectedChannelId || d.channel?.id === selectedChannelId || d.channel == null),
   );
 
   if (loading) return <LoadingSpinner />;
@@ -96,9 +99,9 @@ export default function ModeratorDonations() {
                     &ldquo;{d.comment}&rdquo;
                   </p>
                 )}
-                {(['reward', 'poll', 'goal'] as const).map((category) => (
+                {(['reward', 'poll', 'target'] as const).map((category) => (
                   <section key={category} className="mt-2 font-data text-sm">
-                    <h4>{category} allocations (live)</h4>
+                    <h4>{CATEGORY_NOUN[category]} allocations (live)</h4>
                     {d.allocations?.[category].map((row) => (
                       <div key={row.id} className="flex flex-wrap gap-2">
                         <span>

@@ -53,6 +53,7 @@ function mockGet() {
 describe('ModeratorAuctions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     getFeatureFlags.mockResolvedValue({
       auctions: true,
       feedback: false,
@@ -215,5 +216,24 @@ describe('ModeratorAuctions', () => {
 
     expect(await screen.findByText('Signed Guitar')).toBeInTheDocument();
     expect(screen.queryByText(/hidden from donors/)).not.toBeInTheDocument();
+  });
+
+  it('filters auctions to the selected Event', async () => {
+    localStorage.setItem('moderator_event_filter', 'e1');
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/auctions'
+            ? [
+                { ...auction, id: 'a1', title: 'Signed Guitar', event_id: 'e1' },
+                { ...auction, id: 'a2', title: 'Other Event auction', event_id: 'e2' },
+              ]
+            : [],
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByText('Signed Guitar')).toBeInTheDocument();
+    expect(screen.queryByText('Other Event auction')).not.toBeInTheDocument();
   });
 });

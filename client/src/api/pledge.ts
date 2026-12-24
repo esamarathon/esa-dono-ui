@@ -35,11 +35,11 @@ export const cancelPledge = (token: string): Promise<Pledge> =>
   client.post(`/pledge/${token}/cancel`).then((r) => r.data);
 export const continuePledge = (token: string): Promise<Pledge> =>
   client.post(`/pledge/${token}/continue`).then((r) => r.data);
-export interface DefaultGoalPreview {
-  goal: { id: string; title: string } | null;
-  /** The next goals that would take goal-Pool money, in order (#201 preview). */
+export interface DefaultTargetPreview {
+  target: { id: string; title: string } | null;
+  /** The next targets that would take target-Pool money, in order (#201 preview). */
   chain: Array<{ id: string; title: string; remaining_cents: number }>;
 }
-/** Read-only live default-goal chain. Rechecked at fulfillment, not a reservation. */
-export const getDefaultGoalPreview = (channelId: string): Promise<DefaultGoalPreview> =>
-  client.get(`/pledge/default-goal/${channelId}`).then((r) => r.data);
+/** Read-only live default-target chain. Rechecked at fulfillment, not a reservation. */
+export const getDefaultTargetPreview = (channelId: string): Promise<DefaultTargetPreview> =>
+  client.get(`/pledge/default-target/${channelId}`).then((r) => r.data);

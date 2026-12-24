@@ -12,7 +12,11 @@ import type { previewPoolShrinkTx } from './paymentRefundShrink.js';
 
 type Tx = Prisma.TransactionClient;
 /** Financial allocation totals, never catalog price × count or cross-category money. */
-export async function incentiveAllocationTx(tx: Tx, kind: 'reward' | 'poll' | 'goal', id: string) {
+export async function incentiveAllocationTx(
+  tx: Tx,
+  kind: 'reward' | 'poll' | 'target',
+  id: string,
+) {
   const sources = { donor: 0, auto: 0, moderator: 0 };
   let count = 0;
   if (kind === 'reward') {
@@ -37,7 +41,7 @@ export async function incentiveAllocationTx(tx: Tx, kind: 'reward' | 'poll' | 'g
             select: { source: true, amount_cents: true },
           })
         : await tx.fundContribution.findMany({
-            where: { goal_id: id, ...liveRowWhere() },
+            where: { target_id: id, ...liveRowWhere() },
             select: { source: true, amount_cents: true },
           });
     count = rows.length;
@@ -93,16 +97,16 @@ export async function readStaffDonationTx(tx: Tx, id: string) {
         };
       }),
     ),
-    goal: await Promise.all(
-      state.allocations.goal.map(async (row) => {
+    target: await Promise.all(
+      state.allocations.target.map(async (row) => {
         const contribution = await tx.fundContribution.findUniqueOrThrow({
           where: { id: row.id },
-          include: { goal: { include: { channel: true } } },
+          include: { target: { include: { channel: true } } },
         });
         return {
           ...row,
-          label: contribution.goal.title,
-          channel: contribution.goal.channel?.name ?? 'shared',
+          label: contribution.target.title,
+          channel: contribution.target.channel?.name ?? 'shared',
           allocated_by: contribution.allocated_by,
           allocated_at: contribution.allocated_at,
         };
@@ -130,7 +134,7 @@ export async function readStaffDonationTx(tx: Tx, id: string) {
   if (allocations.reward.some((r) => r.chargeback_flagged_at))
     flags.push('Shipped claim after chargeback');
   const needs_attention = flags.length > 0;
-  if (state.pools.poll.unused_cents > 0 || state.pools.goal.unused_cents > 0)
+  if (state.pools.poll.unused_cents > 0 || state.pools.target.unused_cents > 0)
     flags.push('Unused pool money');
   const ended_target_changes = refunds.flatMap((record) => {
     if (!record.pool_shrink_data) return [];
@@ -147,7 +151,7 @@ export async function readStaffDonationTx(tx: Tx, id: string) {
     flags,
     ended_target_changes,
     needs_attention,
-    unused_cents: { poll: state.pools.poll.unused_cents, goal: state.pools.goal.unused_cents },
+    unused_cents: { poll: state.pools.poll.unused_cents, target: state.pools.target.unused_cents },
     pools: state.pools,
   };
 }

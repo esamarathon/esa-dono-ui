@@ -17,3 +17,6 @@ sim-runs/
 
 # Local git worktrees (must never be committed as gitlinks)
 /dev-security/
+
+# E2E overlay config written from the example (tests/e2e/README.md)
+tests/e2e/overlay-cfg/esa-layouts-v2.json

@@ -11,6 +11,7 @@ import {
   getPledge,
 } from '../../services/checkout.js';
 import { pledgeResponse } from '../../services/pledge.js';
+import { createReward } from '../../services/incentiveLifecycle.js';
 import { intakeDonation } from '../../services/donation.js';
 import { createTestChannel, DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
 
@@ -25,10 +26,12 @@ const stripe = vi.hoisted(() => ({
   retrieve: vi.fn(),
   expire: vi.fn(),
   list: vi.fn(),
+  intentsUpdate: vi.fn(),
 }));
 vi.mock('stripe', () => ({
   default: class {
     checkout = { sessions: stripe };
+    paymentIntents = { update: stripe.intentsUpdate };
   },
 }));
 vi.mock('../../services/email.js', () => ({ sendMagicLink: vi.fn().mockResolvedValue(undefined) }));
@@ -36,7 +39,7 @@ vi.mock('../../services/email.js', () => ({ sendMagicLink: vi.fn().mockResolvedV
 const channels: string[] = [];
 const donors: string[] = [];
 const tokens: string[] = [];
-const goals: string[] = [];
+const targets: string[] = [];
 const destinations: string[] = [];
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -48,9 +51,14 @@ function deferred<T>() {
 async function pending({
   availableWallet,
   pledgeCents,
-  goalCents,
-  goalId,
-}: Readonly<{ availableWallet: number; pledgeCents: number; goalCents: number; goalId?: string }>) {
+  targetCents,
+  targetId,
+}: Readonly<{
+  availableWallet: number;
+  pledgeCents: number;
+  targetCents: number;
+  targetId?: string;
+}>) {
   const channel = await createTestChannel(prisma);
   channels.push(channel.id);
   const donor = await prisma.donor.create({
@@ -61,13 +69,13 @@ async function pending({
     },
   });
   donors.push(donor.id);
-  const selections = goalId
+  const selections = targetId
     ? [
         {
-          kind: 'GOAL' as const,
+          kind: 'TARGET' as const,
           variant_id: null,
-          target_id: goalId,
-          amount_cents: goalCents,
+          target_id: targetId,
+          amount_cents: targetCents,
           insertion_order: 0,
         },
       ]
@@ -108,9 +116,9 @@ afterEach(async () => {
   await prisma.pendingPledge.deleteMany({ where: { pledge_token: { in: tokens } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.fundGoal.deleteMany({ where: { id: { in: goals } } });
+  await prisma.fundTarget.deleteMany({ where: { id: { in: targets } } });
   await prisma.channel.deleteMany({ where: { id: { in: channels } } });
-  channels.length = donors.length = tokens.length = goals.length = destinations.length = 0;
+  channels.length = donors.length = tokens.length = targets.length = destinations.length = 0;
   vi.unstubAllEnvs();
 });
 afterAll(() => prisma.$disconnect());
@@ -122,7 +130,7 @@ describe('checkout lifecycle on real SQLite', () => {
       const { pledge, donor } = await pending({
         availableWallet: 975,
         pledgeCents: 1000,
-        goalCents: 0,
+        targetCents: 0,
       });
       stripe.create.mockResolvedValue({
         id: 'cs_not_cancelled',
@@ -154,7 +162,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 0,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({ id: 'cs_named', url: 'https://checkout.stripe.com/named' });
     await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -175,11 +183,102 @@ describe('checkout lifecycle on real SQLite', () => {
     );
   });
 
+  it('freezes the purchased items into the Stripe line item and the PaymentIntent', async () => {
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const donor = await prisma.donor.create({
+      data: {
+        email: `${crypto.randomUUID()}@example.com`,
+        balance_remaining: 0,
+        magic_token: crypto.randomUUID(),
+      },
+    });
+    donors.push(donor.id);
+    const reward = await createReward({
+      title: 'Race Tee',
+      type: 'PHYSICAL',
+      cost_cents: 1500,
+      quantity_total: 10,
+      event_id: DEFAULT_EVENT_ID,
+      variants: [{ options: { size: 'Large' }, sort_order: 0 }],
+    });
+    const selections = [
+      {
+        kind: 'REWARD' as const,
+        target_id: reward.id,
+        variant_id: reward.variants[0]!.id,
+        quantity: 2,
+        unit_price_cents: 1500,
+        reward_type: 'PHYSICAL',
+        amount_cents: 3000,
+        insertion_order: 0,
+      },
+    ];
+    try {
+      const pledge = await createPledge({
+        draft_id: crypto.randomUUID(),
+        pledge_amount_cents: 3000,
+        items: selections,
+        channel_id: channel.id,
+        walletDonorId: donor.id,
+        plan: planPledge({
+          pledge_amount_cents: 3000,
+          selections,
+          available_wallet_cents: 0,
+        }),
+      });
+      tokens.push(pledge.pledge_token);
+      stripe.create.mockResolvedValue({
+        id: 'cs_items',
+        url: null,
+        status: 'open',
+        payment_status: 'unpaid',
+      });
+      await createCheckoutForPledge(pledge.pledge_token, donor);
+      const request = stripe.create.mock.calls[0]![0] as {
+        line_items: Array<{
+          quantity: number;
+          price_data: { currency: string; unit_amount: number; product_data: unknown };
+        }>;
+        payment_intent_data: Record<string, unknown>;
+      };
+      const description = '2× Race Tee (size=Large)';
+      // The shippable row is its own zero-amount line item carrying the reward and
+      // variant ids for reports; the donation row alone carries the charge.
+      expect(request.line_items).toEqual([
+        {
+          quantity: 2,
+          price_data: {
+            currency: 'usd',
+            unit_amount: 0,
+            product_data: {
+              name: 'Race Tee (size=Large)',
+              metadata: { reward_id: reward.id, variant_id: reward.variants[0]!.id },
+            },
+          },
+        },
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'usd',
+            unit_amount: 3000,
+            product_data: { name: 'Donation to Default Event', description },
+          },
+        },
+      ]);
+      expect(request.payment_intent_data).toEqual({
+        metadata: { pledge_token: pledge.pledge_token },
+        description,
+      });
+    } finally {
+      await prisma.reward.deleteMany({ where: { id: reward.id } });
+    }
+  });
   it('reconciles a paid webhook arriving before the create response without a DB lock spanning Stripe', async () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     const entered = deferred<void>();
     const response = deferred<{
@@ -220,11 +319,80 @@ describe('checkout lifecycle on real SQLite', () => {
     expect(stripe.create).toHaveBeenCalledTimes(1);
     expect(await prisma.donation.count({ where: { external_id: 'cs_early' } })).toBe(1);
   });
+  it('writes the recorded donation id onto the paid PaymentIntent, once per notification', async () => {
+    const { pledge, donor } = await pending({
+      availableWallet: 0,
+      pledgeCents: 1000,
+      targetCents: 0,
+    });
+    stripe.create.mockResolvedValue({
+      id: 'cs_tagged',
+      url: null,
+      status: 'open',
+      payment_status: 'unpaid',
+    });
+    await createCheckoutForPledge(pledge.pledge_token, donor);
+    const session = {
+      id: 'cs_tagged',
+      status: 'complete' as const,
+      payment_status: 'paid' as const,
+      amount_total: 1000,
+      customer_email: donor.email,
+      payment_intent: 'pi_tagged',
+      metadata: { pledge_token: pledge.pledge_token },
+    };
+    await reconcileCheckoutNotification('checkout.session.completed', session);
+    const donation = await prisma.donation.findUniqueOrThrow({
+      where: { external_id: 'cs_tagged' },
+    });
+    expect(stripe.intentsUpdate).toHaveBeenCalledWith('pi_tagged', {
+      metadata: { donation_id: donation.id },
+    });
+    // A duplicate notification resolves the same donation and rewrites the same id.
+    await reconcileCheckoutNotification('checkout.session.completed', session);
+    expect(stripe.intentsUpdate).toHaveBeenCalledTimes(2);
+    expect(stripe.intentsUpdate).toHaveBeenLastCalledWith('pi_tagged', {
+      metadata: { donation_id: donation.id },
+    });
+  });
+  it('records the payment even when the Stripe tag write fails', async () => {
+    const { pledge, donor } = await pending({
+      availableWallet: 0,
+      pledgeCents: 1000,
+      targetCents: 0,
+    });
+    stripe.create.mockResolvedValue({
+      id: 'cs_tag_failed',
+      url: null,
+      status: 'open',
+      payment_status: 'unpaid',
+    });
+    await createCheckoutForPledge(pledge.pledge_token, donor);
+    stripe.intentsUpdate.mockRejectedValueOnce(new Error('stripe is down'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await reconcileCheckoutNotification('checkout.session.completed', {
+        id: 'cs_tag_failed',
+        status: 'complete',
+        payment_status: 'paid',
+        amount_total: 1000,
+        customer_email: donor.email,
+        payment_intent: 'pi_tag_failed',
+        metadata: { pledge_token: pledge.pledge_token },
+      });
+    } finally {
+      log.mockRestore();
+    }
+    expect(await prisma.donation.count({ where: { external_id: 'cs_tag_failed' } })).toBe(1);
+    expect(await getPledge(pledge.pledge_token)).toMatchObject({
+      status: 'FULFILLED',
+    });
+  });
   it('commits contradictory received cash, its review link and one outbox message together, or rolls all back', async () => {
     const { pledge, donor, input } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({ id: 'cs_review_outbox', url: null });
     await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -296,7 +464,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor, input } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockRejectedValueOnce(new Error('lost response'));
     await expect(createCheckoutForPledge(pledge.pledge_token, donor)).rejects.toThrow();
@@ -335,7 +503,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({ id: 'cs_race', url: 'https://checkout.stripe.com/race' });
     await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -373,7 +541,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({
       id: 'cs_rollback',
@@ -429,7 +597,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockRejectedValue(new Error('lost response'));
     await expect(createCheckoutForPledge(pledge.pledge_token, donor)).rejects.toThrow();
@@ -475,7 +643,7 @@ describe('checkout lifecycle on real SQLite', () => {
       const { pledge, donor } = await pending({
         availableWallet: 975,
         pledgeCents: 1000,
-        goalCents: 0,
+        targetCents: 0,
       });
       stripe.create.mockResolvedValue({ id: 'cs_async', url: 'https://checkout.stripe.com/async' });
       await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -534,7 +702,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { donor, channel } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     const old = await prisma.pendingPledge.create({
       data: {
@@ -579,7 +747,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor, channel } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({ id: 'cs_bound', url: 'https://checkout.stripe.com/bound' });
     await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -645,12 +813,12 @@ describe('checkout lifecycle on real SQLite', () => {
       const { donor, channel } = await pending({
         availableWallet: 975,
         pledgeCents: 1000,
-        goalCents: 0,
+        targetCents: 0,
       });
-      const goal = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Old incentive', target_cents: 10000 },
       });
-      goals.push(goal.id);
+      targets.push(target.id);
       const old = await prisma.pendingPledge.create({
         data: {
           pledge_token: crypto.randomUUID(),
@@ -662,7 +830,7 @@ describe('checkout lifecycle on real SQLite', () => {
           comment: 'Old comment',
           display_name: 'Old name',
           checkout_session_id: bound ? 'cs_old' : null,
-          items: { create: [{ kind: 'GOAL', target_id: goal.id, amount_cents: 1000 }] },
+          items: { create: [{ kind: 'TARGET', target_id: target.id, amount_cents: 1000 }] },
         },
       });
       tokens.push(old.pledge_token);
@@ -737,16 +905,16 @@ describe('checkout lifecycle on real SQLite', () => {
     const { donor, channel } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
-    const goal = await prisma.fundGoal.create({
+    const target = await prisma.fundTarget.create({
       data: {
         event_id: DEFAULT_EVENT_ID,
         title: 'Originally fulfilled incentive',
         target_cents: 10000,
       },
     });
-    goals.push(goal.id);
+    targets.push(target.id);
     const old = await prisma.pendingPledge.create({
       data: {
         pledge_token: crypto.randomUUID(),
@@ -754,7 +922,7 @@ describe('checkout lifecycle on real SQLite', () => {
         total_cents: 1000,
         channel_id: channel.id,
         checkout_session_id: 'cs_historical',
-        items: { create: [{ kind: 'GOAL', target_id: goal.id, amount_cents: 1000 }] },
+        items: { create: [{ kind: 'TARGET', target_id: target.id, amount_cents: 1000 }] },
       },
     });
     tokens.push(old.pledge_token);
@@ -782,14 +950,14 @@ describe('checkout lifecycle on real SQLite', () => {
       await prisma.fundContribution.findMany({
         where: { donation_id: history.fulfilled_by_donation_id! },
       }),
-    ).toMatchObject([{ goal_id: goal.id, amount_cents: 1000 }]);
+    ).toMatchObject([{ target_id: target.id, amount_cents: 1000 }]);
   });
 
   it('keeps a previously stored dev LEGACY_PAID receipt readable and idempotent', async () => {
     const { donor, channel } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     const receipt = await prisma.donation.create({
       data: { external_id: 'cs_dev_legacy', donor_id: donor.id, amount_cents: 1000 },
@@ -834,15 +1002,15 @@ describe('checkout lifecycle on real SQLite', () => {
   it.each(['held', 'released-available', 'released-spent'] as const)(
     'handles a literal D1000/W950/cash50 late payment safely (%s)',
     async (funding) => {
-      const goal = await prisma.fundGoal.create({
+      const target = await prisma.fundTarget.create({
         data: { event_id: DEFAULT_EVENT_ID, title: 'Original incentive', target_cents: 10000 },
       });
-      goals.push(goal.id);
+      targets.push(target.id);
       const { pledge, donor, input } = await pending({
         availableWallet: 975,
         pledgeCents: 1000,
-        goalCents: 100,
-        goalId: goal.id,
+        targetCents: 100,
+        targetId: target.id,
       });
       stripe.create.mockResolvedValue({ id: 'cs_late', url: 'https://checkout.stripe.com/late' });
       await createCheckoutForPledge(pledge.pledge_token, donor);
@@ -926,7 +1094,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create.mockResolvedValue({
       id: 'cs_processing',
@@ -984,7 +1152,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     stripe.create
       .mockRejectedValueOnce(new Error('lost response'))
@@ -1032,7 +1200,7 @@ describe('checkout lifecycle on real SQLite', () => {
     const { pledge, donor, input } = await pending({
       availableWallet: 975,
       pledgeCents: 1000,
-      goalCents: 0,
+      targetCents: 0,
     });
     const entered = deferred<void>();
     const response = deferred<{

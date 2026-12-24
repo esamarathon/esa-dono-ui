@@ -10,7 +10,7 @@ import {
 } from 'react';
 import {
   effectiveStock,
-  goalEligibility,
+  targetEligibility,
   isAvailableOn,
   planPledge,
   pollEligibility,
@@ -25,7 +25,7 @@ import {
 import { getRewards } from '../api/rewards';
 import { rewardLineLabel, siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
-import { getGoals } from '../api/goals';
+import { getTargets } from '../api/targets';
 import { getChannels } from '../api/channels';
 import { getDonor } from '../api/donor';
 import {
@@ -33,17 +33,17 @@ import {
   reconcilePledge,
   cancelPledge,
   continuePledge,
-  getDefaultGoalPreview,
-  type DefaultGoalPreview,
+  getDefaultTargetPreview,
+  type DefaultTargetPreview,
 } from '../api/pledge';
 import { isSessionActive } from '../utils/authToken';
-import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_GOAL_AMOUNT } from '../config';
+import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_TARGET_AMOUNT } from '../config';
 import {
   apiErrorMessage,
   type DraftSelection,
   type Reward,
   type Poll,
-  type Goal,
+  type Target,
   type Channel,
   type Pledge,
 } from '../types';
@@ -54,7 +54,7 @@ const asReward = (r: Reward) => ({
   channel_id: r.channel_id ?? null,
   is_active: r.is_active !== false,
 });
-const asGoal = (g: Goal) => ({
+const asTarget = (g: Target) => ({
   ...g,
   channel_id: g.channel_id ?? null,
   is_active: g.is_active !== false,
@@ -69,7 +69,7 @@ const asPoll = (p: Poll) => ({
 });
 
 export type DraftStep = 'amount' | 'browse' | 'review';
-export type IncentiveCategory = 'rewards' | 'polls' | 'goals';
+export type IncentiveCategory = 'rewards' | 'polls' | 'targets';
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -93,6 +93,11 @@ function parseDraft(raw: string | null): DraftPledge | null {
   try {
     if (!raw) return null;
     const d: DraftPledge = JSON.parse(raw);
+    // A draft saved before the goal -> target rename (#510) keeps its old
+    // names; read them as the new ones instead of dropping the cart.
+    if (d && (d.tab as string) === 'goals') d.tab = 'targets';
+    if (d && Array.isArray(d.selections))
+      for (const i of d.selections) if (i && (i.kind as string) === 'GOAL') i.kind = 'TARGET';
     if (
       !d ||
       typeof d.id !== 'string' ||
@@ -103,7 +108,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.amountCents > 2147483647 ||
       !Array.isArray(d.selections) ||
       !['amount', 'browse', 'review'].includes(d.lastStep) ||
-      !['rewards', 'polls', 'goals'].includes(d.tab) ||
+      !['rewards', 'polls', 'targets'].includes(d.tab) ||
       typeof d.path !== 'string' ||
       !/^\/donate(?:\/[a-z0-9-]+){0,2}$/.test(d.path) ||
       typeof d.comment !== 'string' ||
@@ -117,7 +122,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.selections.some(
         (i) =>
           !i ||
-          !['REWARD', 'GOAL', 'POLL_VOTE', 'POLL_CUSTOM'].includes(i.kind) ||
+          !['REWARD', 'TARGET', 'POLL_VOTE', 'POLL_CUSTOM'].includes(i.kind) ||
           typeof i.target_id !== 'string' ||
           !Number.isSafeInteger(i.amount_cents) ||
           i.amount_cents < 100 ||
@@ -170,7 +175,7 @@ interface DraftContextValue {
   selections: DraftSelection[];
   rewards: Reward[];
   polls: Poll[];
-  goals: Goal[];
+  targets: Target[];
   channels: Channel[];
   loading: boolean;
   selectedChannelId: string | null;
@@ -184,7 +189,7 @@ interface DraftContextValue {
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
   addSelection: (item: DraftSelection) => void;
-  removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => void;
+  removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => boolean;
   incrementRewardQuantity: (id: string, variantId?: string | null) => void;
   decrementRewardQuantity: (id: string, variantId?: string | null) => void;
   email: string;
@@ -200,8 +205,8 @@ interface DraftContextValue {
   paymentChecking: boolean;
   success: PaymentSuccess | null;
   acknowledgeSuccess: (receipt: SuccessReceipt) => void;
-  defaultGoal: { id: string; title: string } | null;
-  defaultGoalChain: DefaultGoalPreview['chain'];
+  defaultTarget: { id: string; title: string } | null;
+  defaultTargetChain: DefaultTargetPreview['chain'];
   previewError: boolean;
   corrected: boolean;
   confirmCorrected: () => void;
@@ -233,7 +238,18 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const epoch = useRef(0);
   const paymentRequest = useRef(0);
   const mounted = useRef(true);
+  /** A user-visible operation (checkout, payment) that must block local edits. */
   const flight = useRef(false);
+  /** A catalog refresh is in flight (the timer's silent one counts). */
+  const catalogFlight = useRef(false);
+  /**
+   * A foreground refresh is in flight, so structural edits wait (#403). The
+   * timer's silent refresh holds no lock: a tick must never block a button,
+   * and a concurrent edit only drops that refresh's own result (guard below).
+   */
+  const catalogLock = useRef(false);
+  /** The newest catalog refresh, so a superseded one never applies or releases its UI. */
+  const catalogRequest = useRef(0);
   const [busy, setBusy] = useState(false);
   const [reviewReady, setReviewReady] = useState(false);
   const [externalRevision, setExternalRevision] = useState(0);
@@ -252,7 +268,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const [notices, setNotices] = useState<string[]>([]);
   const [allRewards, setRewards] = useState<Reward[]>([]);
   const [allPolls, setPolls] = useState<Poll[]>([]);
-  const [allGoals, setGoals] = useState<Goal[]>([]);
+  const [allTargets, setTargets] = useState<Target[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [channelId, setChannelId] = useState<string | null>(draft?.channelId ?? null);
@@ -265,8 +281,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   } | null>(null);
   const [email, setEmail] = useState(() => localStorage.getItem(EMAIL_KEY) ?? '');
   const [wallet, setWallet] = useState<number | null>(null);
-  const [defaultGoal, setDefaultGoal] = useState<{ id: string; title: string } | null>(null);
-  const [defaultGoalChain, setDefaultGoalChain] = useState<DefaultGoalPreview['chain']>([]);
+  const [defaultTarget, setDefaultTarget] = useState<{ id: string; title: string } | null>(null);
+  const [defaultTargetChain, setDefaultTargetChain] = useState<DefaultTargetPreview['chain']>([]);
   const [previewError, setPreviewError] = useState(false);
   const [correctedPlan, setCorrectedPlan] = useState<PledgePlan | null>(null);
   const [corrected, setCorrected] = useState(false);
@@ -293,23 +309,37 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       before?.updatedAt === current.current?.updatedAt &&
       before?.pendingToken === current.current?.pendingToken;
   }, []);
+  /**
+   * Apply a structural patch to the draft. Returns false when the edit is
+   * refused (pending pledge, a request in flight, or a foreground catalog
+   * refresh), so callers that pair a cart edit with local state can keep the
+   * two in step (#529).
+   */
   const edit = useCallback(
-    (patch: Partial<DraftPledge>) => {
+    (patch: Partial<DraftPledge>): boolean => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current) return;
+      if (!d || d.pendingToken || flight.current) return false;
+      // Structural edits wait for a foreground catalog refresh (#403), never for
+      // the timer's silent one: it must not drop a keystroke, disable an input
+      // (which also blurs it) or eat a button click.
+      const structural = 'selections' in patch || 'amountCents' in patch || 'channelId' in patch;
+      if (structural && catalogLock.current) return false;
       setError('');
-      if ('selections' in patch || 'amountCents' in patch || 'channelId' in patch) {
+      if (structural) {
         setCorrectedPlan(null);
         setCorrected(false);
         setReviewReady(false);
       }
       store({ ...d, ...patch, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
+      return true;
     },
     [store],
   );
   const clearLocal = useCallback(() => {
     epoch.current += 1;
     flight.current = false;
+    catalogFlight.current = false;
+    catalogLock.current = false;
     setBusy(false);
     setPending(null);
     setPaymentChecking(false);
@@ -348,6 +378,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       }
       epoch.current += 1;
       flight.current = false;
+      catalogFlight.current = false;
+      catalogLock.current = false;
       setBusy(false);
       setReviewReady(false);
       setExternalRevision((v) => v + 1);
@@ -373,6 +405,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         setWallet(null);
         setReviewReady(false);
         flight.current = false;
+        catalogFlight.current = false;
+        catalogLock.current = false;
         setBusy(false);
         setExternalRevision((v) => v + 1);
       }
@@ -520,18 +554,22 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   }, [draft?.id, draft?.updatedAt, draft?.pendingToken, externalRevision, guard, applyPayment]);
 
   useEffect(() => {
-    if (pending?.format !== 'POOLED' || !pending.channel_id || pending.plan.usage_cents.goal !== 0)
+    if (
+      pending?.format !== 'POOLED' ||
+      !pending.channel_id ||
+      pending.plan.usage_cents.target !== 0
+    )
       return;
     const valid = guard();
     let active = true;
-    setDefaultGoal(null);
-    setDefaultGoalChain([]);
+    setDefaultTarget(null);
+    setDefaultTargetChain([]);
     setPreviewError(true);
-    getDefaultGoalPreview(pending.channel_id)
+    getDefaultTargetPreview(pending.channel_id)
       .then((preview) => {
         if (active && valid()) {
-          setDefaultGoal(preview.goal);
-          setDefaultGoalChain(preview.chain);
+          setDefaultTarget(preview.target);
+          setDefaultTargetChain(preview.chain);
           setPreviewError(false);
         }
       })
@@ -544,7 +582,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   }, [pending, guard]);
 
   const fetchCatalog = useCallback(async () => {
-    const [r, p, g, c] = await Promise.all([getRewards(), getPolls(), getGoals(), getChannels()]);
+    const [r, p, g, c] = await Promise.all([getRewards(), getPolls(), getTargets(), getChannels()]);
     return { r, p, g, c };
   }, []);
   const showCatalog = useCallback((fresh: Awaited<ReturnType<typeof fetchCatalog>>) => {
@@ -558,7 +596,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         })),
       ),
     );
-    setGoals((old) => mergeById(old, fresh.g));
+    setTargets((old) => mergeById(old, fresh.g));
     setChannels(fresh.c.filter((c) => c.is_active));
     setLoading(false);
   }, []);
@@ -611,9 +649,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             if (next.amount_cents < 100) reason = 'Below the $1 selection minimum';
           }
         }
-      } else if (item.kind === 'GOAL') {
+      } else if (item.kind === 'TARGET') {
         const g = fresh.g.find((g) => g.id === item.target_id);
-        if (!g || !goalEligibility(asGoal(g), scope).ok) reason = 'Goal closed or deleted';
+        if (!g || !targetEligibility(asTarget(g), scope).ok) reason = 'Target closed or deleted';
         else next = { ...next, label: g.title, channel_id: g.channel_id ?? null };
       } else {
         const p = fresh.p.find((p) => p.id === item.poll_id);
@@ -636,37 +674,55 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  /**
+   * Refreshes the catalog and repairs the draft against it. A `silent` refresh
+   * is the timer's: it owns no UI state, so it never disables an input (which
+   * would blur a donor typing on the review), never drops a keystroke, and
+   * never hides a ready review. A user operation (`flight`) still blocks it,
+   * and the draft's own revision guard keeps typed fields out of the repair.
+   */
   const loadEditable = useCallback(
-    async (reviewing = false) => {
+    async (reviewing = false, silent = false) => {
       if (current.current?.pendingToken || flight.current) return;
+      // A foreground refresh supersedes a silent one; two of the same kind never
+      // overlap.
+      if (catalogFlight.current && (silent || catalogLock.current)) return;
       const valid = guard();
       const d = current.current;
       const loadEpoch = epoch.current;
-      setBusy(true);
-      flight.current = true;
-      if (reviewing) {
-        setReviewReady(false);
-        setError('');
+      const request = ++catalogRequest.current;
+      const stillCurrent = () => request === catalogRequest.current;
+      catalogFlight.current = true;
+      catalogLock.current = !silent;
+      if (!silent) {
+        setBusy(true);
+        if (reviewing) {
+          setReviewReady(false);
+          setError('');
+        }
       }
       try {
         const fresh = await fetchCatalog();
         const balance =
           reviewing && isSessionActive() ? (await getDonor()).balance_remaining : null;
         const previewChannel = d?.channelId;
-        let preview: DefaultGoalPreview | null = null;
+        let preview: DefaultTargetPreview | null = null;
         if (reviewing && previewChannel) {
           try {
-            preview = await getDefaultGoalPreview(previewChannel);
+            preview = await getDefaultTargetPreview(previewChannel);
           } catch {
             /* explanatory, not a funding guarantee */
           }
         }
-        if (!valid()) return;
+        if (!stillCurrent()) return;
         showCatalog(fresh);
+        // A local edit while this refresh was in flight wins: the catalog above
+        // still lands, but nothing below may touch the donor's draft.
+        if (!valid()) return;
         if (reviewing) {
           setWallet(balance);
-          setDefaultGoal(preview?.goal ?? null);
-          setDefaultGoalChain(preview?.chain ?? []);
+          setDefaultTarget(preview?.target ?? null);
+          setDefaultTargetChain(preview?.chain ?? []);
           setPreviewError(!!previewChannel && !preview);
           setReviewReady(true);
         }
@@ -685,14 +741,17 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             });
         }
       } catch (e) {
-        if (valid()) {
+        if (valid() && stillCurrent()) {
           setError(apiErrorMessage(e, 'Could not refresh the review. Try again before paying.'));
           setLoading(false);
         }
       } finally {
-        if (mounted.current && epoch.current === loadEpoch) {
-          flight.current = false;
-          setBusy(false);
+        // Only the newest refresh releases the catalog lock and the UI it
+        // acquired; a silent one never acquired the UI.
+        if (request === catalogRequest.current) {
+          catalogFlight.current = false;
+          catalogLock.current = false;
+          if (!silent && mounted.current && epoch.current === loadEpoch) setBusy(false);
         }
       }
       // loadEpoch belongs to this invocation, not to a draft which repair just revised.
@@ -711,7 +770,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     void loadEditable(draft?.lastStep === 'review');
     const timer = setInterval(() => {
       if (!current.current?.pendingToken && !flight.current)
-        void loadEditable(current.current?.lastStep === 'review');
+        void loadEditable(current.current?.lastStep === 'review', true);
     }, INCENTIVES_POLL_MS);
     return () => clearInterval(timer);
     // Local edits do not restart the catalog request; cross-tab revisions do.
@@ -742,19 +801,19 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     () => allPolls.filter((p) => availableOn(p, selectedChannelId)),
     [allPolls, availableOn, selectedChannelId],
   );
-  const goals = useMemo(
-    () => allGoals.filter((g) => availableOn(g, selectedChannelId)),
-    [allGoals, availableOn, selectedChannelId],
+  const targets = useMemo(
+    () => allTargets.filter((g) => availableOn(g, selectedChannelId)),
+    [allTargets, availableOn, selectedChannelId],
   );
   /** The catalog row a selection refers to, for its Channel and Event. */
   const catalogRow = useCallback(
     (item: DraftSelection) =>
       item.kind === 'REWARD'
         ? allRewards.find((r) => r.id === item.target_id)
-        : item.kind === 'GOAL'
-          ? allGoals.find((g) => g.id === item.target_id)
+        : item.kind === 'TARGET'
+          ? allTargets.find((g) => g.id === item.target_id)
           : allPolls.find((p) => p.id === item.poll_id),
-    [allRewards, allGoals, allPolls],
+    [allRewards, allTargets, allPolls],
   );
   /** A selection stays on a Channel switch only when the new Channel offers it. */
   const keepsOn = useCallback(
@@ -785,7 +844,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
 
   const selectChannel = useCallback(
     (id: string, path = '/donate', eventSlug: string | null = null) => {
-      if (current.current?.pendingToken || flight.current) return;
+      if (current.current?.pendingToken || flight.current || catalogLock.current) return;
       const next = { id, path, eventSlug };
       if (id !== channelRef.current && current.current?.selections.some((i) => !keepsOn(i, id))) {
         setPendingChannel(next);
@@ -800,7 +859,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [edit, keepsOn],
   );
   const confirmChannelSwitch = useCallback(() => {
-    if (!pendingChannel || current.current?.pendingToken || flight.current) return;
+    if (!pendingChannel || current.current?.pendingToken || flight.current || catalogLock.current)
+      return;
     const { id, path, eventSlug } = pendingChannel;
     edit({
       channelId: id,
@@ -822,7 +882,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const switchEvent = useCallback(
     (fromEventName: string) => {
       const d = current.current;
-      if (d?.pendingToken || flight.current) return false;
+      if (d?.pendingToken || flight.current || catalogLock.current) return false;
       if (!d) return true;
       const hadSelections = d.selections.length > 0;
       edit({ channelId: null, selections: [], eventSlug: null, path: '/donate' });
@@ -840,6 +900,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         amount > 2147483647 ||
         current.current?.pendingToken ||
         flight.current ||
+        catalogLock.current ||
         !channelRef.current
       )
         return;
@@ -867,7 +928,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const addSelection = useCallback(
     (item: DraftSelection) => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current) return;
+      if (!d || d.pendingToken || flight.current || catalogLock.current) return;
       const reward = allRewards.find((r) => r.id === item.target_id);
       const row = catalogRow(item);
       if (!availableOn(row, d.channelId)) return;
@@ -941,11 +1002,11 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const prefillFromLink = useCallback(
     (params: URLSearchParams): string | null => {
       const d = current.current;
-      if (d?.pendingToken || flight.current) return null;
+      if (d?.pendingToken || flight.current || catalogLock.current) return null;
       let item: DraftSelection | null = null;
       const r = allRewards.find((r) => r.id === params.get('reward'));
       const p = allPolls.find((p) => p.id === params.get('poll'));
-      const g = allGoals.find((g) => g.id === params.get('goal'));
+      const g = allTargets.find((g) => g.id === (params.get('target') ?? params.get('goal')));
       if (params.has('reward')) {
         if (!r || !rewardEligibility(asReward(r), undefined).ok)
           return 'That reward is no longer available.';
@@ -987,14 +1048,14 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           label: o.label,
           channel_id: p.channel_id,
         };
-      } else if (params.has('goal')) {
-        if (!g || !goalEligibility(asGoal(g), undefined).ok)
-          return 'That fund goal is no longer available.';
+      } else if (params.has('target') || params.has('goal')) {
+        if (!g || !targetEligibility(asTarget(g), undefined).ok)
+          return 'That target is no longer available.';
         item = {
-          kind: 'GOAL',
+          kind: 'TARGET',
           target_id: g.id,
           variant_id: null,
-          amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_GOAL_AMOUNT) * 100),
+          amount_cents: Math.round(Number(params.get('amount') ?? DEFAULT_TARGET_AMOUNT) * 100),
           label: g.title,
           channel_id: g.channel_id,
         };
@@ -1017,7 +1078,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       addSelection(item);
       return null;
     },
-    [allRewards, allPolls, allGoals, selectChannel, addSelection],
+    [allRewards, allPolls, allTargets, selectChannel, addSelection],
   );
 
   const checkout = useCallback(async () => {
@@ -1087,6 +1148,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           data: i.data as DraftSelection['data'],
           label:
             d.selections.find((o) => o.kind === i.kind && o.target_id === i.target_id)?.label ??
+            i.label ??
             i.target_id,
           channel_id:
             d.selections.find((o) => o.kind === i.kind && o.target_id === i.target_id)
@@ -1134,7 +1196,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     selections,
     rewards,
     polls,
-    goals,
+    targets: targets,
     channels,
     loading,
     selectedChannelId,
@@ -1163,8 +1225,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     paymentChecking,
     success,
     acknowledgeSuccess,
-    defaultGoal,
-    defaultGoalChain,
+    defaultTarget,
+    defaultTargetChain,
     previewError,
     corrected,
     confirmCorrected: () => {

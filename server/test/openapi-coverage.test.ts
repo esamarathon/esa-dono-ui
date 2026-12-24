@@ -219,7 +219,7 @@ describe('OpenAPI route coverage', () => {
           '/moderator/rewards/{id}',
           '/moderator/polls/{id}',
           '/moderator/polls/options/{id}',
-          '/moderator/goals/{id}',
+          '/moderator/targets/{id}',
         ].map((path) => [
           path,
           {
@@ -316,7 +316,8 @@ describe('OpenAPI route coverage', () => {
     const { default: donorRouter } = await import('../routes/donor.js');
     const { default: rewardsRouter } = await import('../routes/rewards.js');
     const { default: pollsRouter } = await import('../routes/polls.js');
-    const { default: goalsRouter } = await import('../routes/goals.js');
+    const { default: targetsRouter } = await import('../routes/targets.js');
+    const { default: milestonesRouter } = await import('../routes/milestones.js');
     const { default: channelsRouter } = await import('../routes/channels.js');
     const { default: eventsRouter } = await import('../routes/events.js');
     const { default: lookupRouter } = await import('../routes/lookup.js');
@@ -326,6 +327,7 @@ describe('OpenAPI route coverage', () => {
     const { default: moderatorRouter } = await import('../routes/moderator.js');
     const { default: auctionsRouter } = await import('../routes/auctions.js');
     const { default: tiltifyRouter } = await import('../routes/tiltify.js');
+    const { default: feedRouter } = await import('../routes/feed.js');
     const { default: feedbackRouter } = await import('../routes/feedback.js');
     const { default: featureFlagsRouter } = await import('../routes/featureFlags.js');
     const { default: bannerRouter } = await import('../routes/banner.js');
@@ -338,7 +340,8 @@ describe('OpenAPI route coverage', () => {
     app.use('/api/donor', donorRouter);
     app.use('/api/rewards', rewardsRouter);
     app.use('/api/polls', pollsRouter);
-    app.use('/api/goals', goalsRouter);
+    app.use('/api/targets', targetsRouter);
+    app.use('/api/milestones', milestonesRouter);
     app.use('/api/channels', channelsRouter);
     app.use('/api/events', eventsRouter);
     app.use('/api/lookup', lookupRouter);
@@ -351,6 +354,7 @@ describe('OpenAPI route coverage', () => {
     app.use('/api/feature-flags', featureFlagsRouter);
     app.use('/api/banner', bannerRouter);
     app.use('/api/tiltify', tiltifyRouter);
+    app.use('/api/feed', feedRouter);
 
     const expressRoutes = extractRoutes(app);
 

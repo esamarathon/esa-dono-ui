@@ -50,7 +50,7 @@ TEST_DATABASE_URL=postgresql://localhost/dono_test npm run test --workspace serv
 
 The harness creates and removes its own unique schema. It never uses the ambient
 application `DATABASE_URL` as a test target. PostgreSQL runs the current-schema
-suite, including rollback and concurrency checks; four historical SQLite
+suite, including rollback and concurrency checks; five historical SQLite
 transition/migration test files remain SQLite-only.
 
 ## Backup

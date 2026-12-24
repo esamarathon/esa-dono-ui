@@ -94,9 +94,65 @@ describe('ProgressBar', () => {
     expect(container.querySelector('[data-testid="progress-preview"]')).toBeNull();
   });
 
+  it('keeps the flat track by default (#507)', () => {
+    const { container } = render(<ProgressBar value={5000} max={10000} />);
+    const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
+    expect(track.style.boxShadow).toBe('');
+  });
+
+  it('draws a shadowed trough when shadowedTrack is set (#507)', () => {
+    const { container } = render(<ProgressBar value={0} max={0} shadowedTrack />);
+    const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
+    expect(track.style.boxShadow).toBe('var(--trough-shadow)');
+    expect(track.style.background).toBe('var(--trough-bg)');
+    const fill = container.querySelector('[data-testid="progress-fill"]') as HTMLElement;
+    expect(fill.style.width).toBe('0%');
+  });
+
+  it('keeps the default preview overlay without shadowedTrack', () => {
+    const { container } = render(<ProgressBar value={5000} max={10000} previewPct={75} />);
+    const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
+    expect(preview.className).toContain('animate-preview-pulse');
+    expect(preview.className).not.toContain('animate-preview-pulse-strong');
+    expect(preview.style.opacity).toBe('0.35');
+  });
+
+  it('strengthens the preview overlay over a shadowed trough (#507)', () => {
+    const { container } = render(
+      <ProgressBar value={5000} max={10000} previewPct={75} shadowedTrack />,
+    );
+    const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
+    expect(preview.className).toContain('animate-preview-pulse-strong');
+    expect(preview.style.opacity).toBe('0.7');
+    expect(preview.style.boxShadow).toContain('inset 0 0 0 1px');
+  });
+
   it('clamps previewPct to 100', () => {
     const { container } = render(<ProgressBar value={5000} max={10000} previewPct={140} />);
     const preview = container.querySelector('[data-testid="progress-preview"]') as HTMLElement;
     expect(preview.style.width).toBe('100%');
+  });
+
+  it('takes a fill colour, so an over-budget pool bar can use the danger colour (#517)', () => {
+    const { container } = render(<ProgressBar value={2500} max={500} fillColor="var(--danger)" />);
+    const fill = container.querySelector('[data-testid="progress-fill"]') as HTMLElement;
+    expect(fill.style.background).toBe('var(--danger)');
+  });
+
+  it('glows the inside of an empty trough on request, and only then (#517)', () => {
+    const glowing = render(<ProgressBar value={0} max={10000} emptyGlow />);
+    const glow = glowing.container.querySelector('[data-testid="progress-glow"]') as HTMLElement;
+    // Light comes from the trough's interior and pulses; no halo on the bar.
+    expect(glow.style.boxShadow).toBe('inset 0 0 10px rgb(var(--glow-empty) / 0.6)');
+    expect(glow.className).toContain('animate-pool-glow');
+    const glowingTrack = glowing.container.querySelector(
+      '[data-testid="progress-track"]',
+    ) as HTMLElement;
+    expect(glowingTrack.style.boxShadow).toBe('');
+    expect(glowingTrack.style.background).toBe('var(--well)');
+    glowing.unmount();
+
+    const plain = render(<ProgressBar value={0} max={10000} />);
+    expect(plain.container.querySelector('[data-testid="progress-glow"]')).toBeNull();
   });
 });

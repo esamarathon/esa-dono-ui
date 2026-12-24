@@ -134,7 +134,7 @@ describe('AdminChannels', () => {
     expect(screen.getByText(/Changing a slug breaks overlay bindings/)).toBeInTheDocument();
   });
 
-  it('edits ordered own/shared defaults, preserves ineligible entries and excludes foreign goals', async () => {
+  it('edits ordered own/shared defaults, preserves ineligible entries and excludes foreign targets', async () => {
     adminClient.get.mockImplementation((path: string) =>
       Promise.resolve({
         data:
@@ -142,12 +142,12 @@ describe('AdminChannels', () => {
             ? [
                 {
                   ...channel,
-                  default_goals: ['g1', 'g2'],
+                  default_targets: ['g1', 'g2'],
                   has_eligible_default: false,
-                  fallback_goal: { id: 'g3', title: 'Fallback' },
+                  fallback_target: { id: 'g3', title: 'Fallback' },
                 },
               ]
-            : path === '/goals'
+            : path === '/targets'
               ? [
                   {
                     id: 'g1',
@@ -174,14 +174,14 @@ describe('AdminChannels', () => {
     render(<AdminChannels />);
     fireEvent.click(await screen.findByRole('button', { name: 'edit' }));
     expect(screen.getByText('Closed')).toBeInTheDocument();
-    expect(screen.getByText('receives goal-Pool money now')).toBeInTheDocument();
+    expect(screen.getByText('receives target-Pool money now')).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Foreign' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Move Shared up' }));
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     await waitFor(() =>
       expect(adminClient.put).toHaveBeenCalledWith(
         '/channels/c1',
-        expect.objectContaining({ default_goals: ['g2', 'g1'] }),
+        expect.objectContaining({ default_targets: ['g2', 'g1'] }),
       ),
     );
   });

@@ -145,6 +145,20 @@ export function setDonorOnActiveSpan(donorId: string, donorEmail: string): void 
 }
 
 /**
+ * Attach the authenticated **Service token** identity (ADR-0016) to the active
+ * span, so a trace is attributable to one machine credential. Name and id only
+ * — never the secret.
+ */
+export function setServiceTokenOnActiveSpan(tokenId: string, tokenName: string): void {
+  const span = trace.getActiveSpan();
+  if (!span) return;
+  span.setAttributes({
+    'service_token.id': tokenId,
+    'service_token.name': tokenName,
+  });
+}
+
+/**
  * Wrap an async function in a child span named `name`. The span is ended and
  * its status set (ERROR on throw) regardless of success/failure, and it is
  * propagated as the active context so nested spans become children.

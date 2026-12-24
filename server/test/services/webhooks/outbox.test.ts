@@ -14,12 +14,13 @@ const destinationIds: string[] = [];
 
 const build = () =>
   buildIncentiveCreatedPayload({
-    incentiveKind: 'GOAL',
-    incentiveId: 'goal-1',
+    incentiveKind: 'TARGET',
+    incentiveId: 'target-1',
     eventId: 'event-1',
     channelId: null,
-    title: 'Outbox test goal',
+    title: 'Outbox test target',
     isActive: true,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
     targetCents: 1000,
   });
 

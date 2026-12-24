@@ -55,7 +55,7 @@ export async function planSpendReversalTx(
     },
   >(
     row: T,
-    category: 'reward' | 'poll' | 'goal',
+    category: 'reward' | 'poll' | 'target',
     label: string,
     reason: string,
   ) => {
@@ -82,7 +82,7 @@ export async function planSpendReversalTx(
     );
     return {
       kind: 'contribution' as const,
-      ...(await plan(row, 'goal', 'Contribution', 'Reversed fund contribution')),
+      ...(await plan(row, 'target', 'Contribution', 'Reversed fund contribution')),
     };
   }
   throw httpError(400, 'Invalid spend_type. Must be claim, vote, or contribution');

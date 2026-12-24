@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # Seed a running esa-dono-ui backend with demo data: an Event, Channels, rewards,
-# auctions, polls, goals, donations, claims, votes, and contributions.
+# auctions, polls, targets, milestones, donations, claims, votes, and contributions.
 #
-# Every incentive type (rewards, auctions, polls, goals) is seeded with at
+# The sampled content follows the real W2026 incentive sheet and the Tiltify
+# storefront, not test fixtures: its per-unit Reward rows, its Poll shapes
+# (language, colour, a name choice, a moderated naming bid) and its Target
+# shapes (showcase unlocks named for the outcome). Naming a character is a Poll
+# option here, not a bought Reward. Each item is the shape staff really create,
+# so the demo shows what donors will meet live.
+#
+# Every incentive type (rewards, auctions, polls, targets) is seeded with at
 # least one SHARED item (channel_id null, visible from any channel's donate
 # flow) and one STREAM item (scoped to a specific channel), so the demo
 # exercises both halves of the shared/channel-scoped split throughout.
@@ -78,7 +85,11 @@ IMG_REWARD_SHIRT=$(upload_image "reward-shirt" "UklGRs4AAABXRUJQVlA4IMIAAABQEwCd
 IMG_REWARD_GAME=$(upload_image "reward-game" "UklGRs4AAABXRUJQVlA4IMIAAACQEwCdASpAAfAAPp1OpE4lpCOiICgAsBOJaW7hd2Ee3AAAFZu14uTkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk4UAA/v+z1n//7FnLYGar/9RrY1SAAAAAAAAAAAAAAA==")
 IMG_AUCTION_SHARED=$(upload_image "auction-shared" "UklGRsoAAABXRUJQVlA4IL4AAABQEwCdASpAAfAAPp1OpE4lpCOiICgAsBOJaW7hd2EbQAtLZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfWAAP7/mRv/9St+uikZ+YVSq9AAAAAAAAAAAAAA")
 IMG_AUCTION_STREAM=$(upload_image "auction-stream" "UklGRvwAAABXRUJQVlA4IPAAAADwEwCdASpAAfAAPp1OpE4lpCOiICgAsBOJaW7hd2EQnAAAFpiwgu0qBZLteLzL9PbJyHvtk5xEXJyHvtk5D6F9LteLk5D325l+ntk5D32yc4iLk5D32ych9C+l2vFych77cy/T2ych77ZOcRFych77ZOQ+hfS7Xi5OQ99uZfp7ZOQ99snOIi5OQ99snIfQvpdrxcnIe+3Mv09snIe+2TnERcnIe+2ThQAA/v+m9///gN18W0y//hyp9O24wQ2Sy3gRC+waf/0MLijDC4owwuKMMLijDC4owwuKMMLijDC4owwuKMMLijDC4owwuKMIAAA=")
-echo "   6 test images uploaded."
+# The hoodie and the challenge reward need their own colour so the reward grid
+# does not show the same swatch twice.
+IMG_REWARD_HOODIE=$(upload_image "reward-hoodie" "UklGRtIAAABXRUJQVlA4IMYAAACQEwCdASpAAfAAPm02mUmkIyKhICgAgA2JaW7hd2Ee3AAAE9gHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZMQAA/v/NMP/9REQUksP/w2qsmviLTgm24EAAAAAAAAAAAAA=")
+IMG_REWARD_CHALLENGE=$(upload_image "reward-challenge" "UklGRs4AAABXRUJQVlA4IMIAAABQEwCdASpAAfAAPm02mUmkIyKhICgAgA2JaW7hd2EbQA+xC7SoFku14uTkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbHAAP7/vKP/q0mkXn//+CC/iC/iCfYAAAAAAAAAAAAAAA==")
+echo "   8 test images uploaded."
 
 # --- Channels ---
 # Reuse the migration's Default Event, or create it on a schema-only database.
@@ -142,10 +153,15 @@ for word in spoiler spam backseat scam; do
 done
 
 # --- Rewards ---
-# The 'thank-you card' and the Discord role are left shared (no channel_id)
-# — available from either channel's donate flow. The t-shirt and game pick
-# are scoped to Stream 1, to demonstrate a channel-specific
-# incentive. All four carry a real uploaded test image.
+# Shaped after the W2026 incentive sheet, whose Reward rows are name and
+# choice perks at a per-unit price, with the character limit in the title or
+# the label: "name of the base (up to 14 characters)" $50, "Link's Name, 6
+# Character limit", "Trainer and Pokemon Names (12 characters)" $50 x 6,
+# "Pet the Frog $10x100". The two Tiltify merch items stay because the sheet
+# does not cover the storefront, and the shipping demo needs a physical reward.
+# The pets, the badge, the base name and the party name are shared (no
+# channel_id), so either channel's donate flow offers them; the t-shirt and the
+# rival name are scoped to Stream 1.
 #
 # NOTE: a SHOUTOUT-type reward ('Shoutout on Stream') used to live here, but
 # it collects its own 'Shoutout Message' claim_data field (see FIELDS in
@@ -160,39 +176,19 @@ done
 # data, and a reward that sells out stays permanently unclaimable (and
 # permanently rejected, cluttering sim output) until the next full demo
 # reset. Low test-only quantities (e.g. 1, 20, 50) were exhausted within a
-# day of scheduled runs in practice.
+# day of scheduled runs in practice. Only the non-physical rewards need that
+# headroom: the simulator never claims a PHYSICAL reward, so the merch below
+# carries realistic stock and a one-per-donor cap.
 echo "==> Creating rewards..."
-R_THANKS=$(curl -sf -X POST $BASE/api/admin/rewards \
+# "Pet the Frog - Reward for X times? $10x100" and "Pet the Dog $10 x 100":
+# the cheap repeatable perk a real sheet carries in units of a hundred.
+R_FROG=$(curl -sf -X POST $BASE/api/admin/rewards \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Digital Thank-You Card\",\"description\":\"A personalized digital thank-you card, emailed after the event\",\"type\":\"DIGITAL\",\"cost_cents\":500,\"is_active\":true,\"image_url\":\"$IMG_REWARD_THANKS\"}" | jq -r .id)
+  -d "{\"title\":\"Pet the Frog\",\"description\":\"Once per unit: the runner pets the frog, and the couch counts along\",\"type\":\"DIGITAL\",\"cost_cents\":1000,\"quantity_total\":1000,\"is_active\":true,\"image_url\":\"$IMG_REWARD_DISCORD\"}" | jq -r .id)
 
-R_DISC=$(curl -sf -X POST $BASE/api/admin/rewards \
+R_DOG=$(curl -sf -X POST $BASE/api/admin/rewards \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Exclusive Discord Role\",\"description\":\"Permanent donor role in the ESA Discord\",\"type\":\"DIGITAL\",\"cost_cents\":1000,\"quantity_total\":2000,\"is_active\":true,\"image_url\":\"$IMG_REWARD_DISCORD\"}" | jq -r .id)
-
-R_SHIRT=$(curl -sf -X POST $BASE/api/admin/rewards \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"ESA T-Shirt\",\"description\":\"Official ESA charity event t-shirt, shipped to you\",\"type\":\"PHYSICAL\",\"cost_cents\":2500,\"quantity_total\":500,\"is_active\":true,\"channel_id\":\"$C_MAIN\",\"image_url\":\"$IMG_REWARD_SHIRT\"}" | jq -r .id)
-
-R_GAME=$(curl -sf -X POST $BASE/api/admin/rewards \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Pick the Next Game\",\"description\":\"Choose the next game the runners play\",\"type\":\"CUSTOM\",\"cost_cents\":5000,\"quantity_total\":200,\"is_active\":true,\"custom_type_label\":\"Your game pick\",\"channel_id\":\"$C_MAIN\",\"image_url\":\"$IMG_REWARD_GAME\"}" | jq -r .id)
-
-# Extra variety, all shared and reusing existing test images so no new
-# uploads are needed — gives CLAIM_REWARD/PLEDGE_CHECKOUT a richer,
-# longer-lived pool (esp. non-PHYSICAL: PLEDGE_CHECKOUT never picks a
-# PHYSICAL reward, since that always requires a real Stripe checkout).
-R_CHEATSHEET=$(curl -sf -X POST $BASE/api/admin/rewards \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Speedrun Route Cheat Sheet\",\"description\":\"PDF route notes for this event's featured game\",\"type\":\"DIGITAL\",\"cost_cents\":750,\"is_active\":true,\"image_url\":\"$IMG_REWARD_DISCORD\"}" | jq -r .id)
-
-R_ARTPRINT=$(curl -sf -X POST $BASE/api/admin/rewards \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Signed Digital Art Print\",\"description\":\"High-res signed artwork from this event's poster\",\"type\":\"DIGITAL\",\"cost_cents\":1500,\"quantity_total\":1000,\"is_active\":true,\"image_url\":\"$IMG_AUCTION_SHARED\"}" | jq -r .id)
-
-R_COSTUME=$(curl -sf -X POST $BASE/api/admin/rewards \
-  -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Choose the Runner's Costume\",\"description\":\"Pick a themed costume for the next runner\",\"type\":\"CUSTOM\",\"cost_cents\":3000,\"quantity_total\":300,\"is_active\":true,\"custom_type_label\":\"Costume idea\",\"image_url\":\"$IMG_AUCTION_STREAM\"}" | jq -r .id)
+  -d "{\"title\":\"Pet the Dog\",\"description\":\"Once per unit: the runner pets the dog on the couch\",\"type\":\"DIGITAL\",\"cost_cents\":1000,\"quantity_total\":1000,\"is_active\":true,\"image_url\":\"$IMG_REWARD_THANKS\"}" | jq -r .id)
 
 # The #67 variant demo: three finishes as distinct cart lines (each its own
 # claim line and quantity), Gold with its own stock sub-cap on top of the
@@ -200,11 +196,55 @@ R_COSTUME=$(curl -sf -X POST $BASE/api/admin/rewards \
 # CLAIM_REWARD/PLEDGE_CHECKOUT pool claims it and exercises the caps.
 BADGE=$(curl -sf -X POST $BASE/api/admin/rewards \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Commemorative Badge\",\"description\":\"A digital collector badge in three finishes\",\"type\":\"DIGITAL\",\"cost_cents\":750,\"quantity_total\":5000,\"max_per_donation\":2,\"max_per_account\":10,\"is_active\":true,\"image_url\":\"$IMG_REWARD_THANKS\",\"option_sets\":[{\"name\":\"finish\",\"values\":[\"Gold\",\"Silver\",\"Bronze\"]}],\"variants\":[{\"options\":{\"finish\":\"Gold\"},\"quantity_total\":1000},{\"options\":{\"finish\":\"Silver\"}},{\"options\":{\"finish\":\"Bronze\"}}]}")
+  -d "{\"title\":\"Commemorative Badge\",\"description\":\"A digital collector badge in three finishes\",\"type\":\"DIGITAL\",\"cost_cents\":1500,\"quantity_total\":5000,\"max_per_donation\":2,\"max_per_account\":10,\"is_active\":true,\"image_url\":\"$IMG_AUCTION_SHARED\",\"option_sets\":[{\"name\":\"finish\",\"values\":[\"Gold\",\"Silver\",\"Bronze\"]}],\"variants\":[{\"options\":{\"finish\":\"Gold\"},\"quantity_total\":1000},{\"options\":{\"finish\":\"Silver\"}},{\"options\":{\"finish\":\"Bronze\"}}]}")
 R_BADGE=$(jq -r .id <<< "$BADGE")
 V_BADGE_GOLD=$(jq -r '.variants[] | select(.options_key == "finish=Gold") | .id' <<< "$BADGE")
 
-echo "   Rewards: $R_THANKS $R_DISC $R_SHIRT $R_GAME $R_CHEATSHEET $R_ARTPRINT $R_COSTUME $R_BADGE"
+# The t-shirt sells in the usual sizes, one variant line each (#67): testers
+# pick a size in the donate flow, and the pledge plan, the cart and the staff
+# claims lists show "ESA T-Shirt · Large" instead of an option-less reward.
+# The shared pool stays on the reward, so all sizes draw on the same 500 units.
+SHIRT=$(curl -sf -X POST $BASE/api/admin/rewards \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"ESA T-Shirt\",\"description\":\"Official ESA charity event t-shirt, shipped to you\",\"type\":\"PHYSICAL\",\"cost_cents\":2500,\"quantity_total\":500,\"max_per_account\":1,\"is_active\":true,\"channel_id\":\"$C_MAIN\",\"image_url\":\"$IMG_REWARD_SHIRT\",\"option_sets\":[{\"name\":\"size\",\"values\":[\"S\",\"M\",\"L\",\"XL\",\"2XL\"]}],\"variants\":[{\"options\":{\"size\":\"S\"}},{\"options\":{\"size\":\"M\"}},{\"options\":{\"size\":\"L\"}},{\"options\":{\"size\":\"XL\"}},{\"options\":{\"size\":\"2XL\"}}]}")
+R_SHIRT=$(jq -r .id <<< "$SHIRT")
+V_SHIRT_L=$(jq -r '.variants[] | select(.options_key == "size=L") | .id' <<< "$SHIRT")
+
+# Two option sets on one reward is the ordinary real merch shape (size and
+# colour), and it exercises the canonical options_key across sets: every
+# variant is its own cart line, claim line and shipping-list entry, e.g.
+# "ESA Hoodie (colour=Black, size=Large)". Shared, so either stream sells it.
+HOODIE_BODY=$(jq -n --arg image "$IMG_REWARD_HOODIE" '{
+  title: "ESA Hoodie",
+  description: "Heavyweight hoodie with the event mark, shipped to you",
+  type: "PHYSICAL",
+  cost_cents: 4000,
+  quantity_total: 150,
+  max_per_account: 1,
+  is_active: true,
+  image_url: $image,
+  option_sets: [
+    { name: "size", values: ["S", "M", "L", "XL"] },
+    { name: "colour", values: ["Black", "Navy"] }
+  ],
+  variants: [
+    ["S", "M", "L", "XL"][] as $size |
+    ["Black", "Navy"][] as $colour |
+    { options: { size: $size, colour: $colour } }
+  ]
+}')
+R_HOODIE=$(curl -sf -X POST $BASE/api/admin/rewards \
+  -H "Content-Type: application/json" -H "$AUTH" -d "$HOODIE_BODY" | jq -r .id)
+
+# A made-to-order prize, not a name reward: naming a character is a Poll option
+# here (see the polls below). Kept as the one CUSTOM reward, so the required
+# answer path stays covered — its label is the answer field the donor fills in.
+R_COSTUME=$(curl -sf -X POST $BASE/api/admin/rewards \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Crochet Chocobo\",\"description\":\"A hand-made crocheted chocobo, in the colour you pick\",\"type\":\"CUSTOM\",\"cost_cents\":5000,\"quantity_total\":50,\"is_active\":true,\"custom_type_label\":\"Chocobo colour\",\"image_url\":\"$IMG_AUCTION_STREAM\"}" | jq -r .id)
+
+echo "   Rewards: $R_FROG $R_DOG $R_BADGE $R_SHIRT $R_HOODIE $R_COSTUME"
+echo "   T-shirt sizes: S M L XL 2XL (Large variant: $V_SHIRT_L)"
 
 # --- Auctions ---
 # A1 (signed memorabilia) is left shared — biddable from either channel's
@@ -227,53 +267,120 @@ A_STREAM=$(curl -sf -X POST $BASE/api/admin/auctions \
 echo "   Auctions: $A_SHARED (shared) $A_STREAM (Stream 2)"
 
 # --- Polls ---
-# P1 (pick the finale game) belongs to Stream 1; P2 (bonus
-# challenge) belongs to Stream 2 — each only shows up once its
-# channel is selected on /donate. P3 (overall event vibe) is left shared, so
-# it shows up regardless of channel, alongside the two stream-scoped polls.
+# Shaped after the sheet's Poll rows: a language choice ("Language
+# (EN/DE/FR/IT/SP)"), a colour or character choice ("Character Color Blue /
+# Red / Pink / Green / Purple / Yellow"), and a naming bid whose votes are
+# write-ins. The two choice polls close, as a real bid closes when its run
+# starts; the naming bid stays open and a moderator approves each entry.
+# P1 and P2 belong to their channel and appear once it is selected on /donate;
+# P3 is shared, so it appears on both donate flows.
 echo "==> Creating polls..."
+CLOSES_AT=$(date -u -d '+3 days' '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -v+3d '+%Y-%m-%dT%H:%M:%SZ')
 P1_JSON=$(curl -sf -X POST $BASE/api/admin/polls \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Which game should be the finale run?\",\"description\":\"Vote with your donor balance — \$1 = 1 vote\",\"is_active\":true,\"channel_id\":\"$C_MAIN\",\"options\":[{\"label\":\"Celeste\"},{\"label\":\"Hollow Knight\"},{\"label\":\"Hades\"},{\"label\":\"Disco Elysium\"}]}")
+  -d "{\"title\":\"Pick the Language\",\"description\":\"The language the run is played in. The leading language wins when this poll closes.\",\"is_active\":true,\"ends_at\":\"$CLOSES_AT\",\"channel_id\":\"$C_MAIN\",\"options\":[{\"label\":\"English\"},{\"label\":\"German\"},{\"label\":\"French\"},{\"label\":\"Italian\"},{\"label\":\"Spanish\"}]}")
 P2_JSON=$(curl -sf -X POST $BASE/api/admin/polls \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Bonus challenge for the speedrun?\",\"description\":\"Pick what happens during the bonus block\",\"is_active\":true,\"channel_id\":\"$C_BONUS\",\"options\":[{\"label\":\"Blindfolded segment\"},{\"label\":\"Developers commentary\"},{\"label\":\"Donation war: blinds vs. no blinds\"},{\"label\":\"Community race\"}]}")
+  -d "{\"title\":\"Character Colour\",\"description\":\"The colour the runner picks at run start. The leading colour wins when this poll closes.\",\"is_active\":true,\"ends_at\":\"$CLOSES_AT\",\"channel_id\":\"$C_BONUS\",\"options\":[{\"label\":\"Blue\"},{\"label\":\"Red\"},{\"label\":\"Pink\"},{\"label\":\"Green\"},{\"label\":\"Purple\"},{\"label\":\"Yellow\"}]}")
 P3_JSON=$(curl -sf -X POST $BASE/api/admin/polls \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d '{"title":"Best moment of the event so far?","description":"Shared across both channels — vote from either donate flow","is_active":true,"allow_custom_entries":true,"max_entry_chars":80,"options":[{"label":"The Celeste no-death run"},{"label":"The bonus couch stream reveal"}]}')
+  -d '{"title":"Name the Trainer","description":"Choose the name shown for the trainer. 10 characters, and a moderator approves an entry before it can be voted on.","is_active":true,"allow_custom_entries":true,"max_entry_chars":10,"auto_approve":false,"options":[{"label":"Plum"},{"label":"Growlithe"},{"label":"Ducknose"}]}')
+
+P4_JSON=$(curl -sf -X POST $BASE/api/admin/polls \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Name the Base\",\"description\":\"The name shown on the base for the run. The leading name wins when this poll closes.\",\"is_active\":true,\"ends_at\":\"$CLOSES_AT\",\"channel_id\":\"$C_MAIN\",\"options\":[{\"label\":\"Ykw-I-die-hard\"},{\"label\":\"Skadoodle\"},{\"label\":\"Plum\"}]}")
+P5_JSON=$(curl -sf -X POST $BASE/api/admin/polls \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d '{"title":"Name the Party","description":"Name the party member that joins for the run. Shared across both channels.","is_active":true,"options":[{"label":"Zidane"},{"label":"Vivi"},{"label":"Steiner"},{"label":"Garnet"}]}')
 
 P1=$(echo $P1_JSON | jq -r .id)
 P2=$(echo $P2_JSON | jq -r .id)
 P3=$(echo $P3_JSON | jq -r .id)
+P4=$(echo $P4_JSON | jq -r .id)
+P5=$(echo $P5_JSON | jq -r .id)
 
-OPT_CELESTE=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Celeste") | .id')
-OPT_HOLLOW=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Hollow Knight") | .id')
-OPT_HADES=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Hades") | .id')
-OPT_DISCO=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Disco Elysium") | .id')
-OPT_BLIND=$(echo $P2_JSON | jq -r '.options[] | select(.label=="Blindfolded segment") | .id')
-OPT_DEV=$(echo $P2_JSON | jq -r '.options[] | select(.label=="Developers commentary") | .id')
-OPT_RACE=$(echo $P2_JSON | jq -r '.options[] | select(.label=="Community race") | .id')
-OPT_NODEATH=$(echo $P3_JSON | jq -r '.options[] | select(.label=="The Celeste no-death run") | .id')
+OPT_EN=$(echo $P1_JSON | jq -r '.options[] | select(.label=="English") | .id')
+OPT_DE=$(echo $P1_JSON | jq -r '.options[] | select(.label=="German") | .id')
+OPT_FR=$(echo $P1_JSON | jq -r '.options[] | select(.label=="French") | .id')
+OPT_IT=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Italian") | .id')
+OPT_SP=$(echo $P1_JSON | jq -r '.options[] | select(.label=="Spanish") | .id')
+OPT_BLUE=$(echo $P2_JSON | jq -r '.options[] | select(.label=="Blue") | .id')
+OPT_RED=$(echo $P2_JSON | jq -r '.options[] | select(.label=="Red") | .id')
+OPT_PLUM=$(echo $P3_JSON | jq -r '.options[] | select(.label=="Plum") | .id')
+OPT_BASE=$(echo $P4_JSON | jq -r '.options[] | select(.label=="Skadoodle") | .id')
+OPT_PARTY=$(echo $P5_JSON | jq -r '.options[] | select(.label=="Garnet") | .id')
 
-echo "   Polls: $P1 (Stream 1) $P2 (Stream 2) $P3 (shared)"
+echo "   Polls: $P1 $P4 (Stream 1), $P2 (Stream 2), $P3 $P5 (shared)"
 
-# --- Goals ---
-# G1 (bonus couch stream) belongs to Stream 2; G2 and G3 are left
-# shared (fed by donations to either channel).
-echo "==> Creating goals..."
-G1=$(curl -sf -X POST $BASE/api/admin/goals \
+# --- Targets ---
+# Shaped after the sheet's Target rows: the title is the showcase or the
+# change that unlocks ("Practice Tool Showcase", "Softlock% Showcase", "All
+# Secrets upgrade"), the description is the promise, and the goal is the
+# sheet's price ($100–$500 here; the sheet runs to $1,500). G1 belongs to
+# Stream 2; G2 is shared, so either Channel funds it; G3 and G4 belong to
+# Stream 1, which therefore offers three targets (G2 + G3 + G4), as
+# staging/incentive-test.py needs.
+echo "==> Creating targets..."
+G1=$(curl -sf -X POST $BASE/api/admin/targets \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d "{\"title\":\"Unlock Bonus Couch Stream\",\"description\":\"Hit this goal and the team does an extra 2-hour couch commentary stream\",\"target_cents\":100000,\"is_active\":true,\"channel_id\":\"$C_BONUS\"}" | jq -r .id)
+  -d "{\"title\":\"Softlock% Showcase\",\"description\":\"If met, the runner shows the softlock route after the run.\",\"target_cents\":25000,\"is_active\":true,\"channel_id\":\"$C_BONUS\"}" | jq -r .id)
 
-G2=$(curl -sf -X POST $BASE/api/admin/goals \
+G2=$(curl -sf -X POST $BASE/api/admin/targets \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d '{"title":"Runner Pizza Fund","description":"Keep the runners fed throughout the event","target_cents":250000,"is_active":true}' | jq -r .id)
+  -d '{"title":"Bonus Run","description":"If met, an extra run joins the final night schedule.","target_cents":100000,"is_active":true}' | jq -r .id)
 
-G3=$(curl -sf -X POST $BASE/api/admin/goals \
+G3=$(curl -sf -X POST $BASE/api/admin/targets \
   -H "Content-Type: application/json" -H "$AUTH" \
-  -d '{"title":"Charity Milestone — $5,000 Total","description":"Overall donation milestone for the event","target_cents":500000,"is_active":true}' | jq -r .id)
+  -d "{\"title\":\"Practice Tool Showcase\",\"description\":\"If met, the runner stays on after the run to show the practice tool.\",\"target_cents\":50000,\"is_active\":true,\"channel_id\":\"$C_MAIN\"}" | jq -er .id)
 
-echo "   Goals: $G1 $G2 $G3"
+G4=$(curl -sf -X POST $BASE/api/admin/targets \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"All Secrets Upgrade\",\"description\":\"If met, the category is upgraded to All Secrets for the second half.\",\"target_cents\":10000,\"is_active\":true,\"channel_id\":\"$C_MAIN\"}" | jq -er .id)
+
+# One disabled item, for coverage of the inactive state: staff lists show it
+# with its toggle off, the donate flow never offers it, and the simulator's
+# discovery skips it (a closed incentive is not re-picked). It opens on the
+# last day, so the toggle is what a real operator flips mid-event.
+G_OFF=$(curl -sf -X POST $BASE/api/admin/targets \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"1v1 Multiplayer Match\",\"description\":\"If met, the runners play one 1v1 multiplayer match on stream. Opens on the last day.\",\"target_cents\":100000,\"is_active\":false,\"channel_id\":\"$C_BONUS\"}" | jq -er .id)
+
+echo "   Targets: $G1 (Stream 2) $G2 (shared) $G3 (Stream 1) $G4 (Stream 1)"
+echo "   Disabled: $G_OFF 1v1 Multiplayer Match (Stream 2, is_active false)"
+
+# Each Channel's Default target list, in the order the resolver walks it: the
+# Channel's own challenge first, then the shared bonus game. Target-Pool money
+# the donor did not direct follows this list (CONTEXT.md, "Default target list").
+echo "==> Setting default target lists..."
+curl -sf -X PUT "$BASE/api/admin/channels/$C_MAIN" \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"default_targets\":[\"$G3\",\"$G2\"]}" \
+  | jq -e --arg a "$G3" --arg b "$G2" '.default_targets == [$a, $b]' > /dev/null
+curl -sf -X PUT "$BASE/api/admin/channels/$C_BONUS" \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"default_targets\":[\"$G1\",\"$G2\"]}" \
+  | jq -e --arg a "$G1" --arg b "$G2" '.default_targets == [$a, $b]' > /dev/null
+echo "   Default target lists: Stream 1 [$G3, $G2], Stream 2 [$G1, $G2]"
+
+# --- Milestones ---
+# Event milestones (#499): reached when the Event's Money total reaches them.
+# Not targets: they take no contributions. A real campaign shows a ladder of
+# them, so the lowest rung is not the only marker on the page.
+echo "==> Creating milestones..."
+M1=$(curl -sf -X POST $BASE/api/admin/milestones \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Charity Milestone — \$5,000 Total\",\"amount_cents\":500000,\"event_id\":\"$EVENT\"}" | jq -er .id)
+M2=$(curl -sf -X POST $BASE/api/admin/milestones \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Charity Milestone — \$10,000 Total\",\"amount_cents\":1000000,\"event_id\":\"$EVENT\"}" | jq -er .id)
+M3=$(curl -sf -X POST $BASE/api/admin/milestones \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Charity Milestone — \$25,000 Total\",\"amount_cents\":2500000,\"event_id\":\"$EVENT\"}" | jq -er .id)
+M4=$(curl -sf -X POST $BASE/api/admin/milestones \
+  -H "Content-Type: application/json" -H "$AUTH" \
+  -d "{\"title\":\"Charity Milestone — \$100,000 Total\",\"amount_cents\":10000000,\"event_id\":\"$EVENT\"}" | jq -er .id)
+
+echo "   Milestones: $M1 $M2 $M3 $M4 (Event)"
 
 # --- Webhook destination (optional) ---
 # Before the donations below, so they are published to it.
@@ -326,21 +433,23 @@ echo "   6 donations created (Alice/Dave -> Stream 1, Bob/Carol -> Stream 2, Eve
 # (the legacy ?token= query param is gone). Each names one Channel and may fund
 # only an incentive available on it (ADR-0012): its own Channel's, or a shared one.
 echo "==> Claiming rewards..."
-curl -sf -X POST "$BASE/api/rewards/$R_THANKS/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" \
+curl -sf -X POST "$BASE/api/rewards/$R_FROG/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" \
   -d "{\"channel_id\":\"$C_MAIN\",\"claim_data\":{}}" > /dev/null
-curl -sf -X POST "$BASE/api/rewards/$R_DISC/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" \
+curl -sf -X POST "$BASE/api/rewards/$R_DOG/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" \
   -d "{\"channel_id\":\"$C_MAIN\",\"claim_data\":{}}" > /dev/null
 # Physical rewards cannot use Dave's existing Wallet. Confirm a cash-only
 # pledge without donor authentication, then use the ADMIN simulated settled-
 # intake boundary. This demo does NOT exercise Stripe or shipping collection.
-SHIRT_BODY=$(jq -n --arg channel "$C_MAIN" --arg reward "$R_SHIRT" \
+# The line names the Large size variant: a reward that has variant rows sells
+# only those units, so a variant-less line would be dropped from the plan.
+SHIRT_BODY=$(jq -n --arg channel "$C_MAIN" --arg reward "$R_SHIRT" --arg variant "$V_SHIRT_L" \
   '{draft_id:("demo-physical-" + $reward),pledge_amount_cents:2500,
     email:"dave@example.com",display_name:"Dave",channel_id:$channel,plan:{},
-    items:[{kind:"REWARD",target_id:$reward,quantity:1,
+    items:[{kind:"REWARD",target_id:$reward,variant_id:$variant,quantity:1,
       data:{name:"Dave Smith",address:"123 Main St",city:"Portland",country:"US"}}]}')
 SHIRT_STATUS=$(curl -sS -o "$IMG_DIR/shirt-review.json" -w '%{http_code}' \
   -X POST "$BASE/api/pledge" -H "Content-Type: application/json" -d "$SHIRT_BODY")
-[ "$SHIRT_STATUS" = 409 ] || { echo "Physical demo pledge did not return a corrected review" >&2; exit 1; }
+[ "$SHIRT_STATUS" = 409 ] || { echo "Physical demo pledge did not return a corrected review (HTTP $SHIRT_STATUS)" >&2; cat "$IMG_DIR/shirt-review.json" >&2; echo >&2; exit 1; }
 SHIRT_BODY=$(jq --slurpfile review "$IMG_DIR/shirt-review.json" \
   '.plan = $review[0].plan | .items = $review[0].items' <<< "$SHIRT_BODY")
 SHIRT_PLEDGE=$(curl -sf -X POST "$BASE/api/pledge" \
@@ -354,9 +463,11 @@ SHIRT_PAYMENT=$(jq -n --argjson pledge "$SHIRT_PLEDGE" \
     pledge_token:$pledge.pledge_token,external_id:("demo-physical-" + $pledge.pledge_token)}')
 curl -sf -X POST "$BASE/api/admin/simulate-donation" \
   -H "Content-Type: application/json" -H "$AUTH" -d "$SHIRT_PAYMENT" > /dev/null
-curl -sf -X POST "$BASE/api/rewards/$R_GAME/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE" \
-  -d "{\"channel_id\":\"$C_MAIN\",\"claim_data\":{\"your_game_pick\":\"Outer Wilds\"}}" > /dev/null
-curl -sf -X POST "$BASE/api/rewards/$R_THANKS/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB" \
+# The name reward's answer uses the field key the client sends (`data`; see
+# client/src/lib/rewardClaimFields.ts), so the claim reads like a real one.
+curl -sf -X POST "$BASE/api/rewards/$R_COSTUME/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE" \
+  -d "{\"channel_id\":\"$C_MAIN\",\"claim_data\":{\"data\":\"Yellow\"}}" > /dev/null
+curl -sf -X POST "$BASE/api/rewards/$R_DOG/claim" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE" \
   -d "{\"channel_id\":\"$C_BONUS\",\"claim_data\":{}}" > /dev/null
 # A variant claim (#67): the Gold finish is its own claim line, stamped with
 # its variant (visible in My wallet and the staff claims lists).
@@ -366,27 +477,30 @@ echo "   6 claims created."
 
 # --- Poll votes ---
 echo "==> Voting on polls..."
-curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_CELESTE\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_HOLLOW\",\"amount_cents\":3000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_HADES\",\"amount_cents\":1500}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_CELESTE\",\"amount_cents\":1000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_DISCO\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_BLIND\",\"amount_cents\":5000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_DEV\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_RACE\",\"amount_cents\":2500}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P3/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_NODEATH\",\"amount_cents\":1000}" > /dev/null
-curl -sf -X POST "$BASE/api/polls/$P3/custom-entry" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB" -d '{"channel_id":"'"$C_BONUS"'","label":"Bob'"'"'s underdog comeback moment","amount_cents":1500}' > /dev/null
-echo "   9 votes cast (incl. 1 custom write-in on the shared poll)."
+curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_EN\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_DE\",\"amount_cents\":3000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_FR\",\"amount_cents\":1500}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_IT\",\"amount_cents\":1000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P1/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_SP\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_BLUE\",\"amount_cents\":5000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_RED\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P2/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_BLUE\",\"amount_cents\":2500}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P4/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_MAIN\",\"poll_option_id\":\"$OPT_BASE\",\"amount_cents\":1000}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P5/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_PARTY\",\"amount_cents\":800}" > /dev/null
+curl -sf -X POST "$BASE/api/polls/$P3/vote" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"poll_option_id\":\"$OPT_PLUM\",\"amount_cents\":1000}" > /dev/null
+# A write-in on the moderated naming bid: the money is held on the entry and a
+# moderator approves it before it can be voted on (the queue shows it PENDING).
+curl -sf -X POST "$BASE/api/polls/$P3/custom-entry" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB" -d '{"channel_id":"'"$C_BONUS"'","label":"BobSquad","amount_cents":1500}' > /dev/null
+echo "   11 votes cast (incl. 1 pending write-in on the shared naming bid)."
 
-# --- Goal contributions ---
-echo "==> Contributing to goals..."
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":4000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1500}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1000}" > /dev/null
-curl -sf -X POST "$BASE/api/goals/$G3/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_MAIN\",\"amount_cents\":2000}" > /dev/null
-echo "   6 contributions made."
+# --- Target contributions ---
+echo "==> Contributing to targets..."
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $DAVE"  -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":4000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $ALICE" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G1/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $EVE"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1500}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $BOB"   -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":2000}" > /dev/null
+curl -sf -X POST "$BASE/api/targets/$G2/contribute" -H "Content-Type: application/json" -H "Authorization: Bearer $CAROL" -d "{\"channel_id\":\"$C_BONUS\",\"amount_cents\":1000}" > /dev/null
+echo "   5 contributions made."
 
 # --- Summary ---
 echo ""
@@ -394,10 +508,13 @@ echo "==> Done. Summary:"
 curl -sf $BASE/api/admin/stats -H "$AUTH" | jq .
 echo ""
 echo "Channels:     Stream 1 ($C_MAIN), Stream 2 ($C_BONUS)"
-echo "Rewards:      $R_THANKS (shared), $R_DISC (shared), $R_SHIRT (Stream 1), $R_GAME (Stream 1), $R_CHEATSHEET (shared), $R_ARTPRINT (shared), $R_COSTUME (shared), $R_BADGE (shared, 3 finishes as variant lines) — all with test images or reused images"
+echo "Rewards:      $R_FROG (shared, repeatable), $R_DOG (shared, repeatable), $R_BADGE (shared, 3 finishes), $R_SHIRT (Stream 1, 5 sizes), $R_HOODIE (shared, size x colour), $R_COSTUME (shared, custom label)"
 echo "Auctions:     $A_SHARED (shared), $A_STREAM (Stream 2) — all with test images, no bids (needs verified-email donor)"
-echo "Polls:        $P1 (Stream 1), $P2 (Stream 2), $P3 (shared)"
-echo "Goals:        $G1 (Stream 2), $G2 (shared), $G3 (shared)"
+echo "Polls:        $P1 $P4 (Stream 1), $P2 (Stream 2), $P3 (shared, moderated write-ins), $P5 (shared, name choices)"
+echo "Targets:      $G1 Softlock% Showcase (Stream 2), $G2 Bonus Run (shared), $G3 Practice Tool Showcase (Stream 1), $G4 All Secrets Upgrade (Stream 1)"
+echo "Disabled:     $G_OFF 1v1 Multiplayer Match (Stream 2)"
+echo "Default lists: Stream 1 [$G3, $G2], Stream 2 [$G1, $G2]"
+echo "Milestones:   $M1 $M2 $M3 $M4 (Event ladder)"
 if [ -n "${D_MQ:-}" ]; then echo "Destination:  $D_MQ (RabbitMQ)"; fi
 # Magic links are session credentials: only show them to a person at a terminal.
 if [ -t 1 ]; then

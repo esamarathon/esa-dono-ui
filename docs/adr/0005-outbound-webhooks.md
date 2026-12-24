@@ -6,7 +6,7 @@
 
 ## Context
 
-Admins need to receive notifications when key events occur on the platform: new donations, donation moderation changes, and incentive lifecycle changes (create / enable / disable / value change) across rewards, polls, and goals.
+Admins need to receive notifications when key events occur on the platform: new donations, donation moderation changes, and incentive lifecycle changes (create / enable / disable / value change) across rewards, polls, and targets.
 
 Two delivery transports are supported: **webhook** (HTTP POST) and **message queue** (RabbitMQ). The underlying infrastructure is the same persistent queue; only the transport varies.
 
@@ -66,7 +66,7 @@ With Postgres, `EventDelivery` becomes a clean outbox table, and the worker can 
 | ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
 | `donation.created`        | `donation.ts` (post-commit, non-duplicate) | `{ donation_id, external_id, amount_cents, channel_id, donor_ref }`         |
 | `donation.moderated`      | `moderator.ts`                             | `{ donation_id, external_id, donor_ref, moderated, moderated_at }`          |
-| `incentive.created`       | admin.ts POST rewards/polls/goals          | `{ incentive_kind, incentive_id, title, is_active, <value fields> }`        |
+| `incentive.created`       | admin.ts POST rewards/polls/targets        | `{ incentive_kind, incentive_id, title, is_active, <value fields> }`        |
 | `incentive.enabled`       | admin.ts PUT (is_active false→true)        | `{ incentive_kind, incentive_id, title }`                                   |
 | `incentive.disabled`      | admin.ts PUT/DELETE (is_active true→false) | `{ incentive_kind, incentive_id, title }`                                   |
 | `incentive.value_changed` | admin.ts PUT (diff cost/ends_at/target)    | `{ incentive_kind, incentive_id, title, changed_fields, <old/new values> }` |

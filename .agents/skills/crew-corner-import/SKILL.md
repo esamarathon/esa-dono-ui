@@ -36,12 +36,12 @@ dry-run line for line.
 
 ## What the import does
 
-- Mapping: `goal` → FundGoal (target from `suggestedAmount`), `bidwar` /
+- Mapping: `goal` → FundTarget (target from `suggestedAmount`), `bidwar` /
   `open_bidwar` → Poll (options from the proposal; `open_bidwar` allows
   write-ins), `naming` / `chain` / `other` → Reward (CUSTOM). `suggestedAmount`
   is read as major currency units (500 = 500.00).
 - Identity: every imported row is stamped `crew-corner:incentive:<id>`
-  (`external_id` on Reward/Poll/FundGoal, the Donation convention). Re-runs
+  (`external_id` on Reward/Poll/FundTarget, the Donation convention). Re-runs
   update only stamped rows, so hand-made incentives stay as they are and the
   import is safe to repeat after any Crew Corner change.
 - Scope: `approved` and `shortlisted` proposals import by default. For an Event

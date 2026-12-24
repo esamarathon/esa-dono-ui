@@ -6,7 +6,7 @@
 // webhook messages commit with the change (withWebhooks).
 //
 // Mapping (IncentiveProposal.type → dono incentive):
-//   goal                          → FundGoal   (target_cents = suggestedAmount)
+//   goal                          → FundTarget (target_cents = suggestedAmount)
 //   bidwar / open_bidwar          → Poll       (options from optionsJson;
 //                                               open_bidwar allows write-ins)
 //   naming / chain / other        → Reward     (CUSTOM, cost_cents)
@@ -15,7 +15,7 @@
 // proposal is still accounted for in the report with its action or a skip
 // reason.
 //
-// Import identity: Reward/Poll/FundGoal.external_id = "crew-corner:incentive:<id>"
+// Import identity: Reward/Poll/FundTarget.external_id = "crew-corner:incentive:<id>"
 // (the Donation.external_id convention). Re-runs update only rows the importer
 // stamped — hand-made incentives are never touched.
 //
@@ -29,8 +29,8 @@ import prisma from '../lib/prisma.js';
 import { createEvent, updateEvent } from '../services/events.js';
 import { createChannel } from '../services/channels.js';
 import {
-  createGoal,
-  updateGoal,
+  createTarget,
+  updateTarget,
   createPoll,
   updatePoll,
   createPollOption,
@@ -83,7 +83,7 @@ export type ImportOptions = {
 export type Line = {
   action: 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'SKIP';
   /** PROPOSAL marks a source proposal with no dono counterpart (SKIP only). */
-  kind: 'EVENT' | 'CHANNEL' | 'GOAL' | 'POLL' | 'REWARD' | 'PROPOSAL';
+  kind: 'EVENT' | 'CHANNEL' | 'TARGET' | 'POLL' | 'REWARD' | 'PROPOSAL';
   title: string;
   detail?: string;
 };
@@ -96,7 +96,7 @@ export type ImportReport = {
 };
 
 export type Mapping =
-  | { kind: 'GOAL'; title: string; description: string | null; targetCents: number }
+  | { kind: 'TARGET'; title: string; description: string | null; targetCents: number }
   | {
       kind: 'POLL';
       title: string;
@@ -154,7 +154,7 @@ export function mapProposal(
     if (targetCents < 1)
       return { skip: 'goal with a non-positive suggested amount', notImported: false };
     return {
-      mapping: { kind: 'GOAL', title, description, targetCents },
+      mapping: { kind: 'TARGET', title, description, targetCents },
       externalId: incentiveExternalId(proposal.id),
     };
   }
@@ -268,7 +268,7 @@ function planIncentive(
   };
   diff('title', mapping.title, existing.title);
   diff('description', mapping.description, existing.description);
-  if (mapping.kind === 'GOAL') diff('targetCents', mapping.targetCents, existing.target_cents);
+  if (mapping.kind === 'TARGET') diff('targetCents', mapping.targetCents, existing.target_cents);
   if (mapping.kind === 'REWARD') {
     diff('costCents', mapping.costCents, existing.cost_cents);
     diff('customTypeLabel', mapping.customTypeLabel, existing.custom_type_label);
@@ -304,8 +304,8 @@ function planIncentive(
 
 /** The stamped row this importer created for `externalId`, if any. */
 async function findStamped(kind: Mapping['kind'], externalId: string): Promise<StampedRow | null> {
-  if (kind === 'GOAL') {
-    const row = await prisma.fundGoal.findFirst({ where: { external_id: externalId } });
+  if (kind === 'TARGET') {
+    const row = await prisma.fundTarget.findFirst({ where: { external_id: externalId } });
     return row;
   }
   if (kind === 'POLL') {
@@ -467,8 +467,8 @@ export async function runImport(
         event_id: eventId!,
         external_id: externalId,
       };
-      if (mapping.kind === 'GOAL')
-        await createGoal({ ...shared, target_cents: mapping.targetCents });
+      if (mapping.kind === 'TARGET')
+        await createTarget({ ...shared, target_cents: mapping.targetCents });
       else if (mapping.kind === 'POLL')
         await createPoll({
           ...shared,
@@ -491,8 +491,8 @@ export async function runImport(
     // never removed — votes are history.
     const bag = plan.update ?? {};
     const id = plan.targetId!;
-    if (mapping.kind === 'GOAL') {
-      await updateGoal(id, {
+    if (mapping.kind === 'TARGET') {
+      await updateTarget(id, {
         ...(bag.title !== undefined ? { title: bag.title } : {}),
         ...(bag.description !== undefined ? { description: bag.description } : {}),
         ...(bag.targetCents !== undefined ? { target_cents: bag.targetCents } : {}),

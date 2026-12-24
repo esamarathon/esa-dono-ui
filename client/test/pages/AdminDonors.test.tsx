@@ -257,9 +257,9 @@ describe('AdminDonors', () => {
         events: [
           {
             event: { id: 'e1', name: 'Summer', ended_at: null },
-            available_cents: { reward: 100, poll: 200, goal: 300 },
-            outstanding_cents: { reward: 100, poll: 200, goal: 300 },
-            reasons: { reward: null, poll: null, goal: null },
+            available_cents: { reward: 100, poll: 200, target: 300 },
+            outstanding_cents: { reward: 100, poll: 200, target: 300 },
+            reasons: { reward: null, poll: null, target: null },
           },
         ],
       },
@@ -276,7 +276,7 @@ describe('AdminDonors', () => {
       screen.getByText('poll: available $2.00 · recorded outstanding $2.00'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('goal: available $3.00 · recorded outstanding $3.00'),
+      screen.getByText('target: available $3.00 · recorded outstanding $3.00'),
     ).toBeInTheDocument();
     expect(screen.queryByText('$6.00')).not.toBeInTheDocument();
   });
@@ -292,7 +292,7 @@ describe('AdminDonors', () => {
       ...wallet,
       poll_votes: [{ id: 'v1', amount_cents: 500, reversed_at: null }],
       fund_contributions: [
-        { id: 'c1', amount_cents: 300, reversed_at: null, goal: { title: 'Goal A' } },
+        { id: 'c1', amount_cents: 300, reversed_at: null, target: { title: 'Target A' } },
       ],
     });
 
@@ -302,7 +302,7 @@ describe('AdminDonors', () => {
 
     expect(await screen.findByText('poll votes')).toBeInTheDocument();
     expect(screen.getByText('fund contributions')).toBeInTheDocument();
-    expect(screen.getByText(/Goal A/)).toBeInTheDocument();
+    expect(screen.getByText(/Target A/)).toBeInTheDocument();
   });
 
   it('shows balance adjustments history', async () => {

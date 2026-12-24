@@ -8,7 +8,8 @@ import type { Request, Response, RequestHandler } from 'express';
  * friendly), a concise human-readable line in development — switched by
  * `NODE_ENV`. Sensitive query values (`?token=` and friends) are redacted
  * before anything is logged; headers, cookies, bodies and Authorization values
- * are never logged.
+ * are never logged. A request carried by a **Service token** (ADR-0016) logs
+ * the token's id and name — never the secret.
  *
  * Response time and the finish/close handling come from pino-http: its
  * completion handler removes its own 'finish'/'close'/'error' listeners before
@@ -142,11 +143,17 @@ export function requestLogger(options: RequestLoggerOptions = {}): RequestHandle
     serializers: {
       // Bounded field set: never headers, cookies, bodies or Authorization.
       req(req) {
+        const credential = req.credential;
         return {
           method: req.method,
           url: redactUrl(req.url ?? ''),
           remote_ip: req.ip ?? req.socket?.remoteAddress,
           user_agent: req.headers['user-agent'],
+          // Which machine credential carried the request (ADR-0016): id and name
+          // only. A donor session logs nothing here — that identity is the span's.
+          ...(credential?.kind === 'service-token'
+            ? { service_token: { id: credential.id, name: credential.name } }
+            : {}),
         };
       },
       res(res) {

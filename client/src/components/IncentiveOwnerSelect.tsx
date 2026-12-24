@@ -18,12 +18,15 @@ export function IncentiveOwnerSelect({
   owner,
   fixedEventId,
   onChange,
+  eventOptionLabel = (event) => `shared (every channel of ${event.name})`,
 }: {
   channels: Channel[];
   events: Event[];
   owner: IncentiveOwner;
   fixedEventId?: string;
   onChange: (owner: IncentiveOwner) => void;
+  /** The label of an Event's own choice. Milestones (#499) are not shared with Channels. */
+  eventOptionLabel?: (event: Event) => string;
 }) {
   const shown = fixedEventId ? events.filter((e) => e.id === fixedEventId) : events;
   return (
@@ -54,7 +57,7 @@ export function IncentiveOwnerSelect({
         )}
         {shown.map((event) => (
           <optgroup key={event.id} label={event.name}>
-            <option value={`event:${event.id}`}>shared (every channel of {event.name})</option>
+            <option value={`event:${event.id}`}>{eventOptionLabel(event)}</option>
             {channels
               .filter((c) => c.event_id === event.id)
               .map((c) => (

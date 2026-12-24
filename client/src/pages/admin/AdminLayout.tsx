@@ -3,18 +3,19 @@ import { useAdminKeyGate } from '../../hooks/useKeyGate';
 import Navbar from '../../components/Navbar';
 import SidebarLayout, { type SidebarNavGroup } from '../../components/SidebarLayout';
 import StaffLoginCard from '../../components/StaffLoginCard';
-import { StaffSidebarFooterBody } from '../../components/StaffSidebarFooter';
 import {
   DashboardIcon,
   UsersIcon,
   GiftIcon,
   PollIcon,
-  GoalIcon,
+  TargetIcon,
+  CheckBadgeIcon,
   ReceiptIcon,
   ShieldIcon,
   ChatIcon,
   SlidersIcon,
   ShareIcon,
+  KeyIcon,
   MoneyIcon,
   PlusCircleIcon,
   AuctionIcon,
@@ -40,7 +41,8 @@ const NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/admin/channels', label: 'channels', icon: ShareIcon },
       { to: '/admin/rewards', label: 'rewards', icon: GiftIcon },
       { to: '/admin/polls', label: 'polls', icon: PollIcon },
-      { to: '/admin/goals', label: 'goals', icon: GoalIcon },
+      { to: '/admin/targets', label: 'targets', icon: TargetIcon },
+      { to: '/admin/milestones', label: 'milestones', icon: CheckBadgeIcon },
       { to: '/admin/auctions', label: 'auctions', icon: AuctionIcon },
     ],
   },
@@ -59,6 +61,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
       { to: '/admin/feedback', label: 'feedback', icon: ChatIcon },
       { to: '/admin/feature-flags', label: 'feature flags', icon: SlidersIcon },
       { to: '/admin/destinations', label: 'destinations', icon: ShareIcon },
+      { to: '/admin/tokens', label: 'service tokens', icon: KeyIcon },
     ],
   },
   {
@@ -70,7 +73,7 @@ const NAV_GROUPS: SidebarNavGroup[] = [
 export default function AdminLayout() {
   // Key and session handling is shared with the moderator layout: a key is
   // validated before it is persisted and before the dashboard renders (#136).
-  const { access, error, input, setInput, pending, login, logout } = useAdminKeyGate();
+  const { access, error, input, setInput, pending, login } = useAdminKeyGate();
 
   if (access === 'checking') return null;
 
@@ -105,9 +108,6 @@ export default function AdminLayout() {
       // The site nav bar, without the draft store: staff screens never couple
       // to the browser draft (#193), so its donate call to action is plain.
       topbar={<Navbar />}
-      footer={(collapsed) => (
-        <StaffSidebarFooterBody collapsed={collapsed} logout={logout} logoutLabel="logout" />
-      )}
     />
   );
 }
