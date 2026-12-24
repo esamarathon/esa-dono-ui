@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import type { Donor } from '@prisma/client';
-import type { ServiceTokenWithSecret } from '@dono/shared';
+import type { ServiceTokenScope, ServiceTokenWithSecret } from '@dono/shared';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import adminRouter from '../../routes/admin.js';
 import feedRouter from '../../routes/feed.js';
@@ -31,9 +31,7 @@ const originalFeedKey = process.env.FEED_API_KEY;
 const originalMetricsKey = process.env.METRICS_API_KEY;
 
 async function token(
-  scopes: Array<
-    'admin:stats' | 'admin:donations' | 'moderator:donations' | 'feed:read' | 'metrics:read'
-  >,
+  scopes: ServiceTokenScope[],
   name: string,
   expiresAt: Date | null = null,
 ): Promise<ServiceTokenWithSecret> {
@@ -88,6 +86,104 @@ describe('a Service token reaches only the routes its Scopes name', () => {
       .get('/api/moderator/donations')
       .set(bearer(moderatorOnly.secret));
     expect(moderatorSide.status).toBe(200);
+  });
+});
+
+describe('no Service token can widen itself (ADR-0016 Decision 4)', () => {
+  const KEY = { Authorization: 'Bearer key_admin_test-admin-key' };
+  const MAGIC = 'st-escalation-admin-magic-token';
+  const email = 'st-escalation-admin@example.com';
+  const created = ['st-escalation-user@example.com', 'st-escalation-staff@example.com'];
+  let admin: Donor;
+  let eventId: string;
+
+  beforeAll(async () => {
+    admin = await prisma.donor.create({ data: { email, role: 'ADMIN', magic_token: MAGIC } });
+    eventId = (
+      await prisma.event.create({
+        data: { name: 'Scope escalation', slug: 'st-escalation', is_active: true },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await prisma.donation.deleteMany({ where: { donor_id: admin.id } });
+    await prisma.donor.deleteMany({ where: { email: { in: [email, ...created] } } });
+    await prisma.event.delete({ where: { id: eventId } });
+  });
+
+  it('admin:simulate-donation never receives the donor session token', async () => {
+    const scoped = await token(['admin:simulate-donation'], 'scs-simulate');
+    const body = { email, amount_cents: 100, event_id: eventId, send_email: false };
+
+    const byToken = await request(app)
+      .post('/api/admin/simulate-donation')
+      .set(bearer(scoped.secret))
+      .send(body);
+    expect(byToken.status).toBe(200);
+    expect(byToken.body.donor.id).toBe(admin.id);
+    expect(byToken.body).not.toHaveProperty('token');
+    expect(JSON.stringify(byToken.body)).not.toContain(MAGIC);
+
+    // The operational key still gets it (simulator, /admin/simulate).
+    const byKey = await request(app).post('/api/admin/simulate-donation').set(KEY).send(body);
+    expect(byKey.status).toBe(200);
+    expect(byKey.body.token).toBe(MAGIC);
+  });
+
+  it('admin:donors cannot read a session token, issue one, or grant a staff role', async () => {
+    const auth = bearer((await token(['admin:donors'], 'scs-donors')).secret);
+
+    const list = await request(app).get(`/api/admin/donors?q=${email}`).set(auth);
+    expect(list.status).toBe(200);
+    expect(list.body.donors).toHaveLength(1);
+    expect(list.body.donors[0]).toMatchObject({ id: admin.id, email, role: 'ADMIN' });
+    expect(list.body.donors[0]).not.toHaveProperty('magic_token');
+
+    const regenerated = await request(app)
+      .post(`/api/admin/donors/${admin.id}/regenerate-token`)
+      .set(auth);
+    const roleChange = await request(app)
+      .patch(`/api/admin/donors/${admin.id}/role`)
+      .set(auth)
+      .send({ role: 'USER' });
+    const staff = await request(app)
+      .post('/api/admin/donors')
+      .set(auth)
+      .send({ email: created[1], role: 'ADMIN' });
+    for (const response of [regenerated, roleChange, staff]) {
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual({ error: 'Operator access required' });
+    }
+    expect(await prisma.donor.findUnique({ where: { id: admin.id } })).toMatchObject({
+      role: 'ADMIN',
+      magic_token: MAGIC,
+    });
+
+    const user = await request(app).post('/api/admin/donors').set(auth).send({ email: created[0] });
+    expect(user.status).toBe(200);
+    expect(user.body.role).toBe('USER');
+    expect(user.body).not.toHaveProperty('magic_token');
+  });
+
+  it('admin:claims cannot preview or request a Stripe Payment refund', async () => {
+    const auth = bearer((await token(['admin:claims'], 'scs-claims')).secret);
+    const denied = { error: 'Scope required', required: 'admin:payment-refunds' };
+
+    const preview = await request(app)
+      .get('/api/admin/claims/unknown/payment-refund-preview')
+      .set(auth);
+    const refund = await request(app).post('/api/admin/claims/unknown/payment-refund').set(auth);
+    for (const response of [preview, refund]) {
+      expect(response.status).toBe(403);
+      expect(response.body).toEqual(denied);
+    }
+
+    const refunds = bearer((await token(['admin:payment-refunds'], 'scs-refunds')).secret);
+    const allowed = await request(app)
+      .get('/api/admin/claims/unknown/payment-refund-preview')
+      .set(refunds);
+    expect(allowed.status).toBe(404);
   });
 });
 
