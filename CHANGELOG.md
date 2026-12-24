@@ -9,6 +9,12 @@ breaking changes.
 
 ### Added
 
+- **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
+  `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
+  so two Destinations on the same transport (e.g. two `RABBITMQ` ones) are tellable apart
+  in the overview panels. The reference stall alert is unchanged: it joins on
+  `destination_id` only.
+
 - **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
   a dono Event, its Crew Corner schedule Channel and the incentive proposals of
   a Crew Corner event (approved and shortlisted by default, `--statuses` widens
