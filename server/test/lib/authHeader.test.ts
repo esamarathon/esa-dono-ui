@@ -36,6 +36,30 @@ describe('authHeader', () => {
     });
   });
 
+  it('parses svc_<id>_<secret> as a service-token credential (ADR-0016)', () => {
+    expect(parseCredential(req('Bearer svc_abc-123_deadbeef'))).toEqual({
+      kind: 'service-token',
+      id: 'abc-123',
+      secret: 'deadbeef',
+    });
+    // The secret keeps its own underscores: only the first one separates.
+    expect(parseCredential(req('Bearer svc_abc_with_underscores'))).toEqual({
+      kind: 'service-token',
+      id: 'abc',
+      secret: 'with_underscores',
+    });
+  });
+
+  it('never falls through to a donor lookup for a malformed svc_ credential', () => {
+    // A typo'd service token must fail as itself, not be probed as a magic token.
+    expect(parseCredential(req('Bearer svc_noseparator'))).toEqual({
+      kind: 'service-token',
+      id: '',
+      secret: '',
+    });
+    expect(bearerDonorToken(req('Bearer svc_noseparator'))).toBeUndefined();
+  });
+
   it('is case-insensitive on the Bearer scheme and trims whitespace', () => {
     expect(bearerValue(req('bearer   abc123'))).toBe('abc123');
   });

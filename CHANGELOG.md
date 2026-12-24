@@ -7,6 +7,21 @@ breaking changes.
 
 ## [Unreleased]
 
+- **Feature: Service tokens with permission scopes (#561, ADR-0016).** A machine consumer
+  now authenticates with a named, scoped, revocable **Service token**
+  (`Authorization: Bearer svc_<id>_<secret>`) instead of borrowing an operational key: each
+  of the 34 **Scopes** (`admin:donations`, `moderator:polls`, `feed:read`, `metrics:read`, …)
+  names one surface-resource, and a route reached under a Scope the token does not carry
+  answers 403 `Scope required`. Admins mint tokens at `/admin/tokens` or
+  `POST /api/admin/tokens`; the secret is disclosed once at create and once at rotate, is
+  stored hashed, and a token is revoked or rotated without a redeploy. Token management
+  takes no Scope, so no token can widen itself. The four env keys
+  (`key_admin_`/`key_mod_`/`key_metrics_`/`key_feed_`) stay as break-glass with their class's
+  full permission; `METRICS_API_KEY`/`FEED_API_KEY` no longer disable their surface while a
+  live Service token carries its scope. Request logs and traces carry the token id and name
+  (never the secret) and `last_used_at` is written at most once per minute. A router-stack
+  test fails any gated route that declares no Scope.
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged

@@ -32,6 +32,7 @@ import AdminFeatureFlags from './pages/admin/AdminFeatureFlags';
 import AdminPledges from './pages/admin/AdminPledges';
 import AdminAuctions from './pages/admin/AdminAuctions';
 import AdminDestinations from './pages/admin/AdminDestinations';
+import AdminTokens from './pages/admin/AdminTokens';
 import AdminHelp from './pages/admin/AdminHelp';
 import ModeratorLayout from './pages/moderator/ModeratorLayout';
 import ModeratorBanner from './pages/moderator/ModeratorBanner';
@@ -81,6 +82,7 @@ export default function App() {
               <Route path="feature-flags" element={<AdminFeatureFlags />} />
               <Route path="auctions" element={<AdminAuctions />} />
               <Route path="destinations" element={<AdminDestinations />} />
+              <Route path="tokens" element={<AdminTokens />} />
               <Route path="help" element={<AdminHelp />} />
             </Route>
             <Route path="/moderate" element={<ModeratorLayout />}>

@@ -1,13 +1,16 @@
 import { Router } from 'express';
+import { FEED_SCOPE } from '@dono/shared';
 import { handle, httpError } from '../lib/httpError.js';
 import { feedAuth } from '../middleware/feedAuth.js';
 import { feedLimit } from '../middleware/rateLimit.js';
+import { requireScope } from '../middleware/requireScope.js';
 import { decodeCursor, listDonationFeed, type FeedCursor } from '../services/webhooks/feed.js';
 
 /**
  * The Donation feed (CONTEXT.md), mounted at /api/feed: a consumer's surface for
  * **catch-up** after missed webhook messages (issue #118). Read-only, on its own
- * credential (`key_feed_<FEED_API_KEY>`, ADR-0004 scheme) and its own rate
+ * credential — the operational `key_feed_<FEED_API_KEY>` or a Service token
+ * carrying `feed:read` (ADR-0004 scheme, ADR-0016) — and its own rate
  * limit; the global `/api` limit still applies. Outside the Tiltify namespace on
  * purpose: the Tiltify-compatible surface is legacy and being deprecated.
  */
@@ -20,6 +23,7 @@ router.get(
   '/donations',
   feedLimit,
   feedAuth,
+  requireScope(FEED_SCOPE),
   handle('[feed]', async (req, res) => {
     // `native` is the default: the Tiltify payload format is legacy (#118).
     const format = String(req.query.format ?? 'native').toLowerCase();

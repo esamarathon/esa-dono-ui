@@ -3609,6 +3609,139 @@ paths:
   # Broadcast banner management moved to the moderator tier (#99):
   # /moderator/banner.
 
+  # Service tokens (#561, ADR-0016): named, scoped machine credentials. These
+  # routes take no Scope (`admin:tokens` does not exist) — an ADMIN donor session
+  # or the operational admin key only, never a Service token.
+  /admin/tokens:
+    get:
+      tags: [Admin]
+      summary: List Service tokens
+      description: Metadata only — the secret is never part of a list response.
+      security: [{ AdminKey: [] }]
+      responses:
+        '200':
+          description: Service tokens ordered by created_at descending
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceToken'
+    post:
+      tags: [Admin]
+      summary: Create a Service token
+      security: [{ AdminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name: { type: string, description: 'Unique display name.' }
+                scopes:
+                  type: array
+                  minItems: 1
+                  description: 'Scopes are immutable after issue — a change is revoke + create (ADR-0016).'
+                  items:
+                    type: string
+                    enum:
+                      [
+                        admin:donors,
+                        admin:donations,
+                        admin:claims,
+                        admin:payment-refunds,
+                        admin:pledges,
+                        admin:events,
+                        admin:channels,
+                        admin:milestones,
+                        admin:targets,
+                        admin:polls,
+                        admin:rewards,
+                        admin:auctions,
+                        admin:auction-wins,
+                        admin:blocked-words,
+                        admin:destinations,
+                        admin:feedback,
+                        admin:feature-flags,
+                        admin:stats,
+                        admin:simulate-donation,
+                        moderator:donations,
+                        moderator:claims,
+                        moderator:events,
+                        moderator:channels,
+                        moderator:polls,
+                        moderator:targets,
+                        moderator:rewards,
+                        moderator:auctions,
+                        moderator:milestones,
+                        moderator:unused-pool-money,
+                        moderator:banner,
+                        moderator:uploads,
+                        moderator:stats,
+                        feed:read,
+                        metrics:read,
+                      ]
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: 'Null or omitted = no expiry.'
+      responses:
+        '201':
+          description: Created; the secret is disclosed once, here only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTokenWithSecret'
+        '400':
+          description: name, scopes or expires_at invalid
+        '409':
+          description: name already in use
+  /admin/tokens/{id}/revoke:
+    post:
+      tags: [Admin]
+      summary: Revoke a Service token
+      description: Immediate and permanent. Revoking an already revoked token is a no-op.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The revoked token's projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceToken'
+        '404':
+          description: No such token
+  /admin/tokens/{id}/rotate:
+    post:
+      tags: [Admin]
+      summary: Rotate a Service token's secret
+      description: Replaces the secret on the same token and invalidates the old one at once. Scopes are untouched.
+      security: [{ AdminKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The token with its new secret, disclosed once here only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceTokenWithSecret'
+        '404':
+          description: No such token
+        '409':
+          description: Cannot rotate a revoked token
+
   /admin/feedback:
     get:
       tags: [Feedback]
@@ -6061,7 +6194,11 @@ components:
     FeedKey:
       type: http
       scheme: bearer
-      description: '`Authorization: Bearer key_feed_<FEED_API_KEY>` for the Donation feed. Read-only; never the admin or moderator key.'
+      description: '`Authorization: Bearer key_feed_<FEED_API_KEY>` for the Donation feed. Read-only; never the admin or moderator key. A Service token carrying `feed:read` is accepted too.'
+    ServiceToken:
+      type: http
+      scheme: bearer
+      description: '`Authorization: Bearer svc_<id>_<secret>` — a named, scoped machine credential (ADR-0016). Only the routes its Scopes name accept it; `/admin/tokens` never does.'
   schemas:
     ScheduleSlot:
       type: object
@@ -7786,6 +7923,36 @@ components:
             secret:
               type: string
               description: 'Disclosed only on create and rotate-secret. Copy it then; list and update never return it.'
+    ServiceToken:
+      type: object
+      description: 'A named, scoped machine credential (CONTEXT.md **Service token**). Everything but the secret.'
+      required: [id, name, scopes, created_by, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+          description: '<surface>:<resource> Scope names; immutable after issue.'
+        expires_at: { type: string, format: date-time, nullable: true }
+        created_by:
+          {
+            type: string,
+            description: "The creating admin donor's email, or `admin` for the operational key.",
+          }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+        revoked_by: { type: string, nullable: true }
+    ServiceTokenWithSecret:
+      allOf:
+        - $ref: '#/components/schemas/ServiceToken'
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: 'The whole wire credential `svc_<id>_<secret>`, disclosed only on create and rotate.'
     WebhookDelivery:
       type: object
       properties:
