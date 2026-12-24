@@ -16,6 +16,10 @@
 # Sync the set from the repo with scripts/deploy-staging.sh.
 #
 # Usage: ./scripts/check-staging-drift.sh   (or via demo-reset.service)
+#
+# The manifest read detaches stdin (`< /dev/null`): 'docker compose exec'
+# attaches the caller's stdin, which silently swallows the rest of a piped
+# script that invokes this one.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -30,7 +34,7 @@ if [ -z "$BACKEND_CID" ]; then
   exit 0
 fi
 
-if ! MANIFEST=$($COMPOSE exec -T dono-backend cat "$MANIFEST_IN_IMAGE" 2>/dev/null); then
+if ! MANIFEST=$($COMPOSE exec -T dono-backend cat "$MANIFEST_IN_IMAGE" < /dev/null 2>/dev/null); then
   echo "staging-drift: the running image carries no manifest (built before scripts/staging-files.sha256 existed); check skipped"
   exit 0
 fi
