@@ -497,6 +497,8 @@ interface PledgeBase {
   comment: string | null;
   display_name: string | null;
   channel_id: string | null;
+  /** Display name for read-only reviews; null when unassigned or the Channel is gone. */
+  channel_name: string | null;
   payment_state: PledgePaymentState;
   can_edit: boolean;
   can_continue: boolean;

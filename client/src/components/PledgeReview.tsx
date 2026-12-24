@@ -65,6 +65,7 @@ export default function PledgeReview({
                 <span>
                   {s.quantity > 1 ? `${s.quantity}× ` : ''}
                   {label ??
+                    s.label ??
                     (s.kind === 'POLL_CUSTOM'
                       ? (s.data as { label?: string } | null)?.label
                       : null) ??

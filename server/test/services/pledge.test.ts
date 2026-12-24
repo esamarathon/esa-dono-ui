@@ -219,7 +219,70 @@ describe('pooled pledge creation on SQLite', () => {
       pledge_amount_cents: 1000,
       plan: confirmed,
       new_money_cents: 1000,
+      channel_name: channel.name,
     });
+    if (result.format !== 'POOLED') throw new Error('Expected a pooled pledge');
+    // The stored plan names the line at plan time (#FB-33150ba2).
+    expect(result.plan.selections[0]!.label).toBe('Shirt');
+  });
+
+  it('names every stored line at plan time and returns the Channel name (#FB-33150ba2)', async () => {
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const reward = await prisma.reward.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Shirt',
+        type: 'PHYSICAL',
+        cost_cents: 500,
+        variants: {
+          create: [{ options: '{"size":"Large"}', options_key: 'size=Large' }],
+        },
+      },
+      include: { variants: true },
+    });
+    rewards.push(reward.id);
+    const target = await prisma.fundTarget.create({
+      data: { event_id: DEFAULT_EVENT_ID, title: 'Runner Pizza Fund', target_cents: 5000 },
+    });
+    targets.push(target.id);
+    const variant = reward.variants[0]!;
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    const items = [
+      { kind: 'REWARD' as const, variant_id: variant.id, target_id: reward.id, quantity: 1 },
+      { kind: 'TARGET' as const, variant_id: null, target_id: target.id, amount_cents: 500 },
+    ];
+    const plan = planPledge({
+      pledge_amount_cents: 1000,
+      available_wallet_cents: null,
+      selections: [
+        {
+          kind: 'REWARD',
+          target_id: reward.id,
+          variant_id: variant.id,
+          amount_cents: 500,
+          quantity: 1,
+          unit_price_cents: 500,
+          reward_type: 'PHYSICAL',
+          insertion_order: 0,
+        },
+        { kind: 'TARGET', target_id: target.id, amount_cents: 500, insertion_order: 1 },
+      ],
+    });
+    const result = await createPledge({
+      draft_id,
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items,
+      plan,
+    });
+    if (result.format !== 'POOLED') throw new Error('Expected a pooled pledge');
+    expect(result.plan.selections.map((s) => s.label)).toEqual([
+      'Shirt · Large',
+      'Runner Pizza Fund',
+    ]);
+    expect(result.channel_name).toBe(channel.name);
   });
 
   it('allows corrected surviving selections to be resubmitted without losing their insertion order', async () => {
@@ -260,7 +323,18 @@ describe('pooled pledge creation on SQLite', () => {
     });
     expect(confirmed).toMatchObject({
       format: 'POOLED',
-      plan: { selections: [{ target_id: target.id, insertion_order: 1, reward_type: null }] },
+      plan: {
+        selections: [
+          {
+            target_id: target.id,
+            insertion_order: 1,
+            reward_type: null,
+            // The resubmitted corrected plan carried labels back; they are
+            // ignored by the comparison and recaptured at plan time (#FB-33150ba2).
+            label: 'Survivor',
+          },
+        ],
+      },
     });
     const spec = yaml.load(
       readFileSync(new URL('../../openapi.yaml', import.meta.url), 'utf8'),

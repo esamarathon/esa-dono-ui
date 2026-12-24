@@ -6863,6 +6863,12 @@ components:
             nullable: true,
             description: 'Opaque claim/write-in data; validated by the server, not the pure planner',
           }
+        label:
+          {
+            type: string,
+            nullable: true,
+            description: 'Display name captured at plan time ("T-shirt · Large / Black"). Server-stored plans carry it; it is display metadata and the exact plan comparison ignores it. Older stored plans omit it.',
+          }
     PledgePlan:
       type: object
       additionalProperties: false
@@ -6918,12 +6924,19 @@ components:
           comment,
           display_name,
           channel_id,
+          channel_name,
         ]
       properties:
         comment: { type: string, nullable: true, description: Immutable confirmed public message }
         display_name:
           { type: string, nullable: true, description: Immutable public name; null means Anonymous }
         channel_id: { type: string, nullable: true }
+        channel_name:
+          {
+            type: string,
+            nullable: true,
+            description: 'Channel display name captured with the read; null when unassigned or the Channel is gone',
+          }
         payment_state:
           type: string
           enum:

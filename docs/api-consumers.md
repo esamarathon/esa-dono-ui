@@ -219,7 +219,14 @@ New POST/GET responses have `format: POOLED`, `pledge_amount_cents`, `plan`,
 `wallet_applied_cents`, `new_money_cents` and `requires_shipping`. They never expose
 `total_cents`, `top_up_cents` or `wallet_discount_cents`. GET still supports a read-only
 `format: LEGACY` variant with historical totals/items; it is not a new pledge contract.
-No donor email or session token is exposed by this read endpoint.
+No donor email or session token is exposed by this read endpoint. Every read shape also
+carries `channel_name` next to `channel_id` (null when unassigned or the Channel is gone)
+so a read-only review never has to render a raw id.
+
+Stored `plan.selections[]` rows carry `label` — the display name captured at plan time
+(reward title with its variant options, or the target/option name). It is display-only
+metadata: the exact plan comparison ignores it, so a corrected 409 plan can be
+resubmitted unchanged, and plans stored before this field simply omit it.
 
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not

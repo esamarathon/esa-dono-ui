@@ -56,6 +56,31 @@ breaking changes.
   pledge now names the Large variant — a reward with variant rows sells only those
   units — and the seed shell test seeds the same sizes.
 
+- **Fix: the pending donation review names every Pool line instead of showing a raw
+  id** (#FB-33150ba2). The read-only review of a pending pledge rendered the Rewards
+  Pool row with the reward's UUID — display names lived only in the browser's local
+  draft, which the immutable server plan never carried. Each planned line's display
+  label (reward title with its variant options, target or option name) is now
+  captured at plan time in `plan.selections[].label`, so the review shows names on any
+  device; the Channel line shows the channel name too. The exact plan comparison
+  ignores labels, so corrected plans still round-trip.
+
+- **Feature: a Stripe payment names the donation it paid and the physical items it ships.**
+  Every physical reward line is its own zero-amount Stripe line item
+  (`Race Tee (colour=Black, size=Large)`, quantity, `metadata` `reward_id`/`variant_id`),
+  and the same rows render as the shipping list under the charged line item and on the
+  PaymentIntent — so a packer reads what to send from the Stripe dashboard, where the
+  shipping address lives, and a Stripe-side report can join the items to that address.
+  The money stays on the one "Donation to Event name" row: item prices never sum to the
+  charge (Wallet funding and top-ups). Only physical rewards appear: digital rewards,
+  votes, entries and targets never ship and stay on their own records, and a pledge with
+  nothing to ship gets no rows and no description. The verified paid notification writes
+  the recorded `donation_id` onto the PaymentIntent metadata once intake has created the
+  donation (the row exists only after payment); a failed tag write is logged and never
+  undoes, replays or reverses the recorded payment. The text is fitted to Stripe's
+  1,000-character PaymentIntent description limit and carries no money, no comment,
+  email, address or claim answer (ADR-0015).
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged
