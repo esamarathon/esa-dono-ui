@@ -14,9 +14,13 @@
 # else (a message broker, other services). The external proxy reaches the
 # frontend over its own network, so the SPA needs no host port at all.
 #
-# Pins (tag, not values) belong in `.env` next to the secrets:
+# Pins and ports belong in `.env` next to the secrets:
 #   BACKEND_IMAGE_TAG=dev
 #   FRONTEND_IMAGE_TAG=dev
+#   # The tracked file publishes ${FRONTEND_PORT:-8080}:8080. With the SPA served
+#   # through the proxy network, nothing needs that on the host's public
+#   # interface; a loopback host in the port spec keeps it on localhost only.
+#   FRONTEND_PORT=127.0.0.1:8080
 
 services:
   dono-backend:
@@ -50,10 +54,6 @@ services:
     networks:
       app: {}
       proxy: {}
-    # Nothing needs the SPA on a host port: the external proxy reaches the
-    # container over `proxy`. `!reset` drops the tracked file's mapping (needs
-    # Docker Compose v2.24+); without it every deployment would publish :8080.
-    ports: !reset []
 
 volumes:
   dono-data: {}

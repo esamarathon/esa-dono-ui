@@ -14,7 +14,7 @@ breaking changes.
   `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
   live in a gitignored `docker-compose.override.yml`; `docker-compose.override.example.yml`
   is a worked example of that layer (pinned consumers network with static IP + alias,
-  `TRUST_PROXY`, `!reset` of the frontend port), and `docker-compose.yml` joins the staging
+  `TRUST_PROXY`, loopback-only published port), and `docker-compose.yml` joins the staging
   ops manifest so `scripts/deploy-staging.sh` keeps it in sync.
 
 ### Added

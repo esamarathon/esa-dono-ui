@@ -160,9 +160,10 @@ shared network with pinned IPs for other compose projects, the number of proxy
 hops, no published port at all — belong in a `docker-compose.override.yml`,
 which compose merges automatically and which is gitignored.
 `docker-compose.override.example.yml` is a worked copy of that layer (pinned
-consumers network, static backend IP + alias, `TRUST_PROXY`, `!reset` on the
-frontend port). Image pins go in the env file (`BACKEND_IMAGE_TAG`,
-`FRONTEND_IMAGE_TAG`), next to `APP_BASE_URL` and `EMAIL_FROM`.
+consumers network, static backend IP + alias, `TRUST_PROXY`). Image pins and the
+published port go in the env file (`BACKEND_IMAGE_TAG`, `FRONTEND_IMAGE_TAG`,
+`FRONTEND_PORT=127.0.0.1:8080` to keep the SPA on loopback), next to
+`APP_BASE_URL` and `EMAIL_FROM`.
 
 ```bash
 docker compose --env-file .env.production up -d --build
