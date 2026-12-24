@@ -43,22 +43,23 @@ const items = [
   { kind: 'REWARD', target_id: 'digital', quantity: 3 },
   { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100 },
   { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200 },
-  { kind: 'GOAL', target_id: 'goal-a', amount_cents: 300 },
-  { kind: 'GOAL', target_id: 'goal-b', amount_cents: 400 },
+  { kind: 'TARGET', target_id: 'target-a', amount_cents: 300 },
+  { kind: 'TARGET', target_id: 'target-b', amount_cents: 400 },
 ];
 const canonicalItems = [
-  { kind: 'REWARD', target_id: 'digital', quantity: 3, amount_cents: 1500, insertion_order: 0, poll_id: null, unit_price_cents: 500, reward_type: 'DIGITAL', data: null },
-  { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100, insertion_order: 1, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200, insertion_order: 2, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'GOAL', target_id: 'goal-a', amount_cents: 300, insertion_order: 3, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'GOAL', target_id: 'goal-b', amount_cents: 400, insertion_order: 4, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
+  { kind: 'REWARD', target_id: 'digital', quantity: 3, amount_cents: 1500, insertion_order: 0, poll_id: null, unit_price_cents: 500, reward_type: 'DIGITAL', variant_id: null, data: null },
+  { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100, insertion_order: 1, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200, insertion_order: 2, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'TARGET', target_id: 'target-a', amount_cents: 300, insertion_order: 3, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'TARGET', target_id: 'target-b', amount_cents: 400, insertion_order: 4, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
 ];
-// Literal server-response fixture; no planner or caller-derived expected money.
-// D=1500; independent Pools finish at reward=1500, poll=1500, goal=1500.
+// Literal server-plan fixture (display `label`s omitted: the server's exact plan
+// comparison ignores them); no planner or caller-derived expected money.
+// D=1500; independent Pools finish at reward=1500, poll=1500, target=1500.
 const canonicalPlan = {
   pledge_amount_cents: 1500, selections: canonicalItems,
-  usage_cents: { reward: 1500, poll: 300, goal: 700 },
-  overage_cents: { reward: 0, poll: 0, goal: 0 },
+  usage_cents: { reward: 1500, poll: 300, target: 700 },
+  overage_cents: { reward: 0, poll: 0, target: 0 },
   top_up_rows: [
     { selection_index: 1, amount_cents: 400 }, { selection_index: 2, amount_cents: 800 },
     { selection_index: 3, amount_cents: 343 }, { selection_index: 4, amount_cents: 457 },
@@ -151,11 +152,11 @@ console.log('PASS: actual purchase 409 -> canonical D/draft/plan -> exact-token 
     browser_harness = r'''
 import assert from 'node:assert/strict';
 const label = 'donations';
-const mixed = { rewards: 3, pollNames: ['Poll A', 'Poll B'], goalNames: ['Goal A', 'Goal B'] };
-const report = { fixtures: { goals: [
-  { title: 'Goal A', expectedCents: 643 }, { title: 'Goal B', expectedCents: 857 },
+const mixed = { rewards: 3, pollNames: ['Poll A', 'Poll B'], targetNames: ['Target A', 'Target B'] };
+const report = { fixtures: { targets: [
+  { title: 'Target A', expectedCents: 643 }, { title: 'Target B', expectedCents: 857 },
 ] } };
-let rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Poll B', 'Goal A 6.43 USD', 'Goal B 8.57 USD'];
+let rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Poll B', 'Target A 6.43 USD', 'Target B 8.57 USD'];
 const locator = (entries: string[]) => ({
   count: async () => entries.length,
   innerText: async () => entries.join(' '),
@@ -168,13 +169,13 @@ async function verifyReceived() {
 }
 await verifyReceived();
 for (const bad of [
-  ['Goal A 3.00 USD', 'Goal B 4.00 USD'],
-  ['Goal A 8.57 USD', 'Goal B 6.43 USD'],
+  ['Target A 3.00 USD', 'Target B 4.00 USD'],
+  ['Target A 8.57 USD', 'Target B 6.43 USD'],
 ]) {
   rows = [...rows.slice(0, 5), ...bad];
   await assert.rejects(verifyReceived, 'Old or swapped target amounts must fail');
 }
-rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Goal A 6.43 USD', 'Goal B 8.57 USD'];
+rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Target A 6.43 USD', 'Target B 8.57 USD'];
 await assert.rejects(verifyReceived, 'Every received incentive remains required');
 console.log('PASS: actual browser received-incentive assertions accept literal 643/857 and reject 3/4, swapped values and a missing item');
 '''

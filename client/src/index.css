@@ -128,6 +128,11 @@
   --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
   --glow-1: rgb(253 187 28 / 0.25);
   --glow-2: rgb(115 78 158 / 0.22);
+  /* Empty-state signal for a pool gauge the donor has not allocated to (#517).
+   * Kept as bare rgb and read through var() so it resolves to the active theme's
+   * own deficit colour: --danger-text-rgb overrides in light mode reach here.
+   * A seasonal block that wants a colder or warmer glow overrides this line. */
+  --glow-empty: var(--danger-text-rgb);
   --inverse-bg: var(--off-white);
   --inverse-text: var(--dark-gray);
 
@@ -1204,5 +1209,22 @@ tr.border-t:hover {
 
   .animate-preview-pulse-strong {
     animation: preview-pulse-strong 1.6s ease-in-out infinite;
+  }
+
+  /* The empty-pool glow (#517): a slow, shallow pulse on the inside of an
+   * unallocated pool's trough, so it catches the eye without competing with the
+   * list the bar sticks above. Cycle kept at 2.4s with a small opacity delta. */
+  @keyframes pool-glow-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .animate-pool-glow {
+    animation: pool-glow-pulse 2.4s ease-in-out infinite;
   }
 }

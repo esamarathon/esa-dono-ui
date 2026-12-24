@@ -3,6 +3,18 @@ import type { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { sendError } from '../lib/httpError.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
+import {
+  parsePatch,
+  patchAny,
+  patchBool,
+  patchDateOrNull,
+  patchInt,
+  patchIntOrNull,
+  patchString,
+  patchTextOrNull,
+  type FieldParser,
+} from '../lib/patchBody.js';
+import { requireScope } from '../middleware/requireScope.js';
 import { incentiveAllocationTx } from '../services/staffRead.js';
 import {
   createReward,
@@ -10,11 +22,15 @@ import {
   createPoll,
   updatePoll,
   createPollOption,
-  createGoal,
-  updateGoal,
+  createTarget,
+  updateTarget,
   removeIncentive,
   incentiveEventId,
   keepEvent,
+  type PollData,
+  type RewardData,
+  type RewardVariantInput,
+  type TargetData,
 } from '../services/incentiveLifecycle.js';
 import {
   closeAuctionTx,
@@ -24,21 +40,69 @@ import {
   resendCurrentOfferTx,
 } from '../services/auction.js';
 
+// PATCH bodies (#549): only the fields in the body change, unlike the PUT bodies'
+// full-desired-state defaults — see lib/patchBody.ts. A body of `{ "is_active": … }`
+// alone toggles an incentive at its source (Kollekt's Activate/Deactivate) without
+// clearing `quantity_total`/`image_url`, resetting poll settings or replacing
+// variant rows, with the same side effects and lifecycle messages as the same
+// change through PUT. Sending `variants` still replaces the set; omitting the
+// field leaves the rows unchanged.
+const REWARD_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  type: patchString,
+  cost_cents: patchInt,
+  quantity_total: patchIntOrNull,
+  option_sets: patchAny,
+  max_per_donation: patchIntOrNull,
+  max_per_account: patchIntOrNull,
+  is_active: patchBool,
+  custom_type_label: patchTextOrNull,
+  image_url: patchTextOrNull,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+  variants: patchAny,
+};
+
+const POLL_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  is_active: patchBool,
+  ends_at: patchDateOrNull,
+  allow_custom_entries: patchBool,
+  max_entry_chars: patchIntOrNull,
+  auto_approve: patchBool,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+};
+
+const TARGET_PATCH: Record<string, FieldParser> = {
+  title: patchString,
+  description: patchTextOrNull,
+  target_cents: patchInt,
+  is_active: patchBool,
+  channel_id: patchTextOrNull,
+  event_id: patchString,
+  // Accepted only to fail with the service's explanation: completion is derived.
+  is_complete: patchAny,
+};
+
 /**
- * Incentive management (rewards, polls, goals, auctions), identical for admins
+ * Incentive management (rewards, polls, targets, auctions), identical for admins
  * and moderators, so both routers mount the same handlers. `role` only prefixes
  * the log tag of delete errors.
  *
  * Deliberately NOT here (they differ per role, or return donor email, which
  * only admin.ts may): GET /polls (moderator also includes custom entries),
  * PATCH /polls/options/:id (admin also sets image_url), DELETE
- * /polls/options/:id and DELETE /goals/:id (admin reverses spends, moderator
+ * /polls/options/:id and DELETE /targets/:id (admin reverses spends, moderator
  * removes), GET /auctions/:id/offers and /bids (admin includes donor email),
  * DELETE /auctions/:id (admin-only), and donations, claims and stats.
  */
+
 export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'): void {
   // Rewards
-  router.get('/rewards', async (_req, res) => {
+  router.get('/rewards', requireScope(`${role}:rewards`), async (_req, res) => {
     res.json(
       await prisma.$transaction(async (tx) =>
         Promise.all(
@@ -55,7 +119,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     );
   });
 
-  router.post('/rewards', async (req, res) => {
+  router.post('/rewards', requireScope(`${role}:rewards`), async (req, res) => {
     const {
       title,
       description,
@@ -91,7 +155,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(reward);
   });
 
-  router.put('/rewards/:id', async (req, res) => {
+  router.put('/rewards/:id', requireScope(`${role}:rewards`), async (req, res) => {
     const {
       title,
       description,
@@ -127,7 +191,15 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(reward);
   });
 
-  router.delete('/rewards/:id', async (req, res) => {
+  router.patch('/rewards/:id', requireScope(`${role}:rewards`), async (req, res) => {
+    const patch: Partial<RewardData> & { variants?: RewardVariantInput[] } = parsePatch(
+      req.body,
+      REWARD_PATCH,
+    );
+    res.json(await updateReward(req.params.id, patch));
+  });
+
+  router.delete('/rewards/:id', requireScope(`${role}:rewards`), async (req, res) => {
     try {
       await removeIncentive('REWARD', req.params.id);
       res.json({ success: true });
@@ -137,7 +209,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
   });
 
   // Polls
-  router.post('/polls', async (req, res) => {
+  router.post('/polls', requireScope(`${role}:polls`), async (req, res) => {
     const {
       title,
       description,
@@ -167,7 +239,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(poll);
   });
 
-  router.put('/polls/:id', async (req, res) => {
+  router.put('/polls/:id', requireScope(`${role}:polls`), async (req, res) => {
     const {
       title,
       description,
@@ -193,7 +265,12 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(poll);
   });
 
-  router.delete('/polls/:id', async (req, res) => {
+  router.patch('/polls/:id', requireScope(`${role}:polls`), async (req, res) => {
+    const patch: Partial<PollData> = parsePatch(req.body, POLL_PATCH);
+    res.json(await updatePoll(req.params.id, patch));
+  });
+
+  router.delete('/polls/:id', requireScope(`${role}:polls`), async (req, res) => {
     try {
       await removeIncentive('POLL', req.params.id);
       res.json({ success: true });
@@ -202,29 +279,29 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     }
   });
 
-  router.post('/polls/:id/options', async (req, res) => {
+  router.post('/polls/:id/options', requireScope(`${role}:polls`), async (req, res) => {
     const option = await createPollOption(req.params.id, req.body.label);
     res.json(option);
   });
 
-  // Goals
-  router.get('/goals', async (_req, res) => {
+  // Targets
+  router.get('/targets', requireScope(`${role}:targets`), async (_req, res) => {
     res.json(
       await prisma.$transaction(async (tx) =>
         Promise.all(
-          (await tx.fundGoal.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
+          (await tx.fundTarget.findMany({ orderBy: { created_at: 'desc' } })).map(async (row) => ({
             ...row,
-            ...(await incentiveAllocationTx(tx, 'goal', row.id)),
+            ...(await incentiveAllocationTx(tx, 'target', row.id)),
           })),
         ),
       ),
     );
   });
 
-  router.post('/goals', async (req, res) => {
+  router.post('/targets', requireScope(`${role}:targets`), async (req, res) => {
     const { title, description, target_cents, is_active, channel_id, event_id, is_complete } =
       req.body;
-    const goal = await createGoal({
+    const target = await createTarget({
       is_complete,
       title,
       description,
@@ -233,13 +310,13 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
       channel_id: channel_id ?? null,
       event_id,
     });
-    res.json(goal);
+    res.json(target);
   });
 
-  router.put('/goals/:id', async (req, res) => {
+  router.put('/targets/:id', requireScope(`${role}:targets`), async (req, res) => {
     const { title, description, target_cents, is_active, is_complete, channel_id, event_id } =
       req.body;
-    const goal = await updateGoal(req.params.id, {
+    const target = await updateTarget(req.params.id, {
       title,
       description,
       target_cents,
@@ -248,11 +325,19 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
       channel_id,
       event_id,
     });
-    res.json(goal);
+    res.json(target);
+  });
+
+  router.patch('/targets/:id', requireScope(`${role}:targets`), async (req, res) => {
+    const patch: Partial<TargetData> & { is_complete?: unknown } = parsePatch(
+      req.body,
+      TARGET_PATCH,
+    );
+    res.json(await updateTarget(req.params.id, patch));
   });
 
   // Auctions
-  router.get('/auctions', async (_req, res) => {
+  router.get('/auctions', requireScope(`${role}:auctions`), async (_req, res) => {
     res.json(
       await prisma.auction.findMany({
         orderBy: { created_at: 'desc' },
@@ -261,7 +346,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     );
   });
 
-  router.post('/auctions', async (req, res) => {
+  router.post('/auctions', requireScope(`${role}:auctions`), async (req, res) => {
     const {
       title,
       description,
@@ -298,7 +383,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     res.json(auction);
   });
 
-  router.put('/auctions/:id', async (req, res) => {
+  router.put('/auctions/:id', requireScope(`${role}:auctions`), async (req, res) => {
     const {
       title,
       description,
@@ -355,7 +440,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     'resend-offer': resendCurrentOfferTx,
   };
   for (const [action, run] of Object.entries(auctionActions)) {
-    router.post(`/auctions/:id/${action}`, async (req, res) => {
+    router.post(`/auctions/:id/${action}`, requireScope(`${role}:auctions`), async (req, res) => {
       try {
         const result = await prisma.$transaction((tx) => run(tx, req.params.id));
         res.json({ success: true, ...result });

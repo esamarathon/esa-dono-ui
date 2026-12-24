@@ -1,7 +1,7 @@
 import { MIN_SPEND_CENTS } from './money.js';
 
-export type PoolCategory = 'reward' | 'poll' | 'goal';
-export type PledgeItemKind = 'REWARD' | 'POLL_VOTE' | 'POLL_CUSTOM' | 'GOAL';
+export type PoolCategory = 'reward' | 'poll' | 'target';
+export type PledgeItemKind = 'REWARD' | 'POLL_VOTE' | 'POLL_CUSTOM' | 'TARGET';
 
 /** Prices and physical status come from the caller's validated reward catalog. */
 export interface PledgeSelection {
@@ -26,6 +26,13 @@ export interface PlannedSelection extends PledgeSelection {
   reward_type: string | null;
   variant_id: string | null;
   data: unknown;
+  /**
+   * Display name captured at plan time ("T-shirt · Large / Black"), attached by
+   * the server to the stored plan only. Optional: planPledge output omits it and
+   * the exact plan comparison ignores it (#67) — it is display metadata, not
+   * money. Older stored plans lack it; renderers fall back to target_id.
+   */
+  label?: string | null;
 }
 
 export interface PledgePlan {
@@ -62,10 +69,10 @@ export function planPledge(input: {
   if (input.available_wallet_cents !== null) {
     integer(input.available_wallet_cents, 0, 'available_wallet_cents');
   }
-  const usage: Record<PoolCategory, number> = { reward: 0, poll: 0, goal: 0 };
+  const usage: Record<PoolCategory, number> = { reward: 0, poll: 0, target: 0 };
   let physical = 0;
   const selections = input.selections.map((selection): PlannedSelection => {
-    if (!['REWARD', 'POLL_VOTE', 'POLL_CUSTOM', 'GOAL'].includes(selection.kind)) {
+    if (!['REWARD', 'POLL_VOTE', 'POLL_CUSTOM', 'TARGET'].includes(selection.kind)) {
       throw new Error('Invalid selection kind');
     }
     integer(selection.insertion_order, 0, 'insertion_order');
@@ -81,7 +88,7 @@ export function planPledge(input: {
     }
     const amount = reward ? price! * quantity : selection.amount_cents;
     integer(amount, MIN_SPEND_CENTS, 'Selection amount');
-    const category = reward ? 'reward' : selection.kind === 'GOAL' ? 'goal' : 'poll';
+    const category = reward ? 'reward' : selection.kind === 'TARGET' ? 'target' : 'poll';
     usage[category] += amount;
     integer(usage[category], 0, 'Pool usage');
     if (reward && selection.reward_type === 'PHYSICAL') physical += amount;
@@ -103,16 +110,16 @@ export function planPledge(input: {
   const overage = {
     reward: Math.max(0, usage.reward - d),
     poll: Math.max(0, usage.poll - d),
-    goal: Math.max(0, usage.goal - d),
+    target: Math.max(0, usage.target - d),
   };
   const topUps: PledgePlan['top_up_rows'] = [];
-  for (const category of ['poll', 'goal'] as const) {
+  for (const category of ['poll', 'target'] as const) {
     const used = usage[category];
     if (used === 0 || used >= d) continue;
     const weighted = selections.flatMap((selection, index) => {
       const matches =
-        category === 'goal'
-          ? selection.kind === 'GOAL'
+        category === 'target'
+          ? selection.kind === 'TARGET'
           : selection.kind === 'POLL_VOTE' || selection.kind === 'POLL_CUSTOM';
       if (!matches) return [];
       const numerator = BigInt(d - used) * BigInt(selection.amount_cents);

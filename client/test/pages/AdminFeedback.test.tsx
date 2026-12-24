@@ -57,6 +57,11 @@ describe('AdminFeedback', () => {
     });
     mocks.getFeedbackScreenshot.mockResolvedValue(new Blob(['png']));
     mocks.getFeedbackSnapshot.mockResolvedValue('<html></html>');
+    // jsdom 31 rejects Blob values from another realm in URL.createObjectURL
+    // (TypeError: reading '_buffer'); the evidence-link tests care that a
+    // window opens, not that object URLs work.
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake-evidence');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   });
 
   it('lists open reports with the open count and the diagnostics error pill', async () => {

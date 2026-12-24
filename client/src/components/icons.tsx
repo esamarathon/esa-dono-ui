@@ -62,7 +62,7 @@ export function PollIcon(props: IconProps) {
   );
 }
 
-export function GoalIcon(props: IconProps) {
+export function TargetIcon(props: IconProps) {
   return base(
     <>
       <circle cx="10" cy="10" r="7" />
@@ -89,6 +89,18 @@ export function ClipboardIcon(props: IconProps) {
       <rect x="4.5" y="3.5" width="11" height="14" rx="1" />
       <path d="M7.5 3.5V2.75a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75V3.5" />
       <path d="M7 8.5h6M7 11.5h6M7 14.5h4" />
+    </>,
+    props,
+  );
+}
+
+export function KeyIcon(props: IconProps) {
+  return base(
+    <>
+      <circle cx="6.5" cy="10" r="2.75" />
+      <path d="M9.25 10h7.5" />
+      <path d="M13.5 10v2.5" />
+      <path d="M16 10v2" />
     </>,
     props,
   );

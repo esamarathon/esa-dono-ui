@@ -32,23 +32,23 @@ Promise.all([import('./services/pledge.ts'), import('./lib/prisma.ts'), import('
   const channel = await prisma.channel.findFirstOrThrow({ where: { slug: process.env.INCENTIVE_CHANNEL_SLUG, is_active: true } });
   const polls = (await prisma.poll.findMany({ where: { is_active: true }, include: { options: true } }))
    .filter(p => (!p.channel_id || p.channel_id === channel.id) && (!p.ends_at || p.ends_at > new Date()) && p.options.some(o => o.status === 'ACTIVE')).slice(0,2);
-  const goals = (await prisma.fundGoal.findMany({ where: { is_active: true, is_complete: false } }))
+  const targets = (await prisma.fundTarget.findMany({ where: { is_active: true, is_complete: false } }))
    .filter(g => (!g.channel_id || g.channel_id === channel.id) && g.target_cents - g.current_cents > 400).slice(0,2);
-  if (polls.length !== 2 || goals.length !== 2) throw Error('Two usable polls and targets are required.');
+  if (polls.length !== 2 || targets.length !== 2) throw Error('Two usable polls and targets are required.');
   const email = 'staging-incentives-' + crypto.randomUUID() + '@example.test';
   const name = 'Staging incentive list demo';
   const items = polls.map(p => ({ kind: 'POLL_VOTE', poll_id: p.id, target_id: p.options.find(o => o.status === 'ACTIVE').id, amount_cents: 100 }))
-   .concat(goals.map((g,i) => ({ kind: 'GOAL', target_id: g.id, amount_cents: i === 0 ? 300 : 400 })));
+   .concat(targets.map((g,i) => ({ kind: 'TARGET', target_id: g.id, amount_cents: i === 0 ? 300 : 400 })));
   // createPledge only validates/persists; createCheckoutForPledge is deliberately not called.
   const selections = items.map((item, insertion_order) => ({ ...item, insertion_order }));
   const plan = shared.planPledge({ pledge_amount_cents: 1000, selections, available_wallet_cents: null });
-  // Independent literal oracle: polls 500/500, goals 429/571; new money is 1000, NOT 900 or 3000.
+  // Independent literal oracle: polls 500/500, targets 429/571; new money is 1000, NOT 900 or 3000.
   if (plan.new_money_cents !== 1000 || JSON.stringify(plan.top_up_rows.map(r => r.amount_cents)) !== '[400,400,129,171]') throw Error('Unexpected pooled plan');
   const pledge = await service.createPledge({ channel_id: channel.id, email, display_name: name,
    pledge_amount_cents: 1000, draft_id: 'sandbox-' + crypto.randomUUID(), plan,
    comment: 'One donation with two independent Pools.', items: selections });
   process.stdout.write(JSON.stringify({ pledge, email, name, channelId: channel.id,
-   pollIds: polls.map(p => p.id), goals: goals.map((g,i) => ({ id: g.id, expectedRaised: (g.current_cents + (i === 0 ? 429 : 571))/100 })) }));
+   pollIds: polls.map(p => p.id), targets: targets.map((g,i) => ({ id: g.id, expectedRaised: (g.current_cents + (i === 0 ? 429 : 571))/100 })) }));
  } finally { await prisma.$disconnect(); }
 }).catch(error => { console.error(error.message); process.exitCode = 1; });
 '''
@@ -76,7 +76,7 @@ async function wait(check,label) { const end=Date.now()+60000; while(Date.now()<
   assert.equal(donation.pledge.skipped,0);
   const login=await fetch('http://kollekt-api:8080/Authentication/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'admin'})});
   key=(await login.json()).apiKey;
-  const expected=input.pollIds.concat(input.goals.map(g=>g.id)).sort();
+  const expected=input.pollIds.concat(input.targets.map(g=>g.id)).sort();
   await wait(async()=>{
    const response=await fetch('http://kollekt-api:8080/Donation/'+donation.donation.id,{headers:{Authorization:key}});
    if(response.status===404)return false;
@@ -86,7 +86,7 @@ async function wait(check,label) { const end=Date.now()+60000; while(Date.now()<
   },'Kollekt stores all two poll and two target selections');
   await wait(async()=>{
    const data=await read('tiltifyData');
-   return input.goals.every(goal=>data.targets.some(t=>t.id===goal.id && Math.abs(t.raised-goal.expectedRaised)<0.001));
+   return input.targets.every(target=>data.targets.some(t=>t.id===target.id && Math.abs(t.raised-target.expectedRaised)<0.001));
   },'overlay displays each target contribution, not the full donation total');
   const tag='staging-incentive-list-demo';
   const created=await fetch('http://kollekt-api:8080/Tag',{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify({slug:tag,name:'Staging incentive list demo'})});

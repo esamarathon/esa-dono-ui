@@ -32,7 +32,7 @@ function createApp() {
 describe('Admin CRUD routes', () => {
   const rewardIds: string[] = [];
   const pollIds: string[] = [];
-  const goalIds: string[] = [];
+  const targetIds: string[] = [];
   const destinationIds: string[] = [];
   const blockedWordIds: string[] = [];
   const donorIds: string[] = [];
@@ -58,7 +58,7 @@ describe('Admin CRUD routes', () => {
     await prisma.pollOption.deleteMany({ where: { poll_id: { in: pollIds } } });
     await prisma.poll.deleteMany({ where: { id: { in: pollIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewardIds } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: goalIds } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targetIds } } });
     await prisma.$disconnect();
   });
 
@@ -605,16 +605,16 @@ describe('Admin CRUD routes', () => {
     });
   });
 
-  describe('goals CRUD', () => {
-    it('creates and lists a goal', async () => {
+  describe('targets CRUD', () => {
+    it('creates and lists a target', async () => {
       const createRes = await request(createApp())
-        .post('/api/admin/goals')
-        .send({ title: 'CRUD Goal', target_cents: 10000, event_id: DEFAULT_EVENT_ID })
+        .post('/api/admin/targets')
+        .send({ title: 'CRUD Target', target_cents: 10000, event_id: DEFAULT_EVENT_ID })
         .set(AUTH);
       expect(createRes.status).toBe(200);
-      goalIds.push(createRes.body.id);
+      targetIds.push(createRes.body.id);
 
-      const listRes = await request(createApp()).get('/api/admin/goals').set(AUTH);
+      const listRes = await request(createApp()).get('/api/admin/targets').set(AUTH);
       expect(listRes.status).toBe(200);
       expect(listRes.body.some((g: any) => g.id === createRes.body.id)).toBe(true);
     });

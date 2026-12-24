@@ -6,7 +6,7 @@ import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/polls', () => ({ getPolls: vi.fn().mockResolvedValue([]) }));
-vi.mock('../../src/api/goals', () => ({ getGoals: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../src/api/targets', () => ({ getTargets: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/channels', () => ({ getChannels: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../src/api/donor', () => ({ getDonor: vi.fn(), getSession: vi.fn() }));
 vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));

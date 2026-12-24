@@ -6,7 +6,9 @@ import {
   MIN_SPEND_CENTS,
   DONATION_STATUSES,
   ADMIN_ADJUSTMENT_TYPES,
+  isServiceTokenScope,
   type DonationStatus,
+  type ServiceTokenScope,
 } from '@dono/shared';
 import prisma from '../lib/prisma.js';
 import { readAccountingStatsTx } from '../services/accountingStats.js';
@@ -25,6 +27,14 @@ import { assignDonationChannel } from '../services/routing.js';
 import { handle, sendError } from '../lib/httpError.js';
 import { previewEventEndTx, endEventTx, undoEventEndTx } from '../services/eventEnd.js';
 import { adminAuth } from '../middleware/adminAuth.js';
+import { requireAdminOperator, requireScope } from '../middleware/requireScope.js';
+import {
+  createServiceToken,
+  getServiceTokenByName,
+  listServiceTokens,
+  revokeServiceToken,
+  rotateServiceToken,
+} from '../lib/serviceTokens.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
 import { intakeDonation } from '../services/donation.js';
 import { reconcilePledge } from '../services/checkout.js';
@@ -47,7 +57,7 @@ import {
 } from '../services/spendReversal.js';
 import {
   previewIncentiveReversalTx,
-  refundGoalContributions,
+  refundTargetContributions,
   refundPollOptionVotes,
 } from '../services/incentiveReversal.js';
 import { adjustWalletCreditTx, sweepWalletCreditsTx } from '../services/walletAdjust.js';
@@ -55,6 +65,7 @@ import {
   createMilestone,
   deleteMilestone,
   listMilestones,
+  patchMilestone,
   updateMilestone,
 } from '../services/milestones.js';
 import { invalidateFlagCache } from '../services/featureFlags.js';
@@ -86,32 +97,35 @@ const router = Router();
 router.use(adminAuth);
 
 // Stats
-router.get('/stats', async (_req, res) => {
+router.get('/stats', requireScope('admin:stats'), async (_req, res) => {
   const stats = await prisma.$transaction((tx) => readAccountingStatsTx(tx));
   res.json(stats.admin);
 });
 
 // Channels and Events (routes/identityRoutes.ts)
-mountIdentityRoutes(router);
+mountIdentityRoutes(router, 'admin');
 
-// Rewards, polls, goals and auctions shared with moderators (routes/incentiveRoutes.ts)
+// Rewards, polls, targets and auctions shared with moderators (routes/incentiveRoutes.ts)
 mountIncentiveRoutes(router, 'admin');
 
 // Admin-only: deliberately outside the shared identity mount.
 router.get(
   '/events/:id/end-preview',
+  requireScope('admin:events'),
   handle('[admin/events]', async (req, res) => {
     res.json(await prisma.$transaction((tx) => previewEventEndTx(tx, req.params.id!)));
   }),
 );
 router.get(
   '/events/:id/undo-end-preview',
+  requireScope('admin:events'),
   handle('[admin/events]', async (req, res) => {
     res.json(await prisma.$transaction((tx) => previewEventEndTx(tx, req.params.id!, true)));
   }),
 );
 router.post(
   '/events/:id/end',
+  requireScope('admin:events'),
   handle('[admin/events]', async (req, res) => {
     res.json(
       await prisma.$transaction((tx) =>
@@ -122,6 +136,7 @@ router.post(
 );
 router.post(
   '/events/:id/undo-end',
+  requireScope('admin:events'),
   handle('[admin/events]', async (req, res) => {
     res.json(
       await prisma.$transaction((tx) =>
@@ -132,7 +147,7 @@ router.post(
 );
 
 // Donations
-router.get('/donations', async (req, res) => {
+router.get('/donations', requireScope('admin:donations'), async (req, res) => {
   const { status } = req.query;
   const statuses = typeof status === 'string' ? status.split(',').filter(Boolean) : [];
   if (statuses.some((s) => !DONATION_STATUSES.includes(s as DonationStatus))) {
@@ -156,6 +171,7 @@ router.get('/donations', async (req, res) => {
 });
 router.get(
   '/donations/:id',
+  requireScope('admin:donations'),
   handle('[admin/donation]', async (req, res) => {
     const detail = await prisma.$transaction(async (tx) => ({
       ...(await readStaffDonationTx(tx, req.params.id!)),
@@ -173,7 +189,7 @@ router.get(
  * PATCH /admin/donations/:id/channel (PRD-0002 §E6)
  * Assign an unassigned donation to a Channel (and so its Event), then publish it.
  */
-router.patch('/donations/:id/channel', async (req, res) => {
+router.patch('/donations/:id/channel', requireScope('admin:donations'), async (req, res) => {
   try {
     res.json(await assignDonationChannel(req.params.id, req.body?.channel_id));
   } catch (e) {
@@ -187,7 +203,7 @@ router.patch('/donations/:id/channel', async (req, res) => {
  * rule, reverses allocations and publishes atomically. Both statuses are terminal.
  */
 
-router.get('/donations/:id/reversal-preview', async (req, res) => {
+router.get('/donations/:id/reversal-preview', requireScope('admin:donations'), async (req, res) => {
   const { status } = req.query;
   if (status !== 'REFUNDED' && status !== 'CHARGEBACK')
     return res.status(400).json({ error: 'Invalid status' });
@@ -203,7 +219,7 @@ router.get('/donations/:id/reversal-preview', async (req, res) => {
 // Terminal statuses a staff reversal can set (#63).
 const REVERSAL_STATUSES: readonly DonationStatus[] = ['REFUNDED', 'CHARGEBACK'];
 
-router.patch('/donations/:id/status', async (req, res) => {
+router.patch('/donations/:id/status', requireScope('admin:donations'), async (req, res) => {
   const { status, reason } = req.body;
   if (!REVERSAL_STATUSES.includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
@@ -224,7 +240,7 @@ router.patch('/donations/:id/status', async (req, res) => {
 });
 
 // Claims
-router.get('/claims', async (req, res) => {
+router.get('/claims', requireScope('admin:claims'), async (req, res) => {
   const claims = await prisma.$transaction((tx) => readStaffClaimsTx(tx));
   const donors = await prisma.donor.findMany({
     where: { id: { in: claims.map((c) => c.donor_id) } },
@@ -234,7 +250,7 @@ router.get('/claims', async (req, res) => {
   res.json(claims.map((claim) => ({ ...claim, donor: identities.get(claim.donor_id) })));
 });
 
-router.patch('/claims/:id', async (req, res) => {
+router.patch('/claims/:id', requireScope('admin:claims'), async (req, res) => {
   const { status } = req.body;
   if (!['PENDING', 'FULFILLED'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
@@ -253,38 +269,45 @@ router.patch('/claims/:id', async (req, res) => {
   }
 });
 
-router.post('/claims/:id/acknowledge-chargeback', async (req, res) => {
-  try {
-    res.json(
-      await withWebhooks((tx) =>
-        acknowledgeChargebackClaimTx(
-          tx,
-          req.params.id,
-          req.donor?.email ?? 'admin',
-          req.body?.note,
+router.post(
+  '/claims/:id/acknowledge-chargeback',
+  requireScope('admin:claims'),
+  async (req, res) => {
+    try {
+      res.json(
+        await withWebhooks((tx) =>
+          acknowledgeChargebackClaimTx(
+            tx,
+            req.params.id,
+            req.donor?.email ?? 'admin',
+            req.body?.note,
+          ),
         ),
-      ),
-    );
-  } catch (e) {
-    sendError(res, e, '[admin/claims/acknowledge-chargeback]');
-  }
-});
+      );
+    } catch (e) {
+      sendError(res, e, '[admin/claims/acknowledge-chargeback]');
+    }
+  },
+);
 
 // Payment refunds are admin-only, never mounted on identity/moderator routers.
 router.get(
   '/claims/:id/payment-refund-preview',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await prisma.$transaction((tx) => previewPaymentRefundTx(tx, req.params.id!)));
   }),
 );
 router.post(
   '/claims/:id/payment-refund',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await requestPaymentRefund(req.params.id!, req.donor?.email || 'admin'));
   }),
 );
 router.get(
   '/payment-refunds',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     const { status, donation_id } = req.query;
     if (
@@ -306,18 +329,21 @@ router.get(
 );
 router.get(
   '/payment-refunds/:id',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await prisma.$transaction((tx) => getPaymentRefundTx(tx, req.params.id!)));
   }),
 );
 router.post(
   '/payment-refunds/:id/retry',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await retryPaymentRefund(req.params.id!));
   }),
 );
 router.post(
   '/payment-refunds/:id/resolve-item',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(
       await resolvePaymentRefundItem(
@@ -330,6 +356,7 @@ router.post(
 );
 router.post(
   '/payment-refunds/:id/resolve-shipping',
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(
       await resolvePaymentRefundShipping(
@@ -344,7 +371,7 @@ router.post(
 // Rewards CRUD
 // Add donation (manual entry for real donations received externally, e.g.
 // HEKATHON — #62; also doubles as the dev/test "simulate donation" tool).
-router.post('/simulate-donation', async (req, res) => {
+router.post('/simulate-donation', requireScope('admin:simulate-donation'), async (req, res) => {
   try {
     const {
       email,
@@ -411,7 +438,9 @@ router.post('/simulate-donation', async (req, res) => {
     }
     res.json({
       success: true,
-      token: result.token,
+      // The donor's live session credential. An existing donor may be an ADMIN, so
+      // a Service token never receives it (ADR-0016 Decision 4).
+      ...(req.credential?.kind === 'service-token' ? {} : { token: result.token }),
       donor: {
         id: result.donor.id,
         email: result.donor.email,
@@ -429,13 +458,28 @@ router.post('/simulate-donation', async (req, res) => {
   }
 });
 
-// Donor management
-router.get('/donors', async (req, res) => {
+// Donor management. Every column except the session credential (`magic_token`,
+// `token_expires_at`): handing it out would let `admin:donors` act as any admin.
+const DONOR_SUMMARY_SELECT = {
+  id: true,
+  email: true,
+  total_donated: true,
+  balance_remaining: true,
+  balance_held_cents: true,
+  role: true,
+  email_verified: true,
+  is_frozen: true,
+  created_at: true,
+  updated_at: true,
+} as const;
+
+router.get('/donors', requireScope('admin:donors'), async (req, res) => {
   const { q, offset } = req.query;
   const where = typeof q === 'string' ? { email: { contains: q } } : {};
   const [donors, total] = await Promise.all([
     prisma.donor.findMany({
       where,
+      select: DONOR_SUMMARY_SELECT,
       orderBy: { created_at: 'desc' },
       take: 50,
       skip: Number(offset) || 0,
@@ -445,7 +489,7 @@ router.get('/donors', async (req, res) => {
   res.json({ donors, total });
 });
 
-router.post('/donors', async (req, res) => {
+router.post('/donors', requireScope('admin:donors'), async (req, res) => {
   const { email, role } = req.body;
   if (!email || !String(email).trim()) {
     return res.status(400).json({ error: 'email is required' });
@@ -453,9 +497,14 @@ router.post('/donors', async (req, res) => {
   if (role && !['USER', 'MODERATOR', 'ADMIN'].includes(role)) {
     return res.status(400).json({ error: 'role must be USER, MODERATOR, or ADMIN' });
   }
+  // Granting a staff role is operator-only, as on PATCH /donors/:id/role.
+  if (role && role !== 'USER' && req.credential?.kind === 'service-token') {
+    return res.status(403).json({ error: 'Operator access required' });
+  }
   try {
     const donor = await prisma.donor.create({
       data: { email: String(email).trim().toLowerCase(), role: role || 'USER' },
+      select: DONOR_SUMMARY_SELECT,
     });
     res.json(donor);
   } catch (e) {
@@ -466,7 +515,7 @@ router.post('/donors', async (req, res) => {
   }
 });
 
-router.get('/donors/:id', async (req, res) => {
+router.get('/donors/:id', requireScope('admin:donors'), async (req, res) => {
   const donor = await prisma.donor.findUnique({
     where: { id: req.params.id },
     select: {
@@ -486,7 +535,7 @@ router.get('/donors/:id', async (req, res) => {
         include: { reward: true, variant: { select: { options: true } } },
       },
       poll_votes: { orderBy: { created_at: 'desc' }, take: 50 },
-      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { goal: true } },
+      fund_contributions: { orderBy: { created_at: 'desc' }, take: 50, include: { target: true } },
       balance_adjustments: { orderBy: { created_at: 'desc' }, take: 50 },
     },
   });
@@ -504,7 +553,7 @@ router.get('/donors/:id', async (req, res) => {
   res.json({ ...donor, reward_claims, pool_credits });
 });
 
-router.patch('/donors/:id/role', async (req, res) => {
+router.patch('/donors/:id/role', requireAdminOperator(), async (req, res) => {
   const { role } = req.body;
   if (!['USER', 'MODERATOR', 'ADMIN'].includes(role)) {
     return res.status(400).json({ error: 'role must be USER, MODERATOR, or ADMIN' });
@@ -516,7 +565,7 @@ router.patch('/donors/:id/role', async (req, res) => {
   res.json({ success: true, email: donor.email, role: donor.role });
 });
 
-router.post('/donors/:id/revoke-token', async (req, res) => {
+router.post('/donors/:id/revoke-token', requireScope('admin:donors'), async (req, res) => {
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
     data: { magic_token: null, token_expires_at: null },
@@ -524,7 +573,7 @@ router.post('/donors/:id/revoke-token', async (req, res) => {
   res.json({ success: true, email: donor.email });
 });
 
-router.post('/donors/:id/regenerate-token', async (req, res) => {
+router.post('/donors/:id/regenerate-token', requireAdminOperator(), async (req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   const tokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);
   const donor = await prisma.donor.update({
@@ -534,7 +583,7 @@ router.post('/donors/:id/regenerate-token', async (req, res) => {
   res.json({ success: true, email: donor.email, magic_token: donor.magic_token });
 });
 
-router.post('/donors/:id/freeze', async (req, res) => {
+router.post('/donors/:id/freeze', requireScope('admin:donors'), async (req, res) => {
   const { frozen } = req.body;
   if (typeof frozen !== 'boolean') return res.status(400).json({ error: 'frozen must be boolean' });
   const donor = await prisma.donor.update({
@@ -544,7 +593,7 @@ router.post('/donors/:id/freeze', async (req, res) => {
   res.json({ success: true, email: donor.email, is_frozen: donor.is_frozen });
 });
 
-router.post('/donors/:id/adjust-balance', async (req, res) => {
+router.post('/donors/:id/adjust-balance', requireScope('admin:donors'), async (req, res) => {
   const { amount_cents, reason, type } = req.body;
   const cents = Number(amount_cents);
   if (!Number.isInteger(cents) || cents === 0) {
@@ -583,7 +632,7 @@ router.post('/donors/:id/adjust-balance', async (req, res) => {
  * self-reported donor_name (or "Anonymous") so the audit trail is
  * human-readable instead of just a bare donor id.
  */
-router.post('/donors/sweep-credits', async (req, res) => {
+router.post('/donors/sweep-credits', requireScope('admin:donors'), async (req, res) => {
   const { min_balance_cents, max_balance_cents, confirm } = req.body;
 
   const where: {
@@ -616,6 +665,7 @@ router.post('/donors/sweep-credits', async (req, res) => {
 
 router.get(
   '/donors/:id/reverse-spend-preview',
+  requireScope('admin:donors'),
   handle('[admin/reversal-preview]', async (req, res) => {
     if (typeof req.query.spend_type !== 'string' || typeof req.query.spend_id !== 'string')
       return res.status(400).json({ error: 'spend_type and spend_id required' });
@@ -632,22 +682,24 @@ router.get(
   }),
 );
 router.get(
-  '/goals/:id/reversal-preview',
+  '/targets/:id/reversal-preview',
+  requireScope('admin:targets'),
   handle('[admin/reversal-preview]', async (req, res) => {
     res.json(
-      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'goal', req.params.id!)),
+      await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'target', req.params.id!)),
     );
   }),
 );
 router.get(
   '/polls/options/:id/reversal-preview',
+  requireScope('admin:polls'),
   handle('[admin/reversal-preview]', async (req, res) => {
     res.json(
       await prisma.$transaction((tx) => previewIncentiveReversalTx(tx, 'option', req.params.id!)),
     );
   }),
 );
-router.post('/donors/:id/reverse-spend', async (req, res) => {
+router.post('/donors/:id/reverse-spend', requireScope('admin:donors'), async (req, res) => {
   const { spend_type, spend_id } = req.body;
   if (!spend_type || !spend_id) {
     return res.status(400).json({ error: 'spend_type and spend_id required' });
@@ -663,7 +715,7 @@ router.post('/donors/:id/reverse-spend', async (req, res) => {
 });
 
 // Polls CRUD
-router.get('/polls', async (req, res) => {
+router.get('/polls', requireScope('admin:polls'), async (req, res) => {
   res.json(
     await prisma.$transaction(async (tx) =>
       Promise.all(
@@ -675,7 +727,7 @@ router.get('/polls', async (req, res) => {
   );
 });
 
-router.patch('/polls/options/:id', async (req, res) => {
+router.patch('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
   const { label, image_url } = req.body;
   // `image_url` present sets/clears the option image (replace or remove deletes
   // the previous upload); omitting it keeps the current image.
@@ -687,7 +739,7 @@ router.patch('/polls/options/:id', async (req, res) => {
   res.json(option);
 });
 
-router.delete('/polls/options/:id', async (req, res) => {
+router.delete('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
   try {
     const result = await reverseAndDeactivate('POLL_OPTION', req.params.id, 'admin');
     res.json({ success: true, ...result });
@@ -697,7 +749,7 @@ router.delete('/polls/options/:id', async (req, res) => {
   }
 });
 
-router.post('/polls/options/:id/refund', async (req, res) => {
+router.post('/polls/options/:id/refund', requireScope('admin:polls'), async (req, res) => {
   try {
     const result = await withWebhooks((tx, _emit, publisher) =>
       refundPollOptionVotes(tx, req.params.id, 'admin', publisher),
@@ -710,7 +762,7 @@ router.post('/polls/options/:id/refund', async (req, res) => {
 });
 
 // Pledges
-router.post('/pledges/:id/check-stripe', async (req, res) => {
+router.post('/pledges/:id/check-stripe', requireScope('admin:pledges'), async (req, res) => {
   try {
     const pledge = await prisma.pendingPledge.findUnique({ where: { id: req.params.id } });
     if (!pledge) return res.status(404).json({ error: 'Pledge not found' });
@@ -721,6 +773,7 @@ router.post('/pledges/:id/check-stripe', async (req, res) => {
 });
 router.get(
   '/pledges',
+  requireScope('admin:pledges'),
   handle('[admin/pledges]', async (req, res) => {
     const statuses = typeof req.query.status === 'string' ? req.query.status.split(',') : [];
     if (
@@ -831,12 +884,12 @@ router.get(
     );
   }),
 );
-router.get('/blocked-words', async (req, res) => {
+router.get('/blocked-words', requireScope('admin:blocked-words'), async (req, res) => {
   const words = await prisma.blockedWord.findMany({ orderBy: { word: 'asc' } });
   res.json(words);
 });
 
-router.post('/blocked-words', async (req, res) => {
+router.post('/blocked-words', requireScope('admin:blocked-words'), async (req, res) => {
   const { word } = req.body;
   if (!word || !word.trim()) return res.status(400).json({ error: 'word required' });
   try {
@@ -849,15 +902,15 @@ router.post('/blocked-words', async (req, res) => {
   }
 });
 
-router.delete('/blocked-words/:id', async (req, res) => {
+router.delete('/blocked-words/:id', requireScope('admin:blocked-words'), async (req, res) => {
   await prisma.blockedWord.delete({ where: { id: req.params.id } });
   res.json({ success: true });
 });
 
-// Goals CRUD
-router.delete('/goals/:id', async (req, res) => {
+// Targets CRUD
+router.delete('/targets/:id', requireScope('admin:targets'), async (req, res) => {
   try {
-    const result = await reverseAndDeactivate('GOAL', req.params.id, 'admin');
+    const result = await reverseAndDeactivate('TARGET', req.params.id, 'admin');
 
     res.json({ success: true, ...result });
   } catch (err) {
@@ -866,10 +919,10 @@ router.delete('/goals/:id', async (req, res) => {
   }
 });
 
-router.post('/goals/:id/refund', async (req, res) => {
+router.post('/targets/:id/refund', requireScope('admin:targets'), async (req, res) => {
   try {
     const result = await withWebhooks((tx, _emit, publisher) =>
-      refundGoalContributions(tx, req.params.id, 'admin', publisher),
+      refundTargetContributions(tx, req.params.id, 'admin', publisher),
     );
     res.json({ success: true, ...result });
   } catch (err) {
@@ -878,27 +931,42 @@ router.post('/goals/:id/refund', async (req, res) => {
   }
 });
 
-// Milestones (#499): admin-only, unlike the incentives in routes/incentiveRoutes.ts.
+// Milestones (#499): create, list and delete stay admin-only, unlike the incentives
+// in routes/incentiveRoutes.ts. The update (edit or deactivate) is also mounted for
+// moderators at /api/moderator/milestones/:id (#536), same body semantics, and both
+// tiers get the strict partial PATCH (#549).
 router.get(
   '/milestones',
+  requireScope('admin:milestones'),
   handle('[admin/milestones]', async (_req, res) => {
     res.json(await listMilestones());
   }),
 );
 router.post(
   '/milestones',
+  requireScope('admin:milestones'),
   handle('[admin/milestones]', async (req, res) => {
     res.json(await createMilestone(req.body ?? {}));
   }),
 );
 router.put(
   '/milestones/:id',
+  requireScope('admin:milestones'),
   handle('[admin/milestones]', async (req, res) => {
     res.json(await updateMilestone(req.params.id!, req.body ?? {}));
   }),
 );
+// PATCH (#549): only the fields in the body change (see lib/patchBody.ts).
+router.patch(
+  '/milestones/:id',
+  requireScope('admin:milestones'),
+  handle('[admin/milestones]', async (req, res) => {
+    res.json(await patchMilestone(req.params.id!, req.body));
+  }),
+);
 router.delete(
   '/milestones/:id',
+  requireScope('admin:milestones'),
   handle('[admin/milestones]', async (req, res) => {
     await deleteMilestone(req.params.id!);
     res.json({ success: true });
@@ -906,7 +974,7 @@ router.delete(
 );
 
 // Auctions CRUD
-router.delete('/auctions/:id', async (req, res) => {
+router.delete('/auctions/:id', requireScope('admin:auctions'), async (req, res) => {
   try {
     const bidCount = await prisma.bid.count({ where: { auction_id: req.params.id } });
     if (bidCount > 0) {
@@ -933,7 +1001,7 @@ router.delete('/auctions/:id', async (req, res) => {
   }
 });
 
-router.get('/auctions/:id/offers', async (req, res) => {
+router.get('/auctions/:id/offers', requireScope('admin:auctions'), async (req, res) => {
   const offers = await prisma.auctionOffer.findMany({
     where: { auction_id: req.params.id },
     include: { donor: { select: { email: true, id: true } } },
@@ -942,7 +1010,7 @@ router.get('/auctions/:id/offers', async (req, res) => {
   res.json(offers);
 });
 
-router.get('/auctions/:id/bids', async (req, res) => {
+router.get('/auctions/:id/bids', requireScope('admin:auctions'), async (req, res) => {
   const bids = await prisma.bid.findMany({
     where: { auction_id: req.params.id },
     include: { donor: { select: { email: true, id: true } } },
@@ -951,7 +1019,7 @@ router.get('/auctions/:id/bids', async (req, res) => {
   res.json(bids);
 });
 
-router.get('/auction-wins', async (req, res) => {
+router.get('/auction-wins', requireScope('admin:auction-wins'), async (req, res) => {
   res.json(
     await prisma.auctionWin.findMany({
       include: { auction: true, donor: { select: { email: true } } },
@@ -961,7 +1029,7 @@ router.get('/auction-wins', async (req, res) => {
 });
 
 // Webhook endpoints
-router.get('/destinations', async (req, res) => {
+router.get('/destinations', requireScope('admin:destinations'), async (req, res) => {
   const endpoints = await prisma.webhookDestination.findMany({
     orderBy: { created_at: 'desc' },
   });
@@ -983,7 +1051,7 @@ function payloadFormatError(destType: string, format: unknown): string | null {
   return null;
 }
 
-router.post('/destinations', async (req, res) => {
+router.post('/destinations', requireScope('admin:destinations'), async (req, res) => {
   const {
     url,
     secret,
@@ -1058,7 +1126,7 @@ router.post('/destinations', async (req, res) => {
   });
 });
 
-router.put('/destinations/:id', async (req, res) => {
+router.put('/destinations/:id', requireScope('admin:destinations'), async (req, res) => {
   const {
     url,
     event_types,
@@ -1159,20 +1227,24 @@ router.put('/destinations/:id', async (req, res) => {
   res.json(toDestinationResponse(endpoint));
 });
 
-router.post('/destinations/:id/rotate-secret', async (req, res) => {
-  const newSecret = crypto.randomBytes(32).toString('hex');
-  const destination = await prisma.webhookDestination.update({
-    where: { id: req.params.id },
-    data: { secret: newSecret },
-  });
-  // #127: the rotated secret is disclosed once, here only.
-  res.json({
-    ...toDestinationResponse(destination),
-    secret: destination.secret,
-  });
-});
+router.post(
+  '/destinations/:id/rotate-secret',
+  requireScope('admin:destinations'),
+  async (req, res) => {
+    const newSecret = crypto.randomBytes(32).toString('hex');
+    const destination = await prisma.webhookDestination.update({
+      where: { id: req.params.id },
+      data: { secret: newSecret },
+    });
+    // #127: the rotated secret is disclosed once, here only.
+    res.json({
+      ...toDestinationResponse(destination),
+      secret: destination.secret,
+    });
+  },
+);
 
-router.delete('/destinations/:id', async (req, res) => {
+router.delete('/destinations/:id', requireScope('admin:destinations'), async (req, res) => {
   try {
     await prisma.webhookDestination.delete({ where: { id: req.params.id } });
   } catch (err) {
@@ -1200,7 +1272,7 @@ function requeueData() {
   };
 }
 
-router.get('/destinations/:id/deliveries', async (req, res) => {
+router.get('/destinations/:id/deliveries', requireScope('admin:destinations'), async (req, res) => {
   const { limit = 50, offset = 0 } = req.query;
   const [deliveries, total] = await Promise.all([
     prisma.webhookDelivery.findMany({
@@ -1217,7 +1289,7 @@ router.get('/destinations/:id/deliveries', async (req, res) => {
   });
 });
 
-router.post('/destinations/:id/test', async (req, res) => {
+router.post('/destinations/:id/test', requireScope('admin:destinations'), async (req, res) => {
   const endpoint = await prisma.webhookDestination.findUnique({ where: { id: req.params.id } });
   if (!endpoint) return res.status(404).json({ error: 'Webhook endpoint not found' });
 
@@ -1252,58 +1324,66 @@ router.post('/destinations/:id/test', async (req, res) => {
   res.json({ success: true, seq });
 });
 
-router.post('/destinations/:id/deliveries/:deliveryId/requeue', async (req, res) => {
-  const delivery = await prisma.webhookDelivery.findFirst({
-    where: { id: req.params.deliveryId, destination_id: req.params.id },
-  });
-  if (!delivery) return res.status(404).json({ error: 'Delivery not found' });
-  if (delivery.status !== 'FAILED') {
-    return res.status(409).json({ error: 'Only FAILED deliveries can be requeued' });
-  }
-  if (delivery.payload === '') {
-    return res.status(409).json({ error: 'This delivery was never built and cannot be resent' });
-  }
+router.post(
+  '/destinations/:id/deliveries/:deliveryId/requeue',
+  requireScope('admin:destinations'),
+  async (req, res) => {
+    const delivery = await prisma.webhookDelivery.findFirst({
+      where: { id: req.params.deliveryId, destination_id: req.params.id },
+    });
+    if (!delivery) return res.status(404).json({ error: 'Delivery not found' });
+    if (delivery.status !== 'FAILED') {
+      return res.status(409).json({ error: 'Only FAILED deliveries can be requeued' });
+    }
+    if (delivery.payload === '') {
+      return res.status(409).json({ error: 'This delivery was never built and cannot be resent' });
+    }
 
-  const updated = await prisma.webhookDelivery.update({
-    where: { id: delivery.id },
-    data: requeueData(),
-  });
-  wakeDispatcher(req.params.id);
+    const updated = await prisma.webhookDelivery.update({
+      where: { id: delivery.id },
+      data: requeueData(),
+    });
+    wakeDispatcher(req.params.id);
 
-  res.json(toDeliveryResponse(updated));
-});
+    res.json(toDeliveryResponse(updated));
+  },
+);
 
-router.post('/destinations/:id/requeue-failed', async (req, res) => {
-  const destination = await prisma.webhookDestination.findUnique({
-    where: { id: req.params.id },
-  });
-  if (!destination) return res.status(404).json({ error: 'Destination not found' });
+router.post(
+  '/destinations/:id/requeue-failed',
+  requireScope('admin:destinations'),
+  async (req, res) => {
+    const destination = await prisma.webhookDestination.findUnique({
+      where: { id: req.params.id },
+    });
+    if (!destination) return res.status(404).json({ error: 'Destination not found' });
 
-  const { count } = await prisma.webhookDelivery.updateMany({
-    where: { destination_id: req.params.id, status: 'FAILED', payload: { not: '' } },
-    data: requeueData(),
-  });
-  // Rows whose payload was never built cannot be resent; report them so the
-  // operator knows some FAILED rows remain.
-  const unbuilt = await prisma.webhookDelivery.count({
-    where: { destination_id: req.params.id, status: 'FAILED', payload: '' },
-  });
-  wakeDispatcher(req.params.id);
+    const { count } = await prisma.webhookDelivery.updateMany({
+      where: { destination_id: req.params.id, status: 'FAILED', payload: { not: '' } },
+      data: requeueData(),
+    });
+    // Rows whose payload was never built cannot be resent; report them so the
+    // operator knows some FAILED rows remain.
+    const unbuilt = await prisma.webhookDelivery.count({
+      where: { destination_id: req.params.id, status: 'FAILED', payload: '' },
+    });
+    wakeDispatcher(req.params.id);
 
-  res.json({ requeued: count, skipped_unbuilt: unbuilt });
-});
+    res.json({ requeued: count, skipped_unbuilt: unbuilt });
+  },
+);
 
 // Feature flags: list and toggle only (#97 — trimmed to what the admin UI
 // needs). Flags are created by migrations; the patch body is
 // `{ enabled: boolean }`.
-router.get('/feature-flags', async (req, res) => {
+router.get('/feature-flags', requireScope('admin:feature-flags'), async (req, res) => {
   const flags = await prisma.featureFlag.findMany({
     orderBy: { name: 'asc' },
   });
   res.json(flags);
 });
 
-router.patch('/feature-flags/:name', async (req, res) => {
+router.patch('/feature-flags/:name', requireScope('admin:feature-flags'), async (req, res) => {
   const { enabled } = req.body;
   if (typeof enabled !== 'boolean') {
     return res.status(400).json({ error: 'enabled must be a boolean' });
@@ -1343,6 +1423,7 @@ function looksLikeScreenshot(bytes: Buffer): string | null {
 
 router.get(
   '/feedback',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     const [items, open_count] = await Promise.all([
       loadFeedbackQueue(parseQueueFilter(req.query.filter)),
@@ -1354,6 +1435,7 @@ router.get(
 
 router.get(
   '/feedback/:id',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     const item = await loadFeedbackItem(req.params.id!);
     if (!item) return res.status(404).json({ error: 'Feedback not found' });
@@ -1364,6 +1446,7 @@ router.get(
 // Opening a fresh report marks it SEEN; a no-op beyond that state.
 router.post(
   '/feedback/:id/seen',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     await markFeedbackSeen(req.params.id!);
     res.json({ success: true });
@@ -1374,6 +1457,7 @@ router.post(
 // pair the CLI uses, so validation and the resolver stamp are identical.
 router.patch(
   '/feedback/:id',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     const parsed = parseFeedbackUpdate({ ...req.body, id: req.params.id });
     if ('error' in parsed) {
@@ -1390,6 +1474,7 @@ router.patch(
 // away. A missing file is a 404, not a 500.
 router.get(
   '/feedback/:id/screenshot',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     const row = await prisma.feedback.findUnique({
       where: { id: req.params.id! },
@@ -1407,6 +1492,7 @@ router.get(
 
 router.get(
   '/feedback/:id/snapshot',
+  requireScope('admin:feedback'),
   handle('[admin/feedback]', async (req, res) => {
     const row = await prisma.feedback.findUnique({
       where: { id: req.params.id! },
@@ -1424,5 +1510,74 @@ router.get(
     res.send(bytes);
   }),
 );
+
+/**
+ * Service tokens (#561, ADR-0016): create, list, revoke and rotate machine
+ * credentials. These routes take no Scope — `admin:tokens` does not exist — so
+ * no token can mint, edit or revoke a token (ADR-0016 Decision 4). An ADMIN
+ * donor session or the operational admin key reaches them (`requireAdminOperator`).
+ * The secret is disclosed once, at create and at rotate (#127 precedent), and is
+ * never part of a list response.
+ */
+router.get('/tokens', requireAdminOperator(), async (_req, res) => {
+  res.json(await listServiceTokens());
+});
+
+router.post('/tokens', requireAdminOperator(), async (req, res) => {
+  const { name, scopes, expires_at } = req.body;
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ error: 'name is required' });
+  }
+  const trimmedName = name.trim();
+  if (
+    !Array.isArray(scopes) ||
+    scopes.length === 0 ||
+    !scopes.every((scope: unknown) => isServiceTokenScope(scope))
+  ) {
+    return res.status(400).json({ error: 'scopes must be a non-empty array of scopes' });
+  }
+  const uniqueScopes = [...new Set(scopes as ServiceTokenScope[])];
+  if (uniqueScopes.length !== scopes.length) {
+    return res.status(400).json({ error: 'scopes must not contain duplicates' });
+  }
+  let expiresAt: Date | null = null;
+  if (expires_at !== undefined && expires_at !== null) {
+    expiresAt = new Date(String(expires_at));
+    if (Number.isNaN(expiresAt.getTime())) {
+      return res.status(400).json({ error: 'expires_at must be an ISO 8601 timestamp' });
+    }
+    if (expiresAt.getTime() <= Date.now()) {
+      return res.status(400).json({ error: 'expires_at must be in the future' });
+    }
+  }
+  const existing = await getServiceTokenByName(trimmedName);
+  if (existing) return res.status(409).json({ error: 'name already in use' });
+  const token = await createServiceToken({
+    name: trimmedName,
+    scopes: uniqueScopes,
+    expiresAt,
+    // Plain audit label (Feedback.resolved_by precedent).
+    createdBy: req.donor?.email ?? 'admin',
+  });
+  // The secret is disclosed once, on creation only.
+  res.status(201).json(token);
+});
+
+router.post('/tokens/:id/revoke', requireAdminOperator(), async (req, res) => {
+  const revoked = await revokeServiceToken(req.params.id, req.donor?.email ?? 'admin');
+  if (!revoked) return res.status(404).json({ error: 'Not found' });
+  res.json(revoked);
+});
+
+router.post('/tokens/:id/rotate', requireAdminOperator(), async (req, res) => {
+  const result = await rotateServiceToken(req.params.id);
+  if (!result.ok) {
+    return result.reason === 'revoked'
+      ? res.status(409).json({ error: 'Cannot rotate a revoked token' })
+      : res.status(404).json({ error: 'Not found' });
+  }
+  // The new secret is disclosed once, here only (#127 precedent).
+  res.json(result.token);
+});
 
 export default router;

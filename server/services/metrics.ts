@@ -162,35 +162,35 @@ const metricsLastRefreshTimestamp = new client.Gauge({
 const webhookQueueDepth = new client.Gauge({
   name: 'dono_webhook_queue_depth',
   help: 'PENDING webhook deliveries per destination',
-  labelNames: ['destination_id', 'destination_type'] as const,
+  labelNames: ['destination_id', 'destination_type', 'payload_format'] as const,
   registers: [register],
 });
 
 const webhookQueueOldestPendingAgeSeconds = new client.Gauge({
   name: 'dono_webhook_queue_oldest_pending_age_seconds',
   help: 'Age in seconds of the oldest PENDING webhook delivery per destination (0 if none)',
-  labelNames: ['destination_id', 'destination_type'] as const,
+  labelNames: ['destination_id', 'destination_type', 'payload_format'] as const,
   registers: [register],
 });
 
 const webhookQueueFailed = new client.Gauge({
   name: 'dono_webhook_queue_failed',
   help: 'FAILED webhook deliveries still retained, per destination',
-  labelNames: ['destination_id', 'destination_type'] as const,
+  labelNames: ['destination_id', 'destination_type', 'payload_format'] as const,
   registers: [register],
 });
 
 const webhookDestinationActive = new client.Gauge({
   name: 'dono_webhook_destination_active',
   help: '1 if the webhook destination is active, 0 if paused (lets stall alerts ignore paused destinations)',
-  labelNames: ['destination_id', 'destination_type'] as const,
+  labelNames: ['destination_id', 'destination_type', 'payload_format'] as const,
   registers: [register],
 });
 
 const webhookDestinationLastSuccessTimestampSeconds = new client.Gauge({
   name: 'dono_webhook_destination_last_success_timestamp_seconds',
   help: 'Unix time of the most recent retained SUCCESS webhook delivery per destination (0 if none)',
-  labelNames: ['destination_id', 'destination_type'] as const,
+  labelNames: ['destination_id', 'destination_type', 'payload_format'] as const,
   registers: [register],
 });
 
@@ -202,7 +202,7 @@ const incentiveAllocatedCents = new client.Gauge({
 });
 const poolUnusedCents = new client.Gauge({
   name: 'dono_pool_unused_cents_by_channel',
-  help: 'Unused poll/goal Pool cents, not money, scoped to the donation',
+  help: 'Unused poll/target Pool cents, not money, scoped to the donation',
   labelNames: ['event', 'channel', 'category'] as const,
   registers: [register],
 });
@@ -267,7 +267,7 @@ export async function refreshBusinessMetrics(): Promise<void> {
       prisma.auctionWin.count({ where: { status: 'FULFILLED' } }),
       prisma.auction.count({ where: { status: 'UNSOLD' } }),
       prisma.webhookDestination.findMany({
-        select: { id: true, destination_type: true, is_active: true },
+        select: { id: true, destination_type: true, payload_format: true, is_active: true },
       }),
       prisma.webhookDelivery.groupBy({
         by: ['destination_id', 'status'],
@@ -301,9 +301,9 @@ export async function refreshBusinessMetrics(): Promise<void> {
       const labels = { event: row.event, channel: row.channel };
       donatedCentsByChannel.set(labels, row.money_cents);
       donationsByChannel.set(labels, row.donations);
-      for (const category of ['poll', 'goal'] as const)
+      for (const category of ['poll', 'target'] as const)
         poolUnusedCents.set({ ...labels, category }, row.unused_cents[category]);
-      for (const category of ['reward', 'poll', 'goal'] as const)
+      for (const category of ['reward', 'poll', 'target'] as const)
         poolCreditCents.set({ ...labels, category }, row.credit_cents[category]);
     }
     incentiveAllocatedCents.reset();
@@ -329,7 +329,11 @@ export async function refreshBusinessMetrics(): Promise<void> {
     webhookDestinationLastSuccessTimestampSeconds.reset();
     const group = new Map(webhookDeliveryGroups.map((g) => [`${g.destination_id}:${g.status}`, g]));
     for (const d of webhookDestinations) {
-      const labels = { destination_id: d.id, destination_type: d.destination_type };
+      const labels = {
+        destination_id: d.id,
+        destination_type: d.destination_type,
+        payload_format: d.payload_format,
+      };
       const pending = group.get(`${d.id}:PENDING`);
       const oldestPending = pending?._min.created_at;
       const lastSuccess = group.get(`${d.id}:SUCCESS`)?._max.updated_at;

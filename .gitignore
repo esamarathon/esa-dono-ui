@@ -10,7 +10,11 @@ server/prisma/dev.db-shm
 coverage
 .claude
 .server-context
-\n# Local dev reward image uploads (persisted to /data/uploads in prod)\nserver/uploads/
+# Local dev reward image uploads (persisted to /data/uploads in prod)
+server/uploads/
+
+# PI WEB session attachments (uploaded files, never repo content)
+.pi-web/
 
 # Seeded simulator run output (wayfinder #37)
 sim-runs/

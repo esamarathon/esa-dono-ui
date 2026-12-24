@@ -9,8 +9,8 @@ interface FixtureReport {
   fixtures: {
     rewards: { id: string; title: string; type: string; checkoutQuantity: number }[];
     polls: { id: string; title: string; expectedOptions: { id: string; cents: number }[] }[];
-    goals: { id: string; title: string; expectedCents: number; targetCents: number }[];
-    mixed?: { donationId: string; donor: string; tagSlug: string; tagName: string; rewards: number; pollNames: string[]; goalNames: string[] };
+    targets: { id: string; title: string; expectedCents: number; targetCents: number }[];
+    mixed?: { donationId: string; donor: string; tagSlug: string; tagName: string; rewards: number; pollNames: string[]; targetNames: string[] };
   };
 }
 interface Result { case: string; status: 'PASS' | 'FAIL' | 'BLOCKED'; detail: string }
@@ -101,17 +101,17 @@ async function main() {
       const donation = page!.locator('.donation').filter({ hasText: mixed.donor });
       await donation.waitFor({ state: 'visible', timeout: 20000 });
       const items = label === 'donations' ? donation.locator('.donation-redeem') : donation.locator('.flex-fill');
-      assert.equal(await items.count(), mixed.rewards + mixed.pollNames.length + mixed.goalNames.length);
-      for (const name of [...mixed.pollNames, ...mixed.goalNames]) assert.ok((await donation.innerText()).includes(name));
-      for (const name of mixed.goalNames) {
-        const goal = report.fixtures.goals.find(goal => goal.title === name);
-        assert.ok(goal, `Missing expected goal fixture: ${name}`);
+      assert.equal(await items.count(), mixed.rewards + mixed.pollNames.length + mixed.targetNames.length);
+      for (const name of [...mixed.pollNames, ...mixed.targetNames]) assert.ok((await donation.innerText()).includes(name));
+      for (const name of mixed.targetNames) {
+        const target = report.fixtures.targets.find(target => target.title === name);
+        assert.ok(target, `Missing expected target fixture: ${name}`);
         const row = items.filter({ hasText: name });
-        assert.equal(await row.count(), 1, `Expected one received goal: ${name}`);
-        assert.ok((await row.innerText()).includes(`${(goal.expectedCents / 100).toFixed(2)} USD`), `Wrong received amount for ${name}`);
+        assert.equal(await row.count(), 1, `Expected one received target: ${name}`);
+        assert.ok((await row.innerText()).includes(`${(target.expectedCents / 100).toFixed(2)} USD`), `Wrong received amount for ${name}`);
       }
       if (label !== 'donations') {
-        for (const name of [...mixed.pollNames, ...mixed.goalNames]) await page!.getByRole('heading', { name, exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+        for (const name of [...mixed.pollNames, ...mixed.targetNames]) await page!.getByRole('heading', { name, exact: true }).waitFor({ state: 'visible', timeout: 10000 });
       }
     });
     await page.screenshot({ path: `/results/screenshots/kollekt-${label}.png`, fullPage: true });
@@ -192,14 +192,14 @@ async function main() {
   await page.screenshot({ path: '/results/screenshots/kollekt-polls.png', fullPage: true });
 
   await page.goto(`${web}/targets`, { waitUntil: 'networkidle', timeout: 60000 });
-  for (const goal of report.fixtures.goals) await check(`Kollekt goal progress: ${goal.title}`, async () => {
-    const panel = page!.locator('.target').filter({ has: page!.locator('.target-title').filter({ hasText: goal.title }) });
+  for (const target of report.fixtures.targets) await check(`Kollekt target progress: ${target.title}`, async () => {
+    const panel = page!.locator('.target').filter({ has: page!.locator('.target-title').filter({ hasText: target.title }) });
     await panel.waitFor({ state: 'visible', timeout: 20000 });
     const amount = panel.locator('.target-amount');
-    assert.equal(Number(await amount.getAttribute('aria-valuenow')), goal.expectedCents / 100);
-    assert.equal(Number(await amount.getAttribute('aria-valuemax')), goal.targetCents / 100);
+    assert.equal(Number(await amount.getAttribute('aria-valuenow')), target.expectedCents / 100);
+    assert.equal(Number(await amount.getAttribute('aria-valuemax')), target.targetCents / 100);
   });
-  await page.screenshot({ path: '/results/screenshots/kollekt-goals.png', fullPage: true });
+  await page.screenshot({ path: '/results/screenshots/kollekt-targets.png', fullPage: true });
 
   const graphic = await context.newPage();
   await graphic.setViewportSize({ width: 3840, height: 172 });
@@ -209,7 +209,7 @@ async function main() {
   // Observe a complete carousel rather than injecting artificial Replicant data.
   const seen = new Set<string>();
   const targetsSeen = new Set<string>();
-  const overlayTargets = report.fixtures.goals.map(g => ({ title: g.title, remaining: Math.max(0, Math.ceil((g.targetCents - g.expectedCents) / 100)) }));
+  const overlayTargets = report.fixtures.targets.map(g => ({ title: g.title, remaining: Math.max(0, Math.ceil((g.targetCents - g.expectedCents) / 100)) }));
   const counts = await graphic.evaluate(async () => {
     const cg = (globalThis as typeof globalThis & { nodecg: { readReplicant(name: string, cb: (data: { polls?: unknown[]; targets?: unknown[] }) => void): void } }).nodecg;
     return await new Promise<{ polls: number; targets: number }>(resolve => cg.readReplicant('tiltifyData', data => resolve({ polls: data.polls?.length ?? 0, targets: data.targets?.length ?? 0 })));
@@ -271,7 +271,7 @@ finally {
   await browser?.close();
   const output = { runId: report.runId, generatedAt: new Date().toISOString(), results, pageErrors: errors };
   writeFileSync('/results/browser-results.json', JSON.stringify(output, null, 2));
-  const shots = ['prompter-navigation.png', 'prompter-last-donation.png', 'kollekt-donations.png', 'kollekt-reader.png', 'kollekt-prompter.png', 'kollekt-rewards.png', 'kollekt-polls.png', 'kollekt-goals.png', ...[1024, 1500].map(w => `prompter-layout-${w}.png`), ...results.filter(r => r.case.startsWith('Overlay rendered poll:') && r.status === 'PASS').map((_, i) => `overlay-poll-${i + 1}.png`), ...results.filter(r => r.case.startsWith('Overlay rendered target:') && r.status === 'PASS').map((_, i) => `overlay-target-${i + 1}.png`), 'overlay-final.png'].filter(s => existsSync(`/results/screenshots/${s}`));
+  const shots = ['prompter-navigation.png', 'prompter-last-donation.png', 'kollekt-donations.png', 'kollekt-reader.png', 'kollekt-prompter.png', 'kollekt-rewards.png', 'kollekt-polls.png', 'kollekt-targets.png', ...[1024, 1500].map(w => `prompter-layout-${w}.png`), ...results.filter(r => r.case.startsWith('Overlay rendered poll:') && r.status === 'PASS').map((_, i) => `overlay-poll-${i + 1}.png`), ...results.filter(r => r.case.startsWith('Overlay rendered target:') && r.status === 'PASS').map((_, i) => `overlay-target-${i + 1}.png`), 'overlay-final.png'].filter(s => existsSync(`/results/screenshots/${s}`));
   writeFileSync('/results/index.html', `<!doctype html><html><head><meta charset="utf-8"><title>Incentive browser evidence</title><style>body{font:16px system-ui;margin:2rem}img{max-width:100%}.FAIL{color:#a00}.PASS{color:#080}.BLOCKED{color:#a60}</style></head><body><h1>Browser evidence: ${escape(report.prefix)}</h1><p>Read-only views. No Replicant injection or fulfillment status changes.</p>${results.map(r => `<p class="${r.status}"><b>${r.status}</b> ${escape(r.case)}: ${escape(r.detail)}</p>`).join('')}${shots.map(s => `<h2>${s}</h2><a href="screenshots/${s}"><img src="screenshots/${s}" loading="lazy"></a>`).join('')}</body></html>`);
   process.exitCode = results.some(r => r.status === 'FAIL') ? 1 : 0;
 }

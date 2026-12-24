@@ -12,7 +12,7 @@ import adminRouter from '../../routes/admin.js';
 import pledgeRouter from '../../routes/pledge.js';
 import rewardsRouter from '../../routes/rewards.js';
 import pollsRouter from '../../routes/polls.js';
-import goalsRouter from '../../routes/goals.js';
+import targetsRouter from '../../routes/targets.js';
 import eventsRouter from '../../routes/events.js';
 import { createTestChannel, DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
 
@@ -128,7 +128,7 @@ it('the demo bootstrap creates an active public Event with both Channels before 
 // Keep in sync with the "for word in …" loop in seed-dev.sh.
 const SAMPLE_BLOCKED_WORDS = ['spoiler', 'spam', 'backseat', 'scam'];
 
-it('seeds the $5,000 charity milestone as an Event milestone, not a goal (#499)', async () => {
+it('seeds the charity milestone ladder as Event milestones, not targets (#499)', async () => {
   const event = await prisma.event.create({
     data: { name: 'Seed milestones', slug: `seed-ms-${crypto.randomUUID()}` },
   });
@@ -141,7 +141,7 @@ it('seeds the $5,000 charity milestone as an Event milestone, not a goal (#499)'
   if (!address || typeof address === 'string') throw new Error('Missing fixture address');
   try {
     const source = await readFile(new URL('../../../seed-dev.sh', import.meta.url), 'utf8');
-    expect(source).not.toMatch(/goals[^\n]*Charity Milestone/);
+    expect(source).not.toMatch(/targets[^\n]*Charity Milestone/);
     const shell = source.slice(
       source.indexOf('# --- Milestones ---'),
       source.indexOf('# --- Webhook destination'),
@@ -154,14 +154,19 @@ it('seeds the $5,000 charity milestone as an Event milestone, not a goal (#499)'
         EVENT: event.id,
       },
     });
-    const milestone = await prisma.milestone.findFirstOrThrow({ where: { event_id: event.id } });
-    expect(milestone).toMatchObject({
+    const milestones = await prisma.milestone.findMany({
+      where: { event_id: event.id },
+      orderBy: { amount_cents: 'asc' },
+    });
+    // A ladder, not a single marker: the lowest rung keeps its #499 name and
+    // the ones above it are Event milestones too (channel_id null).
+    expect(milestones.map((row) => row.amount_cents)).toEqual([500000, 1000000, 2500000, 10000000]);
+    expect(milestones[0]).toMatchObject({
       title: 'Charity Milestone — $5,000 Total',
-      amount_cents: 500000,
       is_active: true,
       channel_id: null,
     });
-    expect(result.stdout).toContain(milestone.id);
+    for (const milestone of milestones) expect(result.stdout).toContain(milestone.id);
   } finally {
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
@@ -264,20 +269,29 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
   );
   const rewards = await Promise.all(
     [
-      { title: 'Digital Thank-You Card', type: 'DIGITAL', cost_cents: 500 },
-      { title: 'Exclusive Discord Role', type: 'DIGITAL', cost_cents: 1000 },
+      { title: 'Pet the Frog', type: 'DIGITAL', cost_cents: 1000 },
+      { title: 'Pet the Dog', type: 'DIGITAL', cost_cents: 1000 },
       {
         title: 'ESA T-Shirt',
         type: 'PHYSICAL',
         cost_cents: 2500,
         quantity_total: 500,
+        max_per_account: 1,
         channel_id: main.id,
+        option_sets: '[{"name":"size","values":["S","M","L","XL","2XL"]}]',
+        variants: {
+          create: ['S', 'M', 'L', 'XL', '2XL'].map((size, index) => ({
+            options: JSON.stringify({ size }),
+            options_key: `size=${size}`,
+            sort_order: index,
+          })),
+        },
       },
-      { title: 'Pick the Next Game', type: 'CUSTOM', cost_cents: 5000 },
+      { title: 'Crochet Chocobo', type: 'CUSTOM', cost_cents: 5000 },
       {
         title: 'Commemorative Badge',
         type: 'DIGITAL',
-        cost_cents: 750,
+        cost_cents: 1500,
         option_sets: '[{"name":"finish","values":["Gold","Silver","Bronze"]}]',
         variants: {
           create: [
@@ -292,28 +306,76 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
   const goldVariant = await prisma.rewardVariant.findFirstOrThrow({
     where: { reward_id: rewards[4]!.id, options_key: 'finish=Gold' },
   });
-  const polls = await Promise.all(
-    [
-      { title: 'Finale', channel_id: main.id },
-      { title: 'Bonus', channel_id: bonus.id },
-      { title: 'Shared' },
-    ].map((poll) =>
-      prisma.poll.create({
-        data: {
-          ...poll,
-          event_id: DEFAULT_EVENT_ID,
-          allow_custom_entries: true,
-          options: { create: ['A', 'B', 'C', 'D'].map((label) => ({ label })) },
+  const shirtLargeVariant = await prisma.rewardVariant.findFirstOrThrow({
+    where: { reward_id: rewards[2]!.id, options_key: 'size=L' },
+  });
+  // The three bid shapes the seed creates: a closing choice on Stream 1, a
+  // two-sided war on Stream 2, and a shared naming bid with moderated write-ins.
+  const polls = await Promise.all([
+    prisma.poll.create({
+      data: {
+        title: 'Pick the Language',
+        event_id: DEFAULT_EVENT_ID,
+        channel_id: main.id,
+        options: {
+          create: ['English', 'German', 'French', 'Italian', 'Spanish'].map((label) => ({
+            label,
+          })),
         },
-        include: { options: true },
-      }),
-    ),
-  );
-  const goals = await Promise.all(
+      },
+      include: { options: true },
+    }),
+    prisma.poll.create({
+      data: {
+        title: 'Character Colour',
+        event_id: DEFAULT_EVENT_ID,
+        channel_id: bonus.id,
+        options: {
+          create: ['Blue', 'Red', 'Pink', 'Green', 'Purple', 'Yellow'].map((label) => ({ label })),
+        },
+      },
+      include: { options: true },
+    }),
+    prisma.poll.create({
+      data: {
+        title: 'Name the Trainer',
+        event_id: DEFAULT_EVENT_ID,
+        allow_custom_entries: true,
+        max_entry_chars: 10,
+        auto_approve: false,
+        options: {
+          create: ['Plum', 'Growlithe', 'Ducknose'].map((label) => ({ label })),
+        },
+      },
+      include: { options: true },
+    }),
+    prisma.poll.create({
+      data: {
+        title: 'Name the Base',
+        event_id: DEFAULT_EVENT_ID,
+        channel_id: main.id,
+        options: {
+          create: ['Ykw-I-die-hard', 'Skadoodle', 'Plum'].map((label) => ({ label })),
+        },
+      },
+      include: { options: true },
+    }),
+    prisma.poll.create({
+      data: {
+        title: 'Name the Party',
+        event_id: DEFAULT_EVENT_ID,
+        options: {
+          create: ['Zidane', 'Vivi', 'Steiner', 'Garnet'].map((label) => ({ label })),
+        },
+      },
+      include: { options: true },
+    }),
+  ]);
+  const targets = await Promise.all(
     [
-      { title: 'Bonus couch', target_cents: 100000, channel_id: bonus.id },
-      { title: 'Pizza', target_cents: 250000 },
-    ].map((data) => prisma.fundGoal.create({ data: { ...data, event_id: main.event_id } })),
+      { title: 'Softlock% Showcase', target_cents: 25000, channel_id: bonus.id },
+      { title: 'Bonus Run', target_cents: 100000 },
+    ].map((data) => prisma.fundTarget.create({ data: { ...data, event_id: main.event_id } })),
   );
   const app = express();
   app.use(express.json());
@@ -321,17 +383,23 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
   app.use('/api/pledge', pledgeRouter);
   app.use('/api/rewards', rewardsRouter);
   app.use('/api/polls', pollsRouter);
-  app.use('/api/goals', goalsRouter);
+  app.use('/api/targets', targetsRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing fixture address');
   const imageDir = await mkdtemp(join(tmpdir(), 'seed-physical-'));
   try {
+    // A named size variant: a reward with variant rows rejects a variant-less
+    // claim earlier, so the physical guard is the one this probe must hit.
     const bypass = await request(app)
       .post(`/api/rewards/${rewards[2]!.id}/claim`)
       .set('Authorization', `Bearer ${donors[3]!.magic_token}`)
-      .send({ channel_id: main.id, claim_data: { name: 'Dave Smith' } });
+      .send({
+        channel_id: main.id,
+        variant_id: shirtLargeVariant.id,
+        claim_data: { name: 'Dave Smith' },
+      });
     expect(bypass.status).toBe(400);
     expect(bypass.body.error).toMatch(/Physical rewards require a cash-funded pledge/);
     expect(await prisma.rewardClaim.count({ where: { reward_id: rewards[2]!.id } })).toBe(0);
@@ -355,25 +423,30 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
         CAROL: donors[2]!.magic_token!,
         DAVE: donors[3]!.magic_token!,
         EVE: donors[4]!.magic_token!,
-        R_THANKS: rewards[0]!.id,
-        R_DISC: rewards[1]!.id,
+        R_FROG: rewards[0]!.id,
+        R_DOG: rewards[1]!.id,
         R_SHIRT: rewards[2]!.id,
-        R_GAME: rewards[3]!.id,
+        V_SHIRT_L: shirtLargeVariant.id,
+        R_COSTUME: rewards[3]!.id,
         R_BADGE: rewards[4]!.id,
         V_BADGE_GOLD: goldVariant.id,
         P1: polls[0]!.id,
         P2: polls[1]!.id,
         P3: polls[2]!.id,
-        OPT_CELESTE: polls[0]!.options[0]!.id,
-        OPT_HOLLOW: polls[0]!.options[1]!.id,
-        OPT_HADES: polls[0]!.options[2]!.id,
-        OPT_DISCO: polls[0]!.options[3]!.id,
-        OPT_BLIND: polls[1]!.options[0]!.id,
-        OPT_DEV: polls[1]!.options[1]!.id,
-        OPT_RACE: polls[1]!.options[2]!.id,
-        OPT_NODEATH: polls[2]!.options[0]!.id,
-        G1: goals[0]!.id,
-        G2: goals[1]!.id,
+        P4: polls[3]!.id,
+        P5: polls[4]!.id,
+        OPT_EN: polls[0]!.options[0]!.id,
+        OPT_DE: polls[0]!.options[1]!.id,
+        OPT_FR: polls[0]!.options[2]!.id,
+        OPT_IT: polls[0]!.options[3]!.id,
+        OPT_SP: polls[0]!.options[4]!.id,
+        OPT_BLUE: polls[1]!.options[0]!.id,
+        OPT_RED: polls[1]!.options[1]!.id,
+        OPT_PLUM: polls[2]!.options[0]!.id,
+        OPT_BASE: polls[3]!.options[1]!.id,
+        OPT_PARTY: polls[4]!.options[3]!.id,
+        G1: targets[0]!.id,
+        G2: targets[1]!.id,
       },
     });
     expect(result.stdout).toContain('6 claims created.');
@@ -386,6 +459,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     });
     expect(claim).toMatchObject({
       amount_cents: 2500,
+      variant_id: shirtLargeVariant.id,
       donation: {
         amount_cents: 2500,
         pledge_amount_cents: 2500,
@@ -400,7 +474,9 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     expect(await prisma.donor.findUniqueOrThrow({ where: { id: donors[3]!.id } })).toMatchObject({
       balance_remaining: 3000,
     });
-    expect(await prisma.fundGoal.findUniqueOrThrow({ where: { id: goals[1]!.id } })).toMatchObject({
+    expect(
+      await prisma.fundTarget.findUniqueOrThrow({ where: { id: targets[1]!.id } }),
+    ).toMatchObject({
       current_cents: 5500,
     });
   } finally {
@@ -420,7 +496,7 @@ it('the exact demo claim/vote/contribution/summary shell completes with a cash-f
     await prisma.donor.deleteMany({ where: { id: { in: donorIds } } });
     await prisma.reward.deleteMany({ where: { id: { in: rewards.map((r) => r.id) } } });
     await prisma.poll.deleteMany({ where: { id: { in: polls.map((p) => p.id) } } });
-    await prisma.fundGoal.deleteMany({ where: { id: { in: goals.map((g) => g.id) } } });
+    await prisma.fundTarget.deleteMany({ where: { id: { in: targets.map((g) => g.id) } } });
     await prisma.channel.deleteMany({ where: { id: { in: [main.id, bonus.id] } } });
   }
 });

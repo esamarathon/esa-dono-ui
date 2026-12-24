@@ -4,27 +4,36 @@ import { render, screen, fireEvent } from '@testing-library/react';
 const mocks = vi.hoisted(() => ({
   getRewards: vi.fn(),
   getPolls: vi.fn(),
-  getGoals: vi.fn(),
+  getTargets: vi.fn(),
   getChannels: vi.fn(),
   createPledge: vi.fn(),
+  reconcilePledge: vi.fn(),
   track: vi.fn(),
   trackAsync: vi.fn(),
 }));
 
 vi.mock('../../src/api/rewards', () => ({ getRewards: mocks.getRewards }));
 vi.mock('../../src/api/polls', () => ({ getPolls: mocks.getPolls }));
-vi.mock('../../src/api/goals', () => ({ getGoals: mocks.getGoals }));
+vi.mock('../../src/api/targets', () => ({ getTargets: mocks.getTargets }));
 vi.mock('../../src/api/channels', () => ({ getChannels: mocks.getChannels }));
-vi.mock('../../src/api/pledge', () => ({ createPledge: mocks.createPledge, getPledge: vi.fn() }));
+vi.mock('../../src/api/pledge', () => ({
+  createPledge: mocks.createPledge,
+  getPledge: vi.fn(),
+  reconcilePledge: mocks.reconcilePledge,
+}));
 vi.mock('../../src/lib/tracing', () => ({
   track: mocks.track,
   trackAsync: mocks.trackAsync,
   identifyDonor: vi.fn(),
 }));
 
-import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
+import {
+  DraftPledgeProvider as CartProvider,
+  useDraftPledge,
+} from '../../src/context/DraftPledgeContext';
+import { CART_SYNC_DEBOUNCE_MS } from '../../src/config';
 import PollList from '../../src/components/incentives/PollList';
-import GoalList from '../../src/components/incentives/GoalList';
+import TargetList from '../../src/components/incentives/TargetList';
 import RewardList from '../../src/components/incentives/RewardList';
 import { REWARD_TYPE_DEFINITIONS } from '../../src/lib/rewardTypeDefinitions';
 
@@ -43,7 +52,7 @@ const poll = {
   event_id: 'e1',
 };
 
-const goal = {
+const target = {
   id: 'g1',
   title: 'Race entry',
   description: null,
@@ -111,11 +120,17 @@ function writeInLabelInput(): HTMLInputElement {
 // that timeout is pending, the callback fires afterwards and sets state on a
 // torn-down environment — in jsdom that throws `window is not defined` and
 // fails the whole run. Each list must clear its flash timeout on unmount.
-async function expectFlashTimerClearedOnUnmount(ui: React.ReactElement, text: string) {
+async function expectFlashTimerClearedOnUnmount(
+  ui: React.ReactElement,
+  text: string,
+  beforeAdd?: () => void,
+) {
   const setSpy = vi.spyOn(globalThis, 'setTimeout');
   const { unmount } = render(<Wrapper>{ui}</Wrapper>);
   await screen.findByText(text);
 
+  // A bare Add stages nothing since #521, so pass a pre-Add action to type an amount.
+  beforeAdd?.();
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   const flashIndex = setSpy.mock.calls.findIndex((call) => call[1] === 300);
   expect(flashIndex).toBeGreaterThanOrEqual(0);
@@ -135,7 +150,7 @@ describe('PollList', () => {
     sessionStorage.clear();
     mocks.getPolls.mockResolvedValue([poll]);
     mocks.getRewards.mockResolvedValue([]);
-    mocks.getGoals.mockResolvedValue([]);
+    mocks.getTargets.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
@@ -674,66 +689,68 @@ describe('PollList', () => {
   });
 });
 
-describe('GoalList', () => {
+describe('TargetList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    mocks.getGoals.mockResolvedValue([goal]);
+    mocks.getTargets.mockResolvedValue([target]);
     mocks.getRewards.mockResolvedValue([]);
     mocks.getPolls.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
-  it('renders goals with progress and adds a contribution', async () => {
+  it('renders targets with progress and adds a contribution', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
     expect(screen.getByText('$7.50 raised')).toBeInTheDocument();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('2.50');
   });
 
-  it('labels the share link per goal card (#80 D3)', async () => {
+  it('labels the share link per target card (#80 D3)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     await screen.findByText('Race entry');
     expect(
       screen.getByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     ).toBeInTheDocument();
   });
 
-  it('copies a pinned donate link for the goal (#400)', async () => {
+  it('copies a pinned donate link for the target (#400)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     fireEvent.click(
       await screen.findByRole('button', {
-        name: 'Copy a link that starts a donation with this goal selected',
+        name: 'Copy a link that starts a donation with this target selected',
       }),
     );
-    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?goal=g1');
+    expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?target=g1');
   });
 
   it('renders the AddRemoveButton label at text-sm, never text-xs (#80 D2)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     const button = await screen.findByRole('button', { name: 'Add' });
@@ -742,52 +759,175 @@ describe('GoalList', () => {
   });
 
   it('clears the contribution flash timeout on unmount', async () => {
-    await expectFlashTimerClearedOnUnmount(<GoalList eventSlug="marathon" />, 'Race entry');
+    await expectFlashTimerClearedOnUnmount(<TargetList eventSlug="marathon" />, 'Race entry', () =>
+      fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } }),
+    );
   });
 
-  it('removes a goal contribution from the cart', async () => {
+  it('removes a target contribution from the cart', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const amountInput = await screen.findByPlaceholderText('0.00');
+    fireEvent.change(amountInput, { target: { value: '2.50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     const removeBtn = await screen.findByRole('button', { name: 'Remove' });
     expect(removeBtn).toBeInTheDocument();
     fireEvent.click(removeBtn);
   });
 
+  it('clears every target pick in one click: rows and typed amounts, other categories kept (#518)', async () => {
+    mocks.getTargets.mockResolvedValue([target, { ...target, id: 'g2', title: 'New couch' }]);
+    // The reward row survives only if its reward is in the catalog.
+    mocks.getRewards.mockResolvedValue([reward]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+            {
+              kind: 'REWARD',
+              target_id: 'r1',
+              variant_id: null,
+              amount_cents: 1000,
+              label: 'T-shirt',
+              insertion_order: 1,
+            },
+          ],
+        }}
+      >
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('Race entry');
+    // A typed, unadded amount is a pick in progress and goes too.
+    fireEvent.change(screen.getAllByPlaceholderText('0.00')[1]!, { target: { value: '4.00' } });
+    const clear = screen.getByRole('button', { name: 'Clear targets' });
+    expect(clear).toBeEnabled();
+
+    fireEvent.click(clear);
+    expect(
+      screen.getAllByPlaceholderText('0.00').map((i) => (i as HTMLInputElement).value),
+    ).toEqual(['', '']);
+    expect(
+      JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+        (i: { kind: string }) => i.kind,
+      ),
+    ).toEqual(['REWARD']);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(clear).toBeDisabled();
+  });
+
+  it('does not let a pending amount sync bring a cleared target back (#518)', async () => {
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    // Typing on an in-cart row schedules a debounced cart sync (400 ms).
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '3.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    await new Promise((r) => setTimeout(r, CART_SYNC_DEBOUNCE_MS + 100));
+
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+    expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('');
+    // With neither picks nor typed amounts the control is disabled.
+    expect(screen.getByRole('button', { name: 'Clear targets' })).toBeDisabled();
+  });
+
+  it('reports a refused cart edit so local state can follow (#529)', async () => {
+    // A pending pledge makes DraftPledgeContext.edit refuse structural edits.
+    // removeSelection reports that, so the clear controls can leave their local
+    // state alone instead of half-clearing the card (#529). The accepted path
+    // is covered by the clear tests above.
+    mocks.reconcilePledge.mockReturnValue(new Promise(() => {}));
+    let applied: boolean | undefined;
+    function Probe() {
+      const { removeSelection } = useDraftPledge();
+      return <button onClick={() => (applied = removeSelection('TARGET', 'g1'))}>probe</button>;
+    }
+    render(
+      <Wrapper
+        draft={{
+          pendingToken: 'pending-one',
+          selections: [
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <Probe />
+      </Wrapper>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'probe' }));
+    expect(applied).toBe(false);
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toHaveLength(1);
+  });
+
   it('renders a donation-impact preview once the contribution is in the cart (#52)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
     await screen.findByText('Race entry');
     expect(document.querySelector('[data-testid="progress-preview"]')).toBeNull();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '2.50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
     expect(document.querySelector('[data-testid="progress-preview"]')).not.toBeNull();
   });
 
-  it('shows the goal total as old and new once the contribution is in the cart (#507)', async () => {
+  it('shows the target total as old and new once the contribution is in the cart (#507)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
     await screen.findByText('Race entry');
     expect(screen.queryByTestId('staged-total')).toBeNull();
 
+    fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '5.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
-    // $7.50 raised + $5 entered; the $5 auto top-up from the unused $10 goal
+    // $7.50 raised + $5 entered; the $5 auto top-up from the unused $10 target
     // Pool shows at review, not here.
     const staged = screen.getByTestId('staged-total');
     expect(staged.firstElementChild).toHaveTextContent('$7.50');
@@ -797,7 +937,7 @@ describe('GoalList', () => {
   it('allows changing the contribution amount before adding', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
@@ -809,11 +949,62 @@ describe('GoalList', () => {
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
-  it('does not show an add button for completed goals', async () => {
-    mocks.getGoals.mockResolvedValue([{ ...goal, is_complete: true }]);
+  it('starts the amount input empty with a 0.00 placeholder and no 5.00 prefill (#521)', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    expect(amountInput.placeholder).toBe('0.00');
+    expect(amountInput.value).toBe('');
+  });
+
+  it('clearing the input and blurring keeps it empty instead of snapping to 5.00 (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '3.00' } });
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.blur(amountInput);
+    expect(amountInput.value).toBe('');
+  });
+
+  it('Add with an empty amount stages nothing (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
+  it('shows a below-minimum inline error and stages nothing (#521)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '0.50' } });
+    expect(screen.getByText('Target contributions start at $1.00.')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+  });
+
+  it('does not show an add button for completed targets', async () => {
+    mocks.getTargets.mockResolvedValue([{ ...target, is_complete: true }]);
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
     expect(await screen.findByText('Race entry')).toBeInTheDocument();
@@ -823,11 +1014,12 @@ describe('GoalList', () => {
   it('updates the amount for an in-cart contribution', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '5.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await screen.findByRole('button', { name: 'Remove' });
 
     // Change amount while in-cart
@@ -837,14 +1029,34 @@ describe('GoalList', () => {
     // No assertion needed beyond not crashing
   });
 
-  it('shows the empty state', async () => {
-    mocks.getGoals.mockResolvedValue([]);
+  it('shows the cart amount again when an in-cart amount is cleared and blurred', async () => {
     render(
       <Wrapper>
-        <GoalList eventSlug="marathon" />
+        <TargetList eventSlug="marathon" />
       </Wrapper>,
     );
-    expect(await screen.findByText(/No active fund goals/)).toBeInTheDocument();
+
+    const amountInput = (await screen.findByPlaceholderText('0.00')) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '4.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Remove' });
+
+    fireEvent.change(amountInput, { target: { value: '' } });
+    fireEvent.blur(amountInput);
+    expect(amountInput.value).toBe('4.00');
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toMatchObject([
+      { kind: 'TARGET', amount_cents: 400 },
+    ]);
+  });
+
+  it('shows the empty state', async () => {
+    mocks.getTargets.mockResolvedValue([]);
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
   });
 });
 
@@ -854,7 +1066,7 @@ describe('RewardList', () => {
     sessionStorage.clear();
     mocks.getRewards.mockResolvedValue([reward]);
     mocks.getPolls.mockResolvedValue([]);
-    mocks.getGoals.mockResolvedValue([]);
+    mocks.getTargets.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
@@ -951,6 +1163,61 @@ describe('RewardList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Decrease quantity' }));
     expect(await screen.findByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+
+  it('clears every reward pick in one click and keeps other categories (#518)', async () => {
+    mocks.getRewards.mockResolvedValue([reward, { ...reward, id: 'r2', title: 'Poster' }]);
+    // The target row survives only if its target is in the catalog.
+    mocks.getTargets.mockResolvedValue([target]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'REWARD',
+              target_id: 'r1',
+              variant_id: null,
+              amount_cents: 1000,
+              label: 'T-shirt',
+              quantity: 2,
+              insertion_order: 0,
+            },
+            {
+              kind: 'REWARD',
+              target_id: 'r2',
+              variant_id: null,
+              amount_cents: 500,
+              label: 'Poster',
+              insertion_order: 1,
+            },
+            {
+              kind: 'TARGET',
+              target_id: 'g1',
+              variant_id: null,
+              amount_cents: 250,
+              label: 'Race entry',
+              insertion_order: 2,
+            },
+          ],
+        }}
+      >
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('T-shirt');
+    const clear = screen.getByRole('button', { name: 'Clear rewards' });
+    expect(clear).toBeEnabled();
+
+    fireEvent.click(clear);
+    // Both reward lines go (a quantity line is one row); the target stays.
+    expect(
+      JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
+        (i: { kind: string }) => i.kind,
+      ),
+    ).toEqual(['TARGET']);
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(clear).toBeDisabled();
   });
 
   it('shows the empty state', async () => {

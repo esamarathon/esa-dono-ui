@@ -58,6 +58,7 @@ export async function donorAuth(req: Request, res: Response, next: NextFunction)
   if (result === null) return res.status(401).json({ error: 'Token required' });
   if ('status' in result) return res.status(result.status).json({ error: result.error });
   req.donor = result.donor;
+  req.credential = { kind: 'donor', donorId: result.donor.id };
   setDonorOnActiveSpan(result.donor.id, result.donor.email);
   next();
 }

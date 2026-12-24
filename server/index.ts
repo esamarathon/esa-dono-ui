@@ -9,7 +9,7 @@ import scheduleRouter from './routes/schedule.js';
 import donorRouter from './routes/donor.js';
 import rewardsRouter from './routes/rewards.js';
 import pollsRouter from './routes/polls.js';
-import goalsRouter from './routes/goals.js';
+import targetsRouter from './routes/targets.js';
 import milestonesRouter from './routes/milestones.js';
 import channelsRouter from './routes/channels.js';
 import eventsRouter from './routes/events.js';
@@ -18,6 +18,7 @@ import pledgeRouter from './routes/pledge.js';
 import authRouter from './routes/auth.js';
 import adminRouter from './routes/admin.js';
 import moderatorRouter from './routes/moderator.js';
+import metricsRouter from './routes/metrics.js';
 import auctionsRouter from './routes/auctions.js';
 import feedbackRouter from './routes/feedback.js';
 import feedRouter from './routes/feed.js';
@@ -27,15 +28,14 @@ import bannerRouter from './routes/banner.js';
 import { startWebhookDispatcher } from './services/webhooks/dispatcher.js';
 import prisma from './lib/prisma.js';
 import { httpMetrics } from './middleware/httpMetrics.js';
-import { metricsAuth } from './middleware/metricsAuth.js';
-import { apiLimit, metricsLimit } from './middleware/rateLimit.js';
+import { apiLimit } from './middleware/rateLimit.js';
 import { trustProxySetting } from './lib/trustProxy.js';
-import { register } from './lib/metrics.js';
 import { startMetricsRefresh } from './services/metrics.js';
 import { startAuctionScheduler } from './services/auctionScheduler.js';
 import { UPLOADS_DIR, ensureUploadsDir } from './lib/uploads.js';
 import { tracingMiddleware } from './lib/tracing.js';
 import { requestLogger } from './middleware/requestLogging.js';
+import { legacyPathRewrite } from './middleware/legacyPaths.js';
 import { catchAsyncErrors, errorHandler } from './lib/httpError.js';
 
 const app = express();
@@ -83,14 +83,16 @@ app.get('/api/health', async (_req: Request, res: Response) => {
   }
 });
 
-app.get('/api/metrics', metricsLimit, metricsAuth, async (_req: Request, res: Response) => {
-  res.setHeader('Content-Type', register.contentType);
-  res.send(await register.metrics());
-});
+// Prometheus text format (docs/webhooks-and-metrics.md). Its own router so the
+// scope-coverage test can walk it like every other gated route (ADR-0016).
+app.use('/api/metrics', metricsRouter);
 
 // Global per-IP limit for everything below (#140). The Stripe webhook, uploads,
 // health and metrics are mounted above and are not counted.
 app.use('/api', apiLimit);
+
+// Deprecated #510 aliases (pre-rename goal paths), before the routers.
+app.use(legacyPathRewrite);
 
 app.get('/api/openapi.yaml', (_req: Request, res: Response) => {
   res.setHeader('Content-Type', 'application/x-yaml');
@@ -108,7 +110,7 @@ app.use('/api/schedule', scheduleRouter);
 app.use('/api/donor', donorRouter);
 app.use('/api/rewards', rewardsRouter);
 app.use('/api/polls', pollsRouter);
-app.use('/api/goals', goalsRouter);
+app.use('/api/targets', targetsRouter);
 app.use('/api/milestones', milestonesRouter);
 app.use('/api/channels', channelsRouter);
 app.use('/api/events', eventsRouter);

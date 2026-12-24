@@ -10,9 +10,9 @@ Each section cites the map ticket that decided it, for example (#159). The ticke
 
 Today a donor builds a cart of incentives on `/donate`, then pays for it. One dollar can be spent once (`server/services/spend.ts`). This causes these problems:
 
-- **Donors must choose how to split their money.** A $10 donor who wants a reward, a poll vote and a goal must divide $10 between them. Tiltify, the system the stream audience knows, counts one donation toward a reward, a poll and a target together (#152).
+- **Donors must choose how to split their money.** A $10 donor who wants a reward, a poll vote and a target must divide $10 between them. Tiltify, the system the stream audience knows, counts one donation toward a reward, a poll and a target together (#152).
 - **The cart has no amount.** The donor adds items and the total follows. The "additional contribution" (`top_up_cents`) is a separate field. The wallet discount offsets items but not the additional contribution. A Previous/Next stepper and a "you haven't reviewed X yet" reminder push the donor through every tab (#133).
-- **Money that no incentive uses stays in the wallet** as `balance_remaining`. Most donors never spend it, so poll and goal totals miss money that the donor gave.
+- **Money that no incentive uses stays in the wallet** as `balance_remaining`. Most donors never spend it, so poll and target totals miss money that the donor gave.
 - **Several money bugs exist:**
   - wallet-only donations count twice toward the money total (#158);
   - the `REFUNDED` status takes credit out of the wallet instead of returning it (#163);
@@ -21,9 +21,9 @@ Today a donor builds a cart of incentives on `/donate`, then pays for it. One do
 
 ## Solution
 
-1. The donor first states a **Pledge amount**. Each incentive category (rewards, polls, goals) gets its own **Pool** equal to that amount. $10 allows $10 of rewards **and** $10 of poll votes **and** $10 of goal contributions. Each incentive's progress goes up by its allocation. The **Money total** goes up only by the money paid.
-2. Inside a Pool the donor can split money across several polls, options or goals, or claim several rewards. A category above the pledge amount shows a warning and a one-click "raise my donation to $X". Checkout is blocked until it fits.
-3. Poll and goal money that the donor does not direct is **auto-allocated**: first to the donor's own selections in that category, and then (goals only) to the Channel's **Default goal list**. Polls have no default. What remains is **Unused pool money**, which a moderator can assign.
+1. The donor first states a **Pledge amount**. Each incentive category (rewards, polls, targets) gets its own **Pool** equal to that amount. $10 allows $10 of rewards **and** $10 of poll votes **and** $10 of target contributions. Each incentive's progress goes up by its allocation. The **Money total** goes up only by the money paid.
+2. Inside a Pool the donor can split money across several polls, options or targets, or claim several rewards. A category above the pledge amount shows a warning and a one-click "raise my donation to $X". Checkout is blocked until it fits.
+3. Poll and target money that the donor does not direct is **auto-allocated**: first to the donor's own selections in that category, and then (targets only) to the Channel's **Default target list**. Polls have no default. What remains is **Unused pool money**, which a moderator can assign.
 4. Reversals give **Pool credit** in the category, not Wallet credit. The donor spends it on a new credits page. Physical rewards can be cancelled with a **Payment refund** to the original payment method.
 5. Staff pages, stats and metrics show incentive amounts apart from money, and never add them together.
 6. The change ships between Events as a hard switch, with a transition runbook.
@@ -35,7 +35,7 @@ The accounting rules are in ADR-0011. This PRD does not repeat them in full.
 The terms are in `CONTEXT.md` § Glossary and § Money and incentives:
 
 - **Pledge amount**, **Draft pledge**, **Pending pledge**
-- **Pool**, **Auto-allocation**, **Default goal list**
+- **Pool**, **Auto-allocation**, **Default target list**
 - **Wallet credit**, **Pool credit**, **Unused pool money**
 - **Wallet refund**, **Payment refund**, **Chargeback**
 - **Money total**
@@ -45,13 +45,13 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 
 "Donation without a pledge" is a phrase, not a term. It means a donation with no pledge amount: an admin-added, external (#62) or pre-change donation, or a late payment for an old-shape pledge.
 
-**Allocation source** (`source`) is the field on a poll vote or goal contribution row: `donor` (the donor chose it), `auto` (auto-allocation) or `moderator` (a moderator assigned Unused pool money).
+**Allocation source** (`source`) is the field on a poll vote or target contribution row: `donor` (the donor chose it), `auto` (auto-allocation) or `moderator` (a moderator assigned Unused pool money).
 
 ## User Stories
 
 1. As a donor, I state how much I give first, so that I know my total before I choose incentives.
-2. As a donor, I can give $10 and have it count toward a reward, my poll vote and a goal together, as on Tiltify.
-3. As a donor, I can split my poll money across several options, and my goal money across several goals.
+2. As a donor, I can give $10 and have it count toward a reward, my poll vote and a target together, as on Tiltify.
+3. As a donor, I can split my poll money across several options, and my target money across several targets.
 4. As a donor, I see one meter per category while I browse, so that I know how much of each Pool I have used.
 5. As a donor, I see a warning and a one-click "raise my donation" when my rewards cost more than my pledge amount.
 6. As a donor who only wants to donate with a message, I can skip incentives in one click.
@@ -60,8 +60,8 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 9. As a donor, I never pay twice for one draft, even after a double click or a lost response.
 10. As a donor whose write-in was rejected or whose item was reversed, I can spend the Pool credit on other items of that category in the Event.
 11. As a donor, I can see my Wallet credit and my Pool credit separately.
-12. As a moderator, I can assign a donation's Unused pool money to the option or goal its comment asks for ("runner's choice").
-13. As a moderator or admin, I can order a Channel's Default goal list, and I see a warning when no entry can take money.
+12. As a moderator, I can assign a donation's Unused pool money to the option or target its comment asks for ("runner's choice").
+13. As a moderator or admin, I can order a Channel's Default target list, and I see a warning when no entry can take money.
 14. As an admin, I can cancel an unshipped physical reward and return its money to the donor's payment method before the Event ends.
 15. As an admin, I can Wallet-refund or record a chargeback, and I see the effect before I confirm.
 16. As an admin, I can end an Event, and undo the end.
@@ -82,15 +82,15 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 
 **F2. Browse step.**
 
-- The existing rewards / polls / goals tabs, under a **sticky pool bar**. The bar shows the pledge amount (click to edit), one compact meter per category (`used / pledge amount`), and "review →".
-- Polls and goals keep their progress bars, with the #52 impact preview driven by the pooled allocation. Rewards show their images (`Reward.image_url`).
+- The existing rewards / polls / targets tabs, under a **sticky pool bar**. The bar shows the pledge amount (click to edit), one compact meter per category (`used / pledge amount`), and "review →".
+- Polls and targets keep their progress bars, with the #52 impact preview driven by the pooled allocation. Rewards show their images (`Reward.image_url`).
 - **Overage.** When a category is over the pledge amount, its meter turns red. A banner in the bar says, for example, "Your rewards add up to $25, more than your $10 donation", with a one-click "raise my donation to $25". "review →" is disabled until every category fits.
 - The Previous/Next loop and the skipped-category reminder are removed.
-- `/rewards`, `/polls` and `/goals` redirect to the matching donate tab.
+- `/rewards`, `/polls` and `/targets` redirect to the matching donate tab.
 
 **F3. Review step.**
 
-- Lines are grouped by category. An auto-allocated amount shows as `$5 + $20`, with a locked "auto" tag and its reason ("topped up in proportion", "the Channel's current default goal (now: X)"). Auto rows have no remove control.
+- Lines are grouped by category. An auto-allocated amount shows as `$5 + $20`, with a locked "auto" tag and its reason ("topped up in proportion", "the Channel's current default target (now: X)"). Auto rows have no remove control.
 - Each category has a one-line explanation, for example: unused reward pool, unused poll money for a moderator, "checked again when your payment completes".
 - The totals block shows the pledge amount, the Wallet credit applied, and the new money charged plus shipping.
   - _Derived:_ the prototype's "Wallet credit returned" line is removed. Under the reservation rule a pooled donation creates no Wallet credit when it is fulfilled (#160, ADR-0011 §2).
@@ -152,7 +152,7 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - `PollVote` and `FundContribution`: `source` (`donor` | `auto` | `moderator`), plus `allocated_by` and `allocated_at` for moderator rows.
 - `RewardClaim`: the recorded amount, and the new state `CANCELLING`. An accepted Payment refund reverses the claim. The "cancelled by Payment refund" badge comes from its link to the Payment refund record.
 - `Event.ended_at`, plus who ended or undid it, and when.
-- `Channel`: the ordered Default goal list.
+- `Channel`: the ordered Default target list.
 - The Payment refund record (§R4).
 - `BalanceAdjustment.type` gains `WALLET_REFUND` and `FAILED_PAYMENT_REFUND`.
 
@@ -172,11 +172,11 @@ The slice that owns the schema chooses the exact names and shapes.
 
 **P3. `MIN_SPEND_CENTS` ($1)** applies to each donor selection in a new pledge. It does not apply to:
 
-- auto-allocated default-goal money;
+- auto-allocated default-target money;
 - moderator assignments;
-- poll or goal Pool credit spends, which can be any positive number of cents.
+- poll or target Pool credit spends, which can be any positive number of cents.
 
-### §A — Auto-allocation and the Default goal list (#155, #156)
+### §A — Auto-allocation and the Default target list (#155, #156)
 
 **A1. Proportional top-up.**
 
@@ -185,22 +185,22 @@ The slice that owns the schema chooses the exact names and shapes.
 - Top-ups are added to the existing rows, so every row stays at $1 or more.
 - The top-up is computed at review and fixed at `createPledge`.
 
-**A2. Goal money with no selection** is resolved **at fulfillment**, against live eligibility. Eligible means active, not complete, and for this Channel or shared. The order:
+**A2. Target money with no selection** is resolved **at fulfillment**, against live eligibility. Eligible means active, not complete, and for this Channel or shared. The order:
 
-1. the first eligible entry of the Channel's Default goal list;
+1. the first eligible entry of the Channel's Default target list;
 2. the primary Channel's list, with only the entries eligible for the donation's Channel;
-3. the eligible goal closest to completion (smallest `target_cents − current_cents`), the Channel's own goals first, then shared goals.
+3. the eligible target closest to completion (smallest `target_cents − current_cents`), the Channel's own targets first, then shared targets.
 
-Each goal receives at most `max(0, target_cents − current_cents)` from live values inside the write (#77, #201). Money a goal cannot take continues at step 1 of this order (skipping goals already full), so overshoot is never allowed; if no goal is eligible, the money is Unused pool money. A manual or automatic switch for step 3 is deferred to #161 (`wayfinder:deferred`, after this PRD).
+Each target receives at most `max(0, target_cents − current_cents)` from live values inside the write (#77, #201). Money a target cannot take continues at step 1 of this order (skipping targets already full), so overshoot is never allowed; if no target is eligible, the money is Unused pool money. A manual or automatic switch for step 3 is deferred to #161 (`wayfinder:deferred`, after this PRD).
 
 **A3. Polls have no default.** Poll money that no open selection takes is Unused pool money.
 
-**A4. Money freed at fulfillment.** A goal that completes or becomes inactive, a goal that cannot take a selection's whole amount (the #201 cap), or a poll that ends, between pledge and payment frees its money. The same rule runs again on that money:
+**A4. Money freed at fulfillment.** A target that completes or becomes inactive, a target that cannot take a selection's whole amount (the #201 cap), or a poll that ends, between pledge and payment frees its money. The same rule runs again on that money:
 
-- goals: the donor's other eligible goals (in proportion, repeated until no selected goal has room), then A2;
+- targets: the donor's other eligible targets (in proportion, repeated until no selected target has room), then A2;
 - polls: the donor's other open options (in proportion), else Unused pool money.
 
-The chain-placed goal money is always an `auto` row, even when it lands on the donor's own other selections.
+The chain-placed target money is always an `auto` row, even when it lands on the donor's own other selections.
 
 **A5. Write-ins.**
 
@@ -208,16 +208,16 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 - On rejection its money becomes poll Pool credit (§C).
 - `votePollTx` rejects votes for `REJECTED` options; today it does not check the option status.
 
-**A6. Default goal list.**
+**A6. Default target list.**
 
-- An ordered list per Channel. It can hold the Channel's own goals and shared goals; a goal of another Channel returns 400.
+- An ordered list per Channel. It can hold the Channel's own targets and shared targets; a target of another Channel returns 400.
 - Moderators and admins set it through the existing channel update (`services/channels.ts`).
 - Entries are never removed automatically.
 - It ships empty (§T6).
 
 ### §C — Pool credit and the credits page (#159, #166)
 
-**C1. Sources of Pool credit.** Admin reverse-spend of a pooled `donor` or `auto` row, a per-item poll option or goal reverse, and a rejected write-in (the whole polls category).
+**C1. Sources of Pool credit.** Admin reverse-spend of a pooled `donor` or `auto` row, a per-item poll option or target reverse, and a rejected write-in (the whole polls category).
 
 **C2. What the donor can spend it on.**
 
@@ -228,12 +228,12 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 **C3. Credits page** ("Use your credits", layout Refined B, prototype `VariantB7.tsx`).
 
-- Left column: every open incentive, grouped by category, with short Channel tags (MAIN, SIDE STREAM, SHARED). Each poll option and goal has an always-visible amount field with **set** and **max**. Rewards have whole-unit −/+ controls.
+- Left column: every open incentive, grouped by category, with short Channel tags (MAIN, SIDE STREAM, SHARED). Each poll option and target has an always-visible amount field with **set** and **max**. Rewards have whole-unit −/+ controls.
 - Sticky side panel: one remaining amount and one meter per category, one **review** button, the confirm list, and one **apply credits**.
 - On mobile, a sticky balance bar sits above the list.
 - Wallet credit is one muted line in the panel footer. It is spent only through a normal draft pledge.
 - The donor can spend part of the credit. The remainder stays credit and is never auto-allocated.
-- A goal pick is capped at the goal's live remaining need (#201), computed before the oldest-first draw; the unspent credit stays credit.
+- A target pick is capped at the target's live remaining need (#201), computed before the oldest-first draw; the unspent credit stays credit.
 - Credit that is positive but cannot be spent (no eligible item) stays visible, with the reason.
 - Choices that are not confirmed live in memory only.
 - "Where your credit came from" lists the history.
@@ -246,16 +246,16 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 - Each category draws from its source credits **oldest donation first**. One selection can be split across donations. Each row links to its source donation with `source = donor`.
 - Each affected source donation is re-published (§W).
 
-**C5. Event end.** Poll and goal Pool credit becomes Unused pool money, and reward Pool credit expires. This is derived from `ended_at` (§E).
+**C5. Event end.** Poll and target Pool credit becomes Unused pool money, and reward Pool credit expires. This is derived from `ended_at` (§E).
 
 ### §U — Unused pool money and moderator assignment (#160)
 
-**U1. Definition.** Per category of a live pooled donation: pledge amount − live rows − outstanding Pool credit − Wallet credit granted from a failed Payment refund. It is computed, not stored. It is poll or goal money only. It is zero for a Wallet-refunded or charged-back donation, and for a donation without a pledge.
+**U1. Definition.** Per category of a live pooled donation: pledge amount − live rows − outstanding Pool credit − Wallet credit granted from a failed Payment refund. It is computed, not stored. It is poll or target money only. It is zero for a Wallet-refunded or charged-back donation, and for a donation without a pledge.
 
 **U2. Assign.**
 
 - A moderator assigns **all** of one category's unused money to one target, in one action.
-- A valid target is an `ACTIVE` option of an open poll, or an active goal that is not complete, of the donation's Channel or shared. A goal takes at most its remaining need (#201); the remainder stays Unused pool money. Amounts under $1 are allowed.
+- A valid target is an `ACTIVE` option of an open poll, or an active target that is not complete, of the donation's Channel or shared. A target takes at most its remaining need (#201); the remainder stays Unused pool money. Amounts under $1 are allowed.
 - An unassigned donation (no Channel) is blocked until an admin assigns a Channel.
 - A stale amount returns 409.
 - The new row has `source = moderator`, plus `allocated_by` (the moderator's session email, else `'moderator'`, like `moderated_by`) and `allocated_at`.
@@ -273,7 +273,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 **R1. Wallet refund** (status `REFUNDED`). Reverse every live row except `FULFILLED` claims, plus Pool credit and Unused pool money. Recompute Wallet credit with the max rule and add the difference (ADR-0011 §5). The money total does not change. Adjustment type `WALLET_REFUND`.
 
-**Approved goal-completion policy** ([#188 amendment](https://github.com/esamarathon/esa-dono-ui/issues/188#issuecomment-6164166021)): reverse-spend, per-goal reversal and Wallet refund recompute `is_complete` from remaining allocated cents ≥ target. A $100 goal falling from $110 to $90 reopens. The chargeback exception stays: completed goals remain complete. Removing manual goal completion is #193, not part of this accounting change.
+**Approved target-completion policy** ([#188 amendment](https://github.com/esamarathon/esa-dono-ui/issues/188#issuecomment-6164166021)): reverse-spend, per-target reversal and Wallet refund recompute `is_complete` from remaining allocated cents ≥ target. A $100 target falling from $110 to $90 reopens. The chargeback exception stays: completed targets remain complete. Removing manual target completion is #193, not part of this accounting change.
 
 **R2. Chargeback.**
 
@@ -284,7 +284,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 **R3. Single-row reversals.**
 
-- Admin reverse-spend and per-item poll option or goal reverse or delete give Pool credit for `donor` and `auto` rows, and Unused pool money for `moderator` rows. They never credit the wallet.
+- Admin reverse-spend and per-item poll option or target reverse or delete give Pool credit for `donor` and `auto` rows, and Unused pool money for `moderator` rows. They never credit the wallet.
 - A write-in rejection gives poll Pool credit. `routes/moderator.ts` (write-in `REJECTED`) stops crediting `balance_remaining`.
 - These actions write no `BalanceAdjustment`.
 
@@ -296,7 +296,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 - **Accepted** (`succeeded`, `pending`, `requires_action`). A second transaction:
   - reverses the claim and restores the stock;
   - lowers `amount_cents`, `total_donated` and the pledge amount by the claim's recorded amount (capped at the new money that remains);
-  - shrinks the Pools (Unused pool money first, then live rows and Pool credit in proportion, largest remainder, ended polls and completed goals included);
+  - shrinks the Pools (Unused pool money first, then live rows and Pool credit in proportion, largest remainder, ended polls and completed targets included);
   - records the shipping refund and `stripe_refund_id`;
   - publishes (§W).
 - **Shipping.** The whole fee comes back only with the donation's last physical claim that is not cancelled. Otherwise it is $0.
@@ -328,7 +328,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 - `POST /api/admin/events/:id/end`, admin only, outside the shared `routes/identityRoutes.ts`.
 - It is offered only on an **inactive** Event with no `REQUESTED` Payment refund.
 - A server preview shows:
-  - poll and goal Pool credit → Unused pool money;
+  - poll and target Pool credit → Unused pool money;
   - reward Pool credit that expires;
   - the Payment refund window closing, with the count of donations that have unshipped physical rewards;
   - open Pending pledges.
@@ -350,7 +350,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
   - every moderator assignment or undo;
   - every Payment refund.
 
-  Reversed rows are left out and new rows are included. `target_contributions[].amount` holds the goal allocation. `amount` stays the donation's money. `source` is not sent.
+  Reversed rows are left out and new rows are included. `target_contributions[].amount` holds the target allocation. `amount` stays the donation's money. `source` is not sent.
 
 - **Tiltify totals** (Channel and Event) are published whenever a donation's counted amount changes: a chargeback, an accepted Payment refund, a failed Payment refund given as Wallet credit, and the transition corrections (§T5). One publish sends them once per affected Channel and once per affected Event. The transition corrections are the only forced publish: they have no "before" state to compare.
 - **Native `donation.created`** exposes each allocation's `source` (#156).
@@ -367,9 +367,9 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 **M2. New gauges.**
 
-- `dono_incentive_allocated_cents_by_channel{event, channel, category="reward|poll|goal", source="donor|auto|moderator"}`: live rows only. Claims count at their recorded amount, and a `CANCELLING` claim counts until Stripe accepts the refund.
-- `dono_pool_unused_cents_by_channel{event, channel, category="poll|goal"}`.
-- `dono_pool_credit_cents_by_channel{event, channel, category="reward|poll|goal"}`.
+- `dono_incentive_allocated_cents_by_channel{event, channel, category="reward|poll|target", source="donor|auto|moderator"}`: live rows only. Claims count at their recorded amount, and a `CANCELLING` claim counts until Stripe accepts the refund.
+- `dono_pool_unused_cents_by_channel{event, channel, category="poll|target"}`.
+- `dono_pool_credit_cents_by_channel{event, channel, category="reward|poll|target"}`.
 - `dono_wallet_credit_cents{state="available|held"}`.
 - `dono_pledges_overdue`: OPEN pledges past their deadline whose session is not completed.
 - `dono_payment_refunds{status="requested|pending|requires_action|succeeded|failed|resolved"}`: counts only. `resolved` includes Payment refunds that Stripe rejected at creation.
@@ -384,12 +384,12 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 **M4. `GET /api/admin/stats`.**
 
 - Overall: `pledged_cents`, `wallet_credit_cents: {available, held}` (replaces `unallocated_credits_cents`), live `claims`, `pledges: {open, overdue}`, `payment_refunds: {requested, failed}`.
-- Per Channel: `pledged_cents`, `allocated_cents: {reward, poll, goal}`, `unused_pool_cents: {poll, goal}`, `pool_credit_cents: {reward, poll, goal}`.
+- Per Channel: `pledged_cents`, `allocated_cents: {reward, poll, target}`, `unused_pool_cents: {poll, target}`, `pool_credit_cents: {reward, poll, target}`.
 - A `shared` entry holds the allocated cents of shared incentives.
 - `pledged_cents` covers pooled `COMPLETED` and `REFUNDED` donations at their current pledge amount.
 - The stats use the same aggregation code as the gauges.
 
-**M5. `GET /api/moderator/stats`.** Adds `unused_pool: {with_comment: {donations, cents: {poll, goal}}, all: {…}}` for Events that have not ended. No donor email.
+**M5. `GET /api/moderator/stats`.** Adds `unused_pool: {with_comment: {donations, cents: {poll, target}}, all: {…}}` for Events that have not ended. No donor email.
 
 ### §S — Staff pages (#172)
 
@@ -397,7 +397,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 - Only `amount_cents` and raised totals are **money**: the word "money" and the yellow money style.
 - Every other amount has its own name, in a neutral style.
-- A panel that shows both carries the note: _"Incentive amounts are not money: one dollar can count once in rewards, once in polls and once in goals."_
+- A panel that shows both carries the note: _"Incentive amounts are not money: one dollar can count once in rewards, once in polls and once in targets."_
 - No sum across categories, and no sum that mixes money with other amounts.
 
 **S2. Admin donations.**
@@ -408,7 +408,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
   - Pool tabs with live rows tagged by source. Pool credit and Unused pool money, with info tooltips.
   - The donation's Payment refunds, with the ended targets each one lowered. Flagged shipped claims.
 - **Status actions.** **Wallet refund** and **Record chargeback**, each with a server-computed preview. Both are disabled, with the reason, while a Payment refund is `REQUESTED` or when the status is terminal. Manual `PENDING` ↔ `COMPLETED` changes are removed.
-- **Cancel with Payment refund** on each eligible claim (Rewards tab). An ineligible claim shows its reason. A server preview shows the item and shipping amounts, money and pledge amount before → after, the Pool shrink per category, and the ended polls or completed goals whose totals drop.
+- **Cancel with Payment refund** on each eligible claim (Rewards tab). An ineligible claim shows its reason. A server preview shows the item and shipping amounts, money and pledge amount before → after, the Pool shrink per category, and the ended polls or completed targets whose totals drop.
 - A **payment refunds** tab lists records across donations, filtered to open records by default, with the row actions of §R4.
 
 **S3. Admin pledges.**
@@ -458,12 +458,12 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 - "unassigned" in place of "shared".
 - The "additional contribution" chip is removed. Pool credit is not shown.
 
-**S9. Default goal list editor** in the shared channel edit form.
+**S9. Default target list editor** in the shared channel edit form.
 
-- Ordered entries with ↑ / ↓ buttons, state and progress. The first eligible entry is marked "receives goal-Pool money now".
-- **Add goal…** offers only the Channel's own goals and shared goals.
+- Ordered entries with ↑ / ↓ buttons, state and progress. The first eligible entry is marked "receives target-Pool money now".
+- **Add target…** offers only the Channel's own targets and shared targets.
 - A warning names the live fallback when no entry is eligible. Only the automatic-mode text is in scope (#161 owns the manual text).
-- The channel card shows a "no eligible default goal" badge. Goal cards show tags such as "MAIN default #2".
+- The channel card shows a "no eligible default target" badge. Target cards show tags such as "MAIN default #2".
 
 **S10. Donor email.**
 
@@ -511,7 +511,7 @@ The chain-placed goal money is always an `auto` row, even when it lands on the d
 
 - `balance_remaining` becomes available Wallet credit. Held credit is $0.
 - `ended_at` is null on every Event.
-- Default goal lists are empty.
+- Default target lists are empty.
 - `donation.updated` is opt-in.
 
 **T7. Sibling callers** (confirmed with `rg -uu`, see `docs/api-consumers.md`). Updated in the same rollout:
@@ -539,7 +539,7 @@ Other changed endpoints stay additive.
 
 8. Overlay-binding check, then the shipping script and the publishing of §T5.
 9. Opt NATIVE Destinations in to `donation.updated` where the consumer handles it.
-10. At the next Event's go-live: fill the Default goal lists, then reactivate the Channels and the Event.
+10. At the next Event's go-live: fill the Default target lists, then reactivate the Channels and the Event.
 
 **Rollback:** restore the backup and the previous image **only if nothing was written after the backup timestamp**. The runbook gives the count query. Otherwise, fix forward.
 
@@ -568,7 +568,7 @@ A section in `docs/deployment.md` (or a linked doc) covers:
 - **Auto-allocation.**
   - Largest-remainder rounding and its tie rule.
   - One flat set across polls.
-  - The default goal chain (own list, primary list, closest to completion), capped at each goal's remaining need, with the remainder continuing down the chain to Unused pool money.
+  - The default target chain (own list, primary list, closest to completion), capped at each target's remaining need, with the remainder continuing down the chain to Unused pool money.
   - Money freed at fulfillment.
   - A pending write-in gets its share. `votePollTx` rejects a `REJECTED` option.
 - **Reversals.** One test per row of the ADR-0011 §5 table, and one per legacy rule (ADR-0011 §6). Moderator rows return to Unused pool money. A charged-back donation blocks reverse and "mark pending". Test through the Reversal module's interface (slice 0) against the SQLite test database, not with mocked Prisma.
@@ -604,7 +604,7 @@ Proposed slices. They are not filed yet. Slices that change `schema.prisma` land
 | 0c  | Donation intake module (prefactor): Stripe Checkout, wallet-only pledges and admin add go through one intake; magic link after commit, no other behaviour change                    | §F5, §P2 (prefactor)              | 0b             |
 | 0d  | Incentive lifecycle module (prefactor): admin and moderator incentive create, update and delete through one module; moderator messages; delete policy (#175)                        | §S5 (prefactor)                   | 0              |
 | 1   | Schema, backfills and the migration report                                                                                                                                          | §P1, §T3–T4, §T5 (`wallet-` → $0) | —              |
-| 2   | Pooled pledge core: `POST /pledge` contract, pledge plan, Pool validation, cash floor, price lock, auto-allocation, pool-mode fulfillment, Default goal list (server)               | §F6, §P2–P3, §A                   | 0c, 1          |
+| 2   | Pooled pledge core: `POST /pledge` contract, pledge plan, Pool validation, cash floor, price lock, auto-allocation, pool-mode fulfillment, Default target list (server)             | §F6, §P2–P3, §A                   | 0c, 1          |
 | 3   | Checkout and payment reconciliation: idempotency, wallet hold, Stripe expiry, new webhook types, late payments, old-shape payments                                                  | §F5, §T2                          | 0c, 2          |
 | 4   | Donate client: amount step, pool bar and review on the pledge plan, draft and resume, drawer removal, redirects                                                                     | §F1–F4                            | 2, 3           |
 | 5   | Reversals and messages: Wallet refund, chargeback (incl. §R2 legacy), reverse-spend, per-item reverse, write-in rejection, legacy rule, `donation.updated`, re-publish, totals rule | §R1–R3, §R5–R6, §W                | 0, 0b, 2, 3    |
@@ -622,7 +622,7 @@ Proposed slices. They are not filed yet. Slices that change `schema.prisma` land
   - admin reverse-spend, one branch each for claims, votes and contributions (`routes/admin.ts`);
   - the admin donation status change to `REFUNDED` or `CHARGEBACK` (`routes/admin.ts`);
   - write-in rejection (`routes/moderator.ts`);
-  - the per-item poll option and goal refunds (`services/refund.ts`);
+  - the per-item poll option and target refunds (`services/refund.ts`);
   - the Wallet credit ledger writes of `adjust-balance` and `sweep-credits` (`routes/admin.ts`), as an internal part of the module.
 - Route handlers only parse input, name the row or donation and the actor, and map errors.
 - The module reads and checks state inside the transaction. Reverse-spend and write-in rejection check it outside the transaction today, so a double submit can credit twice. Write-in rejection re-checks the entry, the option and the funding vote inside its transaction.
@@ -666,13 +666,13 @@ Proposed slices. They are not filed yet. Slices that change `schema.prisma` land
 - Tests: one table per source at the intake interface on the SQLite test database (donor, `amount_cents`, `total_donated`, Wallet credit, pledge status, queued deliveries). They replace the mocked-Prisma `server/test/services/donation.test.ts` and the `resolvePledge` tests in `server/test/services/pledge.test.ts`. `server/test/routes/webhook.test.ts` keeps only signature handling and the mapping from a Stripe session to the intake input.
 - Docs: update `docs/architecture.md` where it names `processDonation`, `resolvePledge` and `fulfillPledge`.
 
-**Slice 0d (prefactor).** Admin and moderator routes change the same incentives differently. Admin sends `incentive.*` messages but reads the prior row outside the transaction; moderator sends none. Moderator deletes of a goal or poll option, and both roles' poll delete, are hard deletes that crash the process when the item has allocations (#175).
+**Slice 0d (prefactor).** Admin and moderator routes change the same incentives differently. Admin sends `incentive.*` messages but reads the prior row outside the transaction; moderator sends none. Moderator deletes of a target or poll option, and both roles' poll delete, are hard deletes that crash the process when the item has allocations (#175).
 
-- One incentive lifecycle module owns create, update and delete of Reward, Poll, PollOption and Goal: the prior row read inside the transaction, the enable/disable/value-changed diff, and the `incentive.*` messages built from rows. Both roles get the same behaviour; routers keep the role check and what each role may do.
-- Out: write-in approve and reject (slices 0 and 0b), the Default goal list (`services/channels.ts`), Event end.
+- One incentive lifecycle module owns create, update and delete of Reward, Poll, PollOption and Target: the prior row read inside the transaction, the enable/disable/value-changed diff, and the `incentive.*` messages built from rows. Both roles get the same behaviour; routers keep the role check and what each role may do.
+- Out: write-in approve and reject (slices 0 and 0b), the Default target list (`services/channels.ts`), Event end.
 - Delete policy, two operations:
   - **remove**: hard delete only with no allocation history (live or reversed rows), else 409 "This has allocation history. Deactivate it instead." Every kind, both roles.
-  - **reverse and deactivate**: reverse the rows through the Reversal module (slice 0), then deactivate. Admin only. Admin `DELETE /goals/:id` and `DELETE /polls/options/:id` keep their wire behaviour by calling it. §S5 later turns it into "reverse votes / reverse contributions" with a preview.
+  - **reverse and deactivate**: reverse the rows through the Reversal module (slice 0), then deactivate. Admin only. Admin `DELETE /targets/:id` and `DELETE /polls/options/:id` keep their wire behaviour by calling it. §S5 later turns it into "reverse votes / reverse contributions" with a preview.
 - #175 fixes the process crash on its own (global async error handling); slice 0d owns the 409 delete rule.
 - No new message types: adding or renaming a poll option still sends nothing.
 - No new input validation; the field mapping stays as today (see Open Questions).
@@ -683,7 +683,7 @@ Proposed slices. They are not filed yet. Slices that change `schema.prisma` land
 
 - It computes: each Pool's usage and overage; the A1 proportional top-up (largest remainder in integer cents, ties to the selection added first, every row ≥ $1); `MIN_SPEND_CENTS` on donor selections (§P3); the cash floor and Wallet credit applied, W = min(available, D − physical prices); the new money charged, D − W, with the 50¢ Stripe minimum (when 0 < D − W < 50¢, W becomes D − 50¢, §P2); and whether shipping is required.
 - Inputs: the pledge amount, the selections (category, target, amount, order added, physical or not), their prices, and the available Wallet credit (`null` when signed out).
-- What needs live data stays out: stock, closed polls, the Channel match, the A2 Default goal chain and the A4 money freed at fulfillment.
+- What needs live data stays out: stock, closed polls, the Channel match, the A2 Default target chain and the A4 money freed at fulfillment.
 - `createPledge` runs the same plan with the prices it validated and the donor's live Wallet credit, and stores its result on the Pending pledge: the top-up rows, the held W (slice 3) and the confirmed prices. The client's result is for display only.
 - When the client's result differs from the server's on a new attempt, `POST /pledge` answers 409 with the server's plan. A retry of a draft that already has a Pending pledge returns that pledge without a comparison (§F6).
 - Tests: table tests next to the module. Slice 2 adds a vitest runner to `packages/shared`; the root `npm test` and `npm run test:ci` already run every workspace. Client tests assert rendering only.
@@ -693,7 +693,7 @@ External follow-ups (optional, no code needed for this release):
 - kollekt: a label or operator briefing. A target allocation line can equal the donation amount while the same donation also shows a poll vote and a reward (#153).
 - esa-observability: alerts on `dono_payment_refunds_oldest_requested_age_seconds` (for example > 5 min) and `dono_pledges_overdue`.
 
-Deferred: #161 (manual or automatic goal fallback) starts after this PRD ships.
+Deferred: #161 (manual or automatic target fallback) starts after this PRD ships.
 
 ## Documentation Requirements
 
@@ -708,7 +708,7 @@ Deferred: #161 (manual or automatic goal fallback) starts after this PRD ships.
 | Operators       | `docs/deployment.md`                                                             | Transition runbook (§T8) and refunds runbook (§O)                                                                                                                                                                              | 11          |
 | Humans          | `docs/api-consumers.md`                                                          | `POST /pledge` contract and its sibling callers                                                                                                                                                                                | 2, 11       |
 | Humans          | `docs/simulating-donations.md`, `docs/local-development.md`                      | Seed and simulator use pledge amounts                                                                                                                                                                                          | 2           |
-| Staff           | `client/src/pages/shared/StaffHelp.tsx`                                          | Wallet refund, Payment refund, Pool credit, Unused pool money, reverse, Default goal list, End Event                                                                                                                           | 10          |
+| Staff           | `client/src/pages/shared/StaffHelp.tsx`                                          | Wallet refund, Payment refund, Pool credit, Unused pool money, reverse, Default target list, End Event                                                                                                                         | 10          |
 | API             | `server/openapi.yaml`, `client/src/types.ts`                                     | Every new or changed route and shape                                                                                                                                                                                           | each        |
 | Agents + humans | ADR-0010 or `docs/outbound-events.md` § "Totals match"                           | Incentive totals are not money totals                                                                                                                                                                                          | 5           |
 
@@ -724,15 +724,15 @@ Deferred: #161 (manual or automatic goal fallback) starts after this PRD ships.
 
 None block slicing. Three are left to the slice that owns them:
 
-- Incentive input validation: slice 10 (§S5). Neither role's routes check cents, title or that the Channel exists; `is_complete` can be set by hand on a goal (see the goal-completion question below); `channel_id` can change on an incentive that has allocation history.
+- Incentive input validation: slice 10 (§S5). Neither role's routes check cents, title or that the Channel exists; `is_complete` can be set by hand on a target (see the target-completion question below); `channel_id` can change on an incentive that has allocation history.
 - The exact schema names (§P1): slice 1.
 - Whether `docs/deployment.md` or a separate runbook file holds §T8 and §O: slice 11.
 
 ## Out of Scope
 
 - **Auctions.** They use non-binding bids and their own Stripe Checkout.
-- **Schedule-linked incentives** (incentives that open and close with the run schedule). A separate effort. It could later set the order of the Default goal list.
-- **Manual goal fallback** (#161), deferred.
+- **Schedule-linked incentives** (incentives that open and close with the run schedule). A separate effort. It could later set the order of the Default target list.
+- **Manual target fallback** (#161), deferred.
 - **Repairing donations that were refunded or charged back before the change.** The migration report lists them for manual adjustment.
 - **The auction eligibility bug** (#176) and **the crash on async route errors** (#175, apart from the delete routes that §S5 fixes). They are tracked separately.
 

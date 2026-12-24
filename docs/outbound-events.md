@@ -1,6 +1,6 @@
 # Outbound Webhook Messages (HTTP & RabbitMQ)
 
-Admins configure **Destinations** at `/admin/destinations`. A Destination receives a **webhook message** when something happens on the platform: a new donation, a moderation change, or an incentive change (create, enable, disable, value change) for rewards, polls and goals. Vocabulary: see [`CONTEXT.md`](../CONTEXT.md).
+Admins configure **Destinations** at `/admin/destinations`. A Destination receives a **webhook message** when something happens on the platform: a new donation, a moderation change, or an incentive change (create, enable, disable, value change) for rewards, polls and targets. Vocabulary: see [`CONTEXT.md`](../CONTEXT.md).
 
 **Message types:** `donation.created`, `donation.updated`, `donation.moderated`, `donation.hidden`, `donation.unhidden`, `incentive.created`, `incentive.enabled`, `incentive.disabled`, `incentive.value_changed`, plus `ping` from the admin "Test ping" button.
 
@@ -16,7 +16,7 @@ Each Destination also picks a **payload format**. Design: [ADR-0009](adr/0009-ti
 - **Native** (default). The envelope `{ id, type, created_at, data }`, one message type per change, filtered by the Destination's `event_types`, sent with its routing key.
   - `donation.created` carries `donation_id`, `external_id`, `amount_cents` (new money), `status`, nullable `pledge_amount_cents`, `wallet_applied_cents`, `channel_id`, `event_id`, `donor_ref`, `donor_name`, `donor_comment`, `hidden_from_overlay` and `allocations`.
   - **`donation.updated` is opt-in**, through an explicit `event_types` subscription. No existing Destination is changed automatically. It carries the same full current `data` as creation. Replace the stored state by `donation_id`, not by adding allocation deltas. It is queued only when this stable content changes, not because a new message id or timestamp was generated.
-  - `allocations` has `reward`, `poll` and `goal` arrays, live rows only. Every row carries `id`, `amount_cents` and `source` (`donor`, `auto`, `moderator`; claims are always `donor`). Rewards add `reward_id` and claim `status`; polls add `poll_id`, `poll_option_id` and option `status` (pending write-ins included); goals add `goal_id`. No claim answers, email or staff identities are included.
+  - `allocations` has `reward`, `poll` and `target` arrays, live rows only. Every row carries `id`, `amount_cents` and `source` (`donor`, `auto`, `moderator`; claims are always `donor`). Rewards add `reward_id` and claim `status`; polls add `poll_id`, `poll_option_id` and option `status` (pending write-ins included); targets add `target_id`. No claim answers, email or staff identities are included.
   - A credit-funded reward remains one whole claim even when several donations fund it. Its `amount_cents` is this source donation's effective share, not the whole price; `entitlement_amount_cents` and `carrier_donation_id` identify the full recorded price and stable oldest-source carrier. The same claim id can therefore appear in several native donation states: count the entitlement once, not once per funding component. Payment-refund reductions change effective funding without multiplying or cancelling other reward entitlements.
   - `donor_name` and `donor_comment` are the donor's public display data. They are null while the donation is hidden from the overlay.
   - `donation.hidden` / `donation.unhidden` are sent when a moderator hides or shows a donation.
@@ -34,7 +34,7 @@ Each Destination also picks a **payload format**. Design: [ADR-0009](adr/0009-ti
   - Showing a donation again re-adds it to the overlay **and plays the alert**.
   - The `moderated` review toggle and incentive changes are not sent in this format. Consumers read incentives from the REST API.
   - Every reversal, Pool credit spend, moderator assignment/undo and Payment refund calls the centralized publisher. A changed donation is re-published under the **same id**, excluding reversed rows. Identical Tiltify content is suppressed so staff actions do not replay alerts. The transition corrections are the only forced publications.
-  - `amount` is donation money, never the sum of incentive allocations. Scalars retain the first selection, lists the full set, and `target_contributions[].amount` is the goal allocation. Pooled donor/auto rows are combined per option/goal. Source and staff identity are never sent in this format. A $10 donation can back $10 in each of three categories while `amount` remains $10.
+  - `amount` is donation money, never the sum of incentive allocations. Scalars retain the first selection, lists the full set, and `target_contributions[].amount` is the target allocation. Pooled donor/auto rows are combined per option/target. Source and staff identity are never sent in this format. A $10 donation can back $10 in each of three categories while `amount` remains $10.
   - A multi-source credit-funded reward appears once with quantity 1 under its stable oldest-source carrier donation. Donation `campaign_id`, money and ids stay source-routed even when the incentive belongs to another Channel; do not infer incentive ownership from the donation Channel.
   - A Wallet refund keeps money counted; a chargeback removes the remaining money. Totals are compared by counted amount, not just status: a Payment refund and a failed Payment refund restored as Wallet credit change totals even while status stays `COMPLETED`. Acceptance of `pending`, `requires_action` or `succeeded` lowers counted money immediately, not on final settlement. `REQUESTED` claim locking and creation rejection/restoration change native claim status only; identical Tiltify content and unchanged totals are suppressed. Later `failed`/`canceled` settlement is flagged without automatic accounting repair; only explicit Wallet-credit resolution restores item money. Shipping is never included in money, Wallet or Pool totals.
 
@@ -47,7 +47,7 @@ No environment variables are needed. Destinations, secrets and RabbitMQ URLs are
 
 ## Samples
 
-Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeeeee-…`) on its Channel `Stream 1` (`cccccccc-…`), with ids replaced for readability. `docs-samples.test.ts` rebuilds them and fails when a field is added, removed or changes type. Placeholder ids: Channel reward `aaaaaaaa-…`, shared poll `bbbbbbbb-…-001` with option `bbbbbbbb-…-002`, shared goal `dddddddd-…`, donation `ffffffff-…`.
+Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeeeee-…`) on its Channel `Stream 1` (`cccccccc-…`), with ids replaced for readability. `docs-samples.test.ts` rebuilds them and fails when a field is added, removed or changes type. Placeholder ids: Channel reward `aaaaaaaa-…`, shared poll `bbbbbbbb-…-001` with option `bbbbbbbb-…-002`, shared target `dddddddd-…`, donation `ffffffff-…`.
 
 ### Native
 
@@ -70,15 +70,15 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
 }
 ```
 
-`incentive.created` for a shared goal. `event_id` names the owning Event; `channel_id` is null because the goal belongs to no Channel (ADR-0012). A poll carries `ends_at` instead of `target_cents`.
+`incentive.created` for a shared target. `event_id` names the owning Event; `channel_id` is null because the target belongs to no Channel (ADR-0012). A poll carries `ends_at` instead of `target_cents`.
 
-```json sample=native:incentive.created:GOAL
+```json sample=native:incentive.created:TARGET
 {
   "id": "00000000-0000-4000-8000-000000000002",
   "type": "incentive.created",
   "created_at": "2026-01-24T18:30:00.000Z",
   "data": {
-    "incentive_kind": "GOAL",
+    "incentive_kind": "TARGET",
     "incentive_id": "dddddddd-0000-4000-8000-000000000001",
     "event_id": "eeeeeeee-0000-4000-8000-000000000001",
     "channel_id": null,
@@ -97,7 +97,7 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
   "type": "incentive.value_changed",
   "created_at": "2026-01-24T18:30:00.000Z",
   "data": {
-    "incentive_kind": "GOAL",
+    "incentive_kind": "TARGET",
     "incentive_id": "dddddddd-0000-4000-8000-000000000001",
     "event_id": "eeeeeeee-0000-4000-8000-000000000001",
     "channel_id": null,
@@ -168,16 +168,16 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
           "status": "ACTIVE"
         }
       ],
-      "goal": [
+      "target": [
         {
           "id": "00000000-0000-4000-8000-000000000009",
-          "goal_id": "dddddddd-0000-4000-8000-000000000001",
+          "target_id": "dddddddd-0000-4000-8000-000000000001",
           "amount_cents": 400,
           "source": "donor"
         },
         {
           "id": "00000000-0000-4000-8000-000000000010",
-          "goal_id": "dddddddd-0000-4000-8000-000000000001",
+          "target_id": "dddddddd-0000-4000-8000-000000000001",
           "amount_cents": 1100,
           "source": "auto"
         }
@@ -235,16 +235,16 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
           "status": "ACTIVE"
         }
       ],
-      "goal": [
+      "target": [
         {
           "id": "00000000-0000-4000-8000-000000000009",
-          "goal_id": "dddddddd-0000-4000-8000-000000000001",
+          "target_id": "dddddddd-0000-4000-8000-000000000001",
           "amount_cents": 400,
           "source": "donor"
         },
         {
           "id": "00000000-0000-4000-8000-000000000010",
-          "goal_id": "dddddddd-0000-4000-8000-000000000001",
+          "target_id": "dddddddd-0000-4000-8000-000000000001",
           "amount_cents": 1100,
           "source": "auto"
         }
@@ -298,7 +298,7 @@ Real payloads from a pooled $15 donation in the Event `ESA Winter 2026` (`eeeeee
 
 ### Tiltify-compatible
 
-`<channel-slug>.donation`. `target_contributions[].amount` is the goal's allocation, here donor and auto rows combined:
+`<channel-slug>.donation`. `target_contributions[].amount` is the target's allocation, here donor and auto rows combined:
 
 ```json sample=tiltify:donation
 {
@@ -400,10 +400,10 @@ kollekt and esa-layouts-v2 need two things from us: the **Tiltify-compatible mes
 - **REST API.** It serves bare Tiltify-v5 objects and needs no key. The global per-IP API limit applies (`RATE_LIMIT_API`, default 600/min). kollekt polls about 36 times/min per Channel, so with many Channels it exceeds the limit. When kollekt and the overlay call the backend directly on the private Docker network (`http://dono-backend:3001/api/tiltify/`), list their addresses in `RATE_LIMIT_EXEMPT_IPS` (`docs/deployment.md` § Client IP and `TRUST_PROXY`).
 - **Totals match.** `total_amount_raised` on `campaigns/{id}` is the same money total as the `fact.updated` message. Incentive totals are allocated amounts, not money totals; their sum may exceed money. Never reconcile incentive sums against donation money.
 - **Shared incentives** (no Channel) belong to one Event (ADR-0012). They are listed under every Channel of that Event and under the Event (team campaign), as Tiltify lists a team incentive shared with its streams (ADR-0014). A consumer that reads both lists must keep each id once. Both copies are the same row, so never add their amounts.
-- **Goals** are served in `targets`, not in `milestones`. Tiltify can no longer create targets, so this is an ESA extension of the Tiltify shape (ADR-0014 Decision 8).
+- **Targets** are served in `targets`, not in `milestones`. Tiltify can no longer create targets, so this is an ESA extension of the Tiltify shape (ADR-0014 Decision 8).
 - **Milestones** (#499, ADR-0014 Decision 9) are served in `milestones`. An Event (team campaign) lists its own milestones; a Channel lists only its own. An Event's milestones are not repeated under its Channels, as on Tiltify. Inactive ones are listed with `active: false`. Reached is not a field: compare `amount` with the campaign's `total_amount_raised`. No message is sent for a milestone, in either format. Kollekt learns only Channels from donations (ADR-0010), so it sees an Event's milestones only if its admin adds the Event's id as a campaign.
 - **Always empty:** matches are `[]`.
-- **Pending in esa-layouts-v2:** its Tiltify source does not yet keep each poll id once or read `targets` from the team and stream lists, so it shows a shared poll twice and no goals (esa-layouts-v2#20).
+- **Pending in esa-layouts-v2:** its Tiltify source does not yet keep each poll id once or read `targets` from the team and stream lists, so it shows a shared poll twice and no targets (esa-layouts-v2#20).
 - **Pending in Kollekt:** it looks up existing rewards and polls only within the campaign it syncs, so a shared reward or poll listed by a second Channel fails its sync on the duplicate id. Until its fix lands (kollekt#53), an Event with two or more Channels must not have shared rewards or polls (ADR-0014).
 - **Field coverage:** every route and message carries the fields the bridge returns, with Tiltify's names and types (ADR-0014). A field we have no data for carries Tiltify's "none" value: `null`, `0`, `false` or an empty image. A Channel's `team_id` is `null`; its Event is in `team_campaign_id`. The `tracker` exchange messages are not provided.
 
@@ -499,7 +499,7 @@ GET /api/feed/donations?since=2026-01-01T00:00:00Z&limit=100&format=native
 Authorization: Bearer key_feed_<FEED_API_KEY>
 ```
 
-- **Credential.** Its own read-only key (`FEED_API_KEY`, sent as `key_feed_<key>`). Unset means the feed is disabled (404). Never the admin key.
+- **Credential.** Its own read-only credential: `key_feed_<FEED_API_KEY>`, or a **Service token** carrying `feed:read` (ADR-0016, sent as `svc_<id>_<secret>`). Unset key and no live token with the scope means the feed is disabled (404). Never the admin key.
 - **`format`** defaults to `native`. `tiltify` is legacy, kept while kollekt and esa-layouts-v2 speak Tiltify.
 - **`since`** is required on a first call and filters the Donation's **creation** time. A state change inside the window always shows, because every item carries current state. To repair, re-read from a point before the suspected loss; a full re-read from the start of the Event rebuilds everything, refunds and hidden donations included.
 - **`cursor`** continues a scan (opaque; `next_cursor` is always returned) and wins over `since`. `has_more` says another page is already waiting.
@@ -508,7 +508,7 @@ Authorization: Bearer key_feed_<FEED_API_KEY>
 
 ### Metrics and alerts
 
-These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id` and `destination_type`.
+These gauges are on `/api/metrics`. They come from the database and refresh every `METRICS_REFRESH_MS` (default 45 s). Each is labelled `destination_id`, `destination_type` and `payload_format` (`NATIVE` or `TILTIFY`) — the format separates Destinations that share a transport, e.g. two `RABBITMQ` Destinations.
 
 | Metric                                                    | Meaning                                                                                                |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -530,5 +530,8 @@ Reference alert rules. They are deployed from `esamarathon/esa-observability`. T
 - alert: WebhookMessageFailed
   expr: dono_webhook_queue_failed > 0
 ```
+
+The `and on (destination_id)` join in `WebhookQueueStalled` ignores the other labels, so
+adding or changing a Destination label does not break it.
 
 A 5-minute threshold is well above normal latency. A healthy queue drains in under a second, and even a message that has been retried at the 180 s ceiling stays under 5 minutes. There is no rule on last-success age alone, because an idle Destination would fire it.

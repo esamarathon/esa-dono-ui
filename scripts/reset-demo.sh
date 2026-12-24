@@ -6,7 +6,7 @@
 # server/prisma/seed.ts (the latter recreates the persistent
 # moderator@localhost/admin@localhost accounts and the API-key broadcast
 # banner, which 'down -v' otherwise wipes every night — seed-dev.sh only
-# covers demo rewards/polls/goals, not donor roles or the banner).
+# covers demo rewards/polls/targets, not donor roles or the banner).
 #
 # This is engine-agnostic: `down -v` drops whichever data volume backs the DB
 # (SQLite file today, a Postgres pgdata volume in future), and seed-dev.sh seeds
@@ -224,7 +224,7 @@ else
 fi
 
 # --- 4b. Re-seed persistent moderator/admin accounts + key banner ---------
-# seed-dev.sh (above) only seeds demo rewards/polls/goals over the HTTP API;
+# seed-dev.sh (above) only seeds demo rewards/polls/targets over the HTTP API;
 # it does not touch donor roles or the broadcast banner. Without this step,
 # 'down -v' wipes the moderator@localhost/admin@localhost accounts and the
 # API-key banner every night and they never come back until someone runs

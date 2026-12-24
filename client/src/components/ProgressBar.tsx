@@ -8,9 +8,9 @@ export interface ProgressBarProps {
   /**
    * Donation-impact preview (#52): the percentage (0-100) the bar would
    * reach if the donor's currently pending cart amount for this poll
-   * option/goal were included. Callers compute this themselves since the
+   * option/target were included. Callers compute this themselves since the
    * math differs (a poll option's denominator is the projected leading
-   * option, #507; a goal's target does not move). Rendered as a
+   * option, #507; a target's target does not move). Rendered as a
    * translucent/glow segment layered on top of the existing fill, from the
    * current fill out to this value. Ignored when at or below the current fill
    * percentage.
@@ -18,10 +18,26 @@ export interface ProgressBarProps {
   previewPct?: number;
   /**
    * Draw the track as an inset, shadowed trough (#507), so the unfilled
-   * remainder reads as part of a full-width bar. Opt-in: goal and pool bars
+   * remainder reads as part of a full-width bar. Opt-in: target and pool bars
    * keep the flat track.
    */
   shadowedTrack?: boolean;
+  /**
+   * Override the fill colour. The donate page's pool tabs use `--danger` for a
+   * pool whose selections exceed the donation (#517); the default is the
+   * accent gradient.
+   */
+  fillColor?: string;
+  /**
+   * Glow the inside of an empty gauge (#517), so a pool with nothing allocated
+   * reads as a deficit instead of as a plain empty track: the light comes from
+   * the trough's interior, not from a halo around the bar. It pulses slowly
+   * (`animate-pool-glow`, 2.4s, small delta) and stays static under
+   * `prefers-reduced-motion`, like the other gauges' animations.
+   */
+  emptyGlow?: boolean;
+  /** Extra classes for the root element, for spacing at the call site. */
+  className?: string;
 }
 
 export default function ProgressBar({
@@ -31,6 +47,9 @@ export default function ProgressBar({
   animateOnChange = true,
   previewPct,
   shadowedTrack = false,
+  fillColor,
+  emptyGlow = false,
+  className,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   const clampedPreviewPct =
@@ -64,7 +83,7 @@ export default function ProgressBar({
   }, [value, animateOnChange]);
 
   return (
-    <div className="relative">
+    <div className={`relative${className ? ` ${className}` : ''}`}>
       {label && (
         <div className="flex justify-between font-data text-sm text-off-white/55 mb-1">{label}</div>
       )}
@@ -79,6 +98,20 @@ export default function ProgressBar({
         }
         data-testid="progress-track"
       >
+        {/* Empty-pool glow (#517): light inside the trough's interior, pulsing
+            slowly. Rendered first/underneath so a fill covers it up to the
+            current pct — the glow is the empty remainder. */}
+        {emptyGlow && (
+          <div
+            className="absolute inset-0 rounded-sm animate-pool-glow"
+            style={{
+              background:
+                'radial-gradient(120% 100% at 50% 50%, rgb(var(--glow-empty) / 0.3), transparent 75%)',
+              boxShadow: 'inset 0 0 10px rgb(var(--glow-empty) / 0.6)',
+            }}
+            data-testid="progress-glow"
+          />
+        )}
         {/* Donation-impact preview overlay (#52) — rendered first/underneath
             so the solid fill below covers it up to the current pct, leaving
             only the [pct, previewPct] range visible as a translucent glow. */}
@@ -106,7 +139,7 @@ export default function ProgressBar({
           className="h-full rounded-sm transition-all duration-700 ease-out overflow-hidden"
           style={{
             width: `${pct}%`,
-            background: 'var(--grad)',
+            background: fillColor ?? 'var(--grad)',
             boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
           }}
           data-testid="progress-fill"

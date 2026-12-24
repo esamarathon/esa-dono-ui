@@ -86,6 +86,39 @@ export default function PollList({
   const committedWriteIn = (pollId: string) =>
     cart.find((i) => i.kind === 'POLL_CUSTOM' && i.poll_id === pollId);
 
+  /** The poll's committed draft-cart rows: its option votes and its write-in (#518). */
+  const committedItems = (pollId: string) =>
+    cart.filter(
+      (i) => i.poll_id === pollId && (i.kind === 'POLL_VOTE' || i.kind === 'POLL_CUSTOM'),
+    );
+
+  /**
+   * Clear a poll in one action (#518). Staged edits drop back to the committed
+   * state (they are local state only), then the poll's committed rows leave the
+   * draft cart. The pledge is still a draft: nothing has been charged, so this
+   * needs no confirm and no modal. The freed money becomes Unused pool money —
+   * polls have no default, so it does not move to targets (see the helper text).
+   */
+  const resetPoll = (poll: Poll) => {
+    // The cart edit is refused during a catalog refresh or a pending pledge
+    // (DraftPledgeContext.edit). Keep the staged edits in that case, so the
+    // card never says "cleared" while its rows are still there (#529).
+    let cleared = true;
+    for (const item of committedItems(poll.id)) {
+      cleared = removeFromCart(item.kind, item.target_id) && cleared;
+    }
+    if (!cleared) return;
+    if (staging[poll.id]) {
+      setStaging((prev) => {
+        const next = { ...prev };
+        delete next[poll.id];
+        return next;
+      });
+      if (writingIn?.id === poll.id) setWritingIn(null);
+    }
+    for (const item of committedItems(poll.id)) removeFromCart(item.kind, item.target_id);
+  };
+
   /** The row's shown amount: the staged text, else the committed amount, else empty. */
   const displayAmount = (pollId: string, optionId: string) => {
     const raw = staging[pollId]?.amounts[optionId];
@@ -390,7 +423,9 @@ export default function PollList({
       <h2 className="font-display text-3xl uppercase text-off-white mb-2">Vote in polls</h2>
       <p className="font-body text-sm text-off-white/55 mb-6">
         Choose votes from your poll Pool. $1 = 1 vote. Unused amounts top up your selections in
-        proportion.
+        proportion. Clearing a poll keeps its money in the poll Pool: it tops up your other poll
+        votes, never your targets or rewards — polls have no default. With no votes left it becomes
+        Unused pool money, for a moderator to assign.
       </p>
       {polls.map((poll) => {
         const s = staging[poll.id];
@@ -401,6 +436,7 @@ export default function PollList({
           ends_at: poll.ends_at,
         });
         const committed = committedWriteIn(poll.id);
+        const hasCommittedVotes = committedItems(poll.id).length > 0;
         const stagedWriteIn = s?.writeIn;
         const shownWriteIn = stagedWriteIn
           ? {
@@ -546,6 +582,23 @@ export default function PollList({
                   Unsaved changes
                 </span>
               )}
+              {/* One control for both layers of poll selection (#518): "Discard
+                  changes" drops staged edits, "Reset poll" also clears the
+                  committed draft-cart rows, and with both it covers both — the
+                  donor means "clear this poll", not two operations. */}
+              <button
+                type="button"
+                onClick={() => resetPoll(poll)}
+                disabled={!hasCommittedVotes && !changes.dirty}
+                aria-label={
+                  changes.dirty && !hasCommittedVotes
+                    ? `Discard changes in ${poll.title}`
+                    : `Reset votes in ${poll.title}`
+                }
+                className="btrl-button btrl-button-outline text-sm"
+              >
+                {changes.dirty && !hasCommittedVotes ? 'Discard changes' : 'Reset poll'}
+              </button>
               <button
                 onClick={() => confirmPoll(poll)}
                 disabled={!changes.dirty || changes.hasErrors}

@@ -22,7 +22,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'auctions',
   'docs',
   'donate',
-  'goals',
+  'targets',
   'health',
   'help',
   'metrics',

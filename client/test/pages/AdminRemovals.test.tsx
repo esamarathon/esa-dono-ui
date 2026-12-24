@@ -10,19 +10,19 @@ const mocks = vi.hoisted(() => ({
     delete: vi.fn(),
   },
   refundPollOption: vi.fn(),
-  refundGoal: vi.fn(),
+  refundTarget: vi.fn(),
   getReversalPreview: vi.fn(),
 }));
 
 vi.mock('../../src/api/admin', () => ({
   default: mocks.adminClient,
   refundPollOption: mocks.refundPollOption,
-  refundGoal: mocks.refundGoal,
+  refundTarget: mocks.refundTarget,
   getReversalPreview: mocks.getReversalPreview,
 }));
 
 import AdminPolls from '../../src/pages/admin/AdminPolls';
-import AdminGoals from '../../src/pages/admin/AdminGoals';
+import AdminTargets from '../../src/pages/admin/AdminTargets';
 
 const poll = {
   id: 'poll-1',
@@ -35,8 +35,8 @@ const poll = {
   ends_at: null,
 };
 
-const goal = {
-  id: 'goal-1',
+const target = {
+  id: 'target-1',
   title: 'Race entry',
   description: null,
   current_cents: 750,
@@ -45,8 +45,10 @@ const goal = {
   is_complete: false,
 };
 
-function renderPage(page: 'polls' | 'goals') {
-  return render(<MemoryRouter>{page === 'polls' ? <AdminPolls /> : <AdminGoals />}</MemoryRouter>);
+function renderPage(page: 'polls' | 'targets') {
+  return render(
+    <MemoryRouter>{page === 'polls' ? <AdminPolls /> : <AdminTargets />}</MemoryRouter>,
+  );
 }
 
 describe('admin funded removals', () => {
@@ -54,7 +56,7 @@ describe('admin funded removals', () => {
     vi.clearAllMocks();
     vi.stubGlobal('confirm', vi.fn());
     mocks.adminClient.get.mockImplementation((path: string) =>
-      Promise.resolve({ data: path === '/polls' ? [poll] : [goal] }),
+      Promise.resolve({ data: path === '/polls' ? [poll] : [target] }),
     );
     mocks.adminClient.delete.mockResolvedValue({ data: { success: true } });
   });
@@ -92,12 +94,12 @@ describe('admin funded removals', () => {
     });
   });
 
-  it('requires confirmation and warns before removing a funded goal', async () => {
+  it('requires confirmation and warns before removing a funded target', async () => {
     mocks.getReversalPreview.mockResolvedValue({
       destinations: [
         {
           destination: 'Pool credit',
-          category: 'goal',
+          category: 'target',
           donation_id: 'd1',
           credit_id: null,
           amount_cents: 750,
@@ -105,13 +107,13 @@ describe('admin funded removals', () => {
       ],
     });
     vi.mocked(window.confirm).mockReturnValue(false);
-    renderPage('goals');
+    renderPage('targets');
 
     fireEvent.click(await screen.findByRole('button', { name: 'delete' }));
 
     await waitFor(() =>
       expect(window.confirm).toHaveBeenCalledWith(
-        expect.stringContaining('+$7.50 goal Pool credit of donation d1'),
+        expect.stringContaining('+$7.50 target Pool credit of donation d1'),
       ),
     );
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('This cannot be undone.'));
@@ -121,7 +123,7 @@ describe('admin funded removals', () => {
     fireEvent.click(screen.getByRole('button', { name: 'delete' }));
 
     await waitFor(() => {
-      expect(mocks.adminClient.delete).toHaveBeenCalledWith('/goals/goal-1');
+      expect(mocks.adminClient.delete).toHaveBeenCalledWith('/targets/target-1');
     });
   });
 });

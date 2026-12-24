@@ -40,12 +40,12 @@ Adopt Stripe hosted **Checkout Sessions** as the payment mechanism.
 - Donor comments are collected in our own `/donate` UI before redirect (≤500 chars,
   blocked-word filtered), stored on the pledge, and attached to the donation at
   fulfillment — not collected on Stripe's page.
-- Campaign totals are computed from our DB (`SUM(Donation.amount_cents)`), goal from
-  `CAMPAIGN_GOAL_CENTS`.
-  _(Superseded in part by #148: `CAMPAIGN_GOAL_CENTS` is retired and the donor
-  site shows no public aggregate total or goal — the stream overlay owns the
+- Campaign totals are computed from our DB (`SUM(Donation.amount_cents)`), target from
+  `CAMPAIGN_TARGET_CENTS`.
+  _(Superseded in part by #148: `CAMPAIGN_TARGET_CENTS` is retired and the donor
+  site shows no public aggregate total or target — the stream overlay owns the
   public display. `GET /api/campaign` survives as a minimal totals read for API
-  consumers (`{total_raised_cents}`, no goal; #148 amendment), optionally
+  consumers (`{total_raised_cents}`, no target; #148 amendment), optionally
   scoped to an Event or Channel. The counting rule itself is unchanged in
   `lib/donationTotals.ts`.)_
 - Physical items always run a Checkout (item discounted to $0 when wallet-funded)

@@ -52,7 +52,7 @@ sed -e "s/EVENT_SLUG/e2e-event/; s/EVENT_ID/$EV/" \
 $C --profile with-kollekt --profile with-overlay up -d --build overlay
 ```
 
-Then create incentives (`POST /admin/rewards`, `/admin/polls`, `/admin/goals`; leave out
+Then create incentives (`POST /admin/rewards`, `/admin/polls`, `/admin/targets`; leave out
 `channel_id` for a shared one) and trigger donations with `POST /admin/simulate-donation`
 (see [`docs/simulating-donations.md`](../../docs/simulating-donations.md)). A donation with
 incentives needs a pledge: `POST /pledge` returns 409 with the corrected `plan`; resubmit with

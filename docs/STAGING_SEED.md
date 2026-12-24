@@ -166,11 +166,18 @@ The next reset uses it. The copy must not need endpoints the deployed image
 lacks: a failed `curl` aborts the seed (`set -e`).
 
 Last updated 2026-12-19 from `dev` at `dd6ab8e` (#499: the $5,000 Charity
-Milestone is an Event milestone, no longer a goal), together with the image pin
+Milestone is an Event milestone, no longer a target), together with the image pin
 to that commit. The copy it replaced dated from `fc70128` (2026-10-18), so
 that update also brought the Stream 1/Stream 2 Channel names, the sample
 blocked words, the Commemorative Badge reward variants and the optional
 `DEMO_SCHEDULE_*` schedule. Previous copy: `seed-dev.sh.bak-20261219T034116Z`.
+
+Newer sample content is not in that copy yet: the W2026-shaped rewards (per-unit
+perks plus the two merch items), the language, colour, name-choice and naming
+polls (the last with moderated write-ins), the four showcase targets with the
+two Default target lists, and the milestone ladder. Copy
+`seed-dev.sh` again with the steps above before the next reset, or the reset keeps
+seeding the older samples.
 
 ### Preserved state (survives every reset)
 

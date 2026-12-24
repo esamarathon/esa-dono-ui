@@ -7,7 +7,7 @@ import {
   stopMetricsRefresh,
   startMetricsRefresh,
 } from '../../services/metrics.js';
-import { fulfillGoalMoneyTx } from '../../services/goalAllocation.js';
+import { fulfillTargetMoneyTx } from '../../services/targetAllocation.js';
 
 const donors: string[] = [],
   events: string[] = [],
@@ -43,12 +43,12 @@ async function fixture({ cash }: Readonly<{ cash: number }>) {
   });
   return { donor, event, channel, donation };
 }
-const AUTO_GOAL_FALLBACK = 'auto-goal-fallback';
-async function setAutoGoalFallback(enabled: boolean) {
+const AUTO_TARGET_FALLBACK = 'auto-target-fallback';
+async function setAutoTargetFallback(enabled: boolean) {
   await prisma.featureFlag.upsert({
-    where: { name: AUTO_GOAL_FALLBACK },
+    where: { name: AUTO_TARGET_FALLBACK },
     update: { is_enabled: enabled },
-    create: { name: AUTO_GOAL_FALLBACK, is_enabled: enabled },
+    create: { name: AUTO_TARGET_FALLBACK, is_enabled: enabled },
   });
 }
 beforeEach(() => {
@@ -58,13 +58,15 @@ beforeEach(() => {
 afterEach(async () => {
   stopMetricsRefresh();
   vi.restoreAllMocks();
-  await setAutoGoalFallback(true);
+  await setAutoTargetFallback(true);
   await prisma.balanceAdjustment.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.fundContribution.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donation.deleteMany({ where: { donor_id: { in: donors } } });
   await prisma.donor.deleteMany({ where: { id: { in: donors } } });
-  await prisma.channelDefaultGoal.deleteMany({ where: { channel: { event_id: { in: events } } } });
-  await prisma.fundGoal.deleteMany({ where: { event_id: { in: events } } });
+  await prisma.channelDefaultTarget.deleteMany({
+    where: { channel: { event_id: { in: events } } },
+  });
+  await prisma.fundTarget.deleteMany({ where: { event_id: { in: events } } });
   await prisma.channel.deleteMany({ where: { event_id: { in: events } } });
   await prisma.event.deleteMany({ where: { id: { in: events } } });
   await prisma.webhookDestination.deleteMany({ where: { id: { in: destinations } } });
@@ -142,13 +144,13 @@ describe('refreshBusinessMetrics', () => {
     expect(await value('dono_donated_cents_by_channel', { event: '', channel: '' })).toBe(12345);
   });
 
-  it('counts the auto-goal-fallback remainder as goal Unused pool cents instead of placing it', async () => {
+  it('counts the auto-target-fallback remainder as target Unused pool cents instead of placing it', async () => {
     const setup = async (f: Awaited<ReturnType<typeof fixture>>) => {
       await prisma.donation.update({
         where: { id: f.donation.id },
         data: { pledge_amount_cents: 1000 },
       });
-      const listed = await prisma.fundGoal.create({
+      const listed = await prisma.fundTarget.create({
         data: {
           event_id: f.event.id,
           channel_id: f.channel.id,
@@ -156,7 +158,7 @@ describe('refreshBusinessMetrics', () => {
           target_cents: 200,
         },
       });
-      await prisma.fundGoal.create({
+      await prisma.fundTarget.create({
         data: {
           event_id: f.event.id,
           channel_id: f.channel.id,
@@ -164,8 +166,8 @@ describe('refreshBusinessMetrics', () => {
           target_cents: 1000,
         },
       });
-      await prisma.channelDefaultGoal.create({
-        data: { channel_id: f.channel.id, goal_id: listed.id, position: 0 },
+      await prisma.channelDefaultTarget.create({
+        data: { channel_id: f.channel.id, target_id: listed.id, position: 0 },
       });
     };
     const off = await fixture({ cash: 1000 });
@@ -174,7 +176,7 @@ describe('refreshBusinessMetrics', () => {
     await setup(on);
     const fulfill = (f: typeof off) =>
       prisma.$transaction((tx) =>
-        fulfillGoalMoneyTx(tx, {
+        fulfillTargetMoneyTx(tx, {
           donorId: f.donor.id,
           donationId: f.donation.id,
           channelId: f.channel.id,
@@ -183,11 +185,11 @@ describe('refreshBusinessMetrics', () => {
         }),
       );
     const outcomeOff = await (async () => {
-      await setAutoGoalFallback(false);
+      await setAutoTargetFallback(false);
       try {
         return await fulfill(off);
       } finally {
-        await setAutoGoalFallback(true);
+        await setAutoTargetFallback(true);
       }
     })();
     const outcomeOn = await fulfill(on);
@@ -199,13 +201,13 @@ describe('refreshBusinessMetrics', () => {
     expect(
       await value('dono_pool_unused_cents_by_channel', {
         channel: off.channel.slug,
-        category: 'goal',
+        category: 'target',
       }),
     ).toBe(800);
     expect(
       await value('dono_pool_unused_cents_by_channel', {
         channel: on.channel.slug,
-        category: 'goal',
+        category: 'target',
       }),
     ).toBe(0);
   });
@@ -261,7 +263,13 @@ describe('refreshBusinessMetrics', () => {
       data: { url: 'https://example.com', secret: 's', is_active: true },
     });
     const d2 = await prisma.webhookDestination.create({
-      data: { url: '', secret: 's', destination_type: 'RABBITMQ', is_active: false },
+      data: {
+        url: '',
+        secret: 's',
+        destination_type: 'RABBITMQ',
+        payload_format: 'TILTIFY',
+        is_active: false,
+      },
     });
     destinations.push(d1.id, d2.id);
     const now = Date.now(),
@@ -279,7 +287,7 @@ describe('refreshBusinessMetrics', () => {
         },
       });
     await refreshBusinessMetrics();
-    const labels = { destination_id: d1.id };
+    const labels = { destination_id: d1.id, payload_format: 'NATIVE' };
     expect(await value('dono_webhook_queue_depth', labels)).toBe(3);
     expect(
       await value('dono_webhook_queue_oldest_pending_age_seconds', labels),
@@ -296,8 +304,13 @@ describe('refreshBusinessMetrics', () => {
       'dono_webhook_queue_failed',
       'dono_webhook_destination_last_success_timestamp_seconds',
       'dono_webhook_destination_active',
-    ])
+    ]) {
       expect(await value(name, { destination_id: d2.id })).toBe(0);
+      expect(await value(name, { destination_id: d2.id, payload_format: 'TILTIFY' })).toBe(0);
+      expect(
+        await value(name, { destination_id: d2.id, payload_format: 'NATIVE' }),
+      ).toBeUndefined();
+    }
     await prisma.webhookDestination.delete({ where: { id: d2.id } });
     await refreshBusinessMetrics();
     expect(await value('dono_webhook_queue_depth', { destination_id: d2.id })).toBeUndefined();

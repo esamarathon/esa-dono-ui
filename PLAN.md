@@ -2,13 +2,13 @@
 
 ## Context
 
-Build a greenfield Node.js + React donation platform integrated with Tiltify. Tiltify handles all payment processing; this app receives donation events via webhook, credits donor balances, and lets donors spend those balances on rewards, polls, and pooled fund goals. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
+Build a greenfield Node.js + React donation platform integrated with Tiltify. Tiltify handles all payment processing; this app receives donation events via webhook, credits donor balances, and lets donors spend those balances on rewards, polls, and pooled targets. No user accounts — donors are identified by email and access their wallet via a magic link token emailed after each donation.
 
 **User choices:**
 
 - Auth: Anonymous (magic token via email)
 - Admin: Full CRUD UI at `/admin`, protected by API key
-- Moderator: Magic-link based, CRUD polls/rewards/goals + approve custom poll entries. No access to blocked words, simulation, or donor data.
+- Moderator: Magic-link based, CRUD polls/rewards/targets + approve custom poll entries. No access to blocked words, simulation, or donor data.
 - Rewards: Digital codes, physical items (with address collection), shoutouts, character selection, game difficulty (CUSTOM type)
 - Polls: Donation-weighted ($1 = 1 vote). Custom entries with moderator approval gate, per-poll char limits, global blocked-words dictionary.
 
@@ -58,8 +58,8 @@ DATABASE_URL="file:./dev.db"
 - **PollVote** — `poll_id`, `poll_option_id`, `donor_id`, `amount_cents`
 - **PollCustomEntry** — `poll_id`, `donor_id`, `label`, `status` (PENDING|APPROVED|REJECTED)
 - **BlockedWord** — `word` (unique)
-- **FundGoal** — `title`, `description`, `target_cents`, `current_cents`, `is_active`, `is_complete`
-- **FundContribution** — `goal_id`, `donor_id`, `amount_cents`
+- **FundTarget** — `title`, `description`, `target_cents`, `current_cents`, `is_active`, `is_complete`
+- **FundContribution** — `target_id`, `donor_id`, `amount_cents`
 
 ---
 
@@ -88,9 +88,9 @@ dono-ui/
 │       ├── donor.js          # GET /api/donor (donorAuth)
 │       ├── rewards.js        # GET /api/rewards, POST /api/rewards/:id/claim
 │       ├── polls.js          # GET /api/polls, POST /api/polls/:id/vote, POST /:id/custom-entry
-│       ├── goals.js          # GET /api/goals, POST /api/goals/:id/contribute
+│       ├── targets.js          # GET /api/targets, POST /api/targets/:id/contribute
 │       ├── admin.js          # All CRUD under /api/admin/* (adminAuth)
-│       └── moderator.js      # Moderator CRUD for polls/rewards/goals/claims + entry approval
+│       └── moderator.js      # Moderator CRUD for polls/rewards/targets/claims + entry approval
 └── client/
     ├── package.json
     ├── vite.config.js        # proxy /api → localhost:3001
@@ -107,7 +107,7 @@ dono-ui/
         │   ├── donor.js
         │   ├── rewards.js
         │   ├── polls.js
-        │   ├── goals.js
+        │   ├── targets.js
         │   ├── admin.js       # admin axios instance, auto-attach X-Admin-Key
         │   └── moderator.js   # moderator axios instance, auto-attach donor token
         ├── components/
@@ -117,17 +117,17 @@ dono-ui/
         │   ├── ProgressBar.jsx
         │   └── LoadingSpinner.jsx
         └── pages/
-            ├── Home.jsx            # Campaign name/desc, ProgressBar for raised/goal
+            ├── Home.jsx            # Campaign name/desc, ProgressBar for raised/target
             ├── MyWallet.jsx        # Read ?token=, store localStorage, show balance + claims
             ├── Rewards.jsx
             ├── Polls.jsx           # Polls + custom entry suggestion UI
-            ├── Goals.jsx
+            ├── Targets.jsx
             ├── admin/
             │   ├── AdminLayout.jsx     # API key login gate + sidebar nav
             │   ├── AdminDashboard.jsx  # Stats summary
             │   ├── AdminRewards.jsx    # Full CRUD table + create/edit modal
             │   ├── AdminPolls.jsx      # Full CRUD + options management + new fields
-            │   ├── AdminGoals.jsx      # Full CRUD + progress display
+            │   ├── AdminTargets.jsx      # Full CRUD + progress display
             │   ├── AdminDonations.jsx  # Donations list + Claims table
             │   ├── AdminBlockedWords.jsx # Blocked words management
             │   └── AdminSimulate.jsx   # Donation simulation form
@@ -136,7 +136,7 @@ dono-ui/
                 ├── ModeratorDashboard.jsx # Pending entries + stats
                 ├── ModeratorPolls.jsx     # Poll CRUD + pending entry approval
                 ├── ModeratorRewards.jsx   # Reward CRUD
-                ├── ModeratorGoals.jsx     # Goal CRUD
+                ├── ModeratorTargets.jsx     # Target CRUD
                 └── ModeratorClaims.jsx    # Claims list + fulfill toggle
 ```
 
@@ -223,11 +223,11 @@ Moderator reviews pending entries via `GET /api/moderator/polls/:id/custom-entri
 
 **Blocked by:** Task 4
 
-Complete moderator CRUD routes and UI for polls, rewards, goals, claims. New pages: `ModeratorLayout`, `ModeratorDashboard`, `ModeratorPolls`, `ModeratorRewards`, `ModeratorGoals`, `ModeratorClaims`.
+Complete moderator CRUD routes and UI for polls, rewards, targets, claims. New pages: `ModeratorLayout`, `ModeratorDashboard`, `ModeratorPolls`, `ModeratorRewards`, `ModeratorTargets`, `ModeratorClaims`.
 
 **Acceptance criteria:**
 
-- [ ] Moderator can CRUD polls, rewards, goals via UI
+- [ ] Moderator can CRUD polls, rewards, targets via UI
 - [ ] Moderator can view and fulfill/revert claims
 - [ ] Dashboard shows pending entries and stats
 - [ ] Moderator cannot access `/api/admin/*`
@@ -265,7 +265,7 @@ Expose application metrics at `GET /metrics` for Prometheus scraping. Track HTTP
 
 **Blocked by:** None
 
-Fire configurable outbound webhooks to external URLs when key events occur. Events: `donation.created`, `reward.claimed`, `poll.voted`, `goal.contributed`, `pledge.fulfilled`. Webhook targets are managed via admin CRUD. Each target has a URL, optional secret (HMAC signing), and event type filter. Delivery is fire-and-forget with retry (3 attempts, exponential backoff).
+Fire configurable outbound webhooks to external URLs when key events occur. Events: `donation.created`, `reward.claimed`, `poll.voted`, `target.contributed`, `pledge.fulfilled`. Webhook targets are managed via admin CRUD. Each target has a URL, optional secret (HMAC signing), and event type filter. Delivery is fire-and-forget with retry (3 attempts, exponential backoff).
 
 **Acceptance criteria:**
 
@@ -274,7 +274,7 @@ Fire configurable outbound webhooks to external URLs when key events occur. Even
 - [ ] Admin CRUD at `/api/admin/outbound-webhooks` — create, list, update, delete, toggle active
 - [ ] Admin UI page `AdminOutboundWebhooks.jsx` — table + create/edit modal
 - [ ] Shared `fireOutboundWebhooks(eventType, payload)` service — iterates active targets matching event type, POSTs JSON body with optional HMAC-SHA256 `X-Webhook-Signature` header, records delivery
-- [ ] Integration points: `processDonation()` fires `donation.created`, `claimRewardTx` fires `reward.claimed`, `votePollTx` fires `poll.voted`, `contributeGoalTx` fires `goal.contributed`, `fulfillPledge` fires `pledge.fulfilled`
+- [ ] Integration points: `processDonation()` fires `donation.created`, `claimRewardTx` fires `reward.claimed`, `votePollTx` fires `poll.voted`, `contributeTargetTx` fires `target.contributed`, `fulfillPledge` fires `pledge.fulfilled`
 - [ ] Retry: 3 attempts with ~5s exponential backoff via `setTimeout` (non-blocking)
 - [ ] Admin can view delivery log per webhook (last 50 deliveries)
 - [ ] `OUTBOUND_WEBHOOK_TIMEOUT_MS` env var (default `10000`) for HTTP timeout

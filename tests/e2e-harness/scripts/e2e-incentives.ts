@@ -13,7 +13,7 @@ interface State { channelId: string; eventId: string; scheduleCount: number; pro
 interface Reward { id: string; title: string; type: string; cost_cents: number; quantity_claimed: number }
 interface Option { id: string; label: string; votes_cents: number; status: string }
 interface Poll { id: string; title: string; total_votes_cents: number; options: Option[] }
-interface Goal { id: string; title: string; current_cents: number; target_cents: number }
+interface Target { id: string; title: string; current_cents: number; target_cents: number }
 interface Claim { id: string; reward_id: string; donor_id: string; donation_id: string | null; claim_data: Record<string, unknown> | null }
 interface Donation { id: string; external_id: string; amount_cents: number; donor_name: string }
 interface Funding { token: string; donor: { id: string; balance_remaining: number }; donation: { id: string } }
@@ -21,7 +21,7 @@ interface KClaim { id: string; name: string; donor: string; custom: string | nul
 interface Redeem { type: string; name: string; value: string | null; incentiveId: string }
 interface KDonation { id: string; amount: number; redeems: Redeem[] }
 interface KPoll { id: string; options: { identifier: string; name: string; value: number }[] }
-interface KGoal { id: string; amount: number; targetAmount: number }
+interface KTarget { id: string; amount: number; targetAmount: number }
 interface Progress {
   polls: { id: string; name: string; raised: number; options: { id: string; name: string; raised: number }[] }[];
   targets: { id: string; raised?: number; amount?: number }[];
@@ -48,11 +48,11 @@ const checks: Check[] = [];
 const rewardFixtures: { reward: Reward; data: Record<string, string>; quantity: number }[] = [];
 const walletCases: string[] = [];
 const pollsExpected: { label: string; poll: Poll; amounts: Map<string, number> }[] = [];
-const goalsExpected: { label: string; goal: Goal; cents: number }[] = [];
+const targetsExpected: { label: string; target: Target; cents: number }[] = [];
 const receipts: { label: string; donation: Donation }[] = [];
 let socket: Socket | undefined;
 let key: string | undefined;
-let mixedFixture: { donationId: string; donor: string; tagSlug: string; tagName: string; rewards: number; pollNames: string[]; goalNames: string[] } | undefined;
+let mixedFixture: { donationId: string; donor: string; tagSlug: string; tagName: string; rewards: number; pollNames: string[]; targetNames: string[] } | undefined;
 
 async function request<T>(url: string, auth?: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
@@ -87,7 +87,7 @@ async function check(name: string, boundary: string, fn: () => Promise<void>, de
 }
 async function allClaims(): Promise<Claim[]> { return api<Claim[]>('/admin/claims'); }
 async function publicPoll(id: string) { const p = (await api<Poll[]>('/polls')).find(p => p.id === id); assert.ok(p); return p; }
-async function publicGoal(id: string) { const g = (await api<Goal[]>('/goals')).find(g => g.id === id); assert.ok(g); return g; }
+async function publicTarget(id: string) { const g = (await api<Target[]>('/targets')).find(g => g.id === id); assert.ok(g); return g; }
 async function total() { const c = await api<{ total_amount_raised: { value: string } }>(`/tiltify/campaigns/${state.eventId}`); return Math.round(Number(c.total_amount_raised.value) * 100); }
 
 async function purchase(label: string, items: unknown[], expectedCents: number): Promise<Donation> {
@@ -119,11 +119,11 @@ async function fund(label: string) {
 async function makePoll(label: string, auto = true) {
   return api<Poll>('/admin/polls', { title: `${prefix} ${label}`, channel_id: state.channelId, is_active: true, allow_custom_entries: true, auto_approve: auto, options: [{ label: 'Alpha' }, { label: 'Bravo' }] });
 }
-async function makeGoal(label: string) {
-  return api<Goal>('/admin/goals', { title: `${prefix} ${label}`, channel_id: state.channelId, is_active: true, target_cents: 10000 });
+async function makeTarget(label: string) {
+  return api<Target>('/admin/targets', { title: `${prefix} ${label}`, channel_id: state.channelId, is_active: true, target_cents: 10000 });
 }
 function voteItem(poll: Poll, cents: number) { return { kind: 'POLL_VOTE', target_id: poll.options[0]!.id, poll_id: poll.id, amount_cents: cents }; }
-function goalItem(goal: Goal, cents: number) { return { kind: 'GOAL', target_id: goal.id, amount_cents: cents }; }
+function targetItem(target: Target, cents: number) { return { kind: 'TARGET', target_id: target.id, amount_cents: cents }; }
 
 async function rewardCases() {
   const kinds = ['DIGITAL', 'PHYSICAL', 'SHOUTOUT', 'CUSTOM'] as const;
@@ -196,28 +196,28 @@ async function pollCases() {
   await check('Moderated write-in after approval', 'backend progress', async () => { assert.equal(approved.votes_cents, 300); });
   pollsExpected.push({ label: 'Moderated write-in after approval', poll: pending, amounts: new Map([[approved.id, 300]]) });
 }
-async function goalAndMixedCases() {
-  const goal = await makeGoal('Goal');
-  const donation = await purchase('Goal contribution', [goalItem(goal, 500)], 500);
-  await check('Goal contribution', 'backend progress', async () => { assert.equal((await publicGoal(goal.id)).current_cents, 500); });
-  await check('Goal contribution', 'Kollekt donation selection', async () => { await until(async () => { const d = await kget<KDonation>(`/Donation/${donation.id}`); return !!d?.redeems.some(r => r.incentiveId === goal.id); }, 'Kollekt goal selection missing'); });
-  const wallet = await fund('Wallet goal');
-  await api(`/goals/${goal.id}/contribute`, { amount_cents: 300 }, 'POST', wallet.token);
-  await check('Direct wallet goal', 'backend progress', async () => { assert.equal((await publicGoal(goal.id)).current_cents, 800); });
-  goalsExpected.push({ label: 'Goal checkout + wallet contribution', goal, cents: 800 });
+async function targetAndMixedCases() {
+  const target = await makeTarget('Target');
+  const donation = await purchase('Target contribution', [targetItem(target, 500)], 500);
+  await check('Target contribution', 'backend progress', async () => { assert.equal((await publicTarget(target.id)).current_cents, 500); });
+  await check('Target contribution', 'Kollekt donation selection', async () => { await until(async () => { const d = await kget<KDonation>(`/Donation/${donation.id}`); return !!d?.redeems.some(r => r.incentiveId === target.id); }, 'Kollekt target selection missing'); });
+  const wallet = await fund('Wallet target');
+  await api(`/targets/${target.id}/contribute`, { amount_cents: 300 }, 'POST', wallet.token);
+  await check('Direct wallet target', 'backend progress', async () => { assert.equal((await publicTarget(target.id)).current_cents, 800); });
+  targetsExpected.push({ label: 'Target checkout + wallet contribution', target, cents: 800 });
 
   const p1 = await makePoll('Multi poll A'), p2 = await makePoll('Multi poll B');
-  const g1 = await makeGoal('Multi goal A'), g2 = await makeGoal('Multi goal B');
+  const g1 = await makeTarget('Multi target A'), g2 = await makeTarget('Multi target B');
   const digital = rewardFixtures.find(f => f.reward.type === 'DIGITAL')!.reward;
-  const mixed = await purchase('Mixed cart', [{ kind: 'REWARD', target_id: digital.id, quantity: 3 }, voteItem(p1, 100), voteItem(p2, 200), goalItem(g1, 300), goalItem(g2, 400)], 1500);
-  await check('Mixed cart', 'backend all items', async () => { assert.equal((await allClaims()).filter(c => c.donation_id === mixed.id).length, 3); assert.equal(mixed.amount_cents, 1500); assert.equal((await publicPoll(p1.id)).total_votes_cents, 500); assert.equal((await publicPoll(p2.id)).total_votes_cents, 1000); assert.equal((await publicGoal(g1.id)).current_cents, 643); assert.equal((await publicGoal(g2.id)).current_cents, 857); });
+  const mixed = await purchase('Mixed cart', [{ kind: 'REWARD', target_id: digital.id, quantity: 3 }, voteItem(p1, 100), voteItem(p2, 200), targetItem(g1, 300), targetItem(g2, 400)], 1500);
+  await check('Mixed cart', 'backend all items', async () => { assert.equal((await allClaims()).filter(c => c.donation_id === mixed.id).length, 3); assert.equal(mixed.amount_cents, 1500); assert.equal((await publicPoll(p1.id)).total_votes_cents, 500); assert.equal((await publicPoll(p2.id)).total_votes_cents, 1000); assert.equal((await publicTarget(g1.id)).current_cents, 643); assert.equal((await publicTarget(g2.id)).current_cents, 857); });
   // Syncing poll/target metadata can save a partial donation before the final
   // redeem list. Existence alone is not a completion barrier for ingestion.
   await until(async () => { const row = await kget<KDonation>(`/Donation/${mixed.id}`); return row?.redeems.filter(r => r.type === 'Reward').length === 3; }, 'Mixed reward units missing after ingestion');
   const d = (await kget<KDonation>(`/Donation/${mixed.id}`))!;
   await check('Mixed cart', 'Kollekt all reward units', async () => { assert.equal(d.redeems.filter(r => r.type === 'Reward').length, 3); });
   await check('Mixed cart', 'Kollekt all poll selections', async () => { assert.ok([p1.id, p2.id].every(id => d.redeems.some(r => r.type === 'Poll Response' && r.incentiveId === id)), 'Only the first scalar poll selection reached Kollekt'); });
-  await check('Mixed cart', 'Kollekt all goal selections', async () => { assert.ok([g1.id, g2.id].every(id => d.redeems.some(r => r.type === 'Contributed to target' && r.incentiveId === id)), 'Only the first scalar goal selection reached Kollekt'); });
+  await check('Mixed cart', 'Kollekt all target selections', async () => { assert.ok([g1.id, g2.id].every(id => d.redeems.some(r => r.type === 'Contributed to target' && r.incentiveId === id)), 'Only the first scalar target selection reached Kollekt'); });
   await check('Mixed cart', 'Kollekt target allocation amounts', async () => { assert.ok(d.redeems.some(r => r.incentiveId === g1.id && r.value === '6.43 USD')); assert.ok(d.redeems.some(r => r.incentiveId === g2.id && r.value === '8.57 USD')); });
   // A unique fixture tag lets browser views select this one donation without
   // marking other donations read or relying on the live unread queue's order.
@@ -228,9 +228,9 @@ async function goalAndMixedCases() {
   assert.equal(tag.status, 201);
   const tagged = await fetch(`${kollekt}/Donation/${mixed.id}/_addTags`, { method: 'PATCH', headers, body: JSON.stringify([tagSlug]), signal: AbortSignal.timeout(15000) });
   assert.ok(tagged.ok);
-  mixedFixture = { donationId: mixed.id, donor: mixed.donor_name, tagSlug, tagName, rewards: 3, pollNames: [p1.title, p2.title], goalNames: [g1.title, g2.title] };
+  mixedFixture = { donationId: mixed.id, donor: mixed.donor_name, tagSlug, tagName, rewards: 3, pollNames: [p1.title, p2.title], targetNames: [g1.title, g2.title] };
   pollsExpected.push({ label: 'Multi poll A', poll: p1, amounts: new Map([[p1.options[0]!.id, 500]]) }, { label: 'Multi poll B', poll: p2, amounts: new Map([[p2.options[0]!.id, 1000]]) });
-  goalsExpected.push({ label: 'Multi goal A', goal: g1, cents: 643 }, { label: 'Multi goal B', goal: g2, cents: 857 });
+  targetsExpected.push({ label: 'Multi target A', target: g1, cents: 643 }, { label: 'Multi target B', target: g2, cents: 857 });
 }
 async function observe() {
   // REST progress refresh is throttled and may take a full minute. Await the
@@ -241,9 +241,9 @@ async function observe() {
     await check(expected.label, 'overlay poll results', async () => { const found = progress.polls.find(p => p.id === expected.poll.id); assert.ok(found, 'Poll missing in overlay'); for (const [id, cents] of expected.amounts) assert.equal(Math.round((found.options.find(o => o.id === id)?.raised ?? -1) * 100), cents); });
     await check(expected.label, 'Kollekt poll progress', async () => { await until(async () => { const p = await kget<KPoll>(`/Poll/${expected.poll.id}`); return !!p && [...expected.amounts].every(([id, cents]) => Math.round((p.options.find(o => o.identifier === id)?.value ?? -1) * 100) === cents); }, 'Kollekt poll results missing/stale', 15000); });
   }
-  for (const expected of goalsExpected) {
-    await check(expected.label, 'Kollekt goal progress', async () => { await until(async () => { const g = await kget<KGoal>(`/Target/${expected.goal.id}`); return !!g && Math.round(g.amount * 100) === expected.cents && Math.round(g.targetAmount * 100) === 10000; }, 'Kollekt target missing/stale', 15000); });
-    await check(expected.label, 'overlay target progress', async () => { const found = progress.targets.find(g => g.id === expected.goal.id); assert.ok(found, 'Goal absent from the targets projection'); assert.equal(Math.round((found.raised ?? -1) * 100), expected.cents); assert.equal(Math.round((found.amount ?? -1) * 100), 10000); });
+  for (const expected of targetsExpected) {
+    await check(expected.label, 'Kollekt target progress', async () => { await until(async () => { const g = await kget<KTarget>(`/Target/${expected.target.id}`); return !!g && Math.round(g.amount * 100) === expected.cents && Math.round(g.targetAmount * 100) === 10000; }, 'Kollekt target missing/stale', 15000); });
+    await check(expected.label, 'overlay target progress', async () => { const found = progress.targets.find(g => g.id === expected.target.id); assert.ok(found, 'Target absent from the targets projection'); assert.equal(Math.round((found.raised ?? -1) * 100), expected.cents); assert.equal(Math.round((found.amount ?? -1) * 100), 10000); });
   }
   for (const label of walletCases) note(label, 'Kollekt fulfillment', 'N/A', 'Spends existing wallet funds, not a new donation; no new Kollekt purchase record is required');
   note('Auctions', 'scope', 'N/A', 'Excluded by user: auctions are not used');
@@ -262,7 +262,7 @@ function saveReport() {
     ['Moderated write-in before approval', 'backend privacy/progress gate'],
     ['Moderated write-in after approval', 'backend progress'],
     ['Direct wallet poll votes/write-in', 'backend progress'],
-    ['Goal contribution', 'backend progress'], ['Direct wallet goal', 'backend progress'],
+    ['Target contribution', 'backend progress'], ['Direct wallet target', 'backend progress'],
     ['Mixed cart', 'backend all items'], ['Schedule preservation', 'overlay'],
   ];
   for (const [name, boundary] of required) {
@@ -272,7 +272,7 @@ function saveReport() {
   const report = {
     runId, prefix, generatedAt: new Date().toISOString(), scope: 'Regression coverage; overlay targets/polls, Kollekt fulfillment for new-payment checkouts; simulated payments; auctions excluded',
     exclusions: ['Cold cross-Channel Kollekt hydration (explicit HOLD; not exercised or prewarmed)', 'Auctions (not used)', 'Real Stripe Checkout/session binding', 'Shipping-address capture', 'Stripe signature verification', 'OAuth identity verification'],
-    checks, fixtures: { rewards: rewardFixtures.map(f => ({ id: f.reward.id, title: f.reward.title, type: f.reward.type, checkoutQuantity: f.quantity })), polls: pollsExpected.map(p => ({ id: p.poll.id, title: p.poll.title, expectedOptions: [...p.amounts].map(([id, cents]) => ({ id, cents })) })), goals: goalsExpected.map(g => ({ id: g.goal.id, title: g.goal.title, expectedCents: g.cents, targetCents: 10000 })), mixed: mixedFixture },
+    checks, fixtures: { rewards: rewardFixtures.map(f => ({ id: f.reward.id, title: f.reward.title, type: f.reward.type, checkoutQuantity: f.quantity })), polls: pollsExpected.map(p => ({ id: p.poll.id, title: p.poll.title, expectedOptions: [...p.amounts].map(([id, cents]) => ({ id, cents })) })), targets: targetsExpected.map(g => ({ id: g.target.id, title: g.target.title, expectedCents: g.cents, targetCents: 10000 })), mixed: mixedFixture },
     summary: Object.fromEntries(['PASS', 'FAIL', 'BLOCKED', 'N/A'].map(status => [status, checks.filter(c => c.status === status).length])),
   };
   const folder = `${root}/db/incentive-test-reports`; mkdirSync(folder, { recursive: true });
@@ -292,7 +292,7 @@ async function main() {
   key = login.apiKey;
   assert.ok(key);
   assert.equal((await rep<unknown[]>('runDataArray', 'nodecg-speedcontrol')).length, state.scheduleCount);
-  for (const [label, run] of [['Rewards', rewardCases], ['Polls', pollCases], ['Goals/mixed cart', goalAndMixedCases]] as const) {
+  for (const [label, run] of [['Rewards', rewardCases], ['Polls', pollCases], ['Targets/mixed cart', targetAndMixedCases]] as const) {
     try { await run(); } catch (error) { note(label, 'fixture/execution', 'FAIL', error instanceof Error ? error.message : String(error)); }
   }
   await observe();

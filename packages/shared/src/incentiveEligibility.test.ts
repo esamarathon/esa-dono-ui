@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  goalEligibility,
-  isGoalOpen,
+  targetEligibility,
+  isTargetOpen,
   isPollEnded,
   isPollOpen,
   pollEligibility,
@@ -24,11 +24,11 @@ describe('isPollEnded', () => {
   });
 });
 
-describe('isGoalOpen', () => {
+describe('isTargetOpen', () => {
   it('needs active and not complete', () => {
-    expect(isGoalOpen({ is_active: true, is_complete: false })).toBe(true);
-    expect(isGoalOpen({ is_active: true, is_complete: true })).toBe(false);
-    expect(isGoalOpen({ is_active: false, is_complete: false })).toBe(false);
+    expect(isTargetOpen({ is_active: true, is_complete: false })).toBe(true);
+    expect(isTargetOpen({ is_active: true, is_complete: true })).toBe(false);
+    expect(isTargetOpen({ is_active: false, is_complete: false })).toBe(false);
   });
 });
 
@@ -73,30 +73,32 @@ describe('rewardEligibility', () => {
   });
 });
 
-describe('goalEligibility', () => {
-  const goal = { ...base, is_active: true, is_complete: false };
-  it('accepts an open goal, including a shared one of the same Event', () => {
-    expect(goalEligibility(goal, channel).ok).toBe(true);
-    expect(goalEligibility({ ...goal, channel_id: null }, channel).ok).toBe(true);
+describe('targetEligibility', () => {
+  const target = { ...base, is_active: true, is_complete: false };
+  it('accepts an open target, including a shared one of the same Event', () => {
+    expect(targetEligibility(target, channel).ok).toBe(true);
+    expect(targetEligibility({ ...target, channel_id: null }, channel).ok).toBe(true);
   });
-  it('rejects inactive, completed and other-Event shared goals (ADR-0012)', () => {
-    expect(goalEligibility({ ...goal, is_active: false }, channel)).toEqual({
+  it('rejects inactive, completed and other-Event shared targets (ADR-0012)', () => {
+    expect(targetEligibility({ ...target, is_active: false }, channel)).toEqual({
       ok: false,
       reason: 'inactive',
     });
-    expect(goalEligibility({ ...goal, is_complete: true }, channel)).toEqual({
+    expect(targetEligibility({ ...target, is_complete: true }, channel)).toEqual({
       ok: false,
       reason: 'complete',
     });
-    expect(goalEligibility({ ...goal, channel_id: null, event_id: 'event-b' }, channel)).toEqual({
+    expect(
+      targetEligibility({ ...target, channel_id: null, event_id: 'event-b' }, channel),
+    ).toEqual({
       ok: false,
       reason: 'out_of_scope',
     });
   });
   it('undefined scope skips the check; null admits only shared incentives', () => {
-    expect(goalEligibility({ ...goal, channel_id: 'other' }, undefined).ok).toBe(true);
-    expect(goalEligibility(goal, null)).toEqual({ ok: false, reason: 'out_of_scope' });
-    expect(goalEligibility({ ...goal, channel_id: null }, null).ok).toBe(true);
+    expect(targetEligibility({ ...target, channel_id: 'other' }, undefined).ok).toBe(true);
+    expect(targetEligibility(target, null)).toEqual({ ok: false, reason: 'out_of_scope' });
+    expect(targetEligibility({ ...target, channel_id: null }, null).ok).toBe(true);
   });
 });
 
