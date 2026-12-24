@@ -13,6 +13,7 @@ const driftCheckUrl = new URL('../../../scripts/check-staging-drift.sh', import.
 // manifest too, or this fails. Files NOT on the host (smoke-test.sh, dev-only
 // tools) must not be listed.
 const OPS_FILES = [
+  'docker-compose.yml',
   'seed-dev.sh',
   'scripts/check-staging-drift.sh',
   'scripts/deploy-staging.sh',

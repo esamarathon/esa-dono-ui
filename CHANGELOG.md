@@ -7,6 +7,16 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **The staging host runs the tracked `docker-compose.yml`.** Its compose file was a
+  108-line fork of an old generation (hard-coded `:dev` pins, inline pollers network,
+  `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
+  live in a gitignored `docker-compose.override.yml`; `docker-compose.override.example.yml`
+  is a worked example of that layer (pinned consumers network with static IP + alias,
+  `TRUST_PROXY`, `!reset` of the frontend port), and `docker-compose.yml` joins the staging
+  ops manifest so `scripts/deploy-staging.sh` keeps it in sync.
+
 ### Added
 
 - **Staging ops-file sync and drift check.** The staging host's ops files (demo reset
