@@ -86,3 +86,32 @@ export function effectiveStock(shared: StockedRow, own?: StockedRow | null): num
       : Infinity;
   return Math.min(pool, subCap);
 }
+
+/** Display text for parsed variant options: "Large / Black" (values, name order). */
+export function optionsText(options: Record<string, string>): string {
+  return Object.keys(options)
+    .sort()
+    .map((name) => options[name])
+    .join(' / ');
+}
+
+/** Display text for a variant's options JSON: "Large / Black" (values, name order). */
+export function variantOptionsText(options: string): string {
+  try {
+    return optionsText(JSON.parse(options) as Record<string, string>);
+  } catch {
+    return options;
+  }
+}
+
+/**
+ * The display label for one reward pledge line: "T-shirt · Large / Black".
+ * Single-sourced here so the client draft and the server plan capture the same
+ * text (PlannedSelection.label).
+ */
+export function rewardLineLabel(
+  reward: { title: string },
+  variant?: { options: string } | null,
+): string {
+  return variant ? `${reward.title} · ${variantOptionsText(variant.options)}` : reward.title;
+}

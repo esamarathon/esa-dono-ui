@@ -26,6 +26,13 @@ export interface PlannedSelection extends PledgeSelection {
   reward_type: string | null;
   variant_id: string | null;
   data: unknown;
+  /**
+   * Display name captured at plan time ("T-shirt · Large / Black"), attached by
+   * the server to the stored plan only. Optional: planPledge output omits it and
+   * the exact plan comparison ignores it (#67) — it is display metadata, not
+   * money. Older stored plans lack it; renderers fall back to target_id.
+   */
+  label?: string | null;
 }
 
 export interface PledgePlan {
