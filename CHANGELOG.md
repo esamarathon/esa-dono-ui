@@ -7,6 +7,12 @@ breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Service tokens survive the demo reset.** `scripts/reset-demo.sh` snapshots and restores
+  them with the other operator state, so a staging script or timer that holds one no longer
+  gets 401 after the nightly wipe.
+
 ## [0.31.0] — 2026-12-24
 
 ### Added
