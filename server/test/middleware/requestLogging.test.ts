@@ -134,6 +134,35 @@ describe('requestLogger', () => {
     expect(parsed.responseTime).toBeGreaterThanOrEqual(0);
   });
 
+  it('logs the Service token id and name set by later auth middleware, on success and error', async () => {
+    const lines: string[] = [];
+    const app = express();
+    app.use(requestLogger({ json: true, write: (line) => lines.push(line) }));
+    // Auth runs after the logger, as in server/index.ts.
+    app.use((req, _res, next) => {
+      req.credential = {
+        kind: 'service-token',
+        id: 'token-id',
+        name: 'fulfilment',
+        scopes: ['admin:claims'],
+      };
+      next();
+    });
+    app.get('/ping', (_req, res) => res.json({ ok: true }));
+    app.get('/fail', (_req, res) => res.status(500).json({ error: 'failed' }));
+
+    await request(app).get('/ping');
+    await request(app).get('/fail');
+
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      const parsed = JSON.parse(line);
+      expect(parsed.service_token).toEqual({ id: 'token-id', name: 'fulfilment' });
+      expect(typeof parsed.responseTime).toBe('number');
+    }
+    expect(JSON.parse(lines[1]!).res.status).toBe(500);
+  });
+
   it('logs a concise human-readable line in development mode', async () => {
     const { app, lines } = makeApp({ json: false });
 

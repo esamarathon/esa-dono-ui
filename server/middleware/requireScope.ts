@@ -25,10 +25,11 @@ export interface ScopedMiddleware {
 }
 
 /**
- * Marker for routes that take no scope at all. Token management is deliberately
- * not a scope (`admin:tokens` does not exist): only an ADMIN donor session or
- * the operational admin key may mint, rotate or revoke a token (ADR-0016
- * Decision 4). Accepted by the coverage test only on `/tokens` routes.
+ * Marker for routes that take no scope at all: only an ADMIN donor session or
+ * the operational admin key may call them, because each could widen the calling
+ * token (ADR-0016 Decision 4). That is token management (`admin:tokens` does not
+ * exist), donor role changes and issuing a donor's session token. The coverage
+ * test accepts it only on those routes.
  */
 export const OPERATOR_ONLY = 'operator-only';
 
@@ -44,7 +45,7 @@ export function requireScope(scope: ServiceTokenScope): ScopedMiddleware {
 
 export function requireAdminOperator(): ScopedMiddleware {
   const middleware = <P>(req: Request<P>, res: Response, next: NextFunction): void => {
-    // No token mints, edits or revokes a token (ADR-0016 Decision 4).
+    // No Service token may widen itself (ADR-0016 Decision 4).
     if (req.credential?.kind === 'service-token') {
       res.status(403).json({ error: 'Operator access required' });
       return;

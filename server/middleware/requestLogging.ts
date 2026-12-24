@@ -84,6 +84,18 @@ function envFlag(name: string): boolean {
 }
 
 /**
+ * Which machine credential carried the request (ADR-0016): id and name only. A
+ * donor session logs nothing here — that identity is the span's. Read at
+ * completion: `req` is serialized before the auth middleware sets the credential.
+ */
+function serviceTokenFields(req: Request) {
+  const credential = req.credential;
+  return credential?.kind === 'service-token'
+    ? { service_token: { id: credential.id, name: credential.name } }
+    : {};
+}
+
+/**
  * Express middleware factory. Owns its pino logger so tests can capture output
  * via `write` instead of real stdout.
  */
@@ -140,20 +152,16 @@ export function requestLogger(options: RequestLoggerOptions = {}): RequestHandle
     },
     customLogLevel: (_req, res) =>
       res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+    customSuccessObject: (req, _res, fields) => ({ ...fields, ...serviceTokenFields(req) }),
+    customErrorObject: (req, _res, _err, fields) => ({ ...fields, ...serviceTokenFields(req) }),
     serializers: {
       // Bounded field set: never headers, cookies, bodies or Authorization.
       req(req) {
-        const credential = req.credential;
         return {
           method: req.method,
           url: redactUrl(req.url ?? ''),
           remote_ip: req.ip ?? req.socket?.remoteAddress,
           user_agent: req.headers['user-agent'],
-          // Which machine credential carried the request (ADR-0016): id and name
-          // only. A donor session logs nothing here — that identity is the span's.
-          ...(credential?.kind === 'service-token'
-            ? { service_token: { id: credential.id, name: credential.name } }
-            : {}),
         };
       },
       res(res) {

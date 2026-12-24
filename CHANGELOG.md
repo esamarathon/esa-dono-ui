@@ -97,6 +97,17 @@ breaking changes.
   1,000-character PaymentIntent description limit and carries no money, no comment,
   email, address or claim answer (ADR-0015).
 
+### Fixed
+
+- **A Service token can no longer widen itself into an admin (ADR-0016).** The donor list
+  no longer returns magic tokens, `simulate-donation` omits the donor's token when a Service
+  token calls it, and changing a donor's role, regenerating a donor's token or creating a
+  MODERATOR/ADMIN donor is refused for every Service token. Starting or previewing a Stripe
+  Payment refund on a claim now needs `admin:payment-refunds` instead of `admin:claims`.
+  Request logs now carry the Service token's id and name (the field was always empty), and
+  a token created at `/admin/tokens` stays valid through the end of the chosen expiry day
+  instead of ending at its first minute UTC.
+
 ## [0.30.0] — 2026-12-22
 
 - **Fix: the pre-commit hook handles staged paths that contain spaces.** lint-staged

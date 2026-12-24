@@ -61,7 +61,11 @@ export default function AdminTokens() {
       const created = await createServiceToken({
         name: form.name.trim(),
         scopes: form.scopes,
-        expires_at: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
+        // Valid through the end of the chosen day, local time. A bare date parses
+        // as midnight UTC, the start of the day.
+        expires_at: form.expiresAt
+          ? new Date(`${form.expiresAt}T23:59:59.999`).toISOString()
+          : null,
       });
       setDisclosedSecret(created.secret);
       setForm(EMPTY_FORM);
@@ -289,7 +293,9 @@ export default function AdminTokens() {
               value={form.expiresAt}
               onChange={(e) => setForm((f) => ({ ...f, expiresAt: e.target.value }))}
             />
-            <p className="text-xs text-off-white/40 mt-1">Leave empty to never expire.</p>
+            <p className="text-xs text-off-white/40 mt-1">
+              Valid through the end of this day (your time). Leave empty to never expire.
+            </p>
           </div>
 
           {error && (

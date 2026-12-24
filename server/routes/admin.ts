@@ -293,14 +293,14 @@ router.post(
 // Payment refunds are admin-only, never mounted on identity/moderator routers.
 router.get(
   '/claims/:id/payment-refund-preview',
-  requireScope('admin:claims'),
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await prisma.$transaction((tx) => previewPaymentRefundTx(tx, req.params.id!)));
   }),
 );
 router.post(
   '/claims/:id/payment-refund',
-  requireScope('admin:claims'),
+  requireScope('admin:payment-refunds'),
   handle('[admin/payment-refunds]', async (req, res) => {
     res.json(await requestPaymentRefund(req.params.id!, req.donor?.email || 'admin'));
   }),
@@ -438,7 +438,9 @@ router.post('/simulate-donation', requireScope('admin:simulate-donation'), async
     }
     res.json({
       success: true,
-      token: result.token,
+      // The donor's live session credential. An existing donor may be an ADMIN, so
+      // a Service token never receives it (ADR-0016 Decision 4).
+      ...(req.credential?.kind === 'service-token' ? {} : { token: result.token }),
       donor: {
         id: result.donor.id,
         email: result.donor.email,
@@ -456,13 +458,28 @@ router.post('/simulate-donation', requireScope('admin:simulate-donation'), async
   }
 });
 
-// Donor management
+// Donor management. Every column except the session credential (`magic_token`,
+// `token_expires_at`): handing it out would let `admin:donors` act as any admin.
+const DONOR_SUMMARY_SELECT = {
+  id: true,
+  email: true,
+  total_donated: true,
+  balance_remaining: true,
+  balance_held_cents: true,
+  role: true,
+  email_verified: true,
+  is_frozen: true,
+  created_at: true,
+  updated_at: true,
+} as const;
+
 router.get('/donors', requireScope('admin:donors'), async (req, res) => {
   const { q, offset } = req.query;
   const where = typeof q === 'string' ? { email: { contains: q } } : {};
   const [donors, total] = await Promise.all([
     prisma.donor.findMany({
       where,
+      select: DONOR_SUMMARY_SELECT,
       orderBy: { created_at: 'desc' },
       take: 50,
       skip: Number(offset) || 0,
@@ -480,9 +497,14 @@ router.post('/donors', requireScope('admin:donors'), async (req, res) => {
   if (role && !['USER', 'MODERATOR', 'ADMIN'].includes(role)) {
     return res.status(400).json({ error: 'role must be USER, MODERATOR, or ADMIN' });
   }
+  // Granting a staff role is operator-only, as on PATCH /donors/:id/role.
+  if (role && role !== 'USER' && req.credential?.kind === 'service-token') {
+    return res.status(403).json({ error: 'Operator access required' });
+  }
   try {
     const donor = await prisma.donor.create({
       data: { email: String(email).trim().toLowerCase(), role: role || 'USER' },
+      select: DONOR_SUMMARY_SELECT,
     });
     res.json(donor);
   } catch (e) {
@@ -531,7 +553,7 @@ router.get('/donors/:id', requireScope('admin:donors'), async (req, res) => {
   res.json({ ...donor, reward_claims, pool_credits });
 });
 
-router.patch('/donors/:id/role', requireScope('admin:donors'), async (req, res) => {
+router.patch('/donors/:id/role', requireAdminOperator(), async (req, res) => {
   const { role } = req.body;
   if (!['USER', 'MODERATOR', 'ADMIN'].includes(role)) {
     return res.status(400).json({ error: 'role must be USER, MODERATOR, or ADMIN' });
@@ -551,7 +573,7 @@ router.post('/donors/:id/revoke-token', requireScope('admin:donors'), async (req
   res.json({ success: true, email: donor.email });
 });
 
-router.post('/donors/:id/regenerate-token', requireScope('admin:donors'), async (req, res) => {
+router.post('/donors/:id/regenerate-token', requireAdminOperator(), async (req, res) => {
   const token = crypto.randomBytes(32).toString('hex');
   const tokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);
   const donor = await prisma.donor.update({

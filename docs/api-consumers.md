@@ -23,7 +23,9 @@ not an operational key. Minimum per known consumer:
   and the incentive/identity scopes a script drives (`admin:events`, `admin:channels`,
   `admin:rewards`, `admin:polls`, `admin:targets`, `admin:auctions`, `admin:pledges` for
   `check-stripe`); `scripts/e2e-incentives.ts` also drives moderator routes, which need the
-  matching `moderator:*` scopes.
+  matching `moderator:*` scopes. `POST /admin/simulate-donation` never returns the donor's
+  `token` to a Service token, so a script that then spends as that donor
+  (`scripts/e2e-incentives.ts`, the simulator) still needs `key_admin_`.
 
 The operational keys (`key_admin_`/`key_mod_`/`key_metrics_`/`key_feed_`) stay as
 break-glass and bootstrap and grant their class's full permission (ADR-0016 Decision 5).
@@ -31,6 +33,10 @@ break-glass and bootstrap and grant their class's full permission (ADR-0016 Deci
 Paths below are relative to `/api`.
 
 ## Message and read-API consumers
+
+- **`GET /admin/donors` and `POST /admin/donors`** no longer return `magic_token` or
+  `token_expires_at`, for any credential. `POST /admin/donors/:id/regenerate-token` is the
+  way to obtain a donor's token, and is closed to Service tokens.
 
 - **Incentive rows carry `external_id`** (on `Reward`, `Poll` and `FundGoal` in every
   list/detail response): nullable import provenance (e.g. `"crew-corner:incentive:12"`,
