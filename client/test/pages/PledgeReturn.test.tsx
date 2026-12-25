@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { planPledge } from '@dono/shared';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
@@ -150,7 +150,7 @@ describe('PledgeReturn', () => {
     expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
   });
 
-  it('follows the review rules on the receipt: picked sections, rows and one availability line (#575)', async () => {
+  it('follows the review rules on the receipt: picked sections and split rows (#575)', async () => {
     const plan = planPledge({
       pledge_amount_cents: 1000,
       available_wallet_cents: null,
@@ -174,12 +174,12 @@ describe('PledgeReturn', () => {
     });
     renderWithToken('tok123');
     const polls = await screen.findByRole('region', { name: 'Polls review' });
-    expect(polls).toHaveTextContent('Runner: $10.00');
-    expect(polls).toHaveTextContent('You chose $5.00, and $5.00 was added');
+    expect(polls).toHaveTextContent('Runner$10.00');
+    expect(within(polls).getByTestId('review-row-split')).toHaveTextContent(
+      'Your pick: $5.00Rest of your donation: +$5.00',
+    );
     expect(screen.queryByRole('region', { name: 'Targets review' })).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText('Polls and targets can close before your payment completes.'),
-    ).toHaveLength(1);
+    expect(screen.queryByText(/can close before your payment completes/i)).not.toBeInTheDocument();
   });
 
   it('navigates straight to the wallet when the browser already has an active session', async () => {

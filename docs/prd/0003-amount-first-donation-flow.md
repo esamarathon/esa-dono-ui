@@ -91,14 +91,13 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 **F3. Review step.** (#575)
 
 - A category gets a section only when the donor picked something in it. Headings are "Rewards", "Polls" and "Targets" — never "Pool" (CONTEXT.md § Donor-facing display).
-- **Rows** lead with the total ("**Option A**: **$25.00**"). A topped-up row explains itself underneath ("You chose $5.00, and $20.00 was added from the rest of your donation."); there is no separate "auto" note. Auto rows have no remove control.
+- **Rows** lead with the total ("**Option A**: **$25.00**"). A topped-up row shows a split bar underneath: solid for the donor's pick, dim for the rest of the donation, with both amounts under it ("$5.00", "+$20.00"). One key above the rows ("Your pick", "Rest of your donation") explains every bar; there is no sentence per row. A row with no top-up has no bar and no key. Auto rows have no remove control.
 - **Capped target** (#201): one line under the row ("It only needs $12.00 more. The other $8.00 goes to other targets."). The remainder sentence shows only when the money goes to another target; money no target takes is not mentioned.
 - **Target line**, when no target is picked: "Your $25.00 also goes toward **Save the frames**, this stream's current target.", plus ", and other targets" when the first target cannot take it all (live preview). Preview failure: "Your donation also helps fund this stream's targets." No eligible target: no line. The read-only pending-payment view and the receipt always use the generic line — the API returns the plan confirmed at checkout, not where the money went.
 - Unused reward and poll money is not shown; `/help` explains it (ADR-0011 reservation rule).
 - **Totals** show only the rows that apply: the donation amount always; "Wallet credit applied" and "You pay" only when credit is applied; shipping only when something ships.
   - _Derived:_ the prototype's "Wallet credit returned" line is removed. Under the reservation rule a pooled donation creates no Wallet credit when it is fulfilled (#160, ADR-0011 §2).
-- "Polls and targets can close before your payment completes." appears once, above the pay button, and only when a poll or target is picked.
-- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button.
+- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button, "Confirm & donate $25.00".
 
 **F4. Draft pledge** (#162 §1–2).
 

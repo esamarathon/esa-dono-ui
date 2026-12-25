@@ -1243,7 +1243,7 @@ export default function DonateFlow() {
           >
             {busy
               ? 'Checking review...'
-              : `Confirm & pay ${fmt(plan?.new_money_cents ?? 0)}${plan?.requires_shipping ? ' + shipping' : ''}`}
+              : `Confirm & donate ${fmt(plan?.new_money_cents ?? 0)}${plan?.requires_shipping ? ' + shipping' : ''}`}
           </button>
         </form>
       ) : null}

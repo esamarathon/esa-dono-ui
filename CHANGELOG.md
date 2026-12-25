@@ -11,7 +11,8 @@ breaking changes.
 
 - **Simplified donation review and incentive copy (#575).** The review and receipt show a
   category section only when the donor picked something in it; rows lead with the total and a
-  topped-up row explains itself in plain words; a capped target is one line that mentions the
+  topped-up row shows a split bar of the donor's pick and the rest of the donation; the pay
+  button reads "Confirm & donate"; a capped target is one line that mentions the
   remainder only when another target takes it; totals show only the rows that apply. With no
   target picked, the review names the stream's current target from the live preview (the
   pending-payment view and the receipt always use the generic line), and the receipt never says

@@ -54,6 +54,15 @@ export default function PledgeReview({
     s.label ??
     (s.kind === 'POLL_CUSTOM' ? (s.data as { label?: string } | null)?.label : null) ??
     s.target_id;
+  const capRowFor = (s: PledgePlan['selections'][number]) =>
+    s.kind === 'TARGET' ? (cap?.rows.find((r) => r.target_id === s.target_id) ?? null) : null;
+  // A capped row's sibling can absorb a redistributed top-up; use the modeled
+  // placement there, the immutable plan everywhere else.
+  const addedTo = (s: PledgePlan['selections'][number], index: number) =>
+    capRowFor(s)?.auto_cents ??
+    plan.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ??
+    0;
+  const showKey = plan.selections.some((s, i) => !capRowFor(s)?.capped && addedTo(s, i) > 0);
   const picked = (category: PoolCategory) =>
     plan.selections.some((s) => categoryFor(s.kind) === category);
   // A capped row names its remainder only when that money reaches another
@@ -82,6 +91,24 @@ export default function PledgeReview({
   );
   return (
     <>
+      {/* One key for every split bar (#575). Hidden from screen readers: each
+          amount under a bar carries its own label. */}
+      {showKey && (
+        <div
+          aria-hidden="true"
+          className="flex flex-wrap gap-x-6 gap-y-1 mb-3 font-data text-sm"
+          data-testid="review-split-key"
+        >
+          <span className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-sm bg-d-yellow" />
+            Your pick
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="w-3 h-3 rounded-sm bg-d-yellow/35" />
+            Rest of your donation
+          </span>
+        </div>
+      )}
       {CATEGORIES.filter(picked).map((category) => (
         <section
           key={category}
@@ -91,13 +118,8 @@ export default function PledgeReview({
           <h3 className="font-data font-bold uppercase mb-2">{CATEGORY_DISPLAY[category]}</h3>
           {plan.selections.map((s, index) => {
             if (categoryFor(s.kind) !== category) return null;
-            const auto =
-              plan.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0;
             const label = labelFor(s);
-            const capRow =
-              s.kind === 'TARGET'
-                ? (cap?.rows.find((r) => r.target_id === s.target_id) ?? null)
-                : null;
+            const capRow = capRowFor(s);
             if (capRow?.capped) {
               // The row leads with what the target actually gets (#575): its
               // remaining need. The old two cap paragraphs collapse to one line.
@@ -105,11 +127,15 @@ export default function PledgeReview({
               const remainder = capRow.intended_cents - placed;
               return (
                 <div key={index} className="mb-2 font-data text-sm">
-                  <strong>
-                    {s.quantity > 1 ? `${s.quantity}× ` : ''}
-                    {label}
-                  </strong>
-                  : <strong data-testid="review-row-total">{fmt(placed)}</strong>
+                  <div className="flex justify-between gap-4">
+                    <strong className="min-w-0 break-words">
+                      {s.quantity > 1 ? `${s.quantity}× ` : ''}
+                      {label}
+                    </strong>
+                    <strong className="text-d-yellow" data-testid="review-row-total">
+                      {fmt(placed)}
+                    </strong>
+                  </div>
                   <p className="font-body text-sm text-off-white/55" data-testid="review-cap-note">
                     It only needs {fmt(targetRemaining?.[s.target_id] ?? 0)} more.
                     {remainderReachesTargets && remainder > 0
@@ -119,22 +145,40 @@ export default function PledgeReview({
                 </div>
               );
             }
-            // A capped row's sibling can absorb a redistributed top-up; use the
-            // modeled placement there, the immutable plan everywhere else.
             const donor = capRow ? capRow.donor_cents : s.amount_cents;
-            const added = capRow ? capRow.auto_cents : auto;
+            const added = addedTo(s, index);
             return (
               <div key={index} className="mb-2 font-data text-sm">
-                <strong>
-                  {s.quantity > 1 ? `${s.quantity}× ` : ''}
-                  {label}
-                </strong>
-                : <strong data-testid="review-row-total">{fmt(donor + added)}</strong>
+                <div className="flex justify-between gap-4">
+                  <strong className="min-w-0 break-words">
+                    {s.quantity > 1 ? `${s.quantity}× ` : ''}
+                    {label}
+                  </strong>
+                  <strong className="text-d-yellow" data-testid="review-row-total">
+                    {fmt(donor + added)}
+                  </strong>
+                </div>
                 {added > 0 && (
-                  <p className="font-body text-sm text-off-white/55" data-testid="review-row-note">
-                    You chose {fmt(donor)}, and {fmt(added)} was added from the rest of your
-                    donation.
-                  </p>
+                  <div data-testid="review-row-split">
+                    <div
+                      aria-hidden="true"
+                      className="h-2.5 my-1 rounded overflow-hidden bg-d-yellow/35"
+                    >
+                      <div
+                        className="h-full bg-d-yellow"
+                        style={{ width: `${(donor / (donor + added)) * 100}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <strong>
+                        <span className="sr-only">Your pick: </span>
+                        {fmt(donor)}
+                      </strong>
+                      <span>
+                        <span className="sr-only">Rest of your donation: </span>+{fmt(added)}
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
             );
@@ -175,11 +219,6 @@ export default function PledgeReview({
           </div>
         )}
       </dl>
-      {(picked('poll') || picked('target')) && (
-        <p className="font-body text-sm text-off-white/55">
-          Polls and targets can close before your payment completes.
-        </p>
-      )}
     </>
   );
 }

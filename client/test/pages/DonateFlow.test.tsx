@@ -511,10 +511,10 @@ describe('amount-first donate through the routed flow', () => {
       vi.mocked(reconcilePledge).mockResolvedValue(payment());
       renderAt();
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+        expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
       );
       const email = screen.getByRole('textbox', { name: /^Email address/ });
-      fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
       expect(createPledge).not.toHaveBeenCalled();
       expect(email).toBeRequired();
       expect(email).toBeInvalid();
@@ -522,7 +522,7 @@ describe('amount-first donate through the routed flow', () => {
 
       fireEvent.change(email, { target: { value: 'donor@example.com' } });
       expect(email).toBeValid();
-      fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+      fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
       await waitFor(() =>
         expect(createPledge).toHaveBeenCalledWith(
           expect.objectContaining({ email: 'donor@example.com' }),
@@ -544,7 +544,7 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /just donate/i }));
     expect(await screen.findByRole('heading', { name: /review/i })).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAttribute('maxlength', '500');
     expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Reader');
@@ -602,7 +602,7 @@ describe('amount-first donate through the routed flow', () => {
     );
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$50.00');
     // Unused money is not mentioned, no wallet rows without credit, and no
-    // availability line without poll or target picks (#575 decisions 2, 6, 7).
+    // availability line (#575 decisions 2, 6, 7).
     expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Wallet credit applied/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/You pay/i)).not.toBeInTheDocument();
@@ -610,7 +610,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByText(/moderator|reserv|eligibility/i)).not.toBeInTheDocument();
   });
 
-  it('shows the availability line once, only when a poll or target is picked (#575)', async () => {
+  it('shows a target top-up as a split bar, with no availability line (#575)', async () => {
     save(
       saved({
         selections: [
@@ -630,17 +630,16 @@ describe('amount-first donate through the routed flow', () => {
     ]);
     renderAt();
     const targets = await screen.findByRole('region', { name: 'Targets review' });
-    // The row leads with the total and explains the top-up underneath (#575).
-    await waitFor(() => expect(targets).toHaveTextContent('Glitch run: $10.00'));
-    expect(targets).toHaveTextContent('You chose $2.00, and $8.00 was added');
-    // The old per-category caveat is gone; its one replacement appears once,
-    // outside the sections, above the pay button.
+    // The row leads with the total and splits it underneath (#575).
+    await waitFor(() => expect(targets).toHaveTextContent('Glitch run$10.00'));
+    expect(within(targets).getByTestId('review-row-split')).toHaveTextContent(
+      'Your pick: $2.00Rest of your donation: +$8.00',
+    );
+    // Neither the old per-category caveat nor a replacement for it.
     expect(
       screen.queryByText('Selections are subject to availability when payment completes.'),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText('Polls and targets can close before your payment completes.'),
-    ).toHaveLength(1);
+    expect(screen.queryByText(/can close before your payment completes/i)).not.toBeInTheDocument();
   });
 
   it('keeps a draft saved before the goal -> target rename and reads it as targets (#510)', async () => {
@@ -666,7 +665,7 @@ describe('amount-first donate through the routed flow', () => {
     ]);
     renderAt();
     const targets = await screen.findByRole('region', { name: 'Targets review' });
-    await waitFor(() => expect(targets).toHaveTextContent('Glitch run: $10.00'));
+    await waitFor(() => expect(targets).toHaveTextContent('Glitch run$10.00'));
     // Not dropped as invalid.
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!)).toMatchObject({
       id: 'draft-one',
@@ -862,7 +861,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await within(compact).findByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 
-  it('rows lead with the total and explain the top-up; the target line names the live preview (#575)', async () => {
+  it('rows lead with the total and show the top-up as a split bar; the target line names the live preview (#575)', async () => {
     save(
       saved({
         amountCents: 1000,
@@ -897,12 +896,14 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() =>
       expect(within(polls).getByTestId('review-row-total')).toHaveTextContent('$10.00'),
     );
-    expect(polls).toHaveTextContent('Runner: $10.00');
-    // A topped-up row explains itself underneath; there is no separate
-    // "auto" note (#575 decision 4).
-    expect(within(polls).getByTestId('review-row-note')).toHaveTextContent(
-      'You chose $2.00, and $8.00 was added from the rest of your donation.',
-    );
+    expect(polls).toHaveTextContent('Runner$10.00');
+    // A topped-up row shows its split, explained by one key and by labels for
+    // screen readers, not by a sentence (#575 decision 4).
+    const split = within(polls).getByTestId('review-row-split');
+    expect(split).toHaveTextContent('Your pick: $2.00Rest of your donation: +$8.00');
+    expect(split.querySelector('[style]')).toHaveStyle({ width: '20%' });
+    expect(screen.getAllByTestId('review-split-key')).toHaveLength(1);
+    expect(polls).not.toHaveTextContent('You chose');
     expect(within(polls).queryByTestId('review-auto-note')).not.toBeInTheDocument();
     expect(polls).not.toHaveTextContent('locked');
     expect(within(polls).queryByRole('button')).not.toBeInTheDocument();
@@ -912,11 +913,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
       "Your $10.00 also goes toward Glitch run, this stream's current target.",
     );
-    // The availability line appears once, outside the sections (#575).
-    expect(polls).not.toHaveTextContent('can close before your payment completes');
-    expect(
-      screen.getAllByText('Polls and targets can close before your payment completes.'),
-    ).toHaveLength(1);
+    expect(screen.queryByText(/can close before your payment completes/i)).not.toBeInTheDocument();
   });
 
   it('adds "and other targets" when the first target cannot take it all (#575)', async () => {
@@ -945,7 +942,7 @@ describe('amount-first donate through the routed flow', () => {
     save(saved({ amountCents: 1000 }));
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
     expect(screen.queryByTestId('review-target-line')).not.toBeInTheDocument();
   });
@@ -985,7 +982,7 @@ describe('amount-first donate through the routed flow', () => {
       'It only needs $3.00 more. The other $7.00 goes to other targets.',
     );
     expect(within(targets).getByTestId('review-row-total')).toHaveTextContent('$3.00');
-    expect(targets).toHaveTextContent('Glitch run: $3.00');
+    expect(targets).toHaveTextContent('Glitch run$3.00');
     // The immutable plan is unchanged: the donor still pledged the full amount.
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
   });
@@ -1032,7 +1029,7 @@ describe('amount-first donate through the routed flow', () => {
     save(saved({ amountCents: 1000 }));
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Confirm & pay $0.50' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Confirm & donate $0.50' })).toBeEnabled(),
     );
     // Credit applied: both wallet rows show, "You pay" names the new money.
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$9.50');
@@ -1064,7 +1061,7 @@ describe('amount-first donate through the routed flow', () => {
       expect(message).toBeEnabled();
       expect(message).toHaveFocus();
       // No review control is disabled or deadened by the refresh either.
-      expect(screen.getByRole('button', { name: 'Confirm & pay $10.00' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Confirm & donate $10.00' })).toBeEnabled();
       expect(screen.getByRole('button', { name: 'Edit selections' })).toBeEnabled();
       fireEvent.change(message, { target: { value: 'typed while refreshing' } });
       expect(screen.getByText(/^22\/500/)).toBeInTheDocument();
@@ -1077,7 +1074,7 @@ describe('amount-first donate through the routed flow', () => {
       // Once the refresh lands, the review is still armed and the field untouched.
       expect(message).toBeEnabled();
       expect(message).toHaveFocus();
-      expect(screen.getByRole('button', { name: 'Confirm & pay $10.00' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Confirm & donate $10.00' })).toBeEnabled();
     } finally {
       vi.useRealTimers();
     }
@@ -1123,7 +1120,7 @@ describe('amount-first donate through the routed flow', () => {
   it('names the bound Event and Stream above the amount-only pay button (#401)', async () => {
     save(saved({ amountCents: 2500 }));
     renderAt();
-    const pay = await screen.findByRole('button', { name: 'Confirm & pay $25.00' });
+    const pay = await screen.findByRole('button', { name: 'Confirm & donate $25.00' });
     const line = screen.getByText(/You are donating to/);
     expect(line).toHaveTextContent('You are donating to Marathon — Stream 1');
     expect(pay.previousElementSibling).toBe(line);
@@ -1163,7 +1160,9 @@ describe('amount-first donate through the routed flow', () => {
     );
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Confirm & pay $5.00 + shipping' })).toBeEnabled(),
+      expect(
+        screen.getByRole('button', { name: 'Confirm & donate $5.00 + shipping' }),
+      ).toBeEnabled(),
     );
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$5.00');
     expect(screen.getByText('You pay').parentElement).toHaveTextContent('$5.00');
@@ -1651,18 +1650,18 @@ describe('amount-first donate through the routed flow', () => {
       },
     });
     renderAt();
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm & pay $10.00' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm & donate $10.00' }));
     expect(
       await screen.findByRole('button', { name: 'Confirm corrected review' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirm & pay $5.00' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm & donate $5.00' })).toBeDisabled();
     expect(createPledge).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'Still confirming' },
     });
-    expect(screen.getByRole('button', { name: 'Confirm & pay $5.00' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm & donate $5.00' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm corrected review' }));
-    expect(screen.getByRole('button', { name: 'Confirm & pay $5.00' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Confirm & donate $5.00' })).toBeEnabled();
     const confirmed = payment({
       draft_id: 'draft-one',
       payment_state: 'READY',
@@ -1674,7 +1673,7 @@ describe('amount-first donate through the routed flow', () => {
     });
     vi.mocked(createPledge).mockResolvedValue(confirmed);
     vi.mocked(reconcilePledge).mockResolvedValue(confirmed);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm & pay $5.00' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm & donate $5.00' }));
     expect(await screen.findByRole('heading', { name: /Pending donation/ })).toBeInTheDocument();
     expect(createPledge).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1698,12 +1697,12 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
     fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
       target: { value: 'blocked' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Entry contains blocked word');
     expect(createPledge).toHaveBeenCalledWith(
       expect.objectContaining({ display_name: undefined, comment: 'blocked' }),
@@ -1859,7 +1858,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate/marathon/main');
     fireEvent.click(await screen.findByRole('button', { name: /edit — cancel/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Still open');
-    expect(screen.queryByRole('button', { name: /confirm & pay/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /confirm & donate/i })).not.toBeInTheDocument();
     expect(getRewards).not.toHaveBeenCalled();
     expect(createPledge).not.toHaveBeenCalled();
     vi.mocked(cancelPledge).mockResolvedValue(
@@ -1874,7 +1873,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('textbox', { name: 'Message' })).toBeInTheDocument();
     expect(await screen.findByText(/No payment was taken/)).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
     expect(localStorage.getItem('donation_draft_v1')).not.toContain('pending-one');
   });
@@ -1901,7 +1900,7 @@ describe('amount-first donate through the routed flow', () => {
       renderAt();
       expect(await screen.findByText(/Editing and new checkout are blocked/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /^Stream \d+$/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /confirm & pay/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /confirm & donate/i })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Continue to payment' })).not.toBeInTheDocument();
     },
   );
@@ -2013,9 +2012,9 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(cancelPledge).mockResolvedValue({ ...pending, payment_state: 'PROCESSING' });
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
     await screen.findByRole('heading', { name: /Pending donation/ });
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
     // No credit applied: the wallet rows stay away (#575 decision 6).
@@ -2035,9 +2034,9 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(createPledge).mockReturnValue(create.promise);
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
     localStorage.removeItem('donor_session_active');
     fireEvent(window, new Event('donor-token-changed'));
     await act(async () => create.resolve(payment()));
@@ -2200,10 +2199,10 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Completed target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByText('Deleted target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
-      '2× Digital Reward: $30.00',
+      '2× Digital Reward$30.00',
     );
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeDisabled();
   });
 
   it('drops an unavailable Channel own item but keeps shared items and amount, reopening the picker even on its saved slug path', async () => {
@@ -2258,7 +2257,7 @@ describe('amount-first donate through the routed flow', () => {
       'Digital Reward',
     );
     expect(screen.queryByText('Own item')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeDisabled();
   });
 
   it('keeps Channel-switch confirmation and shared selections while dropping only the old Channel items', async () => {
@@ -2565,7 +2564,7 @@ describe('amount-first donate through the routed flow', () => {
     // Stock is unlimited; the clamp comes from the per-account allowance.
     expect(await screen.findByText('Digital Reward: quantity reduced to 1')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
-      'Digital Reward: $10.00',
+      'Digital Reward$10.00',
     );
   });
 
@@ -2603,7 +2602,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getDonor).mockRejectedValue(new Error('offline'));
     renderAt();
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not refresh the review');
-    expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeDisabled();
     vi.mocked(getDonor).mockResolvedValue({
       id: 'donor',
       email: 'owner@example.com',
@@ -2617,7 +2616,7 @@ describe('amount-first donate through the routed flow', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Refresh review' }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Confirm & pay $5.00' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Confirm & donate $5.00' })).toBeEnabled(),
     );
   });
 
@@ -2644,9 +2643,9 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(createPledge).mockReturnValue(old.promise);
     renderAt();
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeEnabled(),
     );
-    fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm & donate/i }));
     localStorage.setItem('donor_session_active', '1');
     fireEvent(
       window,
@@ -2888,7 +2887,7 @@ describe('amount-first donate through the routed flow', () => {
       // is preselected (#400); the old Event's Channel is still dropped.
       expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
       expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /confirm & donate/i })).toBeDisabled();
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.selections).toEqual([]);
       expect(draft.channelId).toBe('c3');
