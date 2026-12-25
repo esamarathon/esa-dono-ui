@@ -56,7 +56,7 @@ export default function Navbar() {
 
   return (
     <nav
-      className="flex items-center gap-6 px-6 py-4 border-b"
+      className="flex items-center gap-6 px-6 py-4 border-b max-sm:gap-3 max-sm:px-4"
       style={{
         background: 'var(--bg)',
         borderColor: 'var(--border)',

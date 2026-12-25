@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { planPledge } from '@dono/shared';
 import type { DraftPledge } from '../../src/context/DraftPledgeContext';
 import type { LookupResult, Pledge, PledgeResult, PublicEvent, Reward } from '../../src/types';
 import Navbar from '../../src/components/Navbar';
 import PledgeReturn from '../../src/pages/PledgeReturn';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import DonateFlow, { DonateEntry } from '../../src/pages/DonateFlow';
+import { MemoryRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
+import { DonateEntry } from '../../src/pages/DonateFlow';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
@@ -49,10 +49,15 @@ import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getEventTotal } from '../../src/api/campaign';
 import { INCENTIVES_POLL_MS } from '../../src/config';
 
-/** Renders the current URL so tests can assert redirects (#400). */
+/** Renders the current URL so tests can assert redirects (#400), and the
+ *  navigation type so a Stream pick can be asserted as `replace` (#574). */
 function LocationProbe() {
   const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+  return (
+    <div data-testid="location" data-nav={useNavigationType()}>
+      {`${location.pathname}${location.search}`}
+    </div>
+  );
 }
 
 function renderAt(path = '/donate?channel=c1') {
@@ -63,9 +68,7 @@ function renderAt(path = '/donate?channel=c1') {
         <LocationProbe />
         <Routes>
           <Route path="/" element={<div>Home page</div>} />
-          <Route path="/donate" element={<DonateEntry />} />
-          <Route path="/donate/:eventSlug" element={<DonateFlow />} />
-          <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
+          <Route path="/donate/:eventSlug?/:channelSlug?" element={<DonateEntry />} />
           <Route path="/pledge/:token" element={<PledgeReturn />} />
           <Route path="/wallet" element={<div>Wallet page</div>} />
           <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
@@ -244,6 +247,32 @@ function poolName(name: string) {
   );
 }
 
+/**
+ * Drives the pinned state of the sticky pool bar (#574). jsdom has no
+ *  IntersectionObserver: this records the callbacks and fires them the way
+ *  the sentinel above the bar does when it crosses the top edge of the
+ *  viewport (scrolled past: not intersecting, above the root).
+ */
+function mockPinDetection() {
+  const callbacks: ((entries: unknown[]) => void)[] = [];
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: (entries: unknown[]) => void) {
+        callbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  return (pinned: boolean) =>
+    act(() => {
+      for (const cb of callbacks)
+        cb([{ isIntersecting: false, boundingClientRect: { top: pinned ? -5 : 5 } }]);
+    });
+}
+
 describe('amount-first donate through the routed flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -273,6 +302,9 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(continuePledge).mockReset();
     vi.mocked(getPledge).mockReset();
     vi.mocked(getDonor).mockRejectedValue(new Error('No session'));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('refreshes the Channel picker when entering donate after a Channel opens', async () => {
@@ -323,7 +355,41 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     renderAt('/donate');
     expect(await screen.findByText('Choose a Channel before continuing.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+    // With no Channel chosen there is no amount step to act on (#574).
+    expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
+  });
+
+  it('hides the amount step until a Channel is chosen, then shows it at once (#574)', async () => {
+    const twoChannels = [channel, { ...channel, id: 'c2', name: 'Side', slug: 'side' }];
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
+    renderAt('/donate');
+    await screen.findByText('Choose a Channel before continuing.');
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.queryByText(/1 · how much/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stream 2' }));
+
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
+  });
+
+  it('shows the amount at once when the Event has one Stream (#574)', async () => {
+    renderAt('/donate');
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
+  });
+
+  it('pins the URL when the only Stream is auto-selected, with no click (#574)', async () => {
+    // Bare /donate names no Event, so it is no link the donor can copy: even
+    // the no-click selection of the only Stream must leave the share link in
+    // the address bar. A link-driven selection keeps the URL its link pinned
+    // (#400) — the legacy reward-link test guards that.
+    renderAt('/donate');
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/),
+    );
+    expect(screen.getByTestId('location')).toHaveAttribute('data-nav', 'REPLACE');
   });
 
   it('selects among 2+ active Events on name, theme and stream count cards (#399)', async () => {
@@ -606,24 +672,31 @@ describe('amount-first donate through the routed flow', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeDisabled();
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $25.00 / $5.00'));
-    // On the accent fill the text stays readable; the danger colour lives in
-    // the bar and the alert below (#529).
-    expect(poolTab('Rewards')).toHaveStyle({ color: 'rgb(0, 0, 0)' });
-    // The over-budget pool keeps the danger fill in its own bar (#517).
+    expect(poolTab('Rewards')).toHaveAccessibleName(
+      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+    );
+    // Over budget is marked in the label, never signalled by colour alone
+    // (#574).
+    expect(within(poolTab('Rewards')).getByText('!')).toBeInTheDocument();
+    // On the accent fill the ink is the CTA ink, readable on every theme's
+    // accent — the #529 contrast finding, kept fixed (#574). Asserted on the
+    // inline style: jsdom resolves an unfillable var() token to the property's
+    // initial value in getComputedStyle.
+    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--cta-text)');
+    // The over-budget pool takes the web's warn tone in its own bar (#574).
     // Asserted on the inline style: jsdom cannot resolve a var() token through
     // the background shorthand in getComputedStyle.
     expect(
       within(poolTab('Rewards')).getByTestId('progress-fill').style.getPropertyValue('background'),
-    ).toBe('var(--danger)');
+    ).toBe('var(--warn)');
     expect(screen.getByText(/Your reward selections add up to \$25\.00/)).toBeInTheDocument();
     fireEvent.click(poolTab('Targets'));
     expect(poolTab('Targets')).toHaveAttribute('aria-pressed', 'true');
     expect(poolTab('Rewards')).toHaveAttribute('aria-pressed', 'false');
-    // Off the accent fill the over-budget tab carries the danger colour (#529).
-    // Asserted on the inline style: jsdom resolves an unfillable var() token to
-    // the property's initial value in getComputedStyle.
-    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--danger-text)');
+    // Off the accent fill the over-budget tab carries the warn tone on its
+    // tint (#574).
+    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--warn-text)');
+    expect(poolTab('Rewards').style.getPropertyValue('background')).toBe('var(--warn-tint)');
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeEnabled();
@@ -667,6 +740,108 @@ describe('amount-first donate through the routed flow', () => {
     const glow = within(poolTab('Polls')).getByTestId('progress-glow');
     expect(glow.className).toContain('animate-pool-glow');
     expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
+  });
+
+  it('shrinks the sticky pool bar to a compact pinned form without moving the page (#574)', async () => {
+    const setPinned = mockPinDetection();
+    renderAt();
+    await choose('$5');
+    const fullBar = screen.getByTestId('pool-bar');
+    expect(fullBar.style.visibility).not.toBe('hidden');
+    expect(screen.queryByTestId('pool-bar-compact')).not.toBeInTheDocument();
+
+    setPinned(true);
+
+    // Pinned: one row of about the Review button's height — three pool
+    // switches and the Review action.
+    const compact = await screen.findByTestId('pool-bar-compact');
+    for (const pool of ['Rewards', 'Polls', 'Targets'] as const) {
+      expect(
+        within(compact).getByRole('button', { name: poolName(`${pool} Pool $0.00 / $5.00`) }),
+      ).toBeInTheDocument();
+    }
+    expect(within(compact).getByRole('button', { name: 'Review →' })).toBeInTheDocument();
+    // The full bar keeps its space in the flow (visibility, not display), so
+    // nothing below jumps at the shrink, and it comes back whole on unpin.
+    // jsdom does no layout: this is the structural guarantee behind "no
+    // layout jump or flicker at the point where it shrinks".
+    expect(fullBar.style.visibility).toBe('hidden');
+    expect(fullBar.style.display).not.toBe('none');
+
+    setPinned(false);
+    expect(screen.queryByTestId('pool-bar-compact')).not.toBeInTheDocument();
+    expect(fullBar.style.visibility).not.toBe('hidden');
+  });
+
+  it('keeps Review, category switching and each Pool state usable in the pinned bar (#574)', async () => {
+    const setPinned = mockPinDetection();
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    renderAt();
+    await choose('$10');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Edit amount $10.00' });
+    setPinned(true);
+
+    const compact = await screen.findByTestId('pool-bar-compact');
+    // Each Pool's state is textual (accessible name) and metered; the
+    // switches are ordinary buttons, so keyboard and screen reader work.
+    const rewards = within(compact).getByRole('button', {
+      name: poolName('Rewards Pool $5.00 / $10.00'),
+    });
+    expect(rewards).toHaveAttribute('aria-pressed', 'true');
+    expect(rewards).not.toBeDisabled();
+    expect(within(rewards).getByTestId('progress-fill')).toHaveStyle({ width: '50%' });
+    expect(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    );
+    expect(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(compact).getByRole('button', { name: 'Review →' }));
+    expect(await screen.findByRole('region', { name: 'Rewards review' })).toBeInTheDocument();
+  });
+
+  it('keeps an over-budget Pool obvious in the pinned bar and Raise my donation there (#574)', async () => {
+    const setPinned = mockPinDetection();
+    vi.mocked(getRewards).mockResolvedValue([{ ...reward, cost_cents: 2500 }]);
+    renderAt();
+    await choose('$5');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText(/Your reward selections add up to/);
+    setPinned(true);
+
+    const compact = await screen.findByTestId('pool-bar-compact');
+    // Obvious without colour: the state is in the name and a visible marker.
+    const over = within(compact).getByRole('button', {
+      name: 'Rewards Pool $25.00 / $5.00, over budget',
+    });
+    expect(within(over).getByText('!')).toBeInTheDocument();
+    // Selected: the accent fill with the CTA ink (#529 stayed fixed). Over
+    // budget keeps the warn tone in its bar either way (#574).
+    expect(over.style.getPropertyValue('background')).toBe('var(--accent)');
+    expect(over.style.getPropertyValue('color')).toBe('var(--cta-text)');
+    expect(within(over).getByTestId('progress-fill').style.getPropertyValue('background')).toBe(
+      'var(--warn)',
+    );
+    // Unselected: the warn tone on its tint (#574).
+    fireEvent.click(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $5.00') }),
+    );
+    expect(over.style.getPropertyValue('background')).toBe('var(--warn-tint)');
+    expect(over.style.getPropertyValue('color')).toBe('var(--warn-text)');
+    // "Raise my donation" is one click away while pinned. The Review button
+    // is disabled while over in either form, so the pinned action slot carries
+    // the one action that can proceed.
+    expect(within(compact).queryByRole('button', { name: 'Review →' })).not.toBeInTheDocument();
+    fireEvent.click(
+      within(compact).getByRole('button', { name: /raise my donation to \$25\.00/i }),
+    );
+    expect(await within(compact).findByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 
   it('shows donor base plus locked proportional auto rows and live default target preview', async () => {
@@ -1250,7 +1425,9 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByRole('button', { name: 'Clear rewards' });
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $25.00 / $5.00'));
+    expect(poolTab('Rewards')).toHaveAccessibleName(
+      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+    );
     expect(screen.getByText(/Your reward selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
@@ -1292,7 +1469,9 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByPlaceholderText('0.00');
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $25.00 / $5.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(
+      poolName('Polls Pool $25.00 / $5.00, over budget'),
+    );
     expect(screen.getByText(/Your poll selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
@@ -2065,6 +2244,55 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('moves the Stream picked on bare /donate into the URL, replacing the entry (#574)', async () => {
+    const twoChannels = [channel, { ...channel, id: 'c2', name: 'Side', slug: 'side' }];
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
+    renderAt('/donate');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream 2' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/side$/),
+    );
+    // `replace`, never `push` — Back must not walk through every Stream pick.
+    expect(screen.getByTestId('location')).toHaveAttribute('data-nav', 'REPLACE');
+    // The selected Stream's ink on the accent fill is the CTA ink in every
+    // theme — the #529 contrast finding, the same rule as the category switch.
+    expect(screen.getByRole('button', { name: 'Stream 2' }).style.getPropertyValue('color')).toBe(
+      'var(--cta-text)',
+    );
+  });
+
+  it('keeps an amount typed before the Stream pick through the URL change (#574)', async () => {
+    // /donate and /donate/:eventSlug/:channelSlug used to remount the flow,
+    // dropping the typed-but-unconfirmed amount back to the draft amount.
+    renderAt('/donate');
+    const input = await screen.findByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '15' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stream 1' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/),
+    );
+    expect(screen.getByRole('spinbutton')).toHaveValue(15);
+  });
+
+  it('drops the share icons beside the Stream buttons and keeps the incentive ones (#574)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    renderAt();
+    await choose();
+    // jsdom does no layout: the stream icons are gone from the picker, and
+    // the per-incentive icons (rewards, polls, targets) are untouched — they
+    // live in the incentive lists, which this change does not touch.
+    expect(screen.queryByTitle(/^copy a link to donate to stream/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByTitle('Copy a link that starts a donation with this reward selected'),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the URL on the Channel in use until a Stream switch is confirmed (#400)', async () => {
     save(
       saved({
@@ -2467,7 +2695,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
     expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+    // With no Channel chosen there is no amount step to act on (#574).
+    expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
   });
 
   it('auto-selects the only Stream on an event-level pinned link', async () => {
@@ -2494,18 +2723,6 @@ describe('amount-first donate through the routed flow', () => {
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.channelId).toBe('c4');
     });
-  });
-
-  it('emits a pinned share link from the channel picker (#400)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderAt('/donate/marathon/main');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Copy a link to donate to Stream 1' }),
-    );
-    await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon/main'),
-    );
   });
 
   it('drops shared and Channel selections alike on an Event switch, keeping amount and donor identity (#403)', async () => {
