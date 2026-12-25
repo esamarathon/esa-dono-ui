@@ -77,9 +77,14 @@ reward keywords"):
 - Donors read **donate** as the verb and the money word ("Donate", "Donation amount").
   Donor copy never says "contribute" or "contribution". **Pledge** is internal
   (Draft pledge, Pending pledge, Pledge amount) and is not shown to donors.
+- **Pool** is internal in the donate flow and on the receipt: donors read the category
+  word alone ("Rewards", "Polls", "Targets"). **Pool credit** is a donor-facing term: the
+  wallet page shows it and the Help page explains it (#575).
 - The Channels of a live Event display as **Stream 1**, **Stream 2**, … — neutral
   ordinals, never "Main"/"Bonus". Descriptive text belongs in the channel description,
   not the name.
+  Donor copy says **Stream** wherever it means a Channel ("Choose a stream"); **Channel**
+  is the internal and staff word (#575).
 - Category display words are **Rewards**, **Polls** and **Targets** on every screen,
   donor and staff alike (#510). "Targets" takes the Tiltify wire's name for the category
   (its `targets` list; the wire's `target` field stays the amount, `target_cents` in
