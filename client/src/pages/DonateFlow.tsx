@@ -354,7 +354,16 @@ export default function DonateFlow() {
     if (draft?.pendingToken || busy || loading || !boundEvent) return;
     const params = new URLSearchParams(location.search);
     const key = `${location.pathname}${location.search}`;
-    if (consumedSelection.current !== key) {
+    // The link resolves once per URL. A one-Stream Event additionally keeps
+    // its Stream selected whenever the flow has none: a deleted draft drops
+    // the selection, and with the amount step waiting for a Channel (#574)
+    // the only Stream is selected again at once. The resolution below then
+    // runs the same as at entry — a link naming a gone Channel keeps its
+    // warning and the open picker.
+    if (
+      consumedSelection.current !== key ||
+      (!flow.selectedChannelId && eventChannels.length === 1)
+    ) {
       let target: string | undefined;
       if (eventSlug) {
         if (!slugEvent || slugEvent.slug !== eventSlug) return;
@@ -752,7 +761,9 @@ export default function DonateFlow() {
           </button>
         </Modal>
       )}
-      {step === 'amount' ? (
+      {/* The amount step waits for a Channel (#574): both exits need one, and
+          a one-Stream Event selects it at once, so the panel is not missed. */}
+      {step === 'amount' && selectedChannelId ? (
         <div className="btrl-panel p-6">
           <h2 className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">
             1 · How much?
@@ -950,7 +961,7 @@ export default function DonateFlow() {
             <TargetList eventSlug={boundEvent?.slug ?? ''} />
           )}
         </>
-      ) : (
+      ) : step === 'review' ? (
         <form
           className="btrl-panel p-6"
           onSubmit={(e) => {
@@ -1069,7 +1080,7 @@ export default function DonateFlow() {
               : `Confirm & pay ${fmt(plan?.new_money_cents ?? 0)}${plan?.requires_shipping ? ' + shipping' : ''}`}
           </button>
         </form>
-      )}
+      ) : null}
     </div>
   );
 }

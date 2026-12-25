@@ -326,7 +326,28 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     renderAt('/donate');
     expect(await screen.findByText('Choose a Channel before continuing.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+    // With no Channel chosen there is no amount step to act on (#574).
+    expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
+  });
+
+  it('hides the amount step until a Channel is chosen, then shows it at once (#574)', async () => {
+    const twoChannels = [channel, { ...channel, id: 'c2', name: 'Side', slug: 'side' }];
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
+    renderAt('/donate');
+    await screen.findByText('Choose a Channel before continuing.');
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.queryByText(/1 · how much/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stream 2' }));
+
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
+  });
+
+  it('shows the amount at once when the Event has one Stream (#574)', async () => {
+    renderAt('/donate');
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
   });
 
   it('selects among 2+ active Events on name, theme and stream count cards (#399)', async () => {
@@ -2514,7 +2535,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
     expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /choose incentives/i })).toBeDisabled();
+    // With no Channel chosen there is no amount step to act on (#574).
+    expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
   });
 
   it('auto-selects the only Stream on an event-level pinned link', async () => {
