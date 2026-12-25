@@ -943,7 +943,7 @@ export default function DonateFlow() {
                       }}
                       onClick={() => flow.setTab(tabKey)}
                     >
-                      <span className="font-bold truncate text-left max-sm:text-xs">
+                      <span className="font-bold truncate text-left">
                         {CATEGORY_DISPLAY[category]}
                         {/* The word "Pool" is redundant beside the amounts, and
                           on a phone-sized column it pushes the label into a
@@ -962,7 +962,7 @@ export default function DonateFlow() {
                         "$used / $total" on one line, so the total takes its own
                         line in every tab; that keeps the bars on one row and
                         large amounts inside their own column (#515). */}
-                      <span className="tabular-nums text-left max-sm:text-xs">
+                      <span className="tabular-nums text-left">
                         <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
                         <span className="whitespace-nowrap max-sm:block">
                           / {fmt(draft!.amountCents)}
@@ -1060,7 +1060,7 @@ export default function DonateFlow() {
                         }}
                         onClick={() => flow.setTab(tabKey)}
                       >
-                        <span className="flex items-center gap-1 text-xs sm:text-sm font-bold">
+                        <span className="flex items-center gap-1 text-sm font-bold">
                           <span className="truncate">{CATEGORY_DISPLAY[category]}</span>
                           {/* Obvious without relying on colour (#574). */}
                           {isOver && <span aria-hidden="true">!</span>}
