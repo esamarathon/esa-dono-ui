@@ -28,6 +28,26 @@ breaking changes.
   every reset when a host copy lags the manifest baked into the running image
   (`scripts/check-staging-drift.sh`, warn-only).
 
+### Fixed
+
+- **The Stream picked on bare `/donate` moves into the URL.** The address bar now pins
+  `/donate/<event>/<channel>` (`replace`) as soon as a Stream is picked, so it holds a
+  link the donor can copy, and the flow no longer remounts on that URL change: an
+  amount typed but not yet confirmed survives it. The share icons beside the Stream
+  buttons are gone — the URL is the share link now — while the per-incentive ones
+  stay.
+- **The donate amount step waits for a Stream.** With no Stream chosen, the amount
+  panel no longer shows with both actions disabled; it appears the moment a Stream
+  is chosen, at once on a one-Stream Event.
+- **The sticky pool bar shrinks while pinned.** Full size at its normal position, one
+  row of about the Review button's height when pinned: the three pool switches keep
+  their meters and Pool states, and one action stays — Review, or "Raise my
+  donation" while over budget. Nothing below jumps at the shrink.
+- **The over-budget state takes the warn tone.** The clashing error red becomes the
+  per-theme warn tone (WCAG AA text contrast in every theme and season variant), the
+  state is marked "!" so it never relies on colour alone, and the selected switch
+  keeps the CTA ink — the #529 contrast finding cannot come back.
+
 ## [0.31.0] — 2026-12-24
 
 ### Added
