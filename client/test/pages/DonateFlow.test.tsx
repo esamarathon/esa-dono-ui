@@ -659,24 +659,31 @@ describe('amount-first donate through the routed flow', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeDisabled();
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $25.00 / $5.00'));
-    // On the accent fill the text stays readable; the danger colour lives in
-    // the bar and the alert below (#529).
-    expect(poolTab('Rewards')).toHaveStyle({ color: 'rgb(0, 0, 0)' });
-    // The over-budget pool keeps the danger fill in its own bar (#517).
+    expect(poolTab('Rewards')).toHaveAccessibleName(
+      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+    );
+    // Over budget is marked in the label, never signalled by colour alone
+    // (#574).
+    expect(within(poolTab('Rewards')).getByText('!')).toBeInTheDocument();
+    // On the accent fill the ink is the CTA ink, readable on every theme's
+    // accent — the #529 contrast finding, kept fixed (#574). Asserted on the
+    // inline style: jsdom resolves an unfillable var() token to the property's
+    // initial value in getComputedStyle.
+    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--cta-text)');
+    // The over-budget pool takes the web's warn tone in its own bar (#574).
     // Asserted on the inline style: jsdom cannot resolve a var() token through
     // the background shorthand in getComputedStyle.
     expect(
       within(poolTab('Rewards')).getByTestId('progress-fill').style.getPropertyValue('background'),
-    ).toBe('var(--danger)');
+    ).toBe('var(--warn)');
     expect(screen.getByText(/Your reward selections add up to \$25\.00/)).toBeInTheDocument();
     fireEvent.click(poolTab('Targets'));
     expect(poolTab('Targets')).toHaveAttribute('aria-pressed', 'true');
     expect(poolTab('Rewards')).toHaveAttribute('aria-pressed', 'false');
-    // Off the accent fill the over-budget tab carries the danger colour (#529).
-    // Asserted on the inline style: jsdom resolves an unfillable var() token to
-    // the property's initial value in getComputedStyle.
-    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--danger-text)');
+    // Off the accent fill the over-budget tab carries the warn tone on its
+    // tint (#574).
+    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--warn-text)');
+    expect(poolTab('Rewards').style.getPropertyValue('background')).toBe('var(--warn-tint)');
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25.00/i }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeEnabled();
@@ -801,6 +808,19 @@ describe('amount-first donate through the routed flow', () => {
       name: 'Rewards Pool $25.00 / $5.00, over budget',
     });
     expect(within(over).getByText('!')).toBeInTheDocument();
+    // Selected: the accent fill with the CTA ink (#529 stayed fixed). Over
+    // budget keeps the warn tone in its bar either way (#574).
+    expect(over.style.getPropertyValue('background')).toBe('var(--accent)');
+    expect(over.style.getPropertyValue('color')).toBe('var(--cta-text)');
+    expect(within(over).getByTestId('progress-fill').style.getPropertyValue('background')).toBe(
+      'var(--warn)',
+    );
+    // Unselected: the warn tone on its tint (#574).
+    fireEvent.click(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $5.00') }),
+    );
+    expect(over.style.getPropertyValue('background')).toBe('var(--warn-tint)');
+    expect(over.style.getPropertyValue('color')).toBe('var(--warn-text)');
     // "Raise my donation" is one click away while pinned. The Review button
     // is disabled while over in either form, so the pinned action slot carries
     // the one action that can proceed.
@@ -1392,7 +1412,9 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByRole('button', { name: 'Clear rewards' });
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $25.00 / $5.00'));
+    expect(poolTab('Rewards')).toHaveAccessibleName(
+      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+    );
     expect(screen.getByText(/Your reward selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
@@ -1434,7 +1456,9 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByPlaceholderText('0.00');
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $25.00 / $5.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(
+      poolName('Polls Pool $25.00 / $5.00, over budget'),
+    );
     expect(screen.getByText(/Your poll selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 

@@ -903,17 +903,24 @@ export default function DonateFlow() {
                       aria-pressed={selected}
                       className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
                       style={{
-                        background: selected ? 'var(--accent)' : 'var(--border)',
-                        // An over-budget pool keeps the danger colour on its tab
-                        // through the bar and the alert below. Its text stays
-                        // readable on the accent fill, where --danger-text is
-                        // about 2.3:1 on Gold and near-invisible on the summer
-                        // accent (#529).
+                        // The over-budget state takes the web's warn tone (Deep
+                        // Gold), not the fixed error red, so it sits beside the
+                        // purple accents in every theme instead of clashing
+                        // (#574). The warn tint grounds its text at WCAG AA in
+                        // every theme (theme-contrast.test.ts), and the ink on
+                        // the accent fill is the CTA ink — the #529 contrast
+                        // finding, kept fixed.
+                        background:
+                          isOver && !selected
+                            ? 'var(--warn-tint)'
+                            : selected
+                              ? 'var(--accent)'
+                              : 'var(--border)',
                         color:
                           isOver && !selected
-                            ? 'var(--danger-text)'
+                            ? 'var(--warn-text)'
                             : selected
-                              ? 'black'
+                              ? 'var(--cta-text)'
                               : undefined,
                       }}
                       onClick={() => flow.setTab(tabKey)}
@@ -924,6 +931,14 @@ export default function DonateFlow() {
                           on a phone-sized column it pushes the label into a
                           truncate, so it drops out below sm (#517). */}
                         <span className="max-sm:hidden"> Pool</span>
+                        {/* Over budget is marked in the label, never signalled
+                          by colour alone (#574). */}
+                        {isOver && (
+                          <>
+                            {' '}
+                            <span aria-hidden="true">!</span>
+                          </>
+                        )}
                       </span>
                       {/* Below sm a third of the row is too narrow for
                         "$used / $total" on one line, so the total takes its own
@@ -934,6 +949,7 @@ export default function DonateFlow() {
                         <span className="whitespace-nowrap max-sm:block">
                           / {fmt(draft!.amountCents)}
                         </span>
+                        {isOver && <span className="sr-only">, over budget</span>}
                       </span>
                       <ProgressBar
                         className="mt-1"
@@ -942,8 +958,9 @@ export default function DonateFlow() {
                         animateOnChange={false}
                         // The selected tab's bar carries the accent; the others
                         // read muted, so all three pool states stay visible
-                        // without switching (#517).
-                        fillColor={isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'}
+                        // without switching (#517). Over budget takes the warn
+                        // tone (#574).
+                        fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
                         // An empty pool glows, so the pools the donor has not
                         // allocated to are the ones that catch the eye. The
                         // selected tab is already marked, and nothing glows
@@ -958,7 +975,7 @@ export default function DonateFlow() {
                 <div
                   role="alert"
                   className="font-data text-sm mt-3"
-                  style={{ color: 'var(--danger-text)' }}
+                  style={{ color: 'var(--warn-text)' }}
                 >
                   {(['reward', 'poll', 'target'] as const)
                     .filter((category) => plan!.overage_cents[category] > 0)
@@ -1007,12 +1024,20 @@ export default function DonateFlow() {
                         )}${isOver ? ', over budget' : ''}`}
                         className="flex flex-col min-w-0 px-1 py-1 rounded-sm"
                         style={{
-                          background: selected ? 'var(--accent)' : 'var(--border)',
+                          // The same over-budget treatment as the full switch:
+                          // the web's warn tone on its tint, the CTA ink on the
+                          // accent fill (#574, #529 stayed fixed).
+                          background:
+                            isOver && !selected
+                              ? 'var(--warn-tint)'
+                              : selected
+                                ? 'var(--accent)'
+                                : 'var(--border)',
                           color:
                             isOver && !selected
-                              ? 'var(--danger-text)'
+                              ? 'var(--warn-text)'
                               : selected
-                                ? 'black'
+                                ? 'var(--cta-text)'
                                 : undefined,
                         }}
                         onClick={() => flow.setTab(tabKey)}
@@ -1027,9 +1052,7 @@ export default function DonateFlow() {
                           value={used}
                           max={draft!.amountCents}
                           animateOnChange={false}
-                          fillColor={
-                            isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'
-                          }
+                          fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
                           emptyGlow={!!plan && used === 0 && !selected}
                         />
                       </button>
