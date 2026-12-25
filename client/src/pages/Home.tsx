@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { emblemSrcFor } from '../lib/theme';
+import { prototypeOn } from './prototype-desktop-donate/gate';
 
 /**
  * Static homepage identity (#148): the public aggregate total, target bar and
@@ -12,8 +14,21 @@ const CAMPAIGN_NAME = 'ESA Charity Marathon';
 const CAMPAIGN_DESCRIPTION =
   'A charity speedrunning stream raising money for a great cause. Watch runners tackle games at incredible speeds while supporting charity!';
 
+// PROTOTYPE — THROWAWAY (#576): `/?variant=D|D2|D3|D4`, dev builds only.
+const DesktopDonatePrototype = import.meta.env.DEV
+  ? lazy(() => import('./prototype-desktop-donate'))
+  : null;
+
 export default function Home() {
   const { resolved, season } = useTheme();
+  const [params] = useSearchParams();
+
+  if (DesktopDonatePrototype && prototypeOn(params.toString()))
+    return (
+      <Suspense fallback={null}>
+        <DesktopDonatePrototype />
+      </Suspense>
+    );
 
   return (
     <div className="max-w-3xl mx-auto p-8">

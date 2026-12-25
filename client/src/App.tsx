@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import ScheduleStrip from './components/ScheduleStrip';
 import FeedbackButton from './components/FeedbackButton';
@@ -47,6 +47,25 @@ import ModeratorClaims from './pages/moderator/ModeratorClaims';
 import ModeratorUnusedPoolMoney from './pages/moderator/ModeratorUnusedPoolMoney';
 import ModeratorDonations from './pages/moderator/ModeratorDonations';
 import ModeratorAuctions from './pages/moderator/ModeratorAuctions';
+import { prototypeOn } from './pages/prototype-desktop-donate/gate';
+// PROTOTYPE — THROWAWAY (#576): the total raised in the navbar, dev builds only.
+const NavTotalPrototype = import.meta.env.DEV
+  ? lazy(() => import('./pages/prototype-desktop-donate/NavTotal'))
+  : null;
+function DonorNavbar() {
+  const { search } = useLocation();
+  if (!NavTotalPrototype || !prototypeOn(search)) return <Navbar />;
+  return (
+    <Navbar
+      total={
+        <Suspense fallback={null}>
+          <NavTotalPrototype />
+        </Suspense>
+      }
+    />
+  );
+}
+
 /** Fires a `page_view` span on every client-side route change. */
 function PageViewTracker() {
   const location = useLocation();
@@ -107,7 +126,7 @@ export default function App() {
                   <BroadcastBanner />
                   <DraftPledgeProvider>
                     <PageViewTracker />
-                    <Navbar />
+                    <DonorNavbar />
                     <ScheduleStrip />
                     <FeedbackButton />
                     <div className="flex-1">

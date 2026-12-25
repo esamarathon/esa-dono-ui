@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getSession } from '../api/donor';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
@@ -13,7 +13,8 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
-export default function Navbar() {
+/** `total`: PROTOTYPE (#576), the total raised; donor shell only, dev builds only. */
+export default function Navbar({ total }: { total?: ReactNode }) {
   const [donor, setDonor] = useState<SessionDonor | null>(null);
   const { flags } = useFeatureFlags();
   const { resolved, season } = useTheme();
@@ -56,7 +57,10 @@ export default function Navbar() {
 
   return (
     <nav
-      className="flex items-center gap-6 px-6 py-4 border-b max-sm:gap-3 max-sm:px-4"
+      className={`flex items-center gap-6 px-6 py-4 border-b max-sm:gap-3 max-sm:px-4 ${
+        // Below lg the total is a second row; the links row (56px) scrolls away.
+        total ? 'sticky z-40 top-[-56px] lg:top-0 max-lg:flex-wrap !gap-y-0 max-lg:pb-0' : ''
+      }`}
       style={{
         background: 'var(--bg)',
         borderColor: 'var(--border)',
@@ -105,6 +109,7 @@ export default function Navbar() {
       >
         {resume ? `resume ${fmt(draft.amountCents)} donation` : 'donate'}
       </NavLink>
+      {total}
       <div className="ml-auto flex items-center gap-4">
         <ProfileMenu donor={donor} onLogout={logout} />
       </div>
