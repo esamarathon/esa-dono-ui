@@ -34,7 +34,7 @@ type LegacyTarget = { kind: LegacyTargetKind; id: string };
 
 /** Donor-facing noun per legacy link target, for the stale-link notice (#400). */
 const TARGET_NOUNS: Record<LegacyTargetKind, string> = {
-  channel: 'channel',
+  channel: 'stream',
   reward: CATEGORY_NOUN.reward,
   poll: CATEGORY_NOUN.poll,
   target: CATEGORY_NOUN.target,
@@ -332,7 +332,7 @@ export default function DonateFlow() {
       .catch(() => {
         if (active) {
           if (hasDraft && !draftChannelId) {
-            setLinkWarning("That event isn't open for donations. Choose another Channel.");
+            setLinkWarning("That event isn't open for donations. Choose another stream.");
             setDeadSlug(true);
           } else setLinkError("That event isn't open for donations.");
         }
@@ -391,13 +391,13 @@ export default function DonateFlow() {
         if (channelSlug && !target) {
           consumedSelection.current = key;
           if (draft && !draft.channelId)
-            setLinkWarning("That Channel isn't open for donations. Choose another Channel.");
-          else setLinkError("That channel isn't open for donations.");
+            setLinkWarning("That stream isn't open for donations. Choose another stream.");
+          else setLinkError("That stream isn't open for donations.");
           return;
         }
       } else if (params.has('channel')) {
         target = eventChannels.find((c) => c.id === params.get('channel'))?.id;
-        if (!target) setLinkWarning('That channel is no longer available.');
+        if (!target) setLinkWarning('That stream is no longer available.');
       } else {
         target =
           flow.rewards.find((r) => r.id === params.get('reward'))?.channel_id ??
@@ -537,16 +537,16 @@ export default function DonateFlow() {
                 : pending.payment_state === 'LEGACY_PAID'
                   ? 'Old-shape payment received as wallet credit. The original incentives were not fulfilled.'
                   : pending.payment_state === 'OPEN'
-                    ? 'Continue the same checkout, or cancel it before editing or switching Channel.'
+                    ? 'Continue the same checkout, or cancel it before editing or switching streams.'
                     : 'Payment status is not confirmed. Editing and new checkout are blocked.'}
             </p>
             {pending.format === 'POOLED' ? (
               <PledgeReview
                 plan={pending.plan}
+                readOnly
                 defaultTarget={flow.defaultTarget}
                 defaultTargetChain={flow.defaultTargetChain}
                 targetRemaining={targetRemaining}
-                previewError={flow.previewError}
               />
             ) : (
               <section aria-label="Legacy review">
@@ -559,7 +559,7 @@ export default function DonateFlow() {
               </section>
             )}
             <p className="font-data mb-2">
-              Channel: {pending.channel_name ?? pending.channel_id ?? 'unassigned'}
+              Stream: {pending.channel_name ?? pending.channel_id ?? 'unassigned'}
             </p>
             <p className="font-data mb-2">Display name: {pending.display_name || 'Anonymous'}</p>
             <p className="font-body mb-4">Message: {pending.comment || '(none)'}</p>
@@ -707,9 +707,9 @@ export default function DonateFlow() {
       )}
       {errors}
       <div className="btrl-panel p-4 mb-6">
-        <p className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">Channel</p>
+        <p className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">Stream</p>
         {eventChannels.length === 0 ? (
-          <p>No channels are open right now.</p>
+          <p>No streams are open right now.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {eventChannels.map((c, index) => {
@@ -739,13 +739,13 @@ export default function DonateFlow() {
           </div>
         )}
         {!selectedChannelId && (
-          <p className="font-body text-sm mt-2">Choose a Channel before continuing.</p>
+          <p className="font-body text-sm mt-2">Choose a stream before continuing.</p>
         )}
       </div>
       {flow.pendingChannelId && (
-        <Modal title="Switch Channel?" onClose={flow.cancelChannelSwitch}>
+        <Modal title="Switch stream?" onClose={flow.cancelChannelSwitch}>
           <p className="font-body text-sm mb-4">
-            Switching removes your current Channel's selections. Shared selections and your donation
+            Switching removes your current stream's selections. Shared selections and your donation
             amount stay.
           </p>
           <button
@@ -904,7 +904,8 @@ export default function DonateFlow() {
                 switch reads as buttons with aria-pressed, not a tablist, because
                 each one now carries its own meter (a meter nested in a tab is
                 presentational) (#517). The pool amounts stay in the accessible
-                name, so the state is textual. */}
+                name, so the state is textual; "Pool" is internal vocabulary and
+                stays out of donor copy and accessible names (#575). */}
               <div
                 role="group"
                 aria-label="Incentive categories"
@@ -945,10 +946,6 @@ export default function DonateFlow() {
                     >
                       <span className="font-bold truncate text-left">
                         {CATEGORY_DISPLAY[category]}
-                        {/* The word "Pool" is redundant beside the amounts, and
-                          on a phone-sized column it pushes the label into a
-                          truncate, so it drops out below sm (#517). */}
-                        <span className="max-sm:hidden"> Pool</span>
                         {/* Over budget is marked in the label, never signalled
                           by colour alone (#574). */}
                         {isOver && (
@@ -1037,7 +1034,7 @@ export default function DonateFlow() {
                         key={category}
                         type="button"
                         aria-pressed={selected}
-                        aria-label={`${CATEGORY_DISPLAY[category]} Pool ${fmt(used)} / ${fmt(
+                        aria-label={`${CATEGORY_DISPLAY[category]} ${fmt(used)} / ${fmt(
                           draft!.amountCents,
                         )}${isOver ? ', over budget' : ''}`}
                         className="flex flex-col min-w-0 px-0.5 py-0.5 rounded-sm"

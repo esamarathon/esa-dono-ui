@@ -173,6 +173,39 @@ describe('PollList', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
+  it('drops the intro paragraph and keeps "$1 = 1 vote" by the amount fields (#575)', async () => {
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(screen.queryByText(/Choose votes from your poll/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused amounts top up/)).not.toBeInTheDocument();
+    expect(screen.getByText('$1 = 1 vote')).toBeInTheDocument();
+  });
+
+  it('never says Pool in the write-in dialog (#575)', async () => {
+    mocks.getPolls.mockResolvedValue([
+      { ...poll, allow_custom_entries: true, auto_approve: false },
+    ]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
+    expect(
+      screen.getByText(
+        /This option counts toward your polls and is submitted with your donation\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/if rejected, the amount becomes credit for other polls/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Pool/)).not.toBeInTheDocument();
+  });
+
   it('renders the option image with the option label as alt text (#220)', async () => {
     mocks.getPolls.mockResolvedValue([
       {
@@ -700,6 +733,17 @@ describe('TargetList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
+  it('drops the intro paragraph (#575)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Race entry');
+    expect(screen.queryByText(/Choose amounts from your target/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Default target list/)).not.toBeInTheDocument();
+  });
+
   it('renders targets with progress and adds a contribution', async () => {
     render(
       <Wrapper>
@@ -1069,6 +1113,23 @@ describe('RewardList', () => {
     mocks.getTargets.mockResolvedValue([]);
     mocks.getChannels.mockResolvedValue([channel]);
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
+  });
+
+  it('drops the intro paragraph and drops Pool from the claim dialog (#575)', async () => {
+    // SHOUTOUT carries a claim field, so Add opens the claim dialog.
+    mocks.getRewards.mockResolvedValue([{ ...reward, type: 'SHOUTOUT' }]);
+    render(
+      <Wrapper>
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('T-shirt');
+    expect(screen.queryByText(/Choose rewards from your reward/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/This adds/)).toHaveTextContent(
+      'This adds $10.00 to your rewards.',
+    );
+    expect(screen.queryByText(/Pool/)).not.toBeInTheDocument();
   });
 
   it('renders rewards and adds one to the cart', async () => {

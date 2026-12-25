@@ -218,25 +218,26 @@ function externalDraft(d: DraftPledge | null) {
 async function choose(amount = '$10') {
   fireEvent.click(await screen.findByRole('button', { name: amount }));
   fireEvent.click(screen.getByRole('button', { name: /choose incentives/i }));
-  await screen.findByRole('button', { name: /^Rewards\s*Pool\s*/ });
+  await screen.findByRole('button', { name: /^Rewards\s*\$/ });
 }
 /**
  * The merged category switch: one button per pool that both selects the
  * category and reports that pool's usage (#517). Its accessible name carries
- * the amounts, so the state stays textual. The name matcher is
- * whitespace-tolerant because the label and amount spans are separate text
- * runs: jsdom 31 computes "RewardsPool$0 / $5", jsdom 24 inserted a word
- * separator at every element boundary, and browsers render "Rewards Pool$0 / $5".
+ * the amounts, so the state stays textual — and never the word "Pool" (#575).
+ * The name matcher is whitespace-tolerant because the label and amount spans
+ * are separate text runs: jsdom 31 computes "Rewards$0 / $5", jsdom 24
+ * inserted a word separator at every element boundary, and browsers render
+ * "Rewards $0 / $5".
  */
 function poolTab(pool: 'Rewards' | 'Polls' | 'Targets') {
-  return screen.getByRole('button', { name: new RegExp(`^${pool}\\s*Pool\\s*`) });
+  return screen.getByRole('button', { name: new RegExp(`^${pool}\\s*\\$`) });
 }
 
 /**
  * Whitespace-tolerant matcher for a pool switch's full accessible name. The
  * label and amount spans are separate text runs, so jsdom versions and
- * browsers disagree about where word separators land ("Rewards Pool $2 / $5"
- * vs "Rewards Pool$2 / $5" vs "RewardsPool$2 / $5") (#517).
+ * browsers disagree about where word separators land ("Rewards $2 / $5"
+ * vs "Rewards$2 / $5") (#517).
  */
 function poolName(name: string) {
   return new RegExp(
@@ -326,7 +327,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Incentive categories' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Stream \d+$/ })).not.toBeInTheDocument();
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
   });
 
   it('enters the flow bound to the only active Event, naming it in the header (#399)', async () => {
@@ -341,7 +342,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
     const choose = await screen.findByRole('button', { name: /choose incentives/i });
     await waitFor(() => expect(choose).toBeEnabled());
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
     fireEvent.click(choose);
     await waitFor(() => {
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
@@ -354,7 +355,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getChannels).mockResolvedValue(twoChannels);
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     renderAt('/donate');
-    expect(await screen.findByText('Choose a Channel before continuing.')).toBeInTheDocument();
+    expect(await screen.findByText('Choose a stream before continuing.')).toBeInTheDocument();
     // With no Channel chosen there is no amount step to act on (#574).
     expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
   });
@@ -365,7 +366,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
     renderAt('/donate');
-    await screen.findByText('Choose a Channel before continuing.');
+    await screen.findByText('Choose a stream before continuing.');
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.queryByText(/1 · how much/i)).not.toBeInTheDocument();
 
@@ -550,7 +551,11 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('textbox', { name: 'Email address (required)' })).toHaveValue(
       'donor@example.com',
     );
-    expect(screen.getByText(/Unused poll money: \$1.00/)).toBeInTheDocument();
+    // No picks: no category sections and no unused-money caveats — the Help
+    // page explains unused money (#575 decisions 1, 2).
+    expect(screen.queryByRole('region', { name: /review/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
+    expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$1.00');
     expect(screen.queryByText(/Wallet credit returned/i)).not.toBeInTheDocument();
   });
 
@@ -583,16 +588,29 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
-  it('keeps empty poll review customer-facing without staff reservation details', async () => {
+  it('with no picks shows no category sections — just the target line, the amount and pay (#575)', async () => {
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({
+      target: { id: 'g1', title: 'Glitch run' },
+      chain: [{ id: 'g1', title: 'Glitch run', remaining_cents: 5000 }],
+    });
     save(saved({ amountCents: 5000 }));
     renderAt();
-    const polls = await screen.findByRole('region', { name: 'Polls review' });
-    expect(polls).toHaveTextContent('Unused poll money: $50.00. Polls have no default.');
-    expect(polls).toHaveTextContent('Unused pool money does not become spendable wallet credit.');
-    expect(polls).not.toHaveTextContent(/moderator|reserv|eligibility|subject to availability/i);
+    // A category gets a section only when the donor picked something in it.
+    expect(screen.queryByRole('region', { name: /review/ })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your $50.00 also goes toward Glitch run, this stream's current target.",
+    );
+    expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$50.00');
+    // Unused money is not mentioned, no wallet rows without credit, and no
+    // availability line without poll or target picks (#575 decisions 2, 6, 7).
+    expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Wallet credit applied/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You pay/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/can close before your payment completes/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/moderator|reserv|eligibility/i)).not.toBeInTheDocument();
   });
 
-  it('shows the availability notice only for selected targets, not empty polls', async () => {
+  it('shows the availability line once, only when a poll or target is picked (#575)', async () => {
     save(
       saved({
         selections: [
@@ -612,15 +630,17 @@ describe('amount-first donate through the routed flow', () => {
     ]);
     renderAt();
     const targets = await screen.findByRole('region', { name: 'Targets review' });
-    await waitFor(() =>
-      expect(targets).toHaveTextContent(
-        'Selections are subject to availability when payment completes.',
-      ),
-    );
-    expect(targets).not.toHaveTextContent('The destination may change');
-    expect(screen.getByRole('region', { name: 'Polls review' })).not.toHaveTextContent(
-      /eligibility|subject to availability/i,
-    );
+    // The row leads with the total and explains the top-up underneath (#575).
+    await waitFor(() => expect(targets).toHaveTextContent('Glitch run: $10.00'));
+    expect(targets).toHaveTextContent('You chose $2.00, and $8.00 was added');
+    // The old per-category caveat is gone; its one replacement appears once,
+    // outside the sections, above the pay button.
+    expect(
+      screen.queryByText('Selections are subject to availability when payment completes.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText('Polls and targets can close before your payment completes.'),
+    ).toHaveLength(1);
   });
 
   it('keeps a draft saved before the goal -> target rename and reads it as targets (#510)', async () => {
@@ -646,11 +666,7 @@ describe('amount-first donate through the routed flow', () => {
     ]);
     renderAt();
     const targets = await screen.findByRole('region', { name: 'Targets review' });
-    await waitFor(() =>
-      expect(targets).toHaveTextContent(
-        'Selections are subject to availability when payment completes.',
-      ),
-    );
+    await waitFor(() => expect(targets).toHaveTextContent('Glitch run: $10.00'));
     // Not dropped as invalid.
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!)).toMatchObject({
       id: 'draft-one',
@@ -673,7 +689,7 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Review →' })).toBeDisabled();
     expect(poolTab('Rewards')).toHaveAccessibleName(
-      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+      poolName('Rewards $25.00 / $5.00, over budget'),
     );
     // Over budget is marked in the label, never signalled by colour alone
     // (#574).
@@ -718,7 +734,7 @@ describe('amount-first donate through the routed flow', () => {
       const tab = poolTab(pool);
       expect(tab.parentElement).toBe(group);
       expect(tab).toHaveClass('min-w-0');
-      expect(tab).toHaveAccessibleName(poolName(`${pool} Pool $0.00 / $5.00`));
+      expect(tab).toHaveAccessibleName(poolName(`${pool} $0.00 / $5.00`));
       // Below sm the total takes its own line, so a large amount never runs
       // past its own column (#515).
       expect(within(tab).getByText('$0.00')).toHaveClass('whitespace-nowrap');
@@ -733,8 +749,8 @@ describe('amount-first donate through the routed flow', () => {
       );
     }
     // All three pools report their state without switching category.
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $0.00 / $5.00'));
-    expect(poolTab('Targets')).toHaveAccessibleName(poolName('Targets Pool $0.00 / $5.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $5.00'));
+    expect(poolTab('Targets')).toHaveAccessibleName(poolName('Targets $0.00 / $5.00'));
     // An unallocated pool glows inside its trough (a slow pulse); the selected
     // tab already carries the accent fill, so it adds no second cue (#517).
     const glow = within(poolTab('Polls')).getByTestId('progress-glow');
@@ -757,7 +773,7 @@ describe('amount-first donate through the routed flow', () => {
     const compact = await screen.findByTestId('pool-bar-compact');
     for (const pool of ['Rewards', 'Polls', 'Targets'] as const) {
       expect(
-        within(compact).getByRole('button', { name: poolName(`${pool} Pool $0.00 / $5.00`) }),
+        within(compact).getByRole('button', { name: poolName(`${pool} $0.00 / $5.00`) }),
       ).toBeInTheDocument();
     }
     expect(within(compact).getByRole('button', { name: 'Review →' })).toBeInTheDocument();
@@ -786,20 +802,20 @@ describe('amount-first donate through the routed flow', () => {
     // Each Pool's state is textual (accessible name) and metered; the
     // switches are ordinary buttons, so keyboard and screen reader work.
     const rewards = within(compact).getByRole('button', {
-      name: poolName('Rewards Pool $5.00 / $10.00'),
+      name: poolName('Rewards $5.00 / $10.00'),
     });
     expect(rewards).toHaveAttribute('aria-pressed', 'true');
     expect(rewards).not.toBeDisabled();
     expect(within(rewards).getByTestId('progress-fill')).toHaveStyle({ width: '50%' });
     expect(
-      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+      within(compact).getByRole('button', { name: poolName('Polls $0.00 / $10.00') }),
     ).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(
-      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+      within(compact).getByRole('button', { name: poolName('Polls $0.00 / $10.00') }),
     );
     expect(
-      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+      within(compact).getByRole('button', { name: poolName('Polls $0.00 / $10.00') }),
     ).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(within(compact).getByRole('button', { name: 'Review →' }));
@@ -818,7 +834,7 @@ describe('amount-first donate through the routed flow', () => {
     const compact = await screen.findByTestId('pool-bar-compact');
     // Obvious without colour: the state is in the name and a visible marker.
     const over = within(compact).getByRole('button', {
-      name: 'Rewards Pool $25.00 / $5.00, over budget',
+      name: 'Rewards $25.00 / $5.00, over budget',
     });
     expect(within(over).getByText('!')).toBeInTheDocument();
     // Selected: the accent fill with the CTA ink (#529 stayed fixed). Over
@@ -829,9 +845,7 @@ describe('amount-first donate through the routed flow', () => {
       'var(--warn)',
     );
     // Unselected: the warn tone on its tint (#574).
-    fireEvent.click(
-      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $5.00') }),
-    );
+    fireEvent.click(within(compact).getByRole('button', { name: poolName('Polls $0.00 / $5.00') }));
     expect(over.style.getPropertyValue('background')).toBe('var(--warn-tint)');
     expect(over.style.getPropertyValue('color')).toBe('var(--warn-text)');
     // "Raise my donation" is one click away while pinned. The Review button
@@ -848,7 +862,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await within(compact).findByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 
-  it('shows donor base plus locked proportional auto rows and live default target preview', async () => {
+  it('rows lead with the total and explain the top-up; the target line names the live preview (#575)', async () => {
     save(
       saved({
         amountCents: 1000,
@@ -880,26 +894,63 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt();
     const polls = await screen.findByRole('region', { name: 'Polls review' });
-    await waitFor(() => expect(polls).toHaveTextContent('$2.00 + $8.00'));
-    expect(polls).toHaveTextContent('$2.00 + $8.00 auto = $10.00');
-    expect(within(polls).getByTestId('review-auto-note')).toHaveTextContent(
-      'Auto: assigned automatically from your unused Pool, in proportion to your selections.',
+    await waitFor(() =>
+      expect(within(polls).getByTestId('review-row-total')).toHaveTextContent('$10.00'),
     );
+    expect(polls).toHaveTextContent('Runner: $10.00');
+    // A topped-up row explains itself underneath; there is no separate
+    // "auto" note (#575 decision 4).
+    expect(within(polls).getByTestId('review-row-note')).toHaveTextContent(
+      'You chose $2.00, and $8.00 was added from the rest of your donation.',
+    );
+    expect(within(polls).queryByTestId('review-auto-note')).not.toBeInTheDocument();
     expect(polls).not.toHaveTextContent('locked');
-    expect(within(polls).getByTestId('review-row-total')).toHaveTextContent('$10.00');
     expect(within(polls).queryByRole('button')).not.toBeInTheDocument();
-    expect(polls).toHaveTextContent(
-      'Selections are subject to availability when payment completes.',
+    // No target picked: the target line names the stream's current target
+    // from the live preview (#575 decision 3). The first target takes it all,
+    // so no "and other targets".
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your $10.00 also goes toward Glitch run, this stream's current target.",
     );
-    expect(await screen.findByText(/now: Glitch run/)).toBeInTheDocument();
-    const targets = screen.getByRole('region', { name: 'Targets review' });
-    expect(targets).toHaveTextContent('The destination may change when your payment completes.');
-    expect(targets).not.toHaveTextContent(
-      /eligibility|subject to availability|ordered Default target list/i,
+    // The availability line appears once, outside the sections (#575).
+    expect(polls).not.toHaveTextContent('can close before your payment completes');
+    expect(
+      screen.getAllByText('Polls and targets can close before your payment completes.'),
+    ).toHaveLength(1);
+  });
+
+  it('adds "and other targets" when the first target cannot take it all (#575)', async () => {
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({
+      target: { id: 'g1', title: 'Glitch run' },
+      chain: [{ id: 'g1', title: 'Glitch run', remaining_cents: 300 }],
+    });
+    save(saved({ amountCents: 1000 }));
+    renderAt();
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your $10.00 also goes toward Glitch run, this stream's current target, and other targets.",
     );
   });
 
-  it('models the target cap and says where the excess continues (#201)', async () => {
+  it('falls back to the generic target line when the live preview fails (#575)', async () => {
+    vi.mocked(getDefaultTargetPreview).mockRejectedValue(new Error('offline'));
+    save(saved({ amountCents: 1000 }));
+    renderAt();
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your donation also helps fund this stream's targets.",
+    );
+  });
+
+  it('shows no target line when no target is eligible (#575)', async () => {
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
+    save(saved({ amountCents: 1000 }));
+    renderAt();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeEnabled(),
+    );
+    expect(screen.queryByTestId('review-target-line')).not.toBeInTheDocument();
+  });
+
+  it('caps a target row at its remaining need and names the remainder only when it moves (#575, #201)', async () => {
     save(
       saved({
         selections: [
@@ -926,19 +977,46 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt();
     const targets = await screen.findByRole('region', { name: 'Targets review' });
-    expect(await screen.findByLabelText('Target cap')).toHaveTextContent(
-      'Glitch run is capped at $3.00 of $10.00: it only needs $3.00 more.',
+    // One line replaces the old two cap paragraphs: the row leads with what
+    // the target gets, and the remainder is named because another target
+    // takes it (#575 decision 5).
+    const note = await within(targets).findByTestId('review-cap-note');
+    expect(note).toHaveTextContent(
+      'It only needs $3.00 more. The other $7.00 goes to other targets.',
     );
-    await waitFor(() =>
-      expect(targets).toHaveTextContent(
-        "$7.00 continues to your other targets in proportion, then the Channel's default target (now: Glitch run); anything no target can take becomes Unused pool money.",
-      ),
-    );
+    expect(within(targets).getByTestId('review-row-total')).toHaveTextContent('$3.00');
+    expect(targets).toHaveTextContent('Glitch run: $3.00');
     // The immutable plan is unchanged: the donor still pledged the full amount.
-    expect(targets).toHaveTextContent('$10.00');
+    expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
   });
 
-  it('recalculates Wallet credit on review and separates new money and shipping', async () => {
+  it('says nothing about capped money that no target takes (#575)', async () => {
+    save(
+      saved({
+        selections: [
+          {
+            kind: 'TARGET',
+            variant_id: null,
+            target_id: 'g1',
+            label: 'Glitch run',
+            amount_cents: 1000,
+            insertion_order: 0,
+          },
+        ],
+      }),
+    );
+    vi.mocked(getTargets).mockResolvedValue([
+      { event_id: 'e1', id: 'g1', title: 'Glitch run', current_cents: 700, target_cents: 1000 },
+    ]);
+    vi.mocked(getDefaultTargetPreview).mockRejectedValue(new Error('offline'));
+    renderAt();
+    const targets = await screen.findByRole('region', { name: 'Targets review' });
+    const note = await within(targets).findByTestId('review-cap-note');
+    expect(note).toHaveTextContent('It only needs $3.00 more.');
+    expect(note).not.toHaveTextContent('goes to other targets');
+  });
+
+  it('recalculates Wallet credit on review and shows only the totals that apply (#575)', async () => {
     localStorage.setItem('donor_session_active', '1');
     vi.mocked(getDonor).mockResolvedValue({
       id: 'donor',
@@ -956,9 +1034,11 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Confirm & pay $0.50' })).toBeEnabled(),
     );
+    // Credit applied: both wallet rows show, "You pay" names the new money.
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$9.50');
-    expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$0.50');
-    expect(screen.getByText('Shipping (separate)').parentElement).toHaveTextContent('No shipping');
+    expect(screen.getByText('You pay').parentElement).toHaveTextContent('$0.50');
+    // Nothing ships: no shipping row at all (#575 decision 6).
+    expect(screen.queryByText('Shipping')).not.toBeInTheDocument();
   });
 
   it('keeps the Message field focused and keeps its keystrokes through a background catalog refresh', async () => {
@@ -1050,7 +1130,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(pay).not.toHaveTextContent('Marathon');
   });
 
-  it('keeps confirmed physical cost in new money and shows separate shipping', async () => {
+  it('keeps confirmed physical cost in new money and shows the shipping row only when something ships (#575)', async () => {
     localStorage.setItem('donor_session_active', '1');
     vi.mocked(getDonor).mockResolvedValue({
       id: 'donor',
@@ -1086,9 +1166,9 @@ describe('amount-first donate through the routed flow', () => {
       expect(screen.getByRole('button', { name: 'Confirm & pay $5.00 + shipping' })).toBeEnabled(),
     );
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$5.00');
-    expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$5.00');
-    expect(screen.getByText('Shipping (separate)').parentElement).toHaveTextContent(
-      'outside the donation and Pools',
+    expect(screen.getByText('You pay').parentElement).toHaveTextContent('$5.00');
+    expect(screen.getByText('Shipping').parentElement).toHaveTextContent(
+      'Added at payment; outside the donation',
     );
   });
 
@@ -1211,11 +1291,11 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '2.00' } });
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $0.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $10.00'));
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm this poll' }));
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $2.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $2.00 / $10.00'));
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
@@ -1242,7 +1322,7 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(discard);
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
     expect(screen.queryByText('Unsaved changes')).toBeNull();
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $0.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $10.00'));
     // Local state only: the draft cart never saw the staged edit.
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
   });
@@ -1321,7 +1401,7 @@ describe('amount-first donate through the routed flow', () => {
     const inputs = screen.getAllByPlaceholderText('0.00') as HTMLInputElement[];
     expect(inputs.map((i) => i.value)).toEqual(['2.00', '3.00', '1.00']);
     expect(screen.getByText(/Your option/)).toBeInTheDocument();
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $7.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $7.00 / $10.00'));
 
     // Committed votes exist, so the control resets the poll and says so.
     const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
@@ -1334,7 +1414,7 @@ describe('amount-first donate through the routed flow', () => {
       screen.getAllByPlaceholderText('0.00').map((i) => (i as HTMLInputElement).value),
     ).toEqual(['', '', '1.00']);
     expect(screen.queryByText(/Your option/)).toBeNull();
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $1.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $1.00 / $10.00'));
     expect(
       JSON.parse(localStorage.getItem('donation_draft_v1')!).selections.map(
         (i: { target_id: string }) => i.target_id,
@@ -1383,7 +1463,7 @@ describe('amount-first donate through the routed flow', () => {
     // Not back to the committed $2.00: the staged edit and the vote are gone.
     expect(screen.getByPlaceholderText('0.00')).toHaveValue('');
     expect(screen.queryByText('Unsaved changes')).toBeNull();
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $0.00 / $10.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $10.00'));
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
   });
 
@@ -1430,14 +1510,14 @@ describe('amount-first donate through the routed flow', () => {
 
     await screen.findByRole('button', { name: 'Clear rewards' });
     expect(poolTab('Rewards')).toHaveAccessibleName(
-      poolName('Rewards Pool $25.00 / $5.00, over budget'),
+      poolName('Rewards $25.00 / $5.00, over budget'),
     );
     expect(screen.getByText(/Your reward selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear rewards' }));
     // Rows and the pool gauge go back to zero and the alert clears with them.
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $0.00 / $5.00'));
+    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards $0.00 / $5.00'));
     expect(screen.queryByText(/Your reward selections add up to/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();
   });
@@ -1473,14 +1553,12 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByPlaceholderText('0.00');
-    expect(poolTab('Polls')).toHaveAccessibleName(
-      poolName('Polls Pool $25.00 / $5.00, over budget'),
-    );
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $25.00 / $5.00, over budget'));
     expect(screen.getByText(/Your poll selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset votes in Poll' }));
-    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls Pool $0.00 / $5.00'));
+    expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $5.00'));
     expect(screen.queryByText(/Your poll selections add up to/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();
   });
@@ -1517,7 +1595,7 @@ describe('amount-first donate through the routed flow', () => {
 
     // Leaving the polls tab still discards the staged edit.
     fireEvent.click(poolTab('Rewards'));
-    fireEvent.click(await screen.findByRole('button', { name: /^Polls\s*Pool\s*/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Polls\s*\$/ }));
     expect(await screen.findByPlaceholderText('0.00')).toHaveValue('');
     expect(screen.queryByText('Unsaved changes')).toBeNull();
 
@@ -1525,12 +1603,13 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.change(screen.getByPlaceholderText('0.00'), { target: { value: '3.00' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Discard and review' }));
-    const pollsReview = await screen.findByRole('region', { name: 'Polls review' });
-    expect(pollsReview).not.toHaveTextContent('Runner');
+    await screen.findByRole('heading', { name: /review/i });
+    // Nothing was committed: with no picks there is no Polls section (#575).
+    expect(screen.queryByRole('region', { name: 'Polls review' })).not.toBeInTheDocument();
 
     // The discarded edit is gone when returning to the polls tab.
     fireEvent.click(screen.getByRole('button', { name: 'Edit selections' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Polls\s*Pool\s*/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Polls\s*\$/ }));
     expect(await screen.findByPlaceholderText('0.00')).toHaveValue('');
 
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -1609,7 +1688,7 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() => expect(reconcilePledge).toHaveBeenCalledWith('pending-one'));
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$5.00');
-    expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$5.00');
+    expect(screen.getByText('You pay').parentElement).toHaveTextContent('$5.00');
   });
 
   it('shows blocked-word validation without deleting the draft, and accepts Anonymous', async () => {
@@ -1652,7 +1731,7 @@ describe('amount-first donate through the routed flow', () => {
     });
     renderAt('/');
     fireEvent.click(await screen.findByRole('link', { name: 'resume $25.00 donation' }));
-    expect(await screen.findByRole('button', { name: /^Targets\s*Pool\s*/ })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: /^Targets\s*\$/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -1732,7 +1811,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(localStorage.getItem('donation_draft_v1')).toContain('pending-one');
   });
 
-  it('names Pool lines and the Channel in the pending review instead of raw ids (#FB-33150ba2)', async () => {
+  it('names row labels and the Stream in the pending review instead of raw ids (#FB-33150ba2)', async () => {
     save(saved({ pendingToken: 'pending-one' }));
     const pending = deferred<Pledge>();
     vi.mocked(reconcilePledge).mockReturnValue(pending.promise);
@@ -1763,7 +1842,12 @@ describe('amount-first donate through the routed flow', () => {
     );
     expect(await screen.findByText('Shirt · Small')).toBeInTheDocument();
     expect(screen.queryByText('4e9b2308-5580-496b-a290-8ca74ac53232')).not.toBeInTheDocument();
-    expect(screen.getByText('Channel: Main')).toBeInTheDocument();
+    expect(screen.getByText('Stream: Main')).toBeInTheDocument();
+    // The read-only pending view always uses the generic target line: the API
+    // returns the plan confirmed at checkout, not where the money went (#575).
+    expect(screen.getByTestId('review-target-line')).toHaveTextContent(
+      "Your donation also helps fund this stream's targets.",
+    );
   });
 
   it('retains read-only review and blocks new checkout after a failed cancellation; only confirmed NON_PAYMENT permits editing', async () => {
@@ -1934,14 +2018,14 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(screen.getByRole('button', { name: /confirm & pay/i }));
     await screen.findByRole('heading', { name: /Pending donation/ });
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$0.00');
-    expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$10.00');
+    // No credit applied: the wallet rows stay away (#575 decision 6).
+    expect(screen.queryByText('Wallet credit applied')).not.toBeInTheDocument();
+    expect(screen.queryByText('You pay')).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /edit — cancel/i }));
     expect(await screen.findByText(/Editing and new checkout are blocked/)).toBeInTheDocument();
     await act(async () => initial.resolve({ ...pending, can_continue: true }));
     expect(screen.getByText(/Editing and new checkout are blocked/)).toBeInTheDocument();
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByText('New money charged').parentElement).toHaveTextContent('$10.00');
     expect(screen.queryByRole('button', { name: 'Continue to payment' })).not.toBeInTheDocument();
   });
 
@@ -2116,7 +2200,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Completed target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByText('Deleted target: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
-      '2× Digital Reward$30.00',
+      '2× Digital Reward: $30.00',
     );
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
     expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
@@ -2167,7 +2251,7 @@ describe('amount-first donate through the routed flow', () => {
       channels: [{ ...channel, id: 'c2', slug: 'side' }],
     });
     renderAt('/donate/marathon/main');
-    expect(await screen.findByText(/Channel is no longer available/)).toBeInTheDocument();
+    expect(await screen.findByText(/Stream is no longer available/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
@@ -2393,9 +2477,8 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
     expect(await screen.findByText('Glitch run: Target closed or deleted')).toBeInTheDocument();
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
-    expect(screen.getByRole('region', { name: 'Targets review' })).not.toHaveTextContent(
-      'Glitch run',
-    );
+    // The only pick was removed: with no picks there is no Targets section.
+    expect(screen.queryByRole('region', { name: 'Targets review' })).not.toBeInTheDocument();
   });
 
   it('prefills a share link variant as its own draft pledge line (#67)', async () => {
@@ -2482,7 +2565,7 @@ describe('amount-first donate through the routed flow', () => {
     // Stock is unlimited; the clamp comes from the per-account allowance.
     expect(await screen.findByText('Digital Reward: quantity reduced to 1')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rewards review' })).toHaveTextContent(
-      'Digital Reward$10.00',
+      'Digital Reward: $10.00',
     );
   });
 
@@ -2542,7 +2625,7 @@ describe('amount-first donate through the routed flow', () => {
     const d = saved({ lastStep: 'browse' });
     save(d);
     renderAt();
-    await screen.findByRole('button', { name: /^Rewards\s*Pool\s*/ });
+    await screen.findByRole('button', { name: /^Rewards\s*\$/ });
     externalDraft({ ...d, amountCents: 5000, updatedAt: d.updatedAt + 100 });
     fireEvent(
       window,
@@ -2582,7 +2665,7 @@ describe('amount-first donate through the routed flow', () => {
     const d = saved({ lastStep: 'browse' });
     save(d);
     renderAt();
-    await screen.findByRole('button', { name: /^Rewards\s*Pool\s*/ });
+    await screen.findByRole('button', { name: /^Rewards\s*\$/ });
     externalDraft({ ...d, updatedAt: d.updatedAt + 100, amountCents: 5000 });
     expect(await screen.findByRole('button', { name: 'Edit amount $50.00' })).toBeInTheDocument();
     externalDraft({ ...d, updatedAt: d.updatedAt + 1, amountCents: 500 });
@@ -2601,7 +2684,7 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /choose incentives/i })).toBeEnabled(),
     );
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
   });
 
   it('redirects a legacy reward link to its pinned Event URL with its selection (#400)', async () => {
@@ -2698,7 +2781,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate/winter-blast');
     expect(await screen.findByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
-    expect(screen.getByText('Choose a Channel before continuing.')).toBeInTheDocument();
+    expect(screen.getByText('Choose a stream before continuing.')).toBeInTheDocument();
     // With no Channel chosen there is no amount step to act on (#574).
     expect(screen.queryByRole('button', { name: /choose incentives/i })).not.toBeInTheDocument();
   });
@@ -2708,7 +2791,7 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /choose incentives/i })).toBeEnabled(),
     );
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
   });
 
   it('preselects the channel on a pinned channel URL (#400)', async () => {
@@ -2797,14 +2880,14 @@ describe('amount-first donate through the routed flow', () => {
       );
       // The message is not tied to an Event: it carries over too.
       expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('GL HF');
-      // Channel and every selection dropped — shared ones too (ADR-0012).
-      const after = screen.getByRole('region', { name: 'Rewards review' });
-      expect(after).not.toHaveTextContent('Digital Reward');
-      expect(after).not.toHaveTextContent('Own item');
+      // Channel and every selection dropped — shared ones too (ADR-0012): with
+      // no picks left there is no Rewards section at all (#575).
+      expect(screen.queryByRole('region', { name: 'Rewards review' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Digital Reward|Own item/)).not.toBeInTheDocument();
       // The switch lands on the pinned URL, where the new Event's only stream
       // is preselected (#400); the old Event's Channel is still dropped.
       expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
-      expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+      expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /confirm & pay/i })).toBeDisabled();
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.selections).toEqual([]);
@@ -2914,7 +2997,7 @@ describe('amount-first donate through the routed flow', () => {
     save(saved({ channelId: null, eventSlug: 'old-event', path: '/donate/old-event' }));
     renderAt('/donate/old-event');
     expect(
-      await screen.findByText("That event isn't open for donations. Choose another Channel."),
+      await screen.findByText("That event isn't open for donations. Choose another stream."),
     ).toBeInTheDocument();
     expect(await screen.findByText('Choose an event to donate to')).toBeInTheDocument();
     expect(screen.queryByText('No channels are open right now.')).not.toBeInTheDocument();
@@ -2963,7 +3046,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByRole('button', { name: 'Edit amount $10.00' })).toBeInTheDocument();
     // The pinned URL preselects the new Event's only stream (#400).
     expect(screen.getByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
   });
 
   it('treats re-picking the bound Event as no switch: the draft stays intact (#403)', async () => {
@@ -2994,15 +3077,15 @@ describe('amount-first donate through the routed flow', () => {
     );
     renderAt('/donate');
     expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $5.00 / $10.00'));
+    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards $5.00 / $10.00'));
     fireEvent.click(screen.getByRole('button', { name: 'Change event' }));
     fireEvent.click(await screen.findByRole('button', { name: /Marathon/ }));
     // The re-pick now navigates to the pinned URL (#400), so the heading
     // resolves with the slug lookup.
     expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
     expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
-    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $5.00 / $10.00'));
-    expect(screen.queryByText('Choose a Channel before continuing.')).not.toBeInTheDocument();
+    expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards $5.00 / $10.00'));
+    expect(screen.queryByText('Choose a stream before continuing.')).not.toBeInTheDocument();
   });
 
   it('never touches a pending pledge when the donor switches Events (#403)', async () => {
@@ -3133,7 +3216,7 @@ describe('amount-first donate through the routed flow', () => {
         /^\/donate\/marathon\/main\?tab=rewards$/,
       );
       expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
-      expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards Pool $5.00 / $10.00'));
+      expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards $5.00 / $10.00'));
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.selections).toHaveLength(1);
       expect(draft.channelId).toBe('c1');

@@ -162,12 +162,6 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
           Clear targets
         </button>
       </div>
-      <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
-        With no picks, that money goes to the Channel's Default target list, then the primary
-        Channel's list, then the eligible target closest to completion; anything no target can take
-        becomes Unused pool money.
-      </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;
         const raw = amounts[g.id] ?? '';

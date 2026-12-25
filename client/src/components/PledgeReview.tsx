@@ -20,6 +20,7 @@ export default function PledgeReview({
   defaultTargetChain = [],
   targetRemaining,
   previewError = false,
+  readOnly = false,
 }: {
   plan: PledgePlan;
   selections?: DraftSelection[];
@@ -27,7 +28,14 @@ export default function PledgeReview({
   defaultTargetChain?: TargetChain;
   /** Live remaining need per target, so the review can model the target cap (#201). */
   targetRemaining?: Record<string, number>;
+  /** The live default-target preview failed; the line falls back to generic. */
   previewError?: boolean;
+  /**
+   * The read-only pending-payment view and the receipt (#575): the API returns
+   * the plan confirmed at checkout, not where the money went, so the target
+   * line is always the generic one and never names a target.
+   */
+  readOnly?: boolean;
 }) {
   // Only model the cap when every selected target's live need is known; a stale
   // or empty catalog must not read as "this target is full".
@@ -36,153 +44,142 @@ export default function PledgeReview({
     plan.selections.every((s) => s.kind !== 'TARGET' || s.target_id in targetRemaining)
       ? previewTargetCap(plan, targetRemaining)
       : null;
-  const targetTitle = (id: string) =>
-    selections.find((item) => item.kind === 'TARGET' && item.target_id === id)?.label ??
-    defaultTargetChain.find((row) => row.id === id)?.title ??
-    defaultTarget?.title ??
-    id;
+  const labelFor = (s: PledgePlan['selections'][number]) =>
+    selections.find(
+      (i) =>
+        i.kind === s.kind &&
+        i.target_id === s.target_id &&
+        (i.variant_id ?? null) === (s.variant_id ?? null),
+    )?.label ??
+    s.label ??
+    (s.kind === 'POLL_CUSTOM' ? (s.data as { label?: string } | null)?.label : null) ??
+    s.target_id;
+  const picked = (category: PoolCategory) =>
+    plan.selections.some((s) => categoryFor(s.kind) === category);
+  // A capped row names its remainder only when that money reaches another
+  // target: another pick absorbs it, or the Default target list has room.
+  // Money no target takes is not mentioned (#575).
+  const remainderReachesTargets =
+    !!cap &&
+    cap.rows.reduce(
+      (sum, row) => sum + Math.max(0, row.donor_cents + row.auto_cents - row.intended_cents),
+      0,
+    ) +
+      Math.min(
+        cap.continuation_cents,
+        defaultTargetChain.reduce((sum, row) => sum + row.remaining_cents, 0),
+      ) >
+      0;
+  // The target line names a target only from the live preview (#575): with no
+  // target picked, the whole donation goes toward the stream's current target.
+  const currentTargetTitle = defaultTargetChain[0]?.title ?? defaultTarget?.title ?? null;
+  const firstTargetTakesItAll =
+    (defaultTargetChain[0]?.remaining_cents ?? Infinity) >= plan.pledge_amount_cents;
+  const genericTargetLine = (
+    <p className="font-body text-sm text-off-white/55" data-testid="review-target-line">
+      Your donation also helps fund this stream's targets.
+    </p>
+  );
   return (
     <>
-      {CATEGORIES.map((category) => (
+      {CATEGORIES.filter(picked).map((category) => (
         <section
           key={category}
           aria-label={`${CATEGORY_DISPLAY[category]} review`}
           className="btrl-panel p-4 mb-3"
         >
-          <h3 className="font-data font-bold uppercase mb-2">{CATEGORY_DISPLAY[category]} Pool</h3>
+          <h3 className="font-data font-bold uppercase mb-2">{CATEGORY_DISPLAY[category]}</h3>
           {plan.selections.map((s, index) => {
             if (categoryFor(s.kind) !== category) return null;
             const auto =
               plan.top_up_rows.find((r) => r.selection_index === index)?.amount_cents ?? 0;
-            const label = selections.find(
-              (i) =>
-                i.kind === s.kind &&
-                i.target_id === s.target_id &&
-                (i.variant_id ?? null) === (s.variant_id ?? null),
-            )?.label;
+            const label = labelFor(s);
+            const capRow =
+              s.kind === 'TARGET'
+                ? (cap?.rows.find((r) => r.target_id === s.target_id) ?? null)
+                : null;
+            if (capRow?.capped) {
+              // The row leads with what the target actually gets (#575): its
+              // remaining need. The old two cap paragraphs collapse to one line.
+              const placed = capRow.donor_cents + capRow.auto_cents;
+              const remainder = capRow.intended_cents - placed;
+              return (
+                <div key={index} className="mb-2 font-data text-sm">
+                  <strong>
+                    {s.quantity > 1 ? `${s.quantity}× ` : ''}
+                    {label}
+                  </strong>
+                  : <strong data-testid="review-row-total">{fmt(placed)}</strong>
+                  <p className="font-body text-sm text-off-white/55" data-testid="review-cap-note">
+                    It only needs {fmt(targetRemaining?.[s.target_id] ?? 0)} more.
+                    {remainderReachesTargets && remainder > 0
+                      ? ` The other ${fmt(remainder)} goes to other targets.`
+                      : ''}
+                  </p>
+                </div>
+              );
+            }
+            // A capped row's sibling can absorb a redistributed top-up; use the
+            // modeled placement there, the immutable plan everywhere else.
+            const donor = capRow ? capRow.donor_cents : s.amount_cents;
+            const added = capRow ? capRow.auto_cents : auto;
             return (
               <div key={index} className="mb-2 font-data text-sm">
-                <span>
+                <strong>
                   {s.quantity > 1 ? `${s.quantity}× ` : ''}
-                  {label ??
-                    s.label ??
-                    (s.kind === 'POLL_CUSTOM'
-                      ? (s.data as { label?: string } | null)?.label
-                      : null) ??
-                    s.target_id}
-                </span>
-                <span className="ml-3">
-                  {fmt(s.amount_cents)}
-                  {auto > 0 && (
-                    <>
-                      {' '}
-                      + {fmt(auto)} auto ={' '}
-                      <span className="font-bold" data-testid="review-row-total">
-                        {fmt(s.amount_cents + auto)}
-                      </span>
-                    </>
-                  )}
-                </span>
+                  {label}
+                </strong>
+                : <strong data-testid="review-row-total">{fmt(donor + added)}</strong>
+                {added > 0 && (
+                  <p className="font-body text-sm text-off-white/55" data-testid="review-row-note">
+                    You chose {fmt(donor)}, and {fmt(added)} was added from the rest of your
+                    donation.
+                  </p>
+                )}
               </div>
             );
           })}
-          {plan.top_up_rows.some(
-            (r) =>
-              r.amount_cents > 0 &&
-              categoryFor(plan.selections[r.selection_index]!.kind) === category,
-          ) && (
-            <p className="font-body text-sm text-off-white/55" data-testid="review-auto-note">
-              Auto: assigned automatically from your unused Pool, in proportion to your selections.
-            </p>
-          )}
-          {category === 'reward' && (
-            <p className="font-body text-sm text-off-white/55">
-              Unused reward Pool:{' '}
-              {fmt(Math.max(0, plan.pledge_amount_cents - plan.usage_cents.reward))}. Not returned
-              as wallet credit.
-            </p>
-          )}
-          {category === 'poll' && plan.usage_cents.poll === 0 && (
-            <p className="font-body text-sm text-off-white/55">
-              Unused poll money: {fmt(plan.pledge_amount_cents)}. Polls have no default.
-            </p>
-          )}
-          {category === 'target' &&
-            cap?.rows.map((row) =>
-              row.capped ? (
-                <p
-                  key={row.target_id}
-                  aria-label="Target cap"
-                  className="font-body text-sm text-off-white/55"
-                >
-                  {targetTitle(row.target_id)} is capped at {fmt(row.donor_cents + row.auto_cents)}{' '}
-                  of {fmt(row.intended_cents)}: it only needs{' '}
-                  {fmt(targetRemaining?.[row.target_id] ?? 0)} more. The rest continues as{' '}
-                  <span aria-label="Locked auto-allocation">auto (locked)</span>.
-                </p>
-              ) : null,
-            )}
-          {category === 'target' && (cap?.continuation_cents ?? 0) > 0 && (
-            <p className="font-body text-sm text-off-white/55">
-              {fmt(cap!.continuation_cents)} continues to your other targets in proportion, then the
-              Channel's default target
-              {defaultTargetChain.length ? ` (now: ${defaultTargetChain[0]!.title})` : ''}; anything
-              no target can take becomes Unused pool money.
-            </p>
-          )}
-          {category === 'target' && plan.usage_cents.target === 0 && (
-            <p className="font-body text-sm text-off-white/55">
-              {fmt(plan.pledge_amount_cents)}{' '}
-              <span aria-label="Locked auto-allocation">auto (locked)</span> — the Channel's current
-              default target
-              {defaultTarget && defaultTargetChain.length
-                ? ` (now: ${defaultTargetChain
-                    .slice(0, 2)
-                    .map((row) => `${row.title}, ${fmt(row.remaining_cents)} to its target`)
-                    .join('; then ')})`
-                : defaultTarget
-                  ? ` (now: ${defaultTarget.title})`
-                  : previewError
-                    ? ' (live preview unavailable)'
-                    : ' (now: no eligible target; Unused pool money)'}
-              . A target is never funded past the amount it needs. The destination may change when
-              your payment completes.
-            </p>
-          )}
-          {category !== 'reward' && plan.usage_cents[category] > 0 && (
-            <p className="font-body text-sm text-off-white/55">
-              Selections are subject to availability when payment completes.
-            </p>
-          )}
-          {category !== 'reward' && (
-            <p className="font-body text-sm text-off-white/55">
-              Unused pool money does not become spendable wallet credit.
-            </p>
-          )}
         </section>
       ))}
+      {!picked('target') &&
+        (readOnly || previewError ? (
+          genericTargetLine
+        ) : currentTargetTitle ? (
+          <p className="font-body text-sm text-off-white/55" data-testid="review-target-line">
+            Your {fmt(plan.pledge_amount_cents)} also goes toward{' '}
+            <strong>{currentTargetTitle}</strong>, this stream's current target
+            {firstTargetTakesItAll ? '' : ', and other targets'}.
+          </p>
+        ) : null)}
       <dl className="btrl-panel p-4 mb-4 font-data text-sm space-y-2">
         <div className="flex justify-between">
           <dt>Donation amount</dt>
           <dd className="text-d-yellow">{fmt(plan.pledge_amount_cents)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt>Wallet credit applied</dt>
-          <dd>{fmt(plan.wallet_applied_cents)}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>New money charged</dt>
-          <dd className="text-d-yellow">{fmt(plan.new_money_cents)}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>Shipping (separate)</dt>
-          <dd>
-            {plan.requires_shipping
-              ? 'Added at payment; outside the donation and Pools'
-              : 'No shipping'}
-          </dd>
-        </div>
+        {plan.wallet_applied_cents > 0 && (
+          <>
+            <div className="flex justify-between">
+              <dt>Wallet credit applied</dt>
+              <dd>{fmt(plan.wallet_applied_cents)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>You pay</dt>
+              <dd className="text-d-yellow">{fmt(plan.new_money_cents)}</dd>
+            </div>
+          </>
+        )}
+        {plan.requires_shipping && (
+          <div className="flex justify-between">
+            <dt>Shipping</dt>
+            <dd>Added at payment; outside the donation</dd>
+          </div>
+        )}
       </dl>
+      {(picked('poll') || picked('target')) && (
+        <p className="font-body text-sm text-off-white/55">
+          Polls and targets can close before your payment completes.
+        </p>
+      )}
     </>
   );
 }

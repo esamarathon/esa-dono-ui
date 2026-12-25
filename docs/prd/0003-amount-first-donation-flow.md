@@ -88,12 +88,16 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - The Previous/Next loop and the skipped-category reminder are removed.
 - `/rewards`, `/polls` and `/targets` redirect to the matching donate tab.
 
-**F3. Review step.**
+**F3. Review step.** (#575)
 
-- Lines are grouped by category. An auto-allocated amount shows as `$5 + $20`, with a locked "auto" tag and its reason ("topped up in proportion", "the Channel's current default target (now: X)"). Auto rows have no remove control.
-- Each category has a one-line explanation, for example: unused reward pool, unused poll money for a moderator, "checked again when your payment completes".
-- The totals block shows the pledge amount, the Wallet credit applied, and the new money charged plus shipping.
+- A category gets a section only when the donor picked something in it. Headings are "Rewards", "Polls" and "Targets" — never "Pool" (CONTEXT.md § Donor-facing display).
+- **Rows** lead with the total ("**Option A**: **$25.00**"). A topped-up row explains itself underneath ("You chose $5.00, and $20.00 was added from the rest of your donation."); there is no separate "auto" note. Auto rows have no remove control.
+- **Capped target** (#201): one line under the row ("It only needs $12.00 more. The other $8.00 goes to other targets."). The remainder sentence shows only when the money goes to another target; money no target takes is not mentioned.
+- **Target line**, when no target is picked: "Your $25.00 also goes toward **Save the frames**, this stream's current target.", plus ", and other targets" when the first target cannot take it all (live preview). Preview failure: "Your donation also helps fund this stream's targets." No eligible target: no line. The read-only pending-payment view and the receipt always use the generic line — the API returns the plan confirmed at checkout, not where the money went.
+- Unused reward and poll money is not shown; `/help` explains it (ADR-0011 reservation rule).
+- **Totals** show only the rows that apply: the donation amount always; "Wallet credit applied" and "You pay" only when credit is applied; shipping only when something ships.
   - _Derived:_ the prototype's "Wallet credit returned" line is removed. Under the reservation rule a pooled donation creates no Wallet credit when it is fulfilled (#160, ADR-0011 §2).
+- "Polls and targets can close before your payment completes." appears once, above the pay button, and only when a poll or target is picked.
 - Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button.
 
 **F4. Draft pledge** (#162 §1–2).

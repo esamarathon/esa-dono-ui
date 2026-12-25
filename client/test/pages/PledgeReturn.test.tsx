@@ -132,6 +132,56 @@ describe('PledgeReturn', () => {
     expect(await screen.findByText(/This donation has expired/)).toBeInTheDocument();
   });
 
+  it('renders the receipt with the generic target line and never a preview warning (#575)', async () => {
+    mocks.getPledge.mockResolvedValue({
+      ...fulfilledPledge,
+      format: 'POOLED',
+      pledge_amount_cents: 1000,
+      items: [],
+      plan: planPledge({ pledge_amount_cents: 1000, selections: [], available_wallet_cents: null }),
+    });
+    renderWithToken('tok123');
+    // The API returns the plan confirmed at checkout, not where the money
+    // went: the target line is always the generic one (#575 decision 8).
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your donation also helps fund this stream's targets.",
+    );
+    expect(screen.queryByText(/live preview unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
+  });
+
+  it('follows the review rules on the receipt: picked sections, rows and one availability line (#575)', async () => {
+    const plan = planPledge({
+      pledge_amount_cents: 1000,
+      available_wallet_cents: null,
+      selections: [
+        {
+          kind: 'POLL_VOTE',
+          target_id: 'o1',
+          poll_id: 'p1',
+          amount_cents: 500,
+          insertion_order: 0,
+        },
+      ],
+    });
+    mocks.getPledge.mockResolvedValue({
+      ...fulfilledPledge,
+      format: 'POOLED',
+      pledge_amount_cents: 1000,
+      items: [],
+      // The server stores the plan with display labels captured at plan time.
+      plan: { ...plan, selections: plan.selections.map((s) => ({ ...s, label: 'Runner' })) },
+    });
+    renderWithToken('tok123');
+    const polls = await screen.findByRole('region', { name: 'Polls review' });
+    expect(polls).toHaveTextContent('Runner: $10.00');
+    expect(polls).toHaveTextContent('You chose $5.00, and $5.00 was added');
+    expect(screen.queryByRole('region', { name: 'Targets review' })).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText('Polls and targets can close before your payment completes.'),
+    ).toHaveLength(1);
+  });
+
   it('navigates straight to the wallet when the browser already has an active session', async () => {
     // A returning, already-logged-in donor shouldn't have to click the magic
     // link again for their 2nd/3rd/... donation.
