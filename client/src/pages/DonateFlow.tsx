@@ -1083,7 +1083,7 @@ export default function DonateFlow() {
                     from the pinned bar (#574). */}
                 {over ? (
                   <button
-                    className="btrl-button shrink-0 px-1.5 sm:px-3 py-1 text-sm"
+                    className="btrl-button shrink-0 max-sm:w-28 px-1.5 sm:px-3 py-1 text-sm leading-tight"
                     aria-label={`Raise my donation to ${fmt(
                       Math.max(...Object.values(plan!.usage_cents)),
                     )}`}
@@ -1092,10 +1092,15 @@ export default function DonateFlow() {
                       flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
                     }
                   >
-                    <span className="max-sm:hidden">
+                    {/* The label keeps its object at every width: a bare
+                        "Raise" tells the donor nothing. Below sm it drops only
+                        the amount and wraps inside a fixed slot (PRD-0003 §F2
+                        words it "raise my donation"); the visible text stays a
+                        prefix of the accessible name (name-in-name). */}
+                    <span className="sm:hidden">Raise my donation</span>
+                    <span className="hidden sm:inline">
                       Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
                     </span>
-                    <span className="hidden max-sm:inline">Raise</span>
                   </button>
                 ) : (
                   <button
