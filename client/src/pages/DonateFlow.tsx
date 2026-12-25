@@ -842,7 +842,13 @@ export default function DonateFlow() {
               exactly when the bar sticks: that is "pinned" (#574). */}
           <div ref={setPoolBarSentinel} className="h-px" aria-hidden="true" />
           <div
-            className={`sticky top-0 z-30 p-3 mb-4${poolBarPinned ? '' : ' btrl-panel-dark shadow-lg'}`}
+            className={`sticky top-0 z-30 p-3 mb-4${
+              poolBarPinned
+                ? // Same 1px border, transparent: the box keeps its size at the
+                  // shrink, so nothing below jumps (#574).
+                  ' border border-transparent'
+                : ' btrl-panel-dark shadow-lg'
+            }`}
             style={{ background: poolBarPinned ? 'transparent' : 'var(--bg)' }}
           >
             {/* The full bar keeps its space in the flow while the compact form
@@ -1000,7 +1006,7 @@ export default function DonateFlow() {
             {poolBarPinned && (
               <div
                 data-testid="pool-bar-compact"
-                className="absolute inset-x-0 top-0 flex items-center gap-2 p-2 btrl-panel-dark shadow-lg"
+                className="absolute inset-x-0 top-0 flex items-center gap-1 px-1 py-1 btrl-panel-dark shadow-lg"
                 style={{ background: 'var(--bg)' }}
               >
                 {/* The same switcher compressed to one row (#574): each button
@@ -1022,7 +1028,7 @@ export default function DonateFlow() {
                         aria-label={`${CATEGORY_DISPLAY[category]} Pool ${fmt(used)} / ${fmt(
                           draft!.amountCents,
                         )}${isOver ? ', over budget' : ''}`}
-                        className="flex flex-col min-w-0 px-1 py-1 rounded-sm"
+                        className="flex flex-col min-w-0 px-0.5 py-0.5 rounded-sm"
                         style={{
                           // The same over-budget treatment as the full switch:
                           // the web's warn tone on its tint, the CTA ink on the
@@ -1065,7 +1071,7 @@ export default function DonateFlow() {
                     from the pinned bar (#574). */}
                 {over ? (
                   <button
-                    className="btrl-button shrink-0 px-2 sm:px-3 py-1 text-sm"
+                    className="btrl-button shrink-0 px-1.5 sm:px-3 py-1 text-sm"
                     aria-label={`Raise my donation to ${fmt(
                       Math.max(...Object.values(plan!.usage_cents)),
                     )}`}
@@ -1081,7 +1087,7 @@ export default function DonateFlow() {
                   </button>
                 ) : (
                   <button
-                    className="btrl-button shrink-0 px-2 sm:px-3 py-1 text-sm"
+                    className="btrl-button shrink-0 px-1.5 sm:px-3 py-1 text-sm"
                     disabled={!plan || busy || !selectedChannelId}
                     onClick={() => {
                       // Staged poll edits are ephemeral and never enter the
