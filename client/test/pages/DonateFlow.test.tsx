@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { planPledge } from '@dono/shared';
 import type { DraftPledge } from '../../src/context/DraftPledgeContext';
@@ -247,6 +247,32 @@ function poolName(name: string) {
   );
 }
 
+/**
+ * Drives the pinned state of the sticky pool bar (#574). jsdom has no
+ *  IntersectionObserver: this records the callbacks and fires them the way
+ *  the sentinel above the bar does when it crosses the top edge of the
+ *  viewport (scrolled past: not intersecting, above the root).
+ */
+function mockPinDetection() {
+  const callbacks: ((entries: unknown[]) => void)[] = [];
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: (entries: unknown[]) => void) {
+        callbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  return (pinned: boolean) =>
+    act(() => {
+      for (const cb of callbacks)
+        cb([{ isIntersecting: false, boundingClientRect: { top: pinned ? -5 : 5 } }]);
+    });
+}
+
 describe('amount-first donate through the routed flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -276,6 +302,9 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(continuePledge).mockReset();
     vi.mocked(getPledge).mockReset();
     vi.mocked(getDonor).mockRejectedValue(new Error('No session'));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('refreshes the Channel picker when entering donate after a Channel opens', async () => {
@@ -691,6 +720,95 @@ describe('amount-first donate through the routed flow', () => {
     const glow = within(poolTab('Polls')).getByTestId('progress-glow');
     expect(glow.className).toContain('animate-pool-glow');
     expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
+  });
+
+  it('shrinks the sticky pool bar to a compact pinned form without moving the page (#574)', async () => {
+    const setPinned = mockPinDetection();
+    renderAt();
+    await choose('$5');
+    const fullBar = screen.getByTestId('pool-bar');
+    expect(fullBar.style.visibility).not.toBe('hidden');
+    expect(screen.queryByTestId('pool-bar-compact')).not.toBeInTheDocument();
+
+    setPinned(true);
+
+    // Pinned: one row of about the Review button's height — three pool
+    // switches and the Review action.
+    const compact = await screen.findByTestId('pool-bar-compact');
+    for (const pool of ['Rewards', 'Polls', 'Targets'] as const) {
+      expect(
+        within(compact).getByRole('button', { name: poolName(`${pool} Pool $0.00 / $5.00`) }),
+      ).toBeInTheDocument();
+    }
+    expect(within(compact).getByRole('button', { name: 'Review →' })).toBeInTheDocument();
+    // The full bar keeps its space in the flow (visibility, not display), so
+    // nothing below jumps at the shrink, and it comes back whole on unpin.
+    // jsdom does no layout: this is the structural guarantee behind "no
+    // layout jump or flicker at the point where it shrinks".
+    expect(fullBar.style.visibility).toBe('hidden');
+    expect(fullBar.style.display).not.toBe('none');
+
+    setPinned(false);
+    expect(screen.queryByTestId('pool-bar-compact')).not.toBeInTheDocument();
+    expect(fullBar.style.visibility).not.toBe('hidden');
+  });
+
+  it('keeps Review, category switching and each Pool state usable in the pinned bar (#574)', async () => {
+    const setPinned = mockPinDetection();
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    renderAt();
+    await choose('$10');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByRole('button', { name: 'Edit amount $10.00' });
+    setPinned(true);
+
+    const compact = await screen.findByTestId('pool-bar-compact');
+    // Each Pool's state is textual (accessible name) and metered; the
+    // switches are ordinary buttons, so keyboard and screen reader work.
+    const rewards = within(compact).getByRole('button', {
+      name: poolName('Rewards Pool $5.00 / $10.00'),
+    });
+    expect(rewards).toHaveAttribute('aria-pressed', 'true');
+    expect(rewards).not.toBeDisabled();
+    expect(within(rewards).getByTestId('progress-fill')).toHaveStyle({ width: '50%' });
+    expect(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    );
+    expect(
+      within(compact).getByRole('button', { name: poolName('Polls Pool $0.00 / $10.00') }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(within(compact).getByRole('button', { name: 'Review →' }));
+    expect(await screen.findByRole('region', { name: 'Rewards review' })).toBeInTheDocument();
+  });
+
+  it('keeps an over-budget Pool obvious in the pinned bar and Raise my donation there (#574)', async () => {
+    const setPinned = mockPinDetection();
+    vi.mocked(getRewards).mockResolvedValue([{ ...reward, cost_cents: 2500 }]);
+    renderAt();
+    await choose('$5');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await screen.findByText(/Your reward selections add up to/);
+    setPinned(true);
+
+    const compact = await screen.findByTestId('pool-bar-compact');
+    // Obvious without colour: the state is in the name and a visible marker.
+    const over = within(compact).getByRole('button', {
+      name: 'Rewards Pool $25.00 / $5.00, over budget',
+    });
+    expect(within(over).getByText('!')).toBeInTheDocument();
+    // "Raise my donation" is one click away while pinned. The Review button
+    // is disabled while over in either form, so the pinned action slot carries
+    // the one action that can proceed.
+    expect(within(compact).queryByRole('button', { name: 'Review →' })).not.toBeInTheDocument();
+    fireEvent.click(
+      within(compact).getByRole('button', { name: /raise my donation to \$25\.00/i }),
+    );
+    expect(await within(compact).findByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 
   it('shows donor base plus locked proportional auto rows and live default target preview', async () => {

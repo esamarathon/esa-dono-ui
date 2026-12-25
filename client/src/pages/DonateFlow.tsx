@@ -219,6 +219,18 @@ export default function DonateFlow() {
   const [pollEditsStaged, setPollEditsStaged] = useState(false);
   /** "Unsaved poll edits" confirmation before Review → discards staged edits (#80 D8). */
   const [confirmReview, setConfirmReview] = useState(false);
+  /** Pinned sticky pool bar (#574): the sentinel above the bar crosses the top
+   *  edge of the viewport exactly when the bar sticks. */
+  const [poolBarPinned, setPoolBarPinned] = useState(false);
+  const [poolBarSentinel, setPoolBarSentinel] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!poolBarSentinel || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry) setPoolBarPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    io.observe(poolBarSentinel);
+    return () => io.disconnect();
+  }, [poolBarSentinel]);
   const location = useLocation();
   const navigate = useNavigate();
   const { eventSlug, channelSlug } = useParams<{ eventSlug?: string; channelSlug?: string }>();
@@ -826,130 +838,241 @@ export default function DonateFlow() {
         </div>
       ) : step === 'browse' ? (
         <>
+          {/* The sentinel above the bar crosses the top edge of the viewport
+              exactly when the bar sticks: that is "pinned" (#574). */}
+          <div ref={setPoolBarSentinel} className="h-px" aria-hidden="true" />
           <div
-            className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
-            style={{ background: 'var(--bg)' }}
+            className={`sticky top-0 z-30 p-3 mb-4${poolBarPinned ? '' : ' btrl-panel-dark shadow-lg'}`}
+            style={{ background: poolBarPinned ? 'transparent' : 'var(--bg)' }}
           >
-            {/* The two actions share the first row and the category switcher
+            {/* The full bar keeps its space in the flow while the compact form
+                overlays it (#574): the wrapper's height never changes at the
+                shrink, so nothing below jumps or flickers. Hidden wholesale,
+                so the compact form's controls are the only tab stops. */}
+            <div
+              data-testid="pool-bar"
+              style={{ visibility: poolBarPinned ? 'hidden' : undefined }}
+            >
+              {/* The two actions share the first row and the category switcher
                 takes the row below: its buttons carry their own pool usage, so
                 the switcher is also the meter (#517). Equal thirds keep the
                 columns stable from 320px up, where one shared row once
                 squeezed the meters into ragged sub-100px columns (#510). */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                className="font-data text-d-yellow"
-                disabled={busy}
-                onClick={() => flow.setStep('amount')}
-              >
-                Edit amount {fmt(draft!.amountCents)}
-              </button>
-              <button
-                className="btrl-button"
-                disabled={over || !plan || busy || !selectedChannelId}
-                onClick={() => {
-                  // Staged poll edits are ephemeral and never enter the review (#76).
-                  // Warn before discarding them (#80 D8).
-                  if (pollEditsStaged) {
-                    setConfirmReview(true);
-                    return;
-                  }
-                  void flow.review();
-                }}
-              >
-                Review →
-              </button>
-            </div>
-            {/* One row switches category and shows that category's pool: the
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  className="font-data text-d-yellow"
+                  disabled={busy}
+                  onClick={() => flow.setStep('amount')}
+                >
+                  Edit amount {fmt(draft!.amountCents)}
+                </button>
+                <button
+                  className="btrl-button"
+                  disabled={over || !plan || busy || !selectedChannelId}
+                  onClick={() => {
+                    // Staged poll edits are ephemeral and never enter the review (#76).
+                    // Warn before discarding them (#80 D8).
+                    if (pollEditsStaged) {
+                      setConfirmReview(true);
+                      return;
+                    }
+                    void flow.review();
+                  }}
+                >
+                  Review →
+                </button>
+              </div>
+              {/* One row switches category and shows that category's pool: the
                 switch reads as buttons with aria-pressed, not a tablist, because
                 each one now carries its own meter (a meter nested in a tab is
                 presentational) (#517). The pool amounts stay in the accessible
                 name, so the state is textual. */}
-            <div
-              role="group"
-              aria-label="Incentive categories"
-              className="grid grid-cols-3 gap-2 mt-3 font-data text-sm"
-            >
-              {POOL_TABS.map(({ tab: tabKey, category }) => {
-                const used = plan?.usage_cents[category] ?? 0;
-                const selected = tab === tabKey;
-                const isOver = (plan?.overage_cents[category] ?? 0) > 0;
-                return (
-                  <button
-                    key={category}
-                    type="button"
-                    aria-pressed={selected}
-                    className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
-                    style={{
-                      background: selected ? 'var(--accent)' : 'var(--border)',
-                      // An over-budget pool keeps the danger colour on its tab
-                      // through the bar and the alert below. Its text stays
-                      // readable on the accent fill, where --danger-text is
-                      // about 2.3:1 on Gold and near-invisible on the summer
-                      // accent (#529).
-                      color:
-                        isOver && !selected ? 'var(--danger-text)' : selected ? 'black' : undefined,
-                    }}
-                    onClick={() => flow.setTab(tabKey)}
-                  >
-                    <span className="font-bold truncate text-left max-sm:text-xs">
-                      {CATEGORY_DISPLAY[category]}
-                      {/* The word "Pool" is redundant beside the amounts, and
+              <div
+                role="group"
+                aria-label="Incentive categories"
+                className="grid grid-cols-3 gap-2 mt-3 font-data text-sm"
+              >
+                {POOL_TABS.map(({ tab: tabKey, category }) => {
+                  const used = plan?.usage_cents[category] ?? 0;
+                  const selected = tab === tabKey;
+                  const isOver = (plan?.overage_cents[category] ?? 0) > 0;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={selected}
+                      className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
+                      style={{
+                        background: selected ? 'var(--accent)' : 'var(--border)',
+                        // An over-budget pool keeps the danger colour on its tab
+                        // through the bar and the alert below. Its text stays
+                        // readable on the accent fill, where --danger-text is
+                        // about 2.3:1 on Gold and near-invisible on the summer
+                        // accent (#529).
+                        color:
+                          isOver && !selected
+                            ? 'var(--danger-text)'
+                            : selected
+                              ? 'black'
+                              : undefined,
+                      }}
+                      onClick={() => flow.setTab(tabKey)}
+                    >
+                      <span className="font-bold truncate text-left max-sm:text-xs">
+                        {CATEGORY_DISPLAY[category]}
+                        {/* The word "Pool" is redundant beside the amounts, and
                           on a phone-sized column it pushes the label into a
                           truncate, so it drops out below sm (#517). */}
-                      <span className="max-sm:hidden"> Pool</span>
-                    </span>
-                    {/* Below sm a third of the row is too narrow for
+                        <span className="max-sm:hidden"> Pool</span>
+                      </span>
+                      {/* Below sm a third of the row is too narrow for
                         "$used / $total" on one line, so the total takes its own
                         line in every tab; that keeps the bars on one row and
                         large amounts inside their own column (#515). */}
-                    <span className="tabular-nums text-left max-sm:text-xs">
-                      <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
-                      <span className="whitespace-nowrap max-sm:block">
-                        / {fmt(draft!.amountCents)}
+                      <span className="tabular-nums text-left max-sm:text-xs">
+                        <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
+                        <span className="whitespace-nowrap max-sm:block">
+                          / {fmt(draft!.amountCents)}
+                        </span>
                       </span>
-                    </span>
-                    <ProgressBar
-                      className="mt-1"
-                      value={used}
-                      max={draft!.amountCents}
-                      animateOnChange={false}
-                      // The selected tab's bar carries the accent; the others
-                      // read muted, so all three pool states stay visible
-                      // without switching (#517).
-                      fillColor={isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'}
-                      // An empty pool glows, so the pools the donor has not
-                      // allocated to are the ones that catch the eye. The
-                      // selected tab is already marked, and nothing glows
-                      // before the plan lands (#517, #529).
-                      emptyGlow={!!plan && used === 0 && !selected}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-            {over && (
-              <div
-                role="alert"
-                className="font-data text-sm mt-3"
-                style={{ color: 'var(--danger-text)' }}
-              >
-                {(['reward', 'poll', 'target'] as const)
-                  .filter((category) => plan!.overage_cents[category] > 0)
-                  .map((category) => (
-                    <p key={category}>
-                      Your {CATEGORY_NOUN[category]} selections add up to{' '}
-                      {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
-                      donation.
-                    </p>
-                  ))}
-                <button
-                  className="btrl-button mt-2"
-                  onClick={() =>
-                    flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
-                  }
+                      <ProgressBar
+                        className="mt-1"
+                        value={used}
+                        max={draft!.amountCents}
+                        animateOnChange={false}
+                        // The selected tab's bar carries the accent; the others
+                        // read muted, so all three pool states stay visible
+                        // without switching (#517).
+                        fillColor={isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'}
+                        // An empty pool glows, so the pools the donor has not
+                        // allocated to are the ones that catch the eye. The
+                        // selected tab is already marked, and nothing glows
+                        // before the plan lands (#517, #529).
+                        emptyGlow={!!plan && used === 0 && !selected}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              {over && (
+                <div
+                  role="alert"
+                  className="font-data text-sm mt-3"
+                  style={{ color: 'var(--danger-text)' }}
                 >
-                  Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
-                </button>
+                  {(['reward', 'poll', 'target'] as const)
+                    .filter((category) => plan!.overage_cents[category] > 0)
+                    .map((category) => (
+                      <p key={category}>
+                        Your {CATEGORY_NOUN[category]} selections add up to{' '}
+                        {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
+                        donation.
+                      </p>
+                    ))}
+                  <button
+                    className="btrl-button mt-2"
+                    onClick={() =>
+                      flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
+                    }
+                  >
+                    Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
+                  </button>
+                </div>
+              )}
+            </div>
+            {poolBarPinned && (
+              <div
+                data-testid="pool-bar-compact"
+                className="absolute inset-x-0 top-0 flex items-center gap-2 p-2 btrl-panel-dark shadow-lg"
+                style={{ background: 'var(--bg)' }}
+              >
+                {/* The same switcher compressed to one row (#574): each button
+                    keeps its meter and its Pool state in the accessible name. */}
+                <div
+                  role="group"
+                  aria-label="Incentive categories"
+                  className="grid grid-cols-3 gap-1 flex-1 min-w-0 font-data"
+                >
+                  {POOL_TABS.map(({ tab: tabKey, category }) => {
+                    const used = plan?.usage_cents[category] ?? 0;
+                    const selected = tab === tabKey;
+                    const isOver = (plan?.overage_cents[category] ?? 0) > 0;
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`${CATEGORY_DISPLAY[category]} Pool ${fmt(used)} / ${fmt(
+                          draft!.amountCents,
+                        )}${isOver ? ', over budget' : ''}`}
+                        className="flex flex-col min-w-0 px-1 py-1 rounded-sm"
+                        style={{
+                          background: selected ? 'var(--accent)' : 'var(--border)',
+                          color:
+                            isOver && !selected
+                              ? 'var(--danger-text)'
+                              : selected
+                                ? 'black'
+                                : undefined,
+                        }}
+                        onClick={() => flow.setTab(tabKey)}
+                      >
+                        <span className="flex items-center gap-1 text-xs sm:text-sm font-bold">
+                          <span className="truncate">{CATEGORY_DISPLAY[category]}</span>
+                          {/* Obvious without relying on colour (#574). */}
+                          {isOver && <span aria-hidden="true">!</span>}
+                        </span>
+                        <ProgressBar
+                          className="mt-0.5"
+                          value={used}
+                          max={draft!.amountCents}
+                          animateOnChange={false}
+                          fillColor={
+                            isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'
+                          }
+                          emptyGlow={!!plan && used === 0 && !selected}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* One action slot: Review while every Pool fits, the one-click
+                    raise while one does not — Review is disabled while over in
+                    either form, and "Raise my donation" must stay reachable
+                    from the pinned bar (#574). */}
+                {over ? (
+                  <button
+                    className="btrl-button shrink-0 px-2 sm:px-3 py-1 text-sm"
+                    aria-label={`Raise my donation to ${fmt(
+                      Math.max(...Object.values(plan!.usage_cents)),
+                    )}`}
+                    disabled={busy}
+                    onClick={() =>
+                      flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
+                    }
+                  >
+                    <span className="max-sm:hidden">
+                      Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
+                    </span>
+                    <span className="hidden max-sm:inline">Raise</span>
+                  </button>
+                ) : (
+                  <button
+                    className="btrl-button shrink-0 px-2 sm:px-3 py-1 text-sm"
+                    disabled={!plan || busy || !selectedChannelId}
+                    onClick={() => {
+                      // Staged poll edits are ephemeral and never enter the
+                      // review (#76). Warn before discarding them (#80 D8).
+                      if (pollEditsStaged) {
+                        setConfirmReview(true);
+                        return;
+                      }
+                      void flow.review();
+                    }}
+                  >
+                    Review →
+                  </button>
+                )}
               </div>
             )}
           </div>
