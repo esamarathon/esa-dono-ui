@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDraftPledge, type IncentiveCategory } from '../context/DraftPledgeContext';
 import { getPublicEvent, getPublicEvents } from '../api/events';
@@ -6,7 +6,6 @@ import { lookupOwningEvent } from '../api/lookup';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
-import ShareLinkButton from '../components/ShareLinkButton';
 import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
@@ -148,10 +147,14 @@ function StaleDonateLink({ noun, event }: { noun: string; event: LookupResult['e
  * The /donate and legacy /rewards, /polls, /targets entries (#400). A legacy
  * link resolves to its Event and replace-redirects to the pinned URL
  * /donate/<event-slug>[/<channel-slug>]; a target from a non-active Event is
- * named in a small notice that offers the active Event.
+ * named in a small notice that offers the active Event. Every donate URL is
+ * this one route (#574): bare /donate and /donate/<event>/<channel> keep the
+ * same component instance across a Stream pick, so the flow — and an amount
+ * typed but not yet confirmed — survives the URL change.
  */
 export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
   const location = useLocation();
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
   const { draft } = useDraftPledge();
   const search = useMemo(() => {
     const next = new URLSearchParams(location.search);
@@ -168,7 +171,8 @@ export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
 
   useEffect(() => {
     if (draft?.pendingToken) sawPending.current = true;
-    if (sawPending.current || !legacy) {
+    // A pinned URL is already resolved: no legacy lookups or redirects there.
+    if (eventSlug || sawPending.current || !legacy) {
       setResolution({ phase: 'flow' });
       return;
     }
@@ -180,7 +184,11 @@ export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
     return () => {
       active = false;
     };
-  }, [draft?.pendingToken, legacy, target, search, location.hash]);
+  }, [draft?.pendingToken, legacy, target, search, location.hash, eventSlug]);
+
+  // A pinned URL hosts the flow directly; only the bare entry runs the legacy
+  // resolution above (#400).
+  if (eventSlug) return <DonateFlow />;
 
   if (resolution.phase === 'redirect') return <Navigate replace to={resolution.to} />;
   if (resolution.phase === 'stale')
@@ -211,6 +219,18 @@ export default function DonateFlow() {
   const [pollEditsStaged, setPollEditsStaged] = useState(false);
   /** "Unsaved poll edits" confirmation before Review → discards staged edits (#80 D8). */
   const [confirmReview, setConfirmReview] = useState(false);
+  /** Pinned sticky pool bar (#574): the sentinel above the bar crosses the top
+   *  edge of the viewport exactly when the bar sticks. */
+  const [poolBarPinned, setPoolBarPinned] = useState(false);
+  const [poolBarSentinel, setPoolBarSentinel] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!poolBarSentinel || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry) setPoolBarPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    io.observe(poolBarSentinel);
+    return () => io.disconnect();
+  }, [poolBarSentinel]);
   const location = useLocation();
   const navigate = useNavigate();
   const { eventSlug, channelSlug } = useParams<{ eventSlug?: string; channelSlug?: string }>();
@@ -246,7 +266,10 @@ export default function DonateFlow() {
   const selectedTab = draft?.tab;
   /** The one Event this flow is bound to for its whole life in the session (#399). */
   const boundEvent = useMemo(() => {
-    if (eventSlug) return slugEvent;
+    // The entry list already holds the Event of a pinned URL: falling back to
+    // it keeps the flow mounted across the pin navigation (#574) instead of
+    // blanking to a spinner while the same Event is fetched again.
+    if (eventSlug) return slugEvent ?? entryEvents?.find((e) => e.slug === eventSlug) ?? null;
     if (!entryEvents) return null;
     const draftSlug = draft?.eventSlug ?? null;
     const draftChannel = draft?.channelId ?? null;
@@ -346,7 +369,16 @@ export default function DonateFlow() {
     if (draft?.pendingToken || busy || loading || !boundEvent) return;
     const params = new URLSearchParams(location.search);
     const key = `${location.pathname}${location.search}`;
-    if (consumedSelection.current !== key) {
+    // The link resolves once per URL. A one-Stream Event additionally keeps
+    // its Stream selected whenever the flow has none: a deleted draft drops
+    // the selection, and with the amount step waiting for a Channel (#574)
+    // the only Stream is selected again at once. The resolution below then
+    // runs the same as at entry — a link naming a gone Channel keeps its
+    // warning and the open picker.
+    if (
+      consumedSelection.current !== key ||
+      (!flow.selectedChannelId && eventChannels.length === 1)
+    ) {
       let target: string | undefined;
       if (eventSlug) {
         if (!slugEvent || slugEvent.slug !== eventSlug) return;
@@ -378,6 +410,12 @@ export default function DonateFlow() {
           (eventChannels.length === 1 && !flow.selectedChannelId
             ? eventChannels[0]?.id
             : undefined);
+        // The no-click selection of the only Stream pins the URL on bare
+        // /donate too (#574): bare /donate names no Event, so it is no link
+        // to copy, while the pinned URL is the share link. A link-driven
+        // selection keeps the URL its link pinned (#400), and so does a
+        // hand-picked Event — its own entry URL is the link (#399/#400).
+        if (target && !legacyTarget(params) && !pickedEventId) pickIntent.current = target;
       }
       if (target) {
         flow.selectChannel(target, eventSlug ? location.pathname : '/donate', eventSlug ?? null);
@@ -418,31 +456,32 @@ export default function DonateFlow() {
     loading,
     busy,
     draft,
+    pickedEventId,
     flow,
   ]);
-  // The Stream the donor picks belongs in the URL (#400): a refresh, a
-  // bookmark and a copied link then carry the Channel, and the address bar
-  // matches what the share buttons emit. `replace`, never `push` — Back must
-  // not walk through every Stream pick — and nothing happens while a switch
-  // waits for its confirmation, so the URL never names the Channel the donor
-  // is leaving. Link-driven selections keep the URL their link pinned.
-  useEffect(() => {
+  // The Stream the donor picks belongs in the URL (#400, #574): a refresh, a
+  // bookmark and a copied link then carry the Channel, on bare /donate as on
+  // /donate/<event>. `replace`, never `push` — Back must not walk through
+  // every Stream pick — and nothing happens while a switch waits for its
+  // confirmation, so the URL never names the Channel the donor is leaving.
+  // Link-driven selections keep the URL their link pinned. The pick handler
+  // calls this too: re-picking the Stream already in use changes no state, so
+  // no effect run would ever consume the intent.
+  const pinPickedChannel = useCallback(() => {
     const wanted = pickIntent.current;
-    if (!wanted || !eventSlug || !slugEvent || flow.pendingChannelId) return;
+    // Bare /donate names no slug Event: the bound Event supplies it (#574).
+    const event = slugEvent ?? (eventSlug ? null : boundEvent);
+    if (!wanted || !event || flow.pendingChannelId) return;
     if (selectedChannelId !== wanted) return;
     pickIntent.current = null;
-    const picked = slugEvent.channels.find((c) => c.id === wanted);
+    const picked = event.channels.find((c) => c.id === wanted);
     if (!picked || picked.slug === channelSlug) return;
     navigate(
-      pinnedDonateUrl(
-        slugEvent.slug,
-        picked.slug,
-        new URLSearchParams(location.search),
-        location.hash,
-      ),
+      pinnedDonateUrl(event.slug, picked.slug, new URLSearchParams(location.search), location.hash),
       { replace: true },
     );
   }, [
+    boundEvent,
     channelSlug,
     eventSlug,
     flow.pendingChannelId,
@@ -452,6 +491,7 @@ export default function DonateFlow() {
     selectedChannelId,
     slugEvent,
   ]);
+  useEffect(pinPickedChannel, [pinPickedChannel]);
   useEffect(() => {
     if (lastStep !== 'browse' || selectedTab !== 'polls') return;
     const pollId = new URLSearchParams(location.search).get('poll');
@@ -565,7 +605,7 @@ export default function DonateFlow() {
     );
   // A pinned URL shows nothing until its Event resolves: no controls that act
   // without a bound Event (#400).
-  if (eventSlug && !slugEvent && !linkWarning) return <LoadingSpinner />;
+  if (eventSlug && !boundEvent && !linkWarning) return <LoadingSpinner />;
 
   if (deadSlug || choosingEvent || (!eventSlug && !boundEvent)) {
     if (entryEvents === null) return <LoadingSpinner />;
@@ -676,26 +716,24 @@ export default function DonateFlow() {
               // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
               const label = `Stream ${index + 1}`;
               return (
-                <div key={c.id} className="flex items-center gap-1">
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      pickIntent.current = c.id;
-                      flow.selectChannel(c.id);
-                    }}
-                    className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                    style={{
-                      background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                      color: selectedChannelId === c.id ? 'black' : undefined,
-                    }}
-                  >
-                    {label}
-                  </button>
-                  <ShareLinkButton
-                    path={`/donate/${boundEvent?.slug ?? ''}/${c.slug}`}
-                    label={`Copy a link to donate to ${label}`}
-                  />
-                </div>
+                <button
+                  key={c.id}
+                  disabled={busy}
+                  onClick={() => {
+                    pickIntent.current = c.id;
+                    flow.selectChannel(c.id);
+                    pinPickedChannel();
+                  }}
+                  className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
+                  style={{
+                    background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
+                    // The CTA ink on the accent fill, not literal black: black
+                    // is only 3.6:1 on the winter light accent (#529, #574).
+                    color: selectedChannelId === c.id ? 'var(--cta-text)' : undefined,
+                  }}
+                >
+                  {label}
+                </button>
               );
             })}
           </div>
@@ -747,7 +785,9 @@ export default function DonateFlow() {
           </button>
         </Modal>
       )}
-      {step === 'amount' ? (
+      {/* The amount step waits for a Channel (#574): both exits need one, and
+          a one-Stream Event selects it at once, so the panel is not missed. */}
+      {step === 'amount' && selectedChannelId ? (
         <div className="btrl-panel p-6">
           <h2 className="font-mono text-sm tracking-widest uppercase text-d-yellow mb-2">
             1 · How much?
@@ -810,130 +850,270 @@ export default function DonateFlow() {
         </div>
       ) : step === 'browse' ? (
         <>
+          {/* The sentinel above the bar crosses the top edge of the viewport
+              exactly when the bar sticks: that is "pinned" (#574). */}
+          <div ref={setPoolBarSentinel} className="h-px" aria-hidden="true" />
           <div
-            className="sticky top-0 z-30 btrl-panel-dark p-3 mb-4 shadow-lg"
-            style={{ background: 'var(--bg)' }}
+            className={`sticky top-0 z-30 p-3 mb-4${
+              poolBarPinned
+                ? // Same 1px border, transparent: the box keeps its size at the
+                  // shrink, so nothing below jumps (#574).
+                  ' border border-transparent'
+                : ' btrl-panel-dark shadow-lg'
+            }`}
+            style={{ background: poolBarPinned ? 'transparent' : 'var(--bg)' }}
           >
-            {/* The two actions share the first row and the category switcher
+            {/* The full bar keeps its space in the flow while the compact form
+                overlays it (#574): the wrapper's height never changes at the
+                shrink, so nothing below jumps or flickers. Hidden wholesale,
+                so the compact form's controls are the only tab stops. */}
+            <div
+              data-testid="pool-bar"
+              style={{ visibility: poolBarPinned ? 'hidden' : undefined }}
+            >
+              {/* The two actions share the first row and the category switcher
                 takes the row below: its buttons carry their own pool usage, so
                 the switcher is also the meter (#517). Equal thirds keep the
                 columns stable from 320px up, where one shared row once
                 squeezed the meters into ragged sub-100px columns (#510). */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <button
-                className="font-data text-d-yellow"
-                disabled={busy}
-                onClick={() => flow.setStep('amount')}
-              >
-                Edit amount {fmt(draft!.amountCents)}
-              </button>
-              <button
-                className="btrl-button"
-                disabled={over || !plan || busy || !selectedChannelId}
-                onClick={() => {
-                  // Staged poll edits are ephemeral and never enter the review (#76).
-                  // Warn before discarding them (#80 D8).
-                  if (pollEditsStaged) {
-                    setConfirmReview(true);
-                    return;
-                  }
-                  void flow.review();
-                }}
-              >
-                Review →
-              </button>
-            </div>
-            {/* One row switches category and shows that category's pool: the
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  className="font-data text-d-yellow"
+                  disabled={busy}
+                  onClick={() => flow.setStep('amount')}
+                >
+                  Edit amount {fmt(draft!.amountCents)}
+                </button>
+                <button
+                  className="btrl-button"
+                  disabled={over || !plan || busy || !selectedChannelId}
+                  onClick={() => {
+                    // Staged poll edits are ephemeral and never enter the review (#76).
+                    // Warn before discarding them (#80 D8).
+                    if (pollEditsStaged) {
+                      setConfirmReview(true);
+                      return;
+                    }
+                    void flow.review();
+                  }}
+                >
+                  Review →
+                </button>
+              </div>
+              {/* One row switches category and shows that category's pool: the
                 switch reads as buttons with aria-pressed, not a tablist, because
                 each one now carries its own meter (a meter nested in a tab is
                 presentational) (#517). The pool amounts stay in the accessible
                 name, so the state is textual. */}
-            <div
-              role="group"
-              aria-label="Incentive categories"
-              className="grid grid-cols-3 gap-2 mt-3 font-data text-sm"
-            >
-              {POOL_TABS.map(({ tab: tabKey, category }) => {
-                const used = plan?.usage_cents[category] ?? 0;
-                const selected = tab === tabKey;
-                const isOver = (plan?.overage_cents[category] ?? 0) > 0;
-                return (
-                  <button
-                    key={category}
-                    type="button"
-                    aria-pressed={selected}
-                    className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
-                    style={{
-                      background: selected ? 'var(--accent)' : 'var(--border)',
-                      // An over-budget pool keeps the danger colour on its tab
-                      // through the bar and the alert below. Its text stays
-                      // readable on the accent fill, where --danger-text is
-                      // about 2.3:1 on Gold and near-invisible on the summer
-                      // accent (#529).
-                      color:
-                        isOver && !selected ? 'var(--danger-text)' : selected ? 'black' : undefined,
-                    }}
-                    onClick={() => flow.setTab(tabKey)}
-                  >
-                    <span className="font-bold truncate text-left max-sm:text-xs">
-                      {CATEGORY_DISPLAY[category]}
-                      {/* The word "Pool" is redundant beside the amounts, and
+              <div
+                role="group"
+                aria-label="Incentive categories"
+                className="grid grid-cols-3 gap-2 mt-3 font-data text-sm"
+              >
+                {POOL_TABS.map(({ tab: tabKey, category }) => {
+                  const used = plan?.usage_cents[category] ?? 0;
+                  const selected = tab === tabKey;
+                  const isOver = (plan?.overage_cents[category] ?? 0) > 0;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      aria-pressed={selected}
+                      className="flex flex-col min-w-0 px-2 py-2 rounded-sm"
+                      style={{
+                        // The over-budget state takes the web's warn tone (Deep
+                        // Gold), not the fixed error red, so it sits beside the
+                        // purple accents in every theme instead of clashing
+                        // (#574). The warn tint grounds its text at WCAG AA in
+                        // every theme (theme-contrast.test.ts), and the ink on
+                        // the accent fill is the CTA ink — the #529 contrast
+                        // finding, kept fixed.
+                        background:
+                          isOver && !selected
+                            ? 'var(--warn-tint)'
+                            : selected
+                              ? 'var(--accent)'
+                              : 'var(--border)',
+                        color:
+                          isOver && !selected
+                            ? 'var(--warn-text)'
+                            : selected
+                              ? 'var(--cta-text)'
+                              : undefined,
+                      }}
+                      onClick={() => flow.setTab(tabKey)}
+                    >
+                      <span className="font-bold truncate text-left">
+                        {CATEGORY_DISPLAY[category]}
+                        {/* The word "Pool" is redundant beside the amounts, and
                           on a phone-sized column it pushes the label into a
                           truncate, so it drops out below sm (#517). */}
-                      <span className="max-sm:hidden"> Pool</span>
-                    </span>
-                    {/* Below sm a third of the row is too narrow for
+                        <span className="max-sm:hidden"> Pool</span>
+                        {/* Over budget is marked in the label, never signalled
+                          by colour alone (#574). */}
+                        {isOver && (
+                          <>
+                            {' '}
+                            <span aria-hidden="true">!</span>
+                          </>
+                        )}
+                      </span>
+                      {/* Below sm a third of the row is too narrow for
                         "$used / $total" on one line, so the total takes its own
                         line in every tab; that keeps the bars on one row and
                         large amounts inside their own column (#515). */}
-                    <span className="tabular-nums text-left max-sm:text-xs">
-                      <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
-                      <span className="whitespace-nowrap max-sm:block">
-                        / {fmt(draft!.amountCents)}
+                      <span className="tabular-nums text-left">
+                        <span className="whitespace-nowrap">{fmt(used)}</span>{' '}
+                        <span className="whitespace-nowrap max-sm:block">
+                          / {fmt(draft!.amountCents)}
+                        </span>
+                        {isOver && <span className="sr-only">, over budget</span>}
                       </span>
-                    </span>
-                    <ProgressBar
-                      className="mt-1"
-                      value={used}
-                      max={draft!.amountCents}
-                      animateOnChange={false}
-                      // The selected tab's bar carries the accent; the others
-                      // read muted, so all three pool states stay visible
-                      // without switching (#517).
-                      fillColor={isOver ? 'var(--danger)' : selected ? undefined : 'var(--muted)'}
-                      // An empty pool glows, so the pools the donor has not
-                      // allocated to are the ones that catch the eye. The
-                      // selected tab is already marked, and nothing glows
-                      // before the plan lands (#517, #529).
-                      emptyGlow={!!plan && used === 0 && !selected}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-            {over && (
-              <div
-                role="alert"
-                className="font-data text-sm mt-3"
-                style={{ color: 'var(--danger-text)' }}
-              >
-                {(['reward', 'poll', 'target'] as const)
-                  .filter((category) => plan!.overage_cents[category] > 0)
-                  .map((category) => (
-                    <p key={category}>
-                      Your {CATEGORY_NOUN[category]} selections add up to{' '}
-                      {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
-                      donation.
-                    </p>
-                  ))}
-                <button
-                  className="btrl-button mt-2"
-                  onClick={() =>
-                    flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
-                  }
+                      <ProgressBar
+                        className="mt-1"
+                        value={used}
+                        max={draft!.amountCents}
+                        animateOnChange={false}
+                        // The selected tab's bar carries the accent; the others
+                        // read muted, so all three pool states stay visible
+                        // without switching (#517). Over budget takes the warn
+                        // tone (#574).
+                        fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
+                        // An empty pool glows, so the pools the donor has not
+                        // allocated to are the ones that catch the eye. The
+                        // selected tab is already marked, and nothing glows
+                        // before the plan lands (#517, #529).
+                        emptyGlow={!!plan && used === 0 && !selected}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              {over && (
+                <div
+                  role="alert"
+                  className="font-data text-sm mt-3"
+                  style={{ color: 'var(--warn-text)' }}
                 >
-                  Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
-                </button>
+                  {(['reward', 'poll', 'target'] as const)
+                    .filter((category) => plan!.overage_cents[category] > 0)
+                    .map((category) => (
+                      <p key={category}>
+                        Your {CATEGORY_NOUN[category]} selections add up to{' '}
+                        {fmt(plan!.usage_cents[category])}, more than your {fmt(draft!.amountCents)}{' '}
+                        donation.
+                      </p>
+                    ))}
+                  <button
+                    className="btrl-button mt-2"
+                    onClick={() =>
+                      flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
+                    }
+                  >
+                    Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
+                  </button>
+                </div>
+              )}
+            </div>
+            {poolBarPinned && (
+              <div
+                data-testid="pool-bar-compact"
+                className="absolute inset-x-0 top-0 flex items-center gap-1 px-1 py-1 btrl-panel-dark shadow-lg"
+                style={{ background: 'var(--bg)' }}
+              >
+                {/* The same switcher compressed to one row (#574): each button
+                    keeps its meter and its Pool state in the accessible name. */}
+                <div
+                  role="group"
+                  aria-label="Incentive categories"
+                  className="grid grid-cols-3 gap-1 flex-1 min-w-0 font-data"
+                >
+                  {POOL_TABS.map(({ tab: tabKey, category }) => {
+                    const used = plan?.usage_cents[category] ?? 0;
+                    const selected = tab === tabKey;
+                    const isOver = (plan?.overage_cents[category] ?? 0) > 0;
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        aria-pressed={selected}
+                        aria-label={`${CATEGORY_DISPLAY[category]} Pool ${fmt(used)} / ${fmt(
+                          draft!.amountCents,
+                        )}${isOver ? ', over budget' : ''}`}
+                        className="flex flex-col min-w-0 px-0.5 py-0.5 rounded-sm"
+                        style={{
+                          // The same over-budget treatment as the full switch:
+                          // the web's warn tone on its tint, the CTA ink on the
+                          // accent fill (#574, #529 stayed fixed).
+                          background:
+                            isOver && !selected
+                              ? 'var(--warn-tint)'
+                              : selected
+                                ? 'var(--accent)'
+                                : 'var(--border)',
+                          color:
+                            isOver && !selected
+                              ? 'var(--warn-text)'
+                              : selected
+                                ? 'var(--cta-text)'
+                                : undefined,
+                        }}
+                        onClick={() => flow.setTab(tabKey)}
+                      >
+                        <span className="flex items-center gap-1 text-sm font-bold">
+                          <span className="truncate">{CATEGORY_DISPLAY[category]}</span>
+                          {/* Obvious without relying on colour (#574). */}
+                          {isOver && <span aria-hidden="true">!</span>}
+                        </span>
+                        <ProgressBar
+                          className="mt-0.5"
+                          value={used}
+                          max={draft!.amountCents}
+                          animateOnChange={false}
+                          fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
+                          emptyGlow={!!plan && used === 0 && !selected}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* One action slot: Review while every Pool fits, the one-click
+                    raise while one does not — Review is disabled while over in
+                    either form, and "Raise my donation" must stay reachable
+                    from the pinned bar (#574). */}
+                {over ? (
+                  <button
+                    className="btrl-button shrink-0 px-1.5 sm:px-3 py-1 text-sm"
+                    aria-label={`Raise my donation to ${fmt(
+                      Math.max(...Object.values(plan!.usage_cents)),
+                    )}`}
+                    disabled={busy}
+                    onClick={() =>
+                      flow.confirmAmount(Math.max(...Object.values(plan!.usage_cents)), 'browse')
+                    }
+                  >
+                    <span className="max-sm:hidden">
+                      Raise my donation to {fmt(Math.max(...Object.values(plan!.usage_cents)))}
+                    </span>
+                    <span className="hidden max-sm:inline">Raise</span>
+                  </button>
+                ) : (
+                  <button
+                    className="btrl-button shrink-0 px-1.5 sm:px-3 py-1 text-sm"
+                    disabled={!plan || busy || !selectedChannelId}
+                    onClick={() => {
+                      // Staged poll edits are ephemeral and never enter the
+                      // review (#76). Warn before discarding them (#80 D8).
+                      if (pollEditsStaged) {
+                        setConfirmReview(true);
+                        return;
+                      }
+                      void flow.review();
+                    }}
+                  >
+                    Review →
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -945,7 +1125,7 @@ export default function DonateFlow() {
             <TargetList eventSlug={boundEvent?.slug ?? ''} />
           )}
         </>
-      ) : (
+      ) : step === 'review' ? (
         <form
           className="btrl-panel p-6"
           onSubmit={(e) => {
@@ -1064,7 +1244,7 @@ export default function DonateFlow() {
               : `Confirm & pay ${fmt(plan?.new_money_cents ?? 0)}${plan?.requires_shipping ? ' + shipping' : ''}`}
           </button>
         </form>
-      )}
+      ) : null}
     </div>
   );
 }

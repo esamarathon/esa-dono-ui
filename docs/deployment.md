@@ -155,6 +155,16 @@ TRUST_PROXY=2                    # REQUIRED behind an external proxy (TLS termin
 
 ### 3. Start
 
+Host-specific settings that the tracked `docker-compose.yml` cannot know — a
+shared network with pinned IPs for other compose projects, the number of proxy
+hops, no published port at all — belong in a `docker-compose.override.yml`,
+which compose merges automatically and which is gitignored.
+`docker-compose.override.example.yml` is a worked copy of that layer (pinned
+consumers network, static backend IP + alias, `TRUST_PROXY`). Image pins and the
+published port go in the env file (`BACKEND_IMAGE_TAG`, `FRONTEND_IMAGE_TAG`,
+`FRONTEND_PORT=127.0.0.1:8080` to keep the SPA on loopback), next to
+`APP_BASE_URL` and `EMAIL_FROM`.
+
 ```bash
 docker compose --env-file .env.production up -d --build
 # or, with images already built/pulled:
@@ -662,30 +672,26 @@ explicit DB/report mounts, and no backend process, rather than inheriting live s
     Undo End first. Remove the external freeze only after all financial, binding, caller
     and consumer acceptance gates pass.
 
-### Parent callers and isolated rehearsal
+### Isolated rehearsal with the tracked harness
 
-The ESA parent `scripts/` and `staging/` are **not Git repositories**. The necessary
-caller changes are versioned here as `scripts/parent-pledge-callers.patch`, not untracked
-edits to parent files. The patch changes only the two callers and the matrix safety wrapper.
-After integration, apply it from the ESA root (never the dono root):
+The rehearsal tooling is tracked in this repository: `tests/e2e-harness/` (Compose stack,
+runner scripts, incentive matrix and browser evidence) and `staging/` (staging-host deployment
+and probes). These are the only copies; do not keep private edits beside the checkout instead.
+Run order, ports, pins and teardown: `tests/e2e-harness/README.md`.
 
-```bash
-# ESA_ROOT must be the explicit parent directory; PATCH the absolute tracked patch path.
-cd "$ESA_ROOT"
-git apply --check "$PATCH"
-git apply "$PATCH"
-git apply --reverse --check "$PATCH"
-```
+The harness resolves build contexts from `tests/e2e-harness/`: `../..` is this checkout,
+`KOLLEKT_BUILD_CONTEXT` defaults to `../../../kollekt` and `E2E_LAYOUTS_CONTEXT` to
+`../../../esa-layouts-v2`. Point them at the integration worktree and the pinned sibling
+sources when rehearsing a branch; do not change shared build/CI configuration or sibling
+source.
 
-Git apply was verified in a standalone directory without `.git`; GNU patch is not needed.
-If `--check` fails, stop and manually reconcile unrelated parent edits; do not force it.
-If the parent already has an earlier version of this patch, first reverse that version
-(`git apply --reverse` with the patch from the earlier commit), then apply this one.
-`python3 scripts/check-parent-pledge-callers.py --parent-root "$ESA_ROOT"` from the dono
-checkout checks application and syntax on private copies, then compiles and executes only
-its extracted `purchase` function with mocked HTTP/API responses and independent literal
-fixtures (including a rejected bad-amount control). It uses no network or containers and
-does not execute the caller's top-level runtime or the staging probe's behavior.
+`python3 scripts/check-e2e-callers.py [--playwright-root DIR]` checks those tracked callers
+with no network, browser or containers: `bash -n` on the matrix wrapper, parse and `--help` on
+the staging probe, the embedded fixture JS, strict `tsc` on the incentive caller, and the
+extracted `purchase`, received-incentive and containment assertions against literal fixtures
+(including a rejected bad-amount control). `--playwright-root` adds the full browser typecheck
+with runtime-matching Playwright types. It runs neither the caller's top-level runtime nor the
+staging probe against a live stack.
 When run in the sandbox, the public caller obtains a real 409 corrected review then
 confirms it, uses explicit D and the admin **simulated settled-intake** boundary with
 token/new money/external id.
@@ -698,17 +704,16 @@ Rehearse a fresh dedicated `esa-e2e-*` Compose project: `--env-file /dev/null`, 
 localhost ports, fresh volumes/overlay, synthetic credentials and no Stripe/SMTP/OAuth.
 Resolve configuration into a private virtual root: point dono build contexts at the
 integration worktree, siblings at their current source, and assign unique local image
-tags. Parent Compose defaults otherwise build the main checkout, not this worktree.
-Do not change shared build/CI configuration or sibling source. Run the patched
-`scripts/test-incentives.sh` and the patched staging probe only with explicit owned
-`--engine`, `--sandbox-project`, `--backend`, `--overlay`, `--channel-slug` inputs.
-The staging probe refuses defaults and mismatched project labels before reading a key.
+tags. Compose defaults otherwise build the main checkout, not this worktree.
+Run `tests/e2e-harness/scripts/test-incentives.sh` and `staging/incentive-test.py` only with
+explicit owned `--engine`, `--sandbox-project`, `--backend`, `--overlay`, `--channel-slug`
+inputs. The staging probe refuses defaults and mismatched project labels before reading a key.
 No live-looking default containers, reused overlays, schedules or deployment APIs are
 allowed. Tear down only that project/volumes and its private engine socket/helpers.
 Record exact producer, Kollekt and overlay source/image hashes and actual results for
 public and direct callers, browser/staff workflows, per-target allocation values, repeated
 updates and cold/warm cross-Channel hydration. Keep unrun/failed gates explicit; a partial
-matrix, unit tests or an applied caller patch is **not full E2E success**.
+matrix, unit tests or a passing caller check is **not full E2E success**.
 
 ### Rollback without erasing writes
 

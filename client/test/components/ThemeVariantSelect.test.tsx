@@ -105,4 +105,19 @@ describe('ThemeVariantSelect', () => {
     expect((select as HTMLSelectElement).value).toBe('seasonal');
     await waitFor(() => expect(getPublicEvents).toHaveBeenCalled());
   });
+
+  it('keeps the control at the 14px donor-text minimum (#80 D2)', async () => {
+    render(
+      <FeatureFlagsProvider>
+        <ThemeProvider>
+          <ThemeVariantSelect />
+        </ThemeProvider>
+      </FeatureFlagsProvider>,
+    );
+    // jsdom does not compute sizes: pin text-sm (14px) — text-xs belongs to
+    // staff screens only (#80 D2).
+    const select = await screen.findByRole('combobox', { name: 'theme variant' });
+    expect(select).toHaveClass('text-sm');
+    expect(select.closest('label')).toHaveClass('text-sm');
+  });
 });

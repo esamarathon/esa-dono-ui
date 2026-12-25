@@ -7,15 +7,64 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **The staging host runs the tracked `docker-compose.yml`.** Its compose file was a
+  108-line fork of an old generation (hard-coded `:dev` pins, inline pollers network,
+  `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
+  live in a gitignored `docker-compose.override.yml`; `docker-compose.override.example.yml`
+  is a worked example of that layer (pinned consumers network with static IP + alias,
+  `TRUST_PROXY`, loopback-only published port), and `docker-compose.yml` joins the staging
+  ops manifest so `scripts/deploy-staging.sh` keeps it in sync.
+
+### Added
+
+- **Staging ops-file sync and drift check.** The staging host's ops files (demo reset
+  chain, simulator chain, seed helper, systemd units) are copies that went stale one
+  file at a time. `scripts/staging-files.sha256` is now the bill of lading for that set:
+  `scripts/deploy-staging.sh` syncs it to the host as one unit (backup +
+  checksum-verified replace, `--check` reports drift), `server/test/scripts/staging-manifest.test.ts`
+  keeps the manifest honest in CI, and `demo-reset.service` warns in the journal before
+  every reset when a host copy lags the manifest baked into the running image
+  (`scripts/check-staging-drift.sh`, warn-only).
+
 ### Fixed
 
 - **Service tokens survive the demo reset.** `scripts/reset-demo.sh` snapshots and restores
   them with the other operator state, so a staging script or timer that holds one no longer
   gets 401 after the nightly wipe.
+- **The Stream picked on bare `/donate` moves into the URL.** The address bar now pins
+  `/donate/<event>/<channel>` (`replace`) as soon as a Stream is picked — or the only
+  Stream of a one-Stream Event is selected — so it holds a link the donor can copy, and
+  the flow no longer remounts or blanks on that URL change: an amount typed but not yet
+  confirmed survives it. The share icons beside the Stream buttons are gone — the URL is
+  the share link now — while the per-incentive ones stay.
+- **The donate amount step waits for a Stream.** With no Stream chosen, the amount
+  panel no longer shows with both actions disabled; it appears the moment a Stream
+  is chosen, at once on a one-Stream Event.
+- **The sticky pool bar shrinks while pinned.** Full size at its normal position, one
+  row of about the Review button's height when pinned: the three pool switches keep
+  their meters and Pool states, and one action stays — Review, or "Raise my
+  donation" while over budget. Nothing below jumps at the shrink.
+- **The over-budget state takes the warn tone.** The clashing error red becomes the
+  per-theme warn tone (WCAG AA text contrast in every theme and season variant), the
+  state is marked "!" so it never relies on colour alone, and the ink on the accent
+  fill — the category switch and the Stream buttons — is the CTA ink: the #529
+  contrast finding cannot come back (black is only 3.6:1 on the winter light accent).
+- **The top bar fits a 320px viewport.** The navbar row (mark, links, donate, account)
+  overflowed ~33px sideways at 320px on every page; its spacing tightens below `sm`.
 
 ## [0.31.0] — 2026-12-24
 
 ### Added
+
+- **E2E harness and staging probes are tracked in the repo.** `tests/e2e-harness/` holds the
+  sandbox Compose stack, its runner scripts and the incentive matrix, and `staging/` holds the
+  staging-host deployment and probes. Both were an untracked folder beside the checkout (now
+  gone), so clones, worktrees and agents could not find them. The captured callers run against
+  the current target contract (`/targets`, `FundTarget`, `kind: 'TARGET'`).
+  `scripts/check-e2e-callers.py` replaces the patch-based caller check, whose patch had already
+  drifted from the callers it validated.
 
 - **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
   `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
@@ -26,7 +75,7 @@ breaking changes.
 - **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
   a dono Event, its Crew Corner schedule Channel and the incentive proposals of
   a Crew Corner event (approved and shortlisted by default, `--statuses` widens
-  it; goals → FundGoals, bid wars → Polls, naming/chain/other → Rewards).
+  it; goals → Targets, bid wars → Polls, naming/chain/other → Rewards).
   Imported incentives start inactive and are stamped with their Crew Corner id,
   so re-runs update only imported rows. Operating procedure:
   `.agents/skills/crew-corner-import/SKILL.md`.
