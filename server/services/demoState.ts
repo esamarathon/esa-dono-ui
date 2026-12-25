@@ -3,7 +3,7 @@
  *
  * `scripts/reset-demo.sh` destroys the whole data volume (`docker compose down
  * -v`) and re-seeds the demo fixture data. That is right for demo data, but
- * three kinds of state are NOT demo data and used to vanish with it every
+ * four kinds of state are NOT demo data and used to vanish with it every
  * night:
  *
  * - feature-flag toggles (`ensureDefaultFeatureFlags` preserves them across a
@@ -12,9 +12,11 @@
  *   agent donor is one) with their roles, wallet credit and login tokens,
  * - the feedback queue: the rows and the screenshot/DOM-snapshot files under
  *   FEEDBACK_DIR (the files ride alongside this JSON as a tarball; the shell
- *   side of the reset moves both).
+ *   side of the reset moves both),
+ * - Service tokens (ADR-0016): the credentials staging scripts and timers hold,
+ *   which would otherwise answer 401 after every reset.
  *
- * `exportDemoState()` snapshots those three collections; `importDemoState()`
+ * `exportDemoState()` snapshots those four collections; `importDemoState()`
  * re-creates them after the re-seed. The reset script drives both through
  * `server/scripts/preserve-demo-state.ts`.
  *
@@ -79,12 +81,28 @@ export interface PreservedFeedback {
   created_at: string;
 }
 
+/** A Service token row verbatim. Carries the stored hash; the secret is never in the database. */
+export interface PreservedServiceToken {
+  id: string;
+  name: string;
+  token_hash: string;
+  scopes: string;
+  expires_at: string | null;
+  created_by: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  revoked_by: string | null;
+}
+
 export interface PreservedDemoState {
   version: typeof PRESERVED_STATE_VERSION;
   exported_at: string;
   feature_flags: PreservedFlag[];
   donors: PreservedDonor[];
   feedback: PreservedFeedback[];
+  /** Absent in snapshots taken before Service tokens were preserved. */
+  service_tokens?: PreservedServiceToken[];
 }
 
 export interface ImportSummary {
@@ -92,6 +110,8 @@ export interface ImportSummary {
   donors_restored: number;
   donors_skipped: number;
   feedback_restored: number;
+  service_tokens_restored: number;
+  service_tokens_skipped: number;
 }
 
 /**
@@ -136,6 +156,7 @@ export async function exportDemoState(): Promise<PreservedDemoState> {
     include: { sender: { select: { email: true } } },
     orderBy: { created_at: 'asc' },
   });
+  const serviceTokens = await prisma.serviceToken.findMany({ orderBy: { created_at: 'asc' } });
   return {
     version: PRESERVED_STATE_VERSION,
     exported_at: new Date().toISOString(),
@@ -178,6 +199,18 @@ export async function exportDemoState(): Promise<PreservedDemoState> {
       resolved_at: row.resolved_at?.toISOString() ?? null,
       created_at: row.created_at.toISOString(),
     })),
+    service_tokens: serviceTokens.map((token) => ({
+      id: token.id,
+      name: token.name,
+      token_hash: token.token_hash,
+      scopes: token.scopes,
+      expires_at: token.expires_at?.toISOString() ?? null,
+      created_by: token.created_by,
+      created_at: token.created_at.toISOString(),
+      last_used_at: token.last_used_at?.toISOString() ?? null,
+      revoked_at: token.revoked_at?.toISOString() ?? null,
+      revoked_by: token.revoked_by,
+    })),
   };
 }
 
@@ -191,9 +224,12 @@ function assertPreservedDemoState(state: unknown): PreservedDemoState {
   if (
     !Array.isArray(candidate.feature_flags) ||
     !Array.isArray(candidate.donors) ||
-    !Array.isArray(candidate.feedback)
+    !Array.isArray(candidate.feedback) ||
+    (candidate.service_tokens !== undefined && !Array.isArray(candidate.service_tokens))
   ) {
-    throw new Error('preserved state is missing its feature_flags/donors/feedback lists');
+    throw new Error(
+      'preserved state has missing or invalid feature_flags/donors/feedback/service_tokens lists',
+    );
   }
   return candidate;
 }
@@ -216,6 +252,8 @@ function assertPreservedDemoState(state: unknown): PreservedDemoState {
  * - feedback: `id`, upserted with the sender remapped by email (see
  *   PreservedFeedback). Rows are never deleted in normal operation, so
  *   restoring one that already exists just rewrites the same values.
+ * - Service tokens: `id` and the unique `name`. Only missing tokens are created,
+ *   so a token rotated or revoked since the snapshot is never rolled back.
  */
 export async function importDemoState(state: unknown): Promise<ImportSummary> {
   const snapshot = assertPreservedDemoState(state);
@@ -293,11 +331,38 @@ export async function importDemoState(state: unknown): Promise<ImportSummary> {
       feedbackRestored += 1;
     }
 
+    const serviceTokens = snapshot.service_tokens ?? [];
+    let serviceTokensRestored = 0;
+    for (const token of serviceTokens) {
+      const existing = await tx.serviceToken.findFirst({
+        where: { OR: [{ id: token.id }, { name: token.name }] },
+        select: { id: true },
+      });
+      if (existing) continue;
+      await tx.serviceToken.create({
+        data: {
+          id: token.id,
+          name: token.name,
+          token_hash: token.token_hash,
+          scopes: token.scopes,
+          expires_at: token.expires_at ? new Date(token.expires_at) : null,
+          created_by: token.created_by,
+          created_at: new Date(token.created_at),
+          last_used_at: token.last_used_at ? new Date(token.last_used_at) : null,
+          revoked_at: token.revoked_at ? new Date(token.revoked_at) : null,
+          revoked_by: token.revoked_by,
+        },
+      });
+      serviceTokensRestored += 1;
+    }
+
     return {
       flags: snapshot.feature_flags.length,
       donors_restored: donorsRestored,
       donors_skipped: donorsSkipped,
       feedback_restored: feedbackRestored,
+      service_tokens_restored: serviceTokensRestored,
+      service_tokens_skipped: serviceTokens.length - serviceTokensRestored,
     };
   });
   // The restore runs in its own process, but tests and callers sharing this

@@ -192,7 +192,7 @@ seeding the older samples.
 
 ### Preserved state (survives every reset)
 
-`down -v` removes demo data by design, but three kinds of state are not demo
+`down -v` removes demo data by design, but four kinds of state are not demo
 data, so the script snapshots them to `DEMO_RESET_STATE_DIR` (default
 `~/.local/state/esa-dono-demo-reset`, kept mode 0700 — it holds donor login
 tokens) before the wipe and restores them after the re-seed:
@@ -208,6 +208,9 @@ tokens) before the wipe and restores them after the re-seed:
 - **Feedback** — the queue rows and the screenshot/DOM-snapshot files under
   `FEEDBACK_DIR`, with each report's sender remapped by email (the seed
   re-creates demo donors with fresh ids).
+- **Service tokens** — name, Scopes, expiry, revocation and the stored hash, so a
+  script or timer keeps working with the token it holds. A token that already
+  exists when the restore runs is left as it is.
 
 The restore is transactional and idempotent
 (`server/scripts/preserve-demo-state.ts import`). On a warning, re-run the

@@ -1,6 +1,13 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import prisma from '../../lib/prisma.js';
+import { parseCredential } from '../../lib/authHeader.js';
+import {
+  authenticateServiceToken,
+  createServiceToken,
+  revokeServiceToken,
+  rotateServiceToken,
+} from '../../lib/serviceTokens.js';
 import {
   exportDemoState,
   importDemoState,
@@ -260,5 +267,63 @@ describe('demoState', () => {
     expect(again).toMatchObject({ donors_restored: 0, donors_skipped: 3, feedback_restored: 3 });
     expect(await prisma.feedback.count({ where: { id: { in: FEEDBACK_IDS } } })).toBe(3);
     expect(await prisma.donor.count({ where: { email: REAL_EMAIL } })).toBe(1);
+  });
+
+  it('carries Service tokens across a reset without rolling back a live one', async () => {
+    const authenticates = async (secret: string) => {
+      const credential = parseCredential({
+        headers: { authorization: `Bearer ${secret}` },
+      } as never);
+      if (credential?.kind !== 'service-token') throw new Error('not a Service token');
+      return Boolean(await authenticateServiceToken(credential));
+    };
+    const create = (name: string) =>
+      createServiceToken({
+        name: `${name}-${run}`,
+        scopes: ['admin:donations'],
+        expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+        createdBy: 'admin',
+      });
+    const live = await create('demo-state-live');
+    const revoked = await create('demo-state-revoked');
+    await revokeServiceToken(revoked.id, 'admin');
+    const where = { id: { in: [live.id, revoked.id] } };
+    try {
+      const exported = await exportDemoState();
+      expect(JSON.stringify(exported)).not.toContain(live.secret);
+      const snapshot: PreservedDemoState = {
+        ...exported,
+        feature_flags: [],
+        donors: [],
+        feedback: [],
+        service_tokens: exported.service_tokens!.filter((t) => where.id.in.includes(t.id)),
+      };
+      const before = await prisma.serviceToken.findMany({ where, orderBy: { name: 'asc' } });
+
+      await prisma.serviceToken.deleteMany({ where });
+      expect(await importDemoState(snapshot)).toMatchObject({
+        service_tokens_restored: 2,
+        service_tokens_skipped: 0,
+      });
+      expect(await prisma.serviceToken.findMany({ where, orderBy: { name: 'asc' } })).toEqual(
+        before,
+      );
+      expect(await authenticates(live.secret)).toBe(true);
+      expect(await authenticates(revoked.secret)).toBe(false);
+
+      // Rotated after the snapshot: a second restore must not revive the old secret.
+      await rotateServiceToken(live.id);
+      expect(await importDemoState(snapshot)).toMatchObject({
+        service_tokens_restored: 0,
+        service_tokens_skipped: 2,
+      });
+      expect(await authenticates(live.secret)).toBe(false);
+
+      // A snapshot from before Service tokens were preserved still restores.
+      const older = { ...snapshot, service_tokens: undefined };
+      expect(await importDemoState(older)).toMatchObject({ service_tokens_restored: 0 });
+    } finally {
+      await prisma.serviceToken.deleteMany({ where });
+    }
   });
 });

@@ -30,6 +30,9 @@ breaking changes.
 
 ### Fixed
 
+- **Service tokens survive the demo reset.** `scripts/reset-demo.sh` snapshots and restores
+  them with the other operator state, so a staging script or timer that holds one no longer
+  gets 401 after the nightly wipe.
 - **The Stream picked on bare `/donate` moves into the URL.** The address bar now pins
   `/donate/<event>/<channel>` (`replace`) as soon as a Stream is picked — or the only
   Stream of a one-Stream Event is selected — so it holds a link the donor can copy, and
