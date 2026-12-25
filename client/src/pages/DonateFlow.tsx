@@ -727,7 +727,9 @@ export default function DonateFlow() {
                   className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
                   style={{
                     background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                    color: selectedChannelId === c.id ? 'black' : undefined,
+                    // The CTA ink on the accent fill, not literal black: black
+                    // is only 3.6:1 on the winter light accent (#529, #574).
+                    color: selectedChannelId === c.id ? 'var(--cta-text)' : undefined,
                   }}
                 >
                   {label}

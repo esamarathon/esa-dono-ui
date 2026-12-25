@@ -2258,6 +2258,11 @@ describe('amount-first donate through the routed flow', () => {
     );
     // `replace`, never `push` — Back must not walk through every Stream pick.
     expect(screen.getByTestId('location')).toHaveAttribute('data-nav', 'REPLACE');
+    // The selected Stream's ink on the accent fill is the CTA ink in every
+    // theme — the #529 contrast finding, the same rule as the category switch.
+    expect(screen.getByRole('button', { name: 'Stream 2' }).style.getPropertyValue('color')).toBe(
+      'var(--cta-text)',
+    );
   });
 
   it('keeps an amount typed before the Stream pick through the URL change (#574)', async () => {
