@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDraftPledge, type IncentiveCategory } from '../context/DraftPledgeContext';
 import { getPublicEvent, getPublicEvents } from '../api/events';
@@ -6,7 +6,6 @@ import { lookupOwningEvent } from '../api/lookup';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
-import ShareLinkButton from '../components/ShareLinkButton';
 import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
@@ -148,10 +147,14 @@ function StaleDonateLink({ noun, event }: { noun: string; event: LookupResult['e
  * The /donate and legacy /rewards, /polls, /targets entries (#400). A legacy
  * link resolves to its Event and replace-redirects to the pinned URL
  * /donate/<event-slug>[/<channel-slug>]; a target from a non-active Event is
- * named in a small notice that offers the active Event.
+ * named in a small notice that offers the active Event. Every donate URL is
+ * this one route (#574): bare /donate and /donate/<event>/<channel> keep the
+ * same component instance across a Stream pick, so the flow — and an amount
+ * typed but not yet confirmed — survives the URL change.
  */
 export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
   const location = useLocation();
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
   const { draft } = useDraftPledge();
   const search = useMemo(() => {
     const next = new URLSearchParams(location.search);
@@ -168,7 +171,8 @@ export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
 
   useEffect(() => {
     if (draft?.pendingToken) sawPending.current = true;
-    if (sawPending.current || !legacy) {
+    // A pinned URL is already resolved: no legacy lookups or redirects there.
+    if (eventSlug || sawPending.current || !legacy) {
       setResolution({ phase: 'flow' });
       return;
     }
@@ -180,7 +184,11 @@ export function DonateEntry({ tab }: { tab?: IncentiveCategory }) {
     return () => {
       active = false;
     };
-  }, [draft?.pendingToken, legacy, target, search, location.hash]);
+  }, [draft?.pendingToken, legacy, target, search, location.hash, eventSlug]);
+
+  // A pinned URL hosts the flow directly; only the bare entry runs the legacy
+  // resolution above (#400).
+  if (eventSlug) return <DonateFlow />;
 
   if (resolution.phase === 'redirect') return <Navigate replace to={resolution.to} />;
   if (resolution.phase === 'stale')
@@ -420,29 +428,29 @@ export default function DonateFlow() {
     draft,
     flow,
   ]);
-  // The Stream the donor picks belongs in the URL (#400): a refresh, a
-  // bookmark and a copied link then carry the Channel, and the address bar
-  // matches what the share buttons emit. `replace`, never `push` — Back must
-  // not walk through every Stream pick — and nothing happens while a switch
-  // waits for its confirmation, so the URL never names the Channel the donor
-  // is leaving. Link-driven selections keep the URL their link pinned.
-  useEffect(() => {
+  // The Stream the donor picks belongs in the URL (#400, #574): a refresh, a
+  // bookmark and a copied link then carry the Channel, on bare /donate as on
+  // /donate/<event>. `replace`, never `push` — Back must not walk through
+  // every Stream pick — and nothing happens while a switch waits for its
+  // confirmation, so the URL never names the Channel the donor is leaving.
+  // Link-driven selections keep the URL their link pinned. The pick handler
+  // calls this too: re-picking the Stream already in use changes no state, so
+  // no effect run would ever consume the intent.
+  const pinPickedChannel = useCallback(() => {
     const wanted = pickIntent.current;
-    if (!wanted || !eventSlug || !slugEvent || flow.pendingChannelId) return;
+    // Bare /donate names no slug Event: the bound Event supplies it (#574).
+    const event = slugEvent ?? (eventSlug ? null : boundEvent);
+    if (!wanted || !event || flow.pendingChannelId) return;
     if (selectedChannelId !== wanted) return;
     pickIntent.current = null;
-    const picked = slugEvent.channels.find((c) => c.id === wanted);
+    const picked = event.channels.find((c) => c.id === wanted);
     if (!picked || picked.slug === channelSlug) return;
     navigate(
-      pinnedDonateUrl(
-        slugEvent.slug,
-        picked.slug,
-        new URLSearchParams(location.search),
-        location.hash,
-      ),
+      pinnedDonateUrl(event.slug, picked.slug, new URLSearchParams(location.search), location.hash),
       { replace: true },
     );
   }, [
+    boundEvent,
     channelSlug,
     eventSlug,
     flow.pendingChannelId,
@@ -452,6 +460,7 @@ export default function DonateFlow() {
     selectedChannelId,
     slugEvent,
   ]);
+  useEffect(pinPickedChannel, [pinPickedChannel]);
   useEffect(() => {
     if (lastStep !== 'browse' || selectedTab !== 'polls') return;
     const pollId = new URLSearchParams(location.search).get('poll');
@@ -676,26 +685,22 @@ export default function DonateFlow() {
               // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
               const label = `Stream ${index + 1}`;
               return (
-                <div key={c.id} className="flex items-center gap-1">
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      pickIntent.current = c.id;
-                      flow.selectChannel(c.id);
-                    }}
-                    className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                    style={{
-                      background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                      color: selectedChannelId === c.id ? 'black' : undefined,
-                    }}
-                  >
-                    {label}
-                  </button>
-                  <ShareLinkButton
-                    path={`/donate/${boundEvent?.slug ?? ''}/${c.slug}`}
-                    label={`Copy a link to donate to ${label}`}
-                  />
-                </div>
+                <button
+                  key={c.id}
+                  disabled={busy}
+                  onClick={() => {
+                    pickIntent.current = c.id;
+                    flow.selectChannel(c.id);
+                    pinPickedChannel();
+                  }}
+                  className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
+                  style={{
+                    background: selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
+                    color: selectedChannelId === c.id ? 'black' : undefined,
+                  }}
+                >
+                  {label}
+                </button>
               );
             })}
           </div>

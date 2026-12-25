@@ -5,8 +5,8 @@ import type { DraftPledge } from '../../src/context/DraftPledgeContext';
 import type { LookupResult, Pledge, PledgeResult, PublicEvent, Reward } from '../../src/types';
 import Navbar from '../../src/components/Navbar';
 import PledgeReturn from '../../src/pages/PledgeReturn';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import DonateFlow, { DonateEntry } from '../../src/pages/DonateFlow';
+import { MemoryRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
+import { DonateEntry } from '../../src/pages/DonateFlow';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
 
@@ -49,10 +49,15 @@ import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getEventTotal } from '../../src/api/campaign';
 import { INCENTIVES_POLL_MS } from '../../src/config';
 
-/** Renders the current URL so tests can assert redirects (#400). */
+/** Renders the current URL so tests can assert redirects (#400), and the
+ *  navigation type so a Stream pick can be asserted as `replace` (#574). */
 function LocationProbe() {
   const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+  return (
+    <div data-testid="location" data-nav={useNavigationType()}>
+      {`${location.pathname}${location.search}`}
+    </div>
+  );
 }
 
 function renderAt(path = '/donate?channel=c1') {
@@ -63,9 +68,7 @@ function renderAt(path = '/donate?channel=c1') {
         <LocationProbe />
         <Routes>
           <Route path="/" element={<div>Home page</div>} />
-          <Route path="/donate" element={<DonateEntry />} />
-          <Route path="/donate/:eventSlug" element={<DonateFlow />} />
-          <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
+          <Route path="/donate/:eventSlug?/:channelSlug?" element={<DonateEntry />} />
           <Route path="/pledge/:token" element={<PledgeReturn />} />
           <Route path="/wallet" element={<div>Wallet page</div>} />
           <Route path="/rewards" element={<DonateEntry tab="rewards" />} />
@@ -2065,6 +2068,50 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('moves the Stream picked on bare /donate into the URL, replacing the entry (#574)', async () => {
+    const twoChannels = [channel, { ...channel, id: 'c2', name: 'Side', slug: 'side' }];
+    vi.mocked(getChannels).mockResolvedValue(twoChannels);
+    vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
+    vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
+    renderAt('/donate');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Stream 2' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/side$/),
+    );
+    // `replace`, never `push` — Back must not walk through every Stream pick.
+    expect(screen.getByTestId('location')).toHaveAttribute('data-nav', 'REPLACE');
+  });
+
+  it('keeps an amount typed before the Stream pick through the URL change (#574)', async () => {
+    // /donate and /donate/:eventSlug/:channelSlug used to remount the flow,
+    // dropping the typed-but-unconfirmed amount back to the draft amount.
+    renderAt('/donate');
+    const input = await screen.findByRole('spinbutton');
+    fireEvent.change(input, { target: { value: '15' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stream 1' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/),
+    );
+    expect(screen.getByRole('spinbutton')).toHaveValue(15);
+  });
+
+  it('drops the share icons beside the Stream buttons and keeps the incentive ones (#574)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    renderAt();
+    await choose();
+    // jsdom does no layout: the stream icons are gone from the picker, and
+    // the per-incentive icons (rewards, polls, targets) are untouched — they
+    // live in the incentive lists, which this change does not touch.
+    expect(screen.queryByTitle(/^copy a link to donate to stream/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByTitle('Copy a link that starts a donation with this reward selected'),
+    ).toBeInTheDocument();
+  });
+
   it('keeps the URL on the Channel in use until a Stream switch is confirmed (#400)', async () => {
     save(
       saved({
@@ -2494,18 +2541,6 @@ describe('amount-first donate through the routed flow', () => {
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.channelId).toBe('c4');
     });
-  });
-
-  it('emits a pinned share link from the channel picker (#400)', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderAt('/donate/marathon/main');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Copy a link to donate to Stream 1' }),
-    );
-    await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon/main'),
-    );
   });
 
   it('drops shared and Channel selections alike on an Event switch, keeping amount and donor identity (#403)', async () => {
