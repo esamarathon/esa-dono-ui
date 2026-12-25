@@ -379,6 +379,19 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
   });
 
+  it('pins the URL when the only Stream is auto-selected, with no click (#574)', async () => {
+    // Bare /donate names no Event, so it is no link the donor can copy: even
+    // the no-click selection of the only Stream must leave the share link in
+    // the address bar. A link-driven selection keeps the URL its link pinned
+    // (#400) — the legacy reward-link test guards that.
+    renderAt('/donate');
+    expect(await screen.findByRole('spinbutton')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main$/),
+    );
+    expect(screen.getByTestId('location')).toHaveAttribute('data-nav', 'REPLACE');
+  });
+
   it('selects among 2+ active Events on name, theme and stream count cards (#399)', async () => {
     const e2Channels = [
       { ...channel, id: 'c3', name: 'Side', slug: 'side', event_id: 'e2' },

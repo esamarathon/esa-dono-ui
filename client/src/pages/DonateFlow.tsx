@@ -266,7 +266,10 @@ export default function DonateFlow() {
   const selectedTab = draft?.tab;
   /** The one Event this flow is bound to for its whole life in the session (#399). */
   const boundEvent = useMemo(() => {
-    if (eventSlug) return slugEvent;
+    // The entry list already holds the Event of a pinned URL: falling back to
+    // it keeps the flow mounted across the pin navigation (#574) instead of
+    // blanking to a spinner while the same Event is fetched again.
+    if (eventSlug) return slugEvent ?? entryEvents?.find((e) => e.slug === eventSlug) ?? null;
     if (!entryEvents) return null;
     const draftSlug = draft?.eventSlug ?? null;
     const draftChannel = draft?.channelId ?? null;
@@ -407,6 +410,12 @@ export default function DonateFlow() {
           (eventChannels.length === 1 && !flow.selectedChannelId
             ? eventChannels[0]?.id
             : undefined);
+        // The no-click selection of the only Stream pins the URL on bare
+        // /donate too (#574): bare /donate names no Event, so it is no link
+        // to copy, while the pinned URL is the share link. A link-driven
+        // selection keeps the URL its link pinned (#400), and so does a
+        // hand-picked Event — its own entry URL is the link (#399/#400).
+        if (target && !legacyTarget(params) && !pickedEventId) pickIntent.current = target;
       }
       if (target) {
         flow.selectChannel(target, eventSlug ? location.pathname : '/donate', eventSlug ?? null);
@@ -447,6 +456,7 @@ export default function DonateFlow() {
     loading,
     busy,
     draft,
+    pickedEventId,
     flow,
   ]);
   // The Stream the donor picks belongs in the URL (#400, #574): a refresh, a
@@ -595,7 +605,7 @@ export default function DonateFlow() {
     );
   // A pinned URL shows nothing until its Event resolves: no controls that act
   // without a bound Event (#400).
-  if (eventSlug && !slugEvent && !linkWarning) return <LoadingSpinner />;
+  if (eventSlug && !boundEvent && !linkWarning) return <LoadingSpinner />;
 
   if (deadSlug || choosingEvent || (!eventSlug && !boundEvent)) {
     if (entryEvents === null) return <LoadingSpinner />;
