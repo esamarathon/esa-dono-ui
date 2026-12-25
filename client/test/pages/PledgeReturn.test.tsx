@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { planPledge } from '@dono/shared';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const mocks = vi.hoisted(() => ({
@@ -130,6 +130,56 @@ describe('PledgeReturn', () => {
     renderWithToken('tok123');
 
     expect(await screen.findByText(/This donation has expired/)).toBeInTheDocument();
+  });
+
+  it('renders the receipt with the generic target line and never a preview warning (#575)', async () => {
+    mocks.getPledge.mockResolvedValue({
+      ...fulfilledPledge,
+      format: 'POOLED',
+      pledge_amount_cents: 1000,
+      items: [],
+      plan: planPledge({ pledge_amount_cents: 1000, selections: [], available_wallet_cents: null }),
+    });
+    renderWithToken('tok123');
+    // The API returns the plan confirmed at checkout, not where the money
+    // went: the target line is always the generic one (#575 decision 8).
+    expect(await screen.findByTestId('review-target-line')).toHaveTextContent(
+      "Your donation also helps fund this stream's targets.",
+    );
+    expect(screen.queryByText(/live preview unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused/i)).not.toBeInTheDocument();
+  });
+
+  it('follows the review rules on the receipt: picked sections and split rows (#575)', async () => {
+    const plan = planPledge({
+      pledge_amount_cents: 1000,
+      available_wallet_cents: null,
+      selections: [
+        {
+          kind: 'POLL_VOTE',
+          target_id: 'o1',
+          poll_id: 'p1',
+          amount_cents: 500,
+          insertion_order: 0,
+        },
+      ],
+    });
+    mocks.getPledge.mockResolvedValue({
+      ...fulfilledPledge,
+      format: 'POOLED',
+      pledge_amount_cents: 1000,
+      items: [],
+      // The server stores the plan with display labels captured at plan time.
+      plan: { ...plan, selections: plan.selections.map((s) => ({ ...s, label: 'Runner' })) },
+    });
+    renderWithToken('tok123');
+    const polls = await screen.findByRole('region', { name: 'Polls review' });
+    expect(polls).toHaveTextContent('Runner$10.00');
+    expect(within(polls).getByTestId('review-row-split')).toHaveTextContent(
+      'Your pick: $5.00Rest of your donation: +$5.00',
+    );
+    expect(screen.queryByRole('region', { name: 'Targets review' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/can close before your payment completes/i)).not.toBeInTheDocument();
   });
 
   it('navigates straight to the wallet when the browser already has an active session', async () => {

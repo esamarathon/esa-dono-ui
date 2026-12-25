@@ -3,6 +3,7 @@ import Card from '../Card';
 import ProgressBar from '../ProgressBar';
 import StagedTotal from './StagedTotal';
 import AddRemoveButton from '../AddRemoveButton';
+import InfoTip from '../InfoTip';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
@@ -152,7 +153,13 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-        <h2 className="font-display text-3xl uppercase text-off-white">Support targets</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-3xl uppercase text-off-white">Support targets</h2>
+          <InfoTip
+            below
+            text="Your full donation counts toward targets. If you choose less, the rest is added to your picks in proportion. If you pick none, it goes to this stream's current targets."
+          />
+        </div>
         <button
           type="button"
           onClick={clearTargets}
@@ -162,12 +169,6 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
           Clear targets
         </button>
       </div>
-      <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose amounts from your target Pool. Unused amounts top up your selections in proportion.
-        With no picks, that money goes to the Channel's Default target list, then the primary
-        Channel's list, then the eligible target closest to completion; anything no target can take
-        becomes Unused pool money.
-      </p>
       {targets.map((g) => {
         const unavailable = g.is_active === false;
         const raw = amounts[g.id] ?? '';

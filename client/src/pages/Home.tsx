@@ -10,7 +10,7 @@ import { emblemSrcFor } from '../lib/theme';
  */
 const CAMPAIGN_NAME = 'ESA Charity Marathon';
 const CAMPAIGN_DESCRIPTION =
-  'A charity speedrunning channel raising money for a great cause. Watch runners tackle games at incredible speeds while supporting charity!';
+  'A charity speedrunning stream raising money for a great cause. Watch runners tackle games at incredible speeds while supporting charity!';
 
 export default function Home() {
   const { resolved, season } = useTheme();

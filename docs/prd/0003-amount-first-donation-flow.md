@@ -83,18 +83,22 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 **F2. Browse step.**
 
 - The existing rewards / polls / targets tabs, under a **sticky pool bar**. The bar shows the pledge amount (click to edit), one compact meter per category (`used / pledge amount`), and "review →". While the bar is pinned to the top it shrinks to one row of about the Review button's height (#574): the category switches keep their meters and each Pool's state, and the single action is "review →" — or the one-click "raise my donation to $25" while any category is over budget (wrapping as "raise my donation" below `sm`, where the row is tightest). The full bar keeps its place in the layout behind the pinned row, so nothing below jumps at the shrink.
+- Each category heading has an info tooltip that says how the donation counts there and what happens to an amount the donor does not direct (#575). There is no intro paragraph.
 - Polls and targets keep their progress bars, with the #52 impact preview driven by the pooled allocation. Rewards show their images (`Reward.image_url`).
 - **Overage.** When a category is over the pledge amount, its meter takes the warn tone and its switch is marked "!", so the state never relies on colour alone (#574). A banner in the bar says, for example, "Your rewards add up to $25, more than your $10 donation", with a one-click "raise my donation to $25". "review →" is disabled until every category fits.
 - The Previous/Next loop and the skipped-category reminder are removed.
 - `/rewards`, `/polls` and `/targets` redirect to the matching donate tab.
 
-**F3. Review step.**
+**F3. Review step.** (#575)
 
-- Lines are grouped by category. An auto-allocated amount shows as `$5 + $20`, with a locked "auto" tag and its reason ("topped up in proportion", "the Channel's current default target (now: X)"). Auto rows have no remove control.
-- Each category has a one-line explanation, for example: unused reward pool, unused poll money for a moderator, "checked again when your payment completes".
-- The totals block shows the pledge amount, the Wallet credit applied, and the new money charged plus shipping.
+- A category gets a section only when the donor picked something in it. Headings are "Rewards", "Polls" and "Targets" — never "Pool" (CONTEXT.md § Donor-facing display).
+- **Rows** lead with the total ("**Option A**: **$25.00**"). A topped-up row shows a split bar underneath: solid for the donor's pick, dim for the rest of the donation, with both amounts under it ("$5.00", "+$20.00"). One key above the rows ("Your pick", "Rest of your donation") explains every bar; there is no sentence per row. A row with no top-up has no bar and no key. Auto rows have no remove control.
+- **Capped target** (#201): one line under the row ("It only needs $12.00 more. The other $8.00 goes to other targets."). The remainder sentence shows only when the money goes to another target; money no target takes is not mentioned.
+- **Target line**, when no target is picked: "Your $25.00 also goes toward **Save the frames**, this stream's current target.", plus ", and other targets" when the first target cannot take it all (live preview). Preview failure: "Your donation also helps fund this stream's targets." No eligible target: no line. The read-only pending-payment view and the receipt always use the generic line — the API returns the plan confirmed at checkout, not where the money went.
+- Unused reward and poll money is not shown; `/help` explains it (ADR-0011 reservation rule).
+- **Totals** show only the rows that apply: the donation amount always; "Wallet credit applied" and "You pay" only when credit is applied; shipping only when something ships.
   - _Derived:_ the prototype's "Wallet credit returned" line is removed. Under the reservation rule a pooled donation creates no Wallet credit when it is fulfilled (#160, ADR-0011 §2).
-- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button.
+- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button, "Confirm & donate $25.00".
 
 **F4. Draft pledge** (#162 §1–2).
 

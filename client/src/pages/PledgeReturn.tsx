@@ -183,7 +183,9 @@ export default function PledgeReturn() {
 
         {pledge.format === 'POOLED' && (
           <>
-            <PledgeReview plan={pledge.plan} previewError />
+            {/* readOnly: the API returns the plan confirmed at checkout, not
+                where the money went, so the target line stays generic (#575). */}
+            <PledgeReview plan={pledge.plan} readOnly />
             <p className="font-data text-sm mb-2">
               Display name: {pledge.display_name || 'Anonymous'}
             </p>
