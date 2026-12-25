@@ -53,6 +53,10 @@ breaking changes.
   contrast finding cannot come back (black is only 3.6:1 on the winter light accent).
 - **The top bar fits a 320px viewport.** The navbar row (mark, links, donate, account)
   overflowed ~33px sideways at 320px on every page; its spacing tightens below `sm`.
+- **The pinned bar's raise action keeps its object.** The compact over-budget action read
+  "Raise" below `sm` — a bare verb with nothing to act on. It now wraps as "Raise my
+  donation" (the amount stays in the screen-reader name and in the banner); from `sm` up
+  it keeps the full "Raise my donation to $X".
 
 ## [0.31.0] — 2026-12-24
 

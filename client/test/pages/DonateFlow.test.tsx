@@ -838,9 +838,13 @@ describe('amount-first donate through the routed flow', () => {
     // is disabled while over in either form, so the pinned action slot carries
     // the one action that can proceed.
     expect(within(compact).queryByRole('button', { name: 'Review →' })).not.toBeInTheDocument();
-    fireEvent.click(
-      within(compact).getByRole('button', { name: /raise my donation to \$25\.00/i }),
-    );
+    // The short label keeps its object at every width — a bare "Raise" tells
+    // the donor nothing (PRD-0003 §F2 words it "raise my donation"). The
+    // visible text stays a prefix of the accessible name (name-in-name).
+    const raise = within(compact).getByRole('button', { name: /raise my donation to \$25\.00/i });
+    expect(within(raise).getByText('Raise my donation')).toBeInTheDocument();
+    expect(within(raise).queryByText('Raise')).not.toBeInTheDocument();
+    fireEvent.click(raise);
     expect(await within(compact).findByRole('button', { name: 'Review →' })).toBeEnabled();
   });
 
