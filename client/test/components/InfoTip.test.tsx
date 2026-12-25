@@ -28,4 +28,10 @@ describe('InfoTip', () => {
     expect(tooltip.className).toContain('group-hover:pointer-events-auto');
     expect(tooltip).toHaveTextContent('More in Help');
   });
+
+  it('opens below the icon when asked, so a bar above cannot cover it (#575)', () => {
+    render(<InfoTip text={TEXT} below />);
+    expect(screen.getByRole('tooltip')).toHaveClass('top-full');
+    expect(screen.getByRole('tooltip')).not.toHaveClass('bottom-full');
+  });
 });

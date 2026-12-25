@@ -16,8 +16,8 @@ breaking changes.
   remainder only when another target takes it; totals show only the rows that apply. With no
   target picked, the review names the stream's current target from the live preview (the
   pending-payment view and the receipt always use the generic line), and the receipt never says
-  "live preview unavailable". Unused reward and poll money is no longer explained in the flow —
-  `/help` now matches ADR-0011 (full amount counts in each category, wallet credit is rare, Pool
+  "live preview unavailable". The browse intros are now info tooltips beside each
+  heading, and `/help` now matches ADR-0011 (full amount counts in each category, wallet credit is rare, Pool
   credit on reversals, one `mailto:` organizer link). Donor copy says "Stream", never "Channel",
   and "Pool" is gone from the donate flow and its accessible names. The hidden info
   tooltip no longer captures clicks on the controls behind it.

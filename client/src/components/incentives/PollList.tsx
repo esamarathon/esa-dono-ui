@@ -3,6 +3,7 @@ import Card from '../Card';
 import Modal from '../Modal';
 import ProgressBar from '../ProgressBar';
 import StagedTotal from './StagedTotal';
+import InfoTip from '../InfoTip';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
@@ -420,7 +421,13 @@ export default function PollList({
 
   return (
     <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Vote in polls</h2>
+      <div className="flex items-center gap-2 mb-2">
+        <h2 className="font-display text-3xl uppercase text-off-white">Vote in polls</h2>
+        <InfoTip
+          below
+          text="Your full donation counts toward polls. If you vote with less, the rest is added to your votes in proportion. If you don't vote, a moderator may assign the amount to a poll."
+        />
+      </div>
       {polls.map((poll) => {
         const s = staging[poll.id];
         const projection = projectionFor(poll);

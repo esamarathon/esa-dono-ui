@@ -173,7 +173,7 @@ describe('PollList', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
-  it('drops the intro paragraph and keeps "$1 = 1 vote" by the amount fields (#575)', async () => {
+  it('moves the intro into a tooltip and keeps "$1 = 1 vote" by the amount fields (#575)', async () => {
     render(
       <Wrapper>
         <PollList eventSlug="marathon" />
@@ -182,6 +182,7 @@ describe('PollList', () => {
     await screen.findByText('Best Runner');
     expect(screen.queryByText(/Choose votes from your poll/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Unused amounts top up/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward polls/)).toBeInTheDocument();
     expect(screen.getByText('$1 = 1 vote')).toBeInTheDocument();
   });
 
@@ -733,7 +734,7 @@ describe('TargetList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
-  it('drops the intro paragraph (#575)', async () => {
+  it('moves the intro into a tooltip (#575)', async () => {
     render(
       <Wrapper>
         <TargetList eventSlug="marathon" />
@@ -742,6 +743,7 @@ describe('TargetList', () => {
     await screen.findByText('Race entry');
     expect(screen.queryByText(/Choose amounts from your target/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Default target list/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward targets/)).toBeInTheDocument();
   });
 
   it('renders targets with progress and adds a contribution', async () => {
@@ -1115,7 +1117,7 @@ describe('RewardList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
-  it('drops the intro paragraph and drops Pool from the claim dialog (#575)', async () => {
+  it('moves the intro into a tooltip and drops Pool from the claim dialog (#575)', async () => {
     // SHOUTOUT carries a claim field, so Add opens the claim dialog.
     mocks.getRewards.mockResolvedValue([{ ...reward, type: 'SHOUTOUT' }]);
     render(
@@ -1125,6 +1127,7 @@ describe('RewardList', () => {
     );
     await screen.findByText('T-shirt');
     expect(screen.queryByText(/Choose rewards from your reward/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward rewards/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText(/This adds/)).toHaveTextContent(
       'This adds $10.00 to your rewards.',

@@ -111,7 +111,13 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-        <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
+          <InfoTip
+            below
+            text="Your full donation counts toward rewards. Each reward has a fixed price. Any amount you don't use doesn't carry over."
+          />
+        </div>
         <button
           type="button"
           onClick={clearRewards}
