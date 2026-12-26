@@ -742,6 +742,17 @@ describe('amount-first donate through the routed flow', () => {
   });
 
   it('merges the pool meters into the category switch, one row from 320px up (#517)', async () => {
+    // One open poll, so the unused Polls category has something to glow for
+    // (#529); the reward and target lists stay empty.
+    vi.mocked(getPolls).mockResolvedValue([
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Poll',
+        total_votes_cents: 0,
+        options: [{ id: 'o1', label: 'Runner', votes_cents: 0 }],
+      },
+    ]);
     renderAt();
     await choose('$5');
     // jsdom does no layout: pin the structure that keeps the three pools on one
@@ -770,11 +781,119 @@ describe('amount-first donate through the routed flow', () => {
     // All three pools report their state without switching category.
     expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $5.00'));
     expect(poolTab('Targets')).toHaveAccessibleName(poolName('Targets $0.00 / $5.00'));
-    // An unallocated pool glows inside its trough (a slow pulse); the selected
-    // tab already carries the accent fill, so it adds no second cue (#517).
+    // An unallocated pool with something to pick glows inside its trough (a
+    // slow pulse); the selected tab already carries the accent fill, so it adds
+    // no second cue, and the empty Targets list stays dark (#517, #529).
     const glow = within(poolTab('Polls')).getByTestId('progress-glow');
     expect(glow.className).toContain('animate-pool-glow');
     expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
+  });
+
+  it('keeps the empty-category glow off for an empty category (#529)', async () => {
+    // The default mocks: no rewards, no polls, no targets.
+    renderAt();
+    await choose('$5');
+    // An empty list holds nothing to point the donor at, so it stays dark — as
+    // does the selected tab, which carries the accent fill already.
+    expect(within(poolTab('Polls')).queryByTestId('progress-glow')).toBeNull();
+    expect(within(poolTab('Targets')).queryByTestId('progress-glow')).toBeNull();
+    expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
+  });
+
+  it('keeps the empty-category glow off while everything in a category is unavailable (#529)', async () => {
+    vi.mocked(getRewards).mockResolvedValue([
+      // Sold out.
+      { ...reward, id: 'rs', title: 'Last one', quantity_total: 1, quantity_claimed: 1 },
+      // Retired.
+      { ...reward, id: 'ri', title: 'Retired', is_active: false },
+      // Every variant retired: no selectable unit on the card.
+      {
+        ...reward,
+        id: 'rt',
+        title: 'T-shirt',
+        variants: [
+          {
+            id: 'v-large',
+            options: '{"size":"Large"}',
+            options_key: 'size=Large',
+            quantity_total: null,
+            quantity_claimed: 0,
+            is_active: false,
+          },
+        ],
+      },
+    ]);
+    vi.mocked(getPolls).mockResolvedValue([
+      // Ended.
+      {
+        event_id: 'e1',
+        id: 'p1',
+        title: 'Ended poll',
+        total_votes_cents: 0,
+        ends_at: '2000-01-01',
+        options: [{ id: 'o1', label: 'Old', votes_cents: 0 }],
+      },
+      // Every option rejected, and no write-in.
+      {
+        event_id: 'e1',
+        id: 'p2',
+        title: 'Rejected poll',
+        total_votes_cents: 0,
+        options: [{ id: 'o2', label: 'No', votes_cents: 0, status: 'REJECTED' }],
+      },
+    ]);
+    vi.mocked(getTargets).mockResolvedValue([
+      // Complete.
+      {
+        event_id: 'e1',
+        id: 'g1',
+        title: 'Done',
+        current_cents: 10000,
+        target_cents: 10000,
+        is_complete: true,
+      },
+      // Retired.
+      {
+        event_id: 'e1',
+        id: 'g2',
+        title: 'Retired',
+        current_cents: 0,
+        target_cents: 10000,
+        is_active: false,
+      },
+    ]);
+    renderAt();
+    await choose('$5');
+    // Rewards selected: the ended and rejected polls and the finished targets
+    // stay dark.
+    expect(within(poolTab('Polls')).queryByTestId('progress-glow')).toBeNull();
+    expect(within(poolTab('Targets')).queryByTestId('progress-glow')).toBeNull();
+    // Polls selected: the sold out, retired and all-variant-retired rewards
+    // stay dark — sold out is nothing the donor can pick right now.
+    fireEvent.click(poolTab('Polls'));
+    expect(within(poolTab('Rewards')).queryByTestId('progress-glow')).toBeNull();
+  });
+
+  it('glows an unused category that holds something to pick now, in both switchers (#529)', async () => {
+    const setPinned = mockPinDetection();
+    vi.mocked(getRewards).mockResolvedValue([reward]);
+    renderAt();
+    await choose('$5');
+    fireEvent.click(poolTab('Polls'));
+    // Rewards is unused and its reward can be added now, so it glows. Polls is
+    // selected and Targets is empty, so neither does.
+    expect(within(poolTab('Rewards')).getByTestId('progress-glow')).toBeInTheDocument();
+    expect(within(poolTab('Polls')).queryByTestId('progress-glow')).toBeNull();
+    expect(within(poolTab('Targets')).queryByTestId('progress-glow')).toBeNull();
+
+    // The pinned compact switcher is the same switcher compressed: the same
+    // decision, computed once for both.
+    setPinned(true);
+    const compact = await screen.findByTestId('pool-bar-compact');
+    const compactRewards = within(compact).getByRole('button', {
+      name: poolName('Rewards $0.00 / $5.00'),
+    });
+    expect(within(compactRewards).getByTestId('progress-glow')).toBeInTheDocument();
   });
 
   it('shrinks the sticky pool bar to a compact pinned form without moving the page (#574)', async () => {
@@ -1423,7 +1542,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $7.00 / $10.00'));
 
     // Committed votes exist, so the control resets the poll and says so.
-    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    const reset = screen.getByRole('button', { name: 'Reset poll: Poll' });
     expect(reset).toHaveTextContent('Reset poll');
     fireEvent.click(reset);
 
@@ -1475,7 +1594,7 @@ describe('amount-first donate through the routed flow', () => {
     fireEvent.change(await screen.findByPlaceholderText('0.00'), { target: { value: '3.00' } });
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     // Both layers at once: one click means "clear this poll", so it resets.
-    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    const reset = screen.getByRole('button', { name: 'Reset poll: Poll' });
     expect(reset).toHaveTextContent('Reset poll');
     fireEvent.click(reset);
 
@@ -1500,7 +1619,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate');
 
     await screen.findByPlaceholderText('0.00');
-    const reset = screen.getByRole('button', { name: 'Reset votes in Poll' });
+    const reset = screen.getByRole('button', { name: 'Reset poll: Poll' });
     expect(reset).toBeDisabled();
     expect(reset).toHaveTextContent('Reset poll');
   });
@@ -1576,7 +1695,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText(/Your poll selections add up to/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset votes in Poll' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset poll: Poll' }));
     expect(poolTab('Polls')).toHaveAccessibleName(poolName('Polls $0.00 / $5.00'));
     expect(screen.queryByText(/Your poll selections add up to/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Review →' })).toBeEnabled();

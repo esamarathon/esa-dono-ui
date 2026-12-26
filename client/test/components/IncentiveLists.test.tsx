@@ -1284,6 +1284,51 @@ describe('RewardList', () => {
     expect(clear).toBeDisabled();
   });
 
+  it('clears a variant reward pick in one click (#529)', async () => {
+    mocks.getRewards.mockResolvedValue([
+      {
+        ...reward,
+        id: 'rv',
+        variants: [
+          {
+            id: 'v-large',
+            options: '{"size":"Large"}',
+            options_key: 'size=Large',
+            quantity_total: null,
+            quantity_claimed: 0,
+            is_active: true,
+          },
+        ],
+      },
+    ]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'REWARD',
+              target_id: 'rv',
+              variant_id: 'v-large',
+              amount_cents: 1000,
+              label: 'T-shirt (Large)',
+              quantity: 1,
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('T-shirt');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear rewards' }));
+    // A variant line is its own cart row (reward + variant), so the clear must
+    // remove it by its variant — not only the variant-less rows.
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+    expect(await screen.findByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
   it('shows the empty state', async () => {
     mocks.getRewards.mockResolvedValue([]);
     render(
