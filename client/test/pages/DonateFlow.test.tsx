@@ -5,7 +5,14 @@ import type { DraftPledge } from '../../src/context/DraftPledgeContext';
 import type { LookupResult, Pledge, PledgeResult, PublicEvent, Reward } from '../../src/types';
 import Navbar from '../../src/components/Navbar';
 import PledgeReturn from '../../src/pages/PledgeReturn';
-import { MemoryRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom';
+import {
+  MemoryRouter,
+  Routes,
+  Route,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 import { DonateEntry } from '../../src/pages/DonateFlow';
 import { DraftPledgeProvider as CartProvider } from '../../src/context/DraftPledgeContext';
 import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
@@ -60,12 +67,25 @@ function LocationProbe() {
   );
 }
 
+/** Browser history controls, so a test can walk the steps like Back and
+ *  Forward do (#576). */
+function HistoryProbe() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button onClick={() => navigate(-1)}>history back</button>
+      <button onClick={() => navigate(1)}>history forward</button>
+    </>
+  );
+}
+
 function renderAt(path = '/donate?channel=c1') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <CartProvider>
         <Navbar />
         <LocationProbe />
+        <HistoryProbe />
         <Routes>
           <Route path="/" element={<div>Home page</div>} />
           <Route path="/donate/:eventSlug?/:channelSlug?" element={<DonateEntry />} />
@@ -1613,6 +1633,41 @@ describe('amount-first donate through the routed flow', () => {
 
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
+  });
+
+  it('walks Back and Forward between the amount, browse and review steps (#576)', async () => {
+    renderAt('/donate');
+    expect(await screen.findByRole('heading', { name: /how much/i })).toBeInTheDocument();
+    await choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Review →' }));
+    await screen.findByRole('heading', { name: /review/i });
+
+    // The browser Back button returns to the incentive selection (#576).
+    fireEvent.click(screen.getByRole('button', { name: 'history back' }));
+    expect(await screen.findByRole('button', { name: /^Rewards\s*\$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /review/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'history back' }));
+    expect(await screen.findByRole('heading', { name: /how much/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'history forward' }));
+    expect(await screen.findByRole('button', { name: /^Rewards\s*\$/ })).toBeInTheDocument();
+
+    // The steps are same-URL history entries: the flow never navigates away.
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/donate\/marathon\/main/);
+  });
+
+  it('takes Back from a review reached without selections to the amount step (#576)', async () => {
+    renderAt('/donate?channel=c1');
+    fireEvent.click(await screen.findByRole('button', { name: '$10' }));
+    fireEvent.click(screen.getByRole('button', { name: /just donate/i }));
+    await screen.findByRole('heading', { name: /review/i });
+
+    fireEvent.click(screen.getByRole('button', { name: 'history back' }));
+    expect(await screen.findByRole('heading', { name: /how much/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'history forward' }));
+    expect(await screen.findByRole('heading', { name: /review/i })).toBeInTheDocument();
   });
 
   it('shows "Poll votes start at $1.00." for a below-minimum poll vote (#76)', async () => {
