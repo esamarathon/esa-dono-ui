@@ -54,10 +54,17 @@ dry-run line for line.
   the stream (default: first), `--channel-name` overrides a taken name. A
   missing primary Channel is filled in.
 - SKIP lines are the decisions only you can make: a goal/reward without a
-  suggested amount, a bidwar without options, an unknown proposal type. Fix
+  suggested amount, a bidwar without options, an unknown proposal type, a
+  proposal whose type changed after it was imported (resolve the existing
+  incentive first). Fix
   the proposal in Crew Corner and re-run, or create the incentive by hand in
   dono. Every source proposal gets exactly one plan line — nothing is dropped
   silently.
+
+- Conflicts stop the run before anything is written, in the dry run too: a
+  Channel name used on another Event, or incentives already imported into one.
+- Webhook messages are only queued. The running server delivers them within
+  seconds; with the server stopped they wait until it starts.
 
 ## After the import (manual)
 

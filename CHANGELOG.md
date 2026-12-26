@@ -60,6 +60,13 @@ breaking changes.
 
 ### Fixed
 
+- **Crew Corner import is safe to re-run and to apply against a live server.** The CLI only
+  queues webhook messages and leaves delivery to the running server, so a message is no
+  longer sent twice. A proposal whose type changed is reported as a SKIP instead of becoming
+  a second incentive, stray spaces or repeats in option labels no longer add options on every
+  run, and a taken Channel name or an incentive imported into another Event stops the run,
+  dry run included, before anything is written.
+
 - **The unused-category glow marks only a category the donor can pick from (#529).** It takes
   the theme's accent instead of the danger red, and it lights only the trough's edge over a
   faint fill — the middle stays dark, so an empty bar can never read as a full one. It pulses

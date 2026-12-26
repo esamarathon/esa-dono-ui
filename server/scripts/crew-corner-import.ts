@@ -19,6 +19,9 @@
 // (the Donation.external_id convention). Re-runs update only rows the importer
 // stamped — hand-made incentives are never touched.
 //
+// A proposal whose type changed since its import is a SKIP: the incentive that
+// exists may hold contributions, so an operator decides what happens to it.
+//
 // Local dono state is never synced from Crew Corner: imported incentives start
 // INACTIVE (the repo convention for unannounced incentives), and is_active,
 // ends_at, quantities and Event activation stay manual (see
@@ -145,7 +148,8 @@ export function mapProposal(
     };
   }
   const description = proposal.description ?? proposal.shortDescription ?? null;
-  const title = proposal.name;
+  // The services store trimmed text; trim here too or every re-run sees a change.
+  const title = proposal.name.trim();
 
   if (proposal.type === 'goal') {
     if (proposal.suggestedAmount == null)
@@ -160,7 +164,9 @@ export function mapProposal(
   }
 
   if (proposal.type === 'bidwar' || proposal.type === 'open_bidwar') {
-    const options = proposal.options ?? [];
+    const options = [
+      ...new Set((proposal.options ?? []).map((label) => label.trim()).filter(Boolean)),
+    ];
     if (proposal.type === 'bidwar' && options.length === 0)
       return { skip: 'bidwar without options', notImported: false };
     return {
@@ -245,7 +251,7 @@ function planIncentive(
   proposal: CcProposal,
   existing: StampedRow | null,
   donoOptions: string[],
-  desiredEventId: string | undefined,
+  eventId: string | undefined,
 ): IncentivePlan {
   const context = contextLine(proposal);
   if (!existing) {
@@ -253,7 +259,8 @@ function planIncentive(
       line: { action: 'CREATE', kind: mapping.kind, title: mapping.title, detail: context },
     };
   }
-  if (desiredEventId && existing.event_id !== desiredEventId) {
+  // `eventId` is undefined when this run would create the Event.
+  if (existing.event_id !== eventId) {
     throw Error(
       `${incentiveExternalId(proposal.id)} exists on another Event — refusing to move it (copy instead)`,
     );
@@ -302,24 +309,34 @@ function planIncentive(
   };
 }
 
-/** The stamped row this importer created for `externalId`, if any. */
-async function findStamped(kind: Mapping['kind'], externalId: string): Promise<StampedRow | null> {
-  if (kind === 'TARGET') {
-    const row = await prisma.fundTarget.findFirst({ where: { external_id: externalId } });
-    return row;
-  }
-  if (kind === 'POLL') {
-    const row = await prisma.poll.findFirst({ where: { external_id: externalId } });
-    return row;
-  }
-  return prisma.reward.findFirst({ where: { external_id: externalId } });
+/**
+ * The rows this importer stamped with `externalId`, by kind. `external_id` is
+ * unique per table only, so a proposal that changed type is found under its old
+ * kind rather than imported a second time.
+ */
+async function findStamped(
+  externalId: string,
+): Promise<Partial<Record<Mapping['kind'], StampedRow>>> {
+  const where = { external_id: externalId };
+  const [target, poll, reward] = await Promise.all([
+    prisma.fundTarget.findUnique({ where }),
+    prisma.poll.findUnique({ where }),
+    prisma.reward.findUnique({ where }),
+  ]);
+  return {
+    ...(target ? { TARGET: target } : {}),
+    ...(poll ? { POLL: poll } : {}),
+    ...(reward ? { REWARD: reward } : {}),
+  };
 }
 
 /**
  * Plan and (with `apply`) perform the import. Every proposal in `input` yields
  * exactly one report line: CREATE, UPDATE, UNCHANGED or SKIP with a reason.
  * The Event is matched by slug and never renamed; a Channel is created only
- * when the Event has none wired to this Crew Corner event yet.
+ * when the Event has none wired to this Crew Corner event yet. Everything is
+ * planned before the first write, so a conflict stops the dry run and `apply`
+ * alike and never leaves a half-created Event.
  */
 export async function runImport(
   input: CcExport,
@@ -377,6 +394,16 @@ export async function runImport(
     : null;
   const channelName = opts.channelName ?? stream?.name ?? input.event.name;
   if (!existingChannel) {
+    // Channel names are unique across all Events.
+    const taken = await prisma.channel.findUnique({
+      where: { name: channelName.trim() },
+      select: { event: { select: { slug: true } } },
+    });
+    if (taken) {
+      throw Error(
+        `Channel name "${channelName.trim()}" is already used on Event ${taken.event.slug} — pass --channel-name`,
+      );
+    }
     record({
       action: 'CREATE',
       kind: 'CHANNEL',
@@ -404,32 +431,9 @@ export async function runImport(
     });
   }
 
-  // ---- Apply the setup (event, channel, primary) ----
-  let eventId = existingEvent?.id;
-  let channelId = existingChannel?.id;
-  if (apply) {
-    if (!eventId) {
-      const created = await createEvent({
-        name: input.event.name,
-        slug: targetSlug,
-        theme: opts.theme ?? null,
-      });
-      eventId = created.id;
-    }
-    if (!channelId) {
-      const created = await createChannel({
-        name: channelName,
-        event_id: eventId,
-        schedule_slug: input.event.slug,
-        schedule_stream_id: stream?.id ?? null,
-      });
-      channelId = created.id;
-    }
-    if (needsPrimary) await updateEvent(eventId, { primary_channel_id: channelId });
-  }
-
   // ---- Incentives: every proposal gets exactly one line ----
   const statuses = opts.statuses ?? DEFAULT_STATUSES;
+  const plans: { mapping: Mapping; externalId: string; plan: IncentivePlan }[] = [];
   for (const proposal of input.incentives) {
     const mapped = mapProposal(proposal, statuses);
     if ('skip' in mapped) {
@@ -444,7 +448,21 @@ export async function runImport(
       continue;
     }
     const { mapping, externalId } = mapped;
-    const existing = await findStamped(mapping.kind, externalId);
+    const stamped = await findStamped(externalId);
+    const existing = stamped[mapping.kind] ?? null;
+    const [otherKind] = Object.keys(stamped).filter((kind) => kind !== mapping.kind);
+    if (otherKind) {
+      counts.skip += 1;
+      record({
+        action: 'SKIP',
+        kind: 'PROPOSAL',
+        title: mapping.title,
+        detail:
+          `${contextLine(proposal)} · already imported as ${otherKind}, but its type is now ` +
+          `${proposal.type} (${mapping.kind}) — resolve the existing incentive by hand`,
+      });
+      continue;
+    }
     const donoOptions =
       mapping.kind === 'POLL' && existing
         ? (
@@ -454,17 +472,42 @@ export async function runImport(
             })
           ).map((o) => o.label)
         : [];
-    const plan = planIncentive(mapping, proposal, existing, donoOptions, eventId);
+    const plan = planIncentive(mapping, proposal, existing, donoOptions, existingEvent?.id);
     record(plan.line);
-    if (!apply) continue;
+    plans.push({ mapping, externalId, plan });
+  }
+  if (!apply) return { eventSlug: targetSlug, lines, counts, applied: apply };
 
+  // ---- Apply the setup (event, channel, primary) ----
+  let eventId = existingEvent?.id;
+  let channelId = existingChannel?.id;
+  if (!eventId) {
+    const created = await createEvent({
+      name: input.event.name,
+      slug: targetSlug,
+      theme: opts.theme ?? null,
+    });
+    eventId = created.id;
+  }
+  if (!channelId) {
+    const created = await createChannel({
+      name: channelName,
+      event_id: eventId,
+      schedule_slug: input.event.slug,
+      schedule_stream_id: stream?.id ?? null,
+    });
+    channelId = created.id;
+  }
+  if (needsPrimary) await updateEvent(eventId, { primary_channel_id: channelId });
+
+  for (const { mapping, externalId, plan } of plans) {
     if (plan.line.action === 'CREATE') {
       const shared = {
         title: mapping.title,
         description: mapping.description,
         is_active: false,
         channel_id: null,
-        event_id: eventId!,
+        event_id: eventId,
         external_id: externalId,
       };
       if (mapping.kind === 'TARGET')

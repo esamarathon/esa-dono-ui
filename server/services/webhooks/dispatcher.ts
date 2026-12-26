@@ -350,8 +350,20 @@ function logDrainError(err: unknown): void {
   console.error('[webhookDispatcher] drain error:', err);
 }
 
+let dispatchEnabled = true;
+
+/**
+ * Turn wake-ups off for a one-shot script that shares the server's database.
+ * Single-flight is per process (ADR-0007), so only the server may deliver: the
+ * script's committed messages stay PENDING until the server's safety tick.
+ */
+export function setDispatchEnabled(enabled: boolean): void {
+  dispatchEnabled = enabled;
+}
+
 /** Wake one destination, or every active destination, without awaiting or throwing. */
 export function wakeDispatcher(destinationId?: string): void {
+  if (!dispatchEnabled) return;
   if (destinationId) {
     drainDestination(destinationId).catch(logDrainError);
     return;

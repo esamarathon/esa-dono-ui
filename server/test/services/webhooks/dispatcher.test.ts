@@ -5,6 +5,7 @@ import { createDatabaseClient } from '../../../lib/databaseClient.js';
 import {
   backoffSeconds,
   drainDestination,
+  setDispatchEnabled,
   sweepRetention,
   wakeDispatcher,
   startWebhookDispatcher,
@@ -601,6 +602,26 @@ describe('webhook dispatcher', () => {
       'PENDING',
     );
 
+    await close(capture.server);
+  });
+
+  it('setDispatchEnabled(false) leaves messages queued until dispatch is enabled', async () => {
+    const capture = await startCaptureServer(200);
+    const destination = await createDestination({ url: capture.url });
+    const row = await createDelivery(destination.id, 1);
+    const status = async () =>
+      (await prisma.webhookDelivery.findUniqueOrThrow({ where: { id: row.id } })).status;
+    try {
+      setDispatchEnabled(false);
+      wakeDispatcher(destination.id);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(capture.bodies).toHaveLength(0);
+      expect(await status()).toBe('PENDING');
+    } finally {
+      setDispatchEnabled(true);
+    }
+    wakeDispatcher(destination.id);
+    await vi.waitFor(async () => expect(await status()).toBe('SUCCESS'), { timeout: 5_000 });
     await close(capture.server);
   });
 
