@@ -13,7 +13,9 @@ export default function PrototypeSwitcher({
   sample: boolean;
   action: string | null;
 }) {
-  const [, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // Review's pay button sits where the pill would be on desktop.
+  const corner = params.get('step') === 'review' ? 'lg:left-4 lg:bottom-4 lg:translate-x-0' : '';
   const index = variants.findIndex((v) => v.key === current);
   const go = useCallback(
     (delta: number) => {
@@ -43,7 +45,9 @@ export default function PrototypeSwitcher({
   if (!import.meta.env.DEV) return null;
   return (
     // Sits above a variant's bottom bar: the action must never be covered (#576).
-    <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none">
+    <div
+      className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none ${corner}`}
+    >
       {action && (
         <p
           role="status"

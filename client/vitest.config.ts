@@ -20,6 +20,8 @@ export default defineConfig({
         'src/pages/shared/**',
         'src/pages/admin/AdminHelp.tsx',
         'src/pages/moderator/ModeratorHelp.tsx',
+        // Prototype branch only (#576): throwaway code without tests. Never merge this line.
+        'src/pages/prototype-desktop-donate/**',
       ],
       // `include` makes untested files appear at 0% (rather than dropping out
       // of the metric), so a new page shipped without tests drags coverage

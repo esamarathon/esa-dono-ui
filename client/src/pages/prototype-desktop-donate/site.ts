@@ -38,6 +38,10 @@ interface Prefs {
   data?: string;
   events?: string;
   eventId?: string;
+  /** `off`: Review as today, without the automatic rows of #516. */
+  auto?: string;
+  /** Wallet credit in dollars. */
+  wallet?: string;
 }
 interface State {
   prefs: Prefs;
@@ -101,7 +105,7 @@ export function useSite(): State {
     const params = new URLSearchParams(search);
     if (params.get('variant') === 'off') return;
     const prefs = { ...state.prefs };
-    for (const key of ['variant', 'data', 'events'] as const) {
+    for (const key of ['variant', 'data', 'events', 'auto', 'wallet'] as const) {
       const value = params.get(key);
       if (value) prefs[key] = value;
     }

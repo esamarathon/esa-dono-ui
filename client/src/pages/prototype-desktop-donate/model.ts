@@ -1,5 +1,5 @@
 // PROTOTYPE — THROWAWAY (#576). In-memory donation state plus read-only catalog.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isAvailableOn } from '@dono/shared';
 import type { Poll, PublicEvent, Reward, Target } from '../../types';
 import { setPicks, useCurrentEvent, useSite } from './site';
@@ -43,6 +43,17 @@ export function useProtoModel() {
   const [streamId, setStreamId] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [action, setAction] = useState<string | null>(null);
+  /** Review's fields; they survive going back to the donate step. */
+  const [donor, setDonor] = useState({ email: '', name: '', message: '' });
+  /** Automatic money the donor removed at Review (#516); kept when they go back. */
+  const [removed, setRemoved] = useState<string[]>([]);
+  /** Polls with typed amounts that are not confirmed. */
+  const [staged, setStagedIds] = useState<string[]>([]);
+  const setStaged = useCallback((id: string, on: boolean) => {
+    setStagedIds((prev) =>
+      prev.includes(id) === on ? prev : on ? [...prev, id] : prev.filter((x) => x !== id),
+    );
+  }, []);
   const catalog = useMemo(
     () =>
       site && current
@@ -63,6 +74,7 @@ export function useProtoModel() {
   useEffect(() => {
     setStreamId(current?.channels[0]?.id ?? null);
     setLines([]);
+    setRemoved([]);
   }, [current]);
   // The Event menu in the navbar warns before a switch drops these.
   useEffect(() => {
@@ -111,6 +123,7 @@ export function useProtoModel() {
     setStream: (id: string) => {
       setStreamId(id);
       setLines([]);
+      setRemoved([]);
     },
     lines,
     line: (id: string) => lines.find((l) => l.id === id),
@@ -131,11 +144,17 @@ export function useProtoModel() {
     raise: () => setAmount(String(needed / 100)),
     canReview: validAmount && !over && !!streamId,
     action,
-    review: () =>
-      setAction(
-        `Prototype stub: opens Review. ${money(amountCents)}, ${lines.length} incentive${lines.length === 1 ? '' : 's'}.`,
-      ),
-    skip: () => setAction(`Prototype stub: opens Review. ${money(amountCents)}, no incentives.`),
+    donor,
+    setDonor,
+    removed,
+    toggleRemoved: (key: string) =>
+      setRemoved((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key])),
+    staged,
+    setStaged,
+    pay: setAction,
+    /** Both open the Review step; index.tsx fills them in, since it owns the URL. */
+    review: () => {},
+    skip: () => {},
   };
 }
 export type Model = NonNullable<ReturnType<typeof useProtoModel>>;

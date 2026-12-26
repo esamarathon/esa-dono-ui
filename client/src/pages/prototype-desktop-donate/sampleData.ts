@@ -51,6 +51,9 @@ const reward = (
   quantity_claimed,
 });
 
+/** #516's automatic poll pick needs an end time. */
+const SOON = '2027-02-20T20:00:00Z';
+
 export const SAMPLE: Catalog = {
   event: {
     id: E,
@@ -75,6 +78,7 @@ export const SAMPLE: Catalog = {
         ['Save the animals', 184500],
         ['Kill the animals', 171250],
       ],
+      { ends_at: SOON },
     ),
     poll('p2', 'Ocarina of Time: name the file', 'Eight characters at most.', S1, [
       ['ESAWIN', 42000],

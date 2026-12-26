@@ -135,6 +135,11 @@ function PollCard({ m, poll, fold }: { m: Model; poll: Poll; fold?: Fold }) {
     const cents = toCents(text[o.id] ?? '');
     return cents > 0 && cents < 100;
   });
+  const { setStaged } = m;
+  useEffect(() => {
+    setStaged(poll.id, changed);
+    return () => setStaged(poll.id, false);
+  }, [setStaged, poll.id, changed]);
   const confirmed = !changed && poll.options.some((o) => m.line(o.id));
   const lead = Math.max(1, ...poll.options.map((o) => o.votes_cents));
   const title = (

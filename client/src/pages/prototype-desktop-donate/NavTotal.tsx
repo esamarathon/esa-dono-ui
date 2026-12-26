@@ -2,6 +2,7 @@
 // donor page. It always names its Event. With several Events running and none chosen, every
 // Event keeps its own total; they are never added up.
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { money } from './model';
 import { chooseEvent, useCurrentEvent, useSite, type SiteEvent } from './site';
 
@@ -11,6 +12,7 @@ export default function NavTotal() {
   const { site, picks } = useSite();
   const { current, pinned } = useCurrentEvent();
   const [open, setOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -30,6 +32,12 @@ export default function NavTotal() {
   const choose = (id: string) => {
     chooseEvent(id);
     setOpen(false);
+    // Another Event has nothing to review yet.
+    if (id !== current?.id && params.has('step')) {
+      const next = new URLSearchParams(params);
+      next.delete('step');
+      setParams(next, { replace: true });
+    }
   };
   const chevron = (
     <span aria-hidden="true" className="text-sm shrink-0" style={{ color: 'var(--link)' }}>
