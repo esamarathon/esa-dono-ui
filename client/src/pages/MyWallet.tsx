@@ -80,54 +80,18 @@ function WalletLogin({
     <div className="max-w-xl mx-auto p-8">
       <h1 className="font-display text-4xl uppercase mb-4">Access your wallet</h1>
       <Card>
+        {/* Decision-15 order (#575): the error, then "Email me a link", then
+            sign-in when enabled, then pasting a link from a donation email.
+            Field errors stay beside their field (decision 16). */}
         {message && (
           <p className="text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
             {message}
           </p>
         )}
-        <div className="space-y-3 font-body text-sm text-off-white/55 mb-5">
-          <p>
-            Your wallet is unlocked by the link in your donation email. There are no passwords or
-            account signups.
-          </p>
-          <p>
-            Your wallet link stays the same after each donation. If it ever stops working, use the
-            newest donation email to refresh it.
-          </p>
-          <p>Paste either the entire email link or just the token below.</p>
-        </div>
-
-        <label className="block font-data font-bold text-sm mb-1 text-off-white">
-          Link or token
-        </label>
-        <input
-          className="w-full px-3 py-2 text-sm mb-2"
-          placeholder="https://.../wallet?token=..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && submit()}
-        />
-        {formError && (
-          <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
-            {formError}
-          </p>
-        )}
-        <button onClick={submit} className="btrl-button">
-          Open wallet
-        </button>
-
-        <div
-          className="mt-6 pt-5 flex items-center gap-3 font-data text-sm text-off-white/45"
-          style={{ borderTop: '1px solid var(--border)' }}
-        >
-          <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-          <span>Lost your link?</span>
-          <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-        </div>
-
-        <label className="block font-data font-bold text-sm mb-1 mt-5 text-off-white">
-          Email a new link
-        </label>
+        <p className="font-body text-sm text-off-white/55 mb-3">
+          Enter your email and we'll send you a link that opens your wallet. No password needed.
+        </p>
+        <label className="block font-data font-bold text-sm mb-1 text-off-white">Email</label>
         <input
           className="w-full px-3 py-2 text-sm mb-2"
           placeholder="you@example.com"
@@ -144,32 +108,47 @@ function WalletLogin({
           </p>
         )}
         <button onClick={submitEmail} disabled={emailBusy} className="btrl-button">
-          {emailBusy ? 'Sending…' : 'Send me a new link'}
+          {emailBusy ? 'Sending…' : 'Email me a link'}
         </button>
 
         {providers.length > 0 && (
-          <>
-            <div
-              className="mt-6 pt-5 flex items-center gap-3 font-data text-sm text-off-white/45"
-              style={{ borderTop: '1px solid var(--border)' }}
-            >
-              <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-              <span>Or sign in with</span>
-              <span className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-            </div>
-            <div className="grid gap-2 mt-5">
-              {providers.map((p) => (
-                <a
-                  key={p}
-                  href={`/api/auth/${p}`}
-                  className="btrl-button block text-center no-underline"
-                >
-                  Sign in with {p}
-                </a>
-              ))}
-            </div>
-          </>
+          <div className="mt-6 pt-5 grid gap-2" style={{ borderTop: '1px solid var(--border)' }}>
+            {providers.map((p) => (
+              <a
+                key={p}
+                href={`/api/auth/${p}`}
+                className="btrl-button block text-center no-underline"
+              >
+                Sign in with {p}
+              </a>
+            ))}
+          </div>
         )}
+
+        <div className="mt-6 pt-5" style={{ borderTop: '1px solid var(--border)' }}>
+          <p className="font-data font-bold text-sm mb-1 text-off-white">Have a link already?</p>
+          <p className="font-body text-sm text-off-white/55 mb-2">
+            Paste the link in your donation email.
+          </p>
+          <label className="block font-data font-bold text-sm mb-1 text-off-white">
+            Link or token
+          </label>
+          <input
+            className="w-full px-3 py-2 text-sm mb-2"
+            placeholder="https://.../wallet?token=..."
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+          />
+          {formError && (
+            <p className="text-sm mb-3" style={{ color: 'var(--danger-text)' }}>
+              {formError}
+            </p>
+          )}
+          <button onClick={submit} className="btrl-button">
+            Open wallet
+          </button>
+        </div>
       </Card>
     </div>
   );
@@ -189,7 +168,7 @@ export default function MyWallet() {
     setLoading(true);
     setError(null);
     try {
-      // Anonymous-tolerant probe first (issue #135): "no session" is an
+      // Anonymous-tolerant probe first (#135): "no session" is an
       // expected 200 answer here, so a logged-out visit never logs a failed
       // request in the browser console. The full wallet is fetched only when a
       // session actually exists.
