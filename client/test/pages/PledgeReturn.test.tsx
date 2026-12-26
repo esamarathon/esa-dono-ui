@@ -120,6 +120,42 @@ describe('PledgeReturn', () => {
     expect(screen.queryByText('wallet page')).not.toBeInTheDocument();
   });
 
+  it('renders the fulfilled message as plain text with a check icon and announces it (#575 decision 9)', async () => {
+    mocks.getPledge.mockResolvedValue(fulfilledPledge);
+
+    renderWithToken('tok123');
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/Your donation has been fulfilled/);
+    const icon = status.querySelector('svg');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    // No tinted box: nothing in the fulfilled message paints a background.
+    expect(status.querySelector('[style*="background"]')).toBeNull();
+  });
+
+  it.each([
+    { payment_state: 'PROCESSING', text: /Processing your donation/ },
+    { payment_state: 'PAYMENT_REVIEW', text: /original incentives were not fulfilled/ },
+    { payment_state: 'NON_PAYMENT', text: /Non-payment confirmed/ },
+  ])(
+    'announces the $payment_state state and keeps its box (#575 decision 9)',
+    async ({ payment_state, text }) => {
+      const pending = {
+        ...fulfilledPledge,
+        status: payment_state === 'NON_PAYMENT' ? 'EXPIRED' : payment_state,
+        payment_state,
+      };
+      mocks.getPledge.mockResolvedValue(pending);
+      mocks.reconcilePledge.mockResolvedValue(pending);
+
+      renderWithToken('tok123');
+
+      const status = await screen.findByRole('status');
+      expect(status).toHaveTextContent(text);
+      expect(status.querySelector('[style*="background"]')).not.toBeNull();
+    },
+  );
+
   it('renders the expired state', async () => {
     mocks.getPledge.mockResolvedValue({
       ...fulfilledPledge,
