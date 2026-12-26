@@ -138,6 +138,11 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+/** Fulfilled receipt — a plain check mark (#575). */
+export function CheckIcon(props: IconProps) {
+  return base(<path d="M4 10.5l4 4 8-8" />, props);
+}
+
 export function CheckBadgeIcon(props: IconProps) {
   return base(
     <>
