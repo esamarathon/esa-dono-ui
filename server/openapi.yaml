@@ -1693,6 +1693,19 @@ paths:
                   maxLength: 128
                   description: Stable per-attempt id; whitespace-only values are rejected
                 plan: { $ref: '#/components/schemas/PledgePlan' }
+                auto_opt_out:
+                  type: object
+                  description: >-
+                    The donor removed the automatic money of these categories at
+                    review (#516); one yes/no opt-out for polls and one for targets.
+                    Absent means today's behaviour (both false). Must match the
+                    shown plan; it is stored in the confirmed plan and read back
+                    from it at fulfillment and by moderators.
+                  required: [poll, target]
+                  additionalProperties: false
+                  properties:
+                    poll: { type: boolean }
+                    target: { type: boolean }
                 email:
                   type: string
                   format: email
@@ -6888,6 +6901,7 @@ components:
           usage_cents,
           overage_cents,
           top_up_rows,
+          auto_opt_out,
           wallet_applied_cents,
           new_money_cents,
           requires_shipping,
@@ -6899,13 +6913,24 @@ components:
         overage_cents: { $ref: '#/components/schemas/PoolAmounts' }
         top_up_rows:
           type: array
-          description: Flat poll/target proportional auto amounts, largest remainder, insertion-order ties. No reward top-up.
+          description: Flat poll/target proportional auto amounts, largest remainder, insertion-order ties. No reward top-up, and none for an opted-out category (#516).
           items:
             type: object
             required: [selection_index, amount_cents]
             properties:
               selection_index: { type: integer, minimum: 0 }
               amount_cents: { type: integer, minimum: 1 }
+        auto_opt_out:
+          type: object
+          description: >-
+            The donor removed the automatic money of these categories at review
+            (#516). Always present on a planned or stored plan; plans stored
+            before this field read as both false.
+          required: [poll, target]
+          additionalProperties: false
+          properties:
+            poll: { type: boolean }
+            target: { type: boolean }
         wallet_applied_cents: { type: integer, minimum: 0 }
         new_money_cents: { type: integer, minimum: 0 }
         requires_shipping: { type: boolean }
@@ -7658,6 +7683,14 @@ components:
           properties:
             poll: { type: integer }
             target: { type: integer }
+        donor_removed:
+          type: object
+          description: >-
+            Information only (#516): the donor removed this category's automatic
+            money at review. Never a block or an extra confirm step.
+          properties:
+            poll: { type: boolean }
+            target: { type: boolean }
         assignments:
           type: array
           items:

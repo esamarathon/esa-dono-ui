@@ -6,6 +6,7 @@ import {
   MIN_SPEND_CENTS,
   claimAnswerError,
   effectiveStock,
+  parsePledgePlan,
   planPledge,
   rewardLineLabel,
   sameVariant,
@@ -14,6 +15,7 @@ import {
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
+  type AutoOptOut,
   targetEligibility,
   pollEligibility,
   pollOptionEligibility,
@@ -52,6 +54,12 @@ export interface CreatePledgeInput {
   draft_id: string;
   plan: PledgePlan;
   channel_id: string;
+  /**
+   * The donor removed the automatic money of these categories at review (#516).
+   * Must match the shown plan; it is stored in the confirmed plan and read back
+   * from it at fulfillment and by moderators.
+   */
+  auto_opt_out?: unknown;
   /** Trusted session identity, resolved BEFORE planning. Never looked up by email. */
   walletDonorId?: string | null;
   /** Rejected even when an amount is supplied, to fail closed for old clients. */
@@ -147,7 +155,8 @@ export function pledgeResponse(pledge: StoredPledge) {
     format: 'POOLED' as const,
     draft_id: pledge.draft_id!,
     pledge_amount_cents: pledge.pledge_amount_cents!,
-    plan: JSON.parse(pledge.confirmed_plan!) as PledgePlan,
+    // Older stored plans lack later fields; parse fills their defaults (#516).
+    plan: parsePledgePlan(pledge.confirmed_plan!),
     new_money_cents: pledge.new_money_cents!,
     wallet_applied_cents: pledge.held_wallet_cents,
     requires_shipping: pledge.requires_shipping,
@@ -171,6 +180,20 @@ async function cleanText(tx: Prisma.TransactionClient, value: unknown, label: st
 /** Same normalization intake applies before looking up or creating the Donor. */
 function normalizedEmail(email: string | null | undefined): string | null {
   return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+}
+
+/**
+ * Strict shape for the donor's per-category auto-allocation opt-out (#516).
+ * Absent means today's behaviour (both false); anything else must be exactly
+ * `{ poll: boolean, target: boolean }`.
+ */
+function normalizeAutoOptOut(value: unknown): AutoOptOut {
+  if (value === undefined || value === null) return { poll: false, target: false };
+  if (typeof value !== 'object') throw httpError(400, 'auto_opt_out must be an object');
+  const flags = value as Record<string, unknown>;
+  if (typeof flags.poll !== 'boolean' || typeof flags.target !== 'boolean')
+    throw httpError(400, 'auto_opt_out requires boolean poll and target');
+  return { poll: flags.poll, target: flags.target };
 }
 
 /**
@@ -272,6 +295,7 @@ export async function createPledge(input: CreatePledgeInput) {
         donor ?? (capEmail ? await tx.donor.findUnique({ where: { email: capEmail } }) : null);
       const comment = await cleanText(tx, input.comment, 'Comment', 500);
       const displayName = await cleanText(tx, input.display_name, 'Display name', 60);
+      const autoOptOut = normalizeAutoOptOut(input.auto_opt_out);
       const selections: PledgeSelection[] = [];
       const displayLabels: Array<string | null> = [];
       const correctedItems: PledgeItemInput[] = [];
@@ -406,6 +430,7 @@ export async function createPledge(input: CreatePledgeInput) {
           pledge_amount_cents: input.pledge_amount_cents,
           selections,
           available_wallet_cents: donor?.balance_remaining ?? null,
+          auto_opt_out: autoOptOut,
         });
       } catch (error) {
         throw httpError(400, (error as Error).message);

@@ -302,6 +302,8 @@ export interface UnusedDonation {
   channel_id: string | null;
   event: { id: string; name: string; ended_at: string | null } | null;
   unused_cents: Record<UnusedCategory, number>;
+  /** Information only (#516): the donor removed this category's automatic money. */
+  donor_removed: Record<UnusedCategory, boolean>;
   assignments: UnusedAssignment[];
 }
 export interface UnusedPicker {

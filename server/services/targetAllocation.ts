@@ -16,7 +16,9 @@ export interface TargetFulfillment {
  * Write target-Pool money: the donor's selections first (capped at each live
  * remaining need and continued in proportion), then the Default target chain for
  * whatever they could not take. Every chain write is `auto`; a selected target
- * keeps its donor mark on the cents the donor chose (#201, #236 D1).
+ * keeps its donor mark on the cents the donor chose (#201, #236 D1). With
+ * `auto_opt_out` (#516) the continuation and the chain both stop: what no
+ * selected target takes stays Unused pool money.
  */
 export async function fulfillTargetMoneyTx(
   tx: Prisma.TransactionClient,
@@ -27,6 +29,12 @@ export async function fulfillTargetMoneyTx(
     asks: readonly TargetAsk[];
     /** Money with no target selection; it starts at the Default target list. */
     fallbackCents?: number;
+    /**
+     * The donor removed the automatic target money (#516): only typed amounts
+     * count. A capped target's excess and any fallback money stop here and stay
+     * Unused pool money — never the Default target list.
+     */
+    auto_opt_out?: boolean | undefined;
   },
 ): Promise<TargetFulfillment> {
   const targets = input.asks.length
@@ -38,7 +46,8 @@ export async function fulfillTargetMoneyTx(
   for (const target of targets)
     capacity[target.id] =
       target.is_active && !target.is_complete ? targetRemainingCents(target) : 0;
-  const plan = planTargetContinuation(input.asks, capacity);
+  const optOut = input.auto_opt_out === true;
+  const plan = planTargetContinuation(input.asks, capacity, { auto_opt_out: optOut });
   const placements: TargetPlacement[] = [];
   for (const placement of plan.placements) {
     if (placement.donor_cents + placement.auto_cents <= 0) continue;
@@ -51,7 +60,7 @@ export async function fulfillTargetMoneyTx(
     );
     placements.push(placement);
   }
-  let remaining = (input.fallbackCents ?? 0) + plan.unplaced_cents;
+  let remaining = (optOut ? 0 : (input.fallbackCents ?? 0)) + plan.unplaced_cents;
   // The resolver reads live state, so each write advances the chain past the
   // target it just filled. Money that no eligible target takes stays Unused.
   const filled = new Set(
@@ -59,7 +68,7 @@ export async function fulfillTargetMoneyTx(
       .filter((placement) => placement.donor_cents + placement.auto_cents > 0)
       .map((placement) => placement.target_id),
   );
-  while (remaining > 0) {
+  while (remaining > 0 && !optOut) {
     const targetId = await defaultTarget(tx, input.channelId, { exclude: filled });
     if (!targetId) break;
     const target = await tx.fundTarget.findUniqueOrThrow({ where: { id: targetId } });

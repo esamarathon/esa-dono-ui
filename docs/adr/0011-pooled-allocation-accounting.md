@@ -45,7 +45,16 @@ These rules are hard to reverse once money is recorded under them, and some of t
 
 ### 3. Auto-allocation
 
-The donor cannot opt out of auto-allocation (#156).
+The donor cannot opt out of auto-allocation (#156). _Amended 2026-10-27 for #516:_ the donor
+**can** remove the automatic money at review, with one ✕ per category (polls, targets) and an
+undo that lasts until it is used. One yes/no opt-out per category rides in the draft, the plan,
+`createPledge`, the stored plan and the donation (readable from its pledge): `planPledge` skips
+top-ups for an opted-out category, and fulfillment never re-adds them. After the removal only
+the typed amounts count — money freed later (a closed pick, a capped target) stays Unused pool
+money and never moves onward, not through `planTargetContinuation`, `fulfillTargetMoneyTx` or
+the Default target list. Removed money stays reserved under the max rule (§2) and creates no
+Wallet credit; a moderator can still assign it, with an information-only "donor removed this"
+label on that category.
 
 1. The proportional top-up of the donor's own selections in a category is computed at review and fixed at `createPledge` (largest remainder, in integer cents).
 2. Target money with no selection goes to the Channel's **Default target list**, then to the primary Channel's list (entries eligible for the donation's Channel only), then to the eligible target closest to completion. This target is resolved at fulfillment, against live eligibility.

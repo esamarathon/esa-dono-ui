@@ -1,4 +1,9 @@
-import { previewTargetCap, type PledgePlan, type PoolCategory } from '@dono/shared';
+import {
+  previewTargetCap,
+  type AutoOptOutCategory,
+  type PledgePlan,
+  type PoolCategory,
+} from '@dono/shared';
 import { CATEGORY_DISPLAY } from '../lib/categoryWords';
 import type { DraftSelection } from '../types';
 
@@ -21,6 +26,7 @@ export default function PledgeReview({
   targetRemaining,
   previewError = false,
   readOnly = false,
+  onAutoOptOutChange,
 }: {
   plan: PledgePlan;
   selections?: DraftSelection[];
@@ -36,6 +42,12 @@ export default function PledgeReview({
    * line is always the generic one and never names a target.
    */
   readOnly?: boolean;
+  /**
+   * The editable review only (#516): remove or restore one category's automatic
+   * money. One ✕ per category (polls, targets); without this prop the review
+   * shows no ✕ and no undo, as the read-only pending view and the receipt do.
+   */
+  onAutoOptOutChange?: (category: AutoOptOutCategory, optedOut: boolean) => void;
 }) {
   // Only model the cap when every selected target's live need is known; a stale
   // or empty catalog must not read as "this target is full".
@@ -65,10 +77,56 @@ export default function PledgeReview({
   const showKey = plan.selections.some((s, i) => !capRowFor(s)?.capped && addedTo(s, i) > 0);
   const picked = (category: PoolCategory) =>
     plan.selections.some((s) => categoryFor(s.kind) === category);
+  // The donor removed this category's automatic money (#516): only the typed
+  // amounts count. Plans stored before the opt-out read as both false.
+  const optOut = plan.auto_opt_out ?? { poll: false, target: false };
+  const editable = !!onAutoOptOutChange;
+  /** Automatic money the ✕ removes / the undo restores: the Pool money the
+   *  donor did not direct (the top-ups, or the automatic target row). */
+  const removedCents = (category: AutoOptOutCategory) =>
+    Math.max(0, plan.pledge_amount_cents - plan.usage_cents[category]);
+  const categoryWord = (category: AutoOptOutCategory) => CATEGORY_DISPLAY[category].toLowerCase();
+  const removeName = (category: AutoOptOutCategory) =>
+    `Remove the money added automatically to your ${categoryWord(category)}`;
+  const undoName = (category: AutoOptOutCategory) =>
+    `Undo: restore the money added automatically to your ${categoryWord(category)}`;
+  /** After ✕ the review keeps showing the removed amount with an undo (#516).
+   *  It never says where the money goes. */
+  const removedLine = (category: AutoOptOutCategory) => (
+    <p
+      className="font-body text-sm text-off-white/55 mb-2"
+      data-testid={`review-auto-removed-${category}`}
+    >
+      Removed {fmt(removedCents(category))} that was added automatically.{' '}
+      <button
+        type="button"
+        className="underline"
+        onClick={() => onAutoOptOutChange?.(category, false)}
+        aria-label={undoName(category)}
+        data-testid={`review-auto-undo-${category}`}
+      >
+        Undo
+      </button>
+    </p>
+  );
+  const removeButton = (category: AutoOptOutCategory) => (
+    <button
+      type="button"
+      className="shrink-0 btrl-button btrl-button-outline px-2 py-0.5 leading-none"
+      onClick={() => onAutoOptOutChange?.(category, true)}
+      aria-label={removeName(category)}
+      title={removeName(category)}
+      data-testid={`review-auto-remove-${category}`}
+    >
+      <span aria-hidden="true">✕</span>
+    </button>
+  );
   // A capped row names its remainder only when that money reaches another
   // target: another pick absorbs it, or the Default target list has room.
-  // Money no target takes is not mentioned (#575).
+  // Money no target takes is not mentioned (#575), and with the target opt-out
+  // the excess reaches no target at all, so the review never says it does (#516).
   const remainderReachesTargets =
+    !optOut.target &&
     !!cap &&
     cap.rows.reduce(
       (sum, row) => sum + Math.max(0, row.donor_cents + row.auto_cents - row.intended_cents),
@@ -115,7 +173,15 @@ export default function PledgeReview({
           aria-label={`${CATEGORY_DISPLAY[category]} review`}
           className="btrl-panel p-4 mb-3"
         >
-          <h3 className="font-data font-bold uppercase mb-2">{CATEGORY_DISPLAY[category]}</h3>
+          <div className="flex items-center justify-between gap-4 mb-2">
+            <h3 className="font-data font-bold uppercase">{CATEGORY_DISPLAY[category]}</h3>
+            {category !== 'reward' &&
+              editable &&
+              !optOut[category] &&
+              removedCents(category) > 0 &&
+              removeButton(category)}
+          </div>
+          {category !== 'reward' && optOut[category] && editable && removedLine(category)}
           {plan.selections.map((s, index) => {
             if (categoryFor(s.kind) !== category) return null;
             const label = labelFor(s);
@@ -185,15 +251,37 @@ export default function PledgeReview({
           })}
         </section>
       ))}
+      {/* With no target picked, the automatic target row carries the whole
+          target Pool to the Default target list and the auto-target-fallback
+          step; its ✕ is the targets category's one ✕ (#516). */}
       {!picked('target') &&
-        (readOnly || previewError ? (
+        (optOut.target ? (
+          editable ? (
+            removedLine('target')
+          ) : null
+        ) : readOnly ? (
           genericTargetLine
-        ) : currentTargetTitle ? (
-          <p className="font-body text-sm text-off-white/55" data-testid="review-target-line">
-            Your {fmt(plan.pledge_amount_cents)} also goes toward{' '}
-            <strong>{currentTargetTitle}</strong>, this stream's current target
-            {firstTargetTakesItAll ? '' : ', and other targets'}.
-          </p>
+        ) : previewError || currentTargetTitle ? (
+          <div
+            className="flex items-start justify-between gap-4"
+            data-testid="review-auto-target-row"
+          >
+            <p className="font-body text-sm text-off-white/55" data-testid="review-target-line">
+              {previewError || !currentTargetTitle ? (
+                <>Your donation also helps fund this stream's targets.</>
+              ) : (
+                <>
+                  Your {fmt(plan.pledge_amount_cents)} also goes toward{' '}
+                  <strong>{currentTargetTitle}</strong>, this stream's current target
+                  {firstTargetTakesItAll ? '' : ', and other targets'}.
+                </>
+              )}{' '}
+              <span className="font-data text-xs uppercase tracking-wide text-off-white/45">
+                (auto-assigned)
+              </span>
+            </p>
+            {editable && removeButton('target')}
+          </div>
         ) : null)}
       <dl className="btrl-panel p-4 mb-4 font-data text-sm space-y-2">
         <div className="flex justify-between">

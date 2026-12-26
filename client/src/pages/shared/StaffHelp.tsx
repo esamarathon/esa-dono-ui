@@ -136,14 +136,18 @@ export default function StaffHelp({ role }: { role: Role }) {
           <Term>Unused pool money</Term> is unallocated poll or target Pool budget, not donor
           credit. Staff assign the whole available category amount to an own-Channel or shared
           target, with a server preview. Undo is available only while the target remains open; an
-          admin can use the ordinary reversal otherwise.
+          admin can use the ordinary reversal otherwise. A donor can remove the automatic
+          poll/target money at review (#516); the list then labels that category{' '}
+          <Term>donor removed this</Term> — information only, no block and no extra confirm step.
         </p>
         <p>
           <Term>Default target list</Term> is an ordered list of own-Channel or shared targets. The
           first open entry receives target-Pool money. With no eligible entry, automatic fallback
           checks eligible primary-Channel list entries, then the closest own target, then the
           closest shared target. The Channel editor names the current recipient; fulfillment checks
-          again.
+          again. A donation whose donor removed the automatic target money gets none of this: only
+          the typed amounts count, and money a capped target or a closed pick releases stays Unused
+          pool money instead of moving onward.
         </p>
         <p>
           <Term>Event end</Term> is distinct from deactivation. Only admins can End an inactive

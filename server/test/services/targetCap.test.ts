@@ -74,6 +74,27 @@ it('leaves a below-cap selection untouched', () => {
   });
 });
 
+it('opt-out (#516): a capped target\u2019s excess stops here and never moves onward', () => {
+  const asks = [ask('a', 600, 0, 0), ask('b', 400, 0, 1)];
+  const capacity = { a: 300, b: 1000 };
+  // Today: the capped $300 excess continues to the donor\u2019s other pick.
+  expect(planTargetContinuation(asks, capacity)).toEqual({
+    placements: [
+      { target_id: 'a', donor_cents: 300, auto_cents: 0 },
+      { target_id: 'b', donor_cents: 400, auto_cents: 300 },
+    ],
+    unplaced_cents: 0,
+  });
+  // Opted out: only the typed amounts count and the excess leaves unplaced.
+  expect(planTargetContinuation(asks, capacity, { auto_opt_out: true })).toEqual({
+    placements: [
+      { target_id: 'a', donor_cents: 300, auto_cents: 0 },
+      { target_id: 'b', donor_cents: 400, auto_cents: 0 },
+    ],
+    unplaced_cents: 300,
+  });
+});
+
 it('places an exactly-at-cap selection and continues an above-cap one in proportion', () => {
   expect(planTargetContinuation([ask('a', 100, 0, 0)], { a: 100 })).toEqual({
     placements: [{ target_id: 'a', donor_cents: 100, auto_cents: 0 }],
@@ -359,4 +380,56 @@ it('flag off: shared targets take nothing; the whole fallback remainder stays Un
   } finally {
     await setAutoTargetFallback(true);
   }
+});
+
+it('opt-out (#516): fulfillment places only typed cents and stops before the Default target list', async () => {
+  await ensureDefaultEvent(prisma);
+  const channel = await createTestChannel(prisma);
+  channels.push(channel.id);
+  const donor = await walletDonor(0);
+  const donation = await prisma.donation.create({
+    data: {
+      donor_id: donor.id,
+      external_id: crypto.randomUUID(),
+      amount_cents: 1000,
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      event_id: DEFAULT_EVENT_ID,
+    },
+  });
+  donations.push(donation.id);
+  const selected = await target(100, 0, channel.id); // takes only $1 of the $5 ask
+  const second = await target(1000, 0, channel.id);
+  const listed = await target(200, 0, channel.id);
+  await prisma.channelDefaultTarget.create({
+    data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+  });
+  const outcome = await prisma.$transaction((tx) =>
+    fulfillTargetMoneyTx(tx, {
+      donorId: donor.id,
+      donationId: donation.id,
+      channelId: channel.id,
+      asks: [ask(selected.id, 500, 0, 0), ask(second.id, 500, 0, 1)],
+      // The caller passes 0 with the opt-out; a stray fallback is ignored too.
+      fallbackCents: 1000,
+      auto_opt_out: true,
+    }),
+  );
+  // Only the typed cents land: the capped excess does not continue to the
+  // donor\u2019s other pick, and the Default target list takes nothing.
+  expect(outcome.placements).toEqual([
+    { target_id: selected.id, donor_cents: 100, auto_cents: 0 },
+    { target_id: second.id, donor_cents: 500, auto_cents: 0 },
+  ]);
+  expect(outcome.placedCents).toBe(600);
+  expect(outcome.unplacedCents).toBe(400);
+  expect(await prisma.fundTarget.findUnique({ where: { id: listed.id } })).toMatchObject({
+    current_cents: 0,
+    is_complete: false,
+  });
+  const rows = await prisma.fundContribution.findMany({ where: { donation_id: donation.id } });
+  expect(rows).toMatchObject([
+    { target_id: selected.id, amount_cents: 100, source: 'donor' },
+    { target_id: second.id, amount_cents: 500, source: 'donor' },
+  ]);
 });
