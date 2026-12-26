@@ -43,6 +43,11 @@ breaking changes.
 
 ### Fixed
 
+- **The browser Back button walks the donate steps.** Back and Forward now move between the
+  amount, incentive selection and review steps instead of leaving the flow: every step change
+  is a history entry stamped with its step, so Back from review returns to the incentive
+  selection, and Forward returns to review (#576). Entering review with Back re-reads the
+  review, so the pay button is ready as after "Review →".
 - **Service tokens survive the demo reset.** `scripts/reset-demo.sh` snapshots and restores
   them with the other operator state, so a staging script or timer that holds one no longer
   gets 401 after the nightly wipe.

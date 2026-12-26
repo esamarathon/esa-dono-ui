@@ -107,6 +107,7 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - Available Wallet credit is recalculated at review. A stored estimate is not secured funding.
 - `CartDrawer` and its checkout path are removed. Review inside `/donate` is the only checkout path.
 - Outside `/donate`, the navbar "contribute" button becomes **"resume $25 donation"**. It opens `/donate/<event>/<channel>` at the last step seen.
+- **Step history** (#576): every step change pushes a browser history entry stamped with that step, and Back and Forward move between the amount, browse and review steps instead of leaving the flow. A resumed draft opens at the last step seen; Back there leaves the flow, because no earlier step was visited in that session.
 - **Payment state first.** If the draft holds a pending pledge token, resolve that pledge's payment state before any repair. While payment is unresolved, review shows the immutable server-side Pending pledge, not the local draft.
 - **Revalidation** of an editable draft runs on load, at "review →", and finally on the server at `createPledge`:
   - An inactive or deleted Channel: keep the amount and the shared items, remove that Channel's items, and show the Channel picker.

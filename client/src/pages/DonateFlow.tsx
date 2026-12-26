@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useDraftPledge, type IncentiveCategory } from '../context/DraftPledgeContext';
+import {
+  useDraftPledge,
+  type DraftStep,
+  type IncentiveCategory,
+} from '../context/DraftPledgeContext';
 import { getPublicEvent, getPublicEvents } from '../api/events';
 import { lookupOwningEvent } from '../api/lookup';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -71,6 +75,12 @@ type EntryResolution =
   | { phase: 'loading' }
   | { phase: 'redirect'; to: string }
   | { phase: 'stale'; noun: string; event: LookupResult['event'] };
+
+/** The donate step a history entry is stamped with (#576). */
+function stepOfHistoryState(state: unknown): DraftStep | null {
+  const value = (state as { donateStep?: unknown } | null)?.donateStep;
+  return value === 'amount' || value === 'browse' || value === 'review' ? value : null;
+}
 
 /**
  * Resolves a legacy link to its Event (#400). An unknown target falls through
@@ -263,6 +273,7 @@ export default function DonateFlow() {
   const draftChannelId = draft?.channelId;
   const hasDraft = draft !== null;
   const lastStep = draft?.lastStep;
+  const step: DraftStep = lastStep ?? 'amount';
   const selectedTab = draft?.tab;
   /** The one Event this flow is bound to for its whole life in the session (#399). */
   const boundEvent = useMemo(() => {
@@ -506,6 +517,47 @@ export default function DonateFlow() {
     return () => clearTimeout(timer);
   }, [lastStep, selectedTab, location.search]);
 
+  /** Step history (#576): Back and Forward walk the amount, browse and review
+   *  steps instead of leaving the flow. Every step change pushes a history
+   *  entry stamped with that step in its state, so the URL never changes: the
+   *  Stream pick keeps its deliberate `replace` (#574) and the per-URL link
+   *  consumption above is untouched. A pop applies the step its entry is
+   *  stamped with; an entry without one (a redirect or a Stream pick) is
+   *  stamped with the step it lands on. */
+  const seenEntry = useRef(location.key);
+  useEffect(() => {
+    const popped = seenEntry.current !== location.key;
+    seenEntry.current = location.key;
+    const entryStep = stepOfHistoryState(location.state);
+    const here = {
+      pathname: location.pathname,
+      search: location.search,
+      hash: location.hash,
+    };
+    const stamped = {
+      ...(location.state && typeof location.state === 'object' ? location.state : {}),
+      donateStep: step,
+    };
+    if (!entryStep) {
+      // A redirect or a Stream pick replaced the entry under us: stamp it.
+      navigate(here, { replace: true, state: stamped });
+      return;
+    }
+    if (entryStep === step) return;
+    if (popped) {
+      // Back/Forward: show the step the entered entry names. Entering review
+      // refreshes it like "Review →" does, so the pay button is never left
+      // waiting for a "Refresh review" click.
+      flow.setStep(entryStep);
+      if (entryStep === 'review') void flow.review();
+      return;
+    }
+    navigate(here, { state: stamped });
+    // Deliberately [location, step] only: `flow` has a fresh identity on every
+    // provider render, and a run between a push and its echo would push twice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location, step]);
+
   const errors = (
     <>
       {flow.error && (
@@ -674,7 +726,6 @@ export default function DonateFlow() {
   const cents = Math.round(Number(amount) * 100);
   const validAmount =
     !!amount && Number.isSafeInteger(cents) && cents >= 100 && cents <= 2147483647;
-  const step = draft?.lastStep ?? 'amount';
   const over = !!plan && Object.values(plan.overage_cents).some((v) => v > 0);
   const tab = draft?.tab ?? 'rewards';
   const confirm = (next: 'browse' | 'review') => flow.confirmAmount(cents, next);
