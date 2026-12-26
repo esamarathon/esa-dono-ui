@@ -22,6 +22,10 @@ breaking changes.
   and "Pool" is gone from the donate flow and its accessible names. The hidden info
   tooltip no longer captures clicks on the controls behind it.
 
+- **The receipt's "fulfilled" message is plain text with a check icon (#575).** It no longer sits
+  in a tinted box; the other receipt states keep theirs, and every state is announced to screen
+  readers.
+
 - **The staging host runs the tracked `docker-compose.yml`.** Its compose file was a
   108-line fork of an old generation (hard-coded `:dev` pins, inline pollers network,
   `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
