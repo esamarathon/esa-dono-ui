@@ -1,0 +1,132 @@
+# Admin guide: pack and ship the physical rewards
+
+Use this guide after a pledge that includes a physical reward: find the items the donor
+bought and the address to send them to.
+
+Stripe holds the address. The application never stores it
+([ADR-0002](adr/0002-migrate-payments-tiltify-to-stripe.md)), so a packer reads the
+Stripe payment. The application remains the record of what was claimed and whether it
+was fulfilled.
+
+| Fact                                                 | Where it lives                                 |
+| ---------------------------------------------------- | ---------------------------------------------- |
+| Amount paid, and the items bought                    | The Stripe payment                             |
+| Name, phone and address typed in Checkout            | The Stripe payment                             |
+| The claim row and its status (`PENDING`/`FULFILLED`) | `/admin/donations` in this app                 |
+| The internal ids that join the two                   | Stripe metadata: `pledge_token`, `donation_id` |
+
+## What a pledge looks like in Stripe
+
+One pledge is one Checkout Session and one payment. Read it as follows
+([ADR-0015](adr/0015-stripe-payment-identification-and-shipping-list.md)):
+
+- One charged row, `Donation to <Event name>`, holds the whole amount.
+- One zero-amount row per physical reward line, for example
+  `Race Tee (colour=Black, size=Large)`, with the quantity on that row. Each such row
+  carries `reward_id` and `variant_id` in its product metadata.
+- Digital, shoutout and custom rewards, poll votes, own entries and targets never ship
+  and never appear as rows. A pledge with nothing to ship has no rows at all.
+
+## Option 1: export every parcel for a date range (recommended)
+
+The script reads Stripe and writes one CSV row per paid pledge that has something to
+ship. It never writes to the application database.
+
+From the repository root:
+
+```bash
+STRIPE_SECRET_KEY=rk_live_… npm run export:warehouse --workspace server -- \
+  --from=2026-12-01 --to=2026-12-24 --out=/tmp/warehouse.csv
+```
+
+| Option              | Meaning                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `--from=YYYY-MM-DD` | First day to include, inclusive (UTC day). Required.          |
+| `--to=YYYY-MM-DD`   | Last day to include, inclusive (UTC day). Required.           |
+| `--out=PATH`        | CSV file to write. Required. The parent directory must exist. |
+
+Prerequisites:
+
+- Node.js 22+ and `npm install` done in the repository.
+- `STRIPE_SECRET_KEY` set in the environment. A **restricted** key (`rk_live_…`) is
+  enough: it needs read access to Checkout Sessions, Checkout line items, Products
+  (the product is expanded from each line item) and PaymentIntents.
+- A test-mode key (`sk_test_…`, `rk_test_…`) exports test payments. The run prints
+  `mode: LIVE` or `mode: test` before it starts.
+
+What the run reports:
+
+```
+mode: LIVE
+orders: 214 → /tmp/warehouse.csv
+skipped: 37 paid session(s) with nothing to ship
+```
+
+### Columns
+
+| Column                                                                      | Meaning                                                                      |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `checkout_created_at`                                                       | When the donor started paying (ISO 8601, UTC). Sorts the parcels.            |
+| `checkout_session_id`                                                       | The Checkout Session id, also the donation's `external_id` in this app.      |
+| `donation_id`                                                               | The Donation id staff see at `/admin/donations/<id>`. Empty if unknown (§4). |
+| `pledge_token`                                                              | The token issued with the pledge; joins to the pledge if the id is missing.  |
+| `items`                                                                     | The goods, `2× Race Tee (colour=Black, size=Large)` joined with `; `.        |
+| `ship_to_name`                                                              | Name for the parcel. Falls back to the payment's customer name.              |
+| `phone`                                                                     | Phone from Checkout, when the donor gave one.                                |
+| `address_line1`, `address_line2`, `city`, `postal_code`, `state`, `country` | Shipping address from Checkout.                                              |
+
+Cells are RFC 4180 quoted and rows end with CRLF, so Excel and LibreOffice open the
+file directly. Everything after the header is one parcel.
+
+## Option 2: read one payment in the Stripe Dashboard
+
+Use the dashboard for a single parcel, a question about one payment, or a payment made
+before the zero-amount rows existed (§4).
+
+1. Open the Stripe Dashboard and go to **Payments**.
+2. Filter to the Event's dates. If you have an internal id, filter on metadata instead:
+   `pledge_token` is written when the Session is created, `donation_id` once the paid
+   notification is recorded.
+3. Open the payment. Read the amount, the zero-amount item rows, and — on the same
+   payment — the shipping details: name, phone and address.
+4. To come the other way, open the donation at `/admin/donations/<id>`. Its
+   `external_id` is the Checkout Session id; search Stripe for that id.
+
+The dashboard shows one payment at a time and its labels move between versions. The
+fields to rely on are the item rows, the shipping details, and the metadata above. For a
+whole Event, use the export script.
+
+## 3. While packing
+
+1. Work down the CSV, one row per parcel, and tick each line in `items` against the box.
+2. Mark the claim `FULFILLED` in the app: `/admin/donations` lists the claims
+   (`PATCH /api/admin/claims/<id>` from the API). The claim row is what staff read later
+   when a donor asks where their reward is.
+3. Treat a row with an empty `items` cell as a payment that needs a human: read the
+   claim records at `/admin/donations/<id>` before you decide.
+
+## 4. When a row looks wrong
+
+| Symptom                                         | Likely cause                                                                                                         | What to do                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| No row for a donor who expected a parcel        | The payment was recorded before the zero-amount rows existed, or the pledge was Wallet-only and never reached Stripe | Read the payment in the Dashboard (**Option 2**), and the claims at `/admin/donations/<id>` |
+| `items` cell is empty                           | The pledge bought nothing that ships                                                                                 | Check the claims; a digital-only pledge is not a parcel                                     |
+| Address columns are empty                       | Checkout collected no shipping details for that payment                                                              | Open the payment in Stripe; contact the donor for an address                                |
+| `donation_id` is empty                          | The paid notification never reached the app, or the metadata write failed                                            | Match the parcel by `pledge_token`; check the webhook deliveries                            |
+| The run prints `mode: test` and exports nothing | Wrong key in `STRIPE_SECRET_KEY`                                                                                     | Use the live key for real payments                                                          |
+| `--from/--to must be ISO dates`                 | A date in a local format                                                                                             | Use `YYYY-MM-DD`                                                                            |
+
+Payments are never backfilled with rows, so a historical Event keeps its single
+`Donation to <Event name>` row. Its items are in the claim records and its address is on
+the payment.
+
+## 5. The CSV is personal data
+
+The file holds names, phone numbers and postal addresses.
+
+- Keep it off the repository, off shared drives with wider access than the packing team,
+  and out of chat. Delete it when the parcels are gone.
+- Do not upload it to a third-party service to render labels unless that is the agreed
+  fulfillment route.
+- The application cannot regenerate the addresses. Re-running the export is how you get
+  the list back, so finish packing before you delete it.

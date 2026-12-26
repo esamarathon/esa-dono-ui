@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:ci": "vitest run --reporter=junit --coverage",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "export:warehouse": "tsx scripts/export-warehouse.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
