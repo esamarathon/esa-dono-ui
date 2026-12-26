@@ -62,10 +62,24 @@ const input=JSON.parse(fs.readFileSync(0,'utf8'));
 const socket=require('socket.io-client').io('http://127.0.0.1:9090',{transports:['websocket'],reconnection:false});
 const read=name=>new Promise((resolve,reject)=>socket.emit('replicant:read',{namespace:'esa-layouts-v2',name},(error,value)=>error?reject(error):resolve(value)));
 async function wait(check,label) { const end=Date.now()+60000; while(Date.now()<end) { if(await check()){console.log('PASS:',label); return;} await new Promise(r=>setTimeout(r,500)); } throw Error('Timeout: '+label); }
+async function ensureTag(key,tag) {
+ // Read the tag before creating it (#533): an unconditional create makes Kollekt's
+ // database layer log a duplicate-key error (PK_Tags) on every run after the first.
+ const existing=await fetch('http://kollekt-api:8080/Tag/'+tag,{headers:{Authorization:key}});
+ if(existing.status===404) {
+  // Accept 409 too: two overlapping runs can both miss the tag.
+  const created=await fetch('http://kollekt-api:8080/Tag',{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify({slug:tag,name:'Staging incentive list demo'})});
+  assert.ok(created.status===201 || created.status===409,'Tag create HTTP '+created.status);
+ } else {
+  assert.equal(existing.status,200,'Tag read HTTP '+existing.status);
+ }
+}
 (async()=>{
  let key;
  try {
   await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);});
+  // The overlay warning "Could not find alert and/or asset for amount of …" is
+  // expected on staging: no alert sounds are set up there.
   const result=await fetch('http://dono-backend:3001/api/admin/simulate-donation',{
    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer key_admin_'+input.adminKey},
    body:JSON.stringify({email:input.email,donor_name:input.name,amount_cents:input.pledge.new_money_cents,
@@ -89,8 +103,7 @@ async function wait(check,label) { const end=Date.now()+60000; while(Date.now()<
    return input.targets.every(target=>data.targets.some(t=>t.id===target.id && Math.abs(t.raised-target.expectedRaised)<0.001));
   },'overlay displays each target contribution, not the full donation total');
   const tag='staging-incentive-list-demo';
-  const created=await fetch('http://kollekt-api:8080/Tag',{method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify({slug:tag,name:'Staging incentive list demo'})});
-  assert.ok(created.status===201 || created.status===409);
+  await ensureTag(key,tag);
   const tagged=await fetch('http://kollekt-api:8080/Donation/'+donation.donation.id+'/_addTags',{method:'PATCH',headers:{Authorization:key,'Content-Type':'application/json'},body:JSON.stringify([tag])});
   assert.equal(tagged.status,200);
   console.log('Synthetic incentive donation ID:',donation.donation.id,'(no checkout or charge)');

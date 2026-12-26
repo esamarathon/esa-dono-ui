@@ -69,6 +69,13 @@ breaking changes.
 
 ### Fixed
 
+- **The staging incentive test no longer makes Kollekt log a duplicate-tag error (#533).** It
+  now reads the `staging-incentive-list-demo` tag first and creates it only when it is missing
+  (a create that loses the race to an overlapping run is still accepted), so the second run in a
+  row adds no `PK_Tags` duplicate-key line to the Kollekt API log. Both staging tests now note
+  that the overlay warning "Could not find alert and/or asset for amount of …" is expected on
+  staging, where no alert sounds are set up.
+
 - **Crew Corner import is safe to re-run and to apply against a live server.** The CLI only
   queues webhook messages and leaves delivery to the running server, so a message is no
   longer sent twice. A proposal whose type changed is reported as a SKIP instead of becoming
