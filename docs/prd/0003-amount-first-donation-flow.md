@@ -148,6 +148,17 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - Requests are serialized by the draft id. If the draft already has a Pending pledge, `createPledge` resolves it first (§F5) and returns it unchanged on a retry, with no plan comparison. A retry would otherwise see its own hold as spent Wallet credit.
 - Only a new attempt runs the plan comparison. If the server's plan differs from the client's, it answers 409 with the server's plan and creates neither a pledge nor a hold, and the client shows the corrected review for confirmation (§F4). Otherwise it stores the plan and the hold in one transaction.
 
+**F7. Donate page at `/`** (#576, decided 2026-12-26, not built yet).
+
+The full decision list is in #576. When it ships, it replaces the layout in F1 and F2, the layout of F3, and the three-step history in F4. The accounting, revalidation and checkout rules do not change.
+
+- `/` shows the donate flow. There is no separate landing page. All `/donate/...` links keep working.
+- The amount and browse steps become one **donate step**: a slim header row with the Event, the Stream picker and the amounts (default $10), then polls, targets and rewards in three columns, or in tabs below 1024px wide. A bottom bar with the totals and the main button is always visible.
+- With several Streams and none chosen, the incentives stay hidden until the donor picks one. A Stream is never guessed; a single Stream is selected automatically.
+- Step history has two steps, donate and review, with the URL unchanged. Back from a reopened review goes to the donate step. Going back or forward loses nothing the donor entered, including typed but unconfirmed poll amounts.
+- With no active Event, `/` and `/donate` show the same closed page, with links to the wallet and help.
+- It replaces the old page without a feature flag.
+
 ### §P — Pools and accounting (#154, ADR-0011)
 
 **P1. Schema.**
