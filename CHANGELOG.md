@@ -42,6 +42,15 @@ breaking changes.
 
 ### Added
 
+- **Donors can remove automatically added poll and target money at review (#516).** One ✕ per
+  category (polls, targets) removes all automatic money of that category — the proportional
+  top-ups on the donor's own picks, or the "(auto-assigned)" target row when no target is picked —
+  and leaves exactly the typed amounts. Undo restores it, and the removal survives changing the
+  amount or the picks. After ✕ only typed amounts count: money freed later (a closed pick, a
+  capped target) stays Unused pool money, never moves to other picks or targets, and creates no
+  Wallet credit. Moderators can still assign it, with an information-only "donor removed this"
+  label on that category in the Unused pool money list. `/help` explains it; the review does not.
+
 - **Admin tooling: export the packing list from Stripe.**
   `npm run export:warehouse --workspace server -- --from=… --to=… --out=…` writes one CSV
   row per paid pledge Checkout Session that bought something to ship: the goods (the

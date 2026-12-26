@@ -34,6 +34,7 @@ router.post('/', async (req: Request, res: Response) => {
       pledge_amount_cents,
       draft_id,
       plan,
+      auto_opt_out,
       top_up_cents,
       channel_id,
     } = req.body;
@@ -47,6 +48,7 @@ router.post('/', async (req: Request, res: Response) => {
       pledge_amount_cents,
       draft_id,
       plan,
+      auto_opt_out,
       top_up_cents,
       channel_id,
       walletDonorId: donor?.id,

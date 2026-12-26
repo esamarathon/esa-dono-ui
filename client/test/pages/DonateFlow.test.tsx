@@ -180,6 +180,7 @@ function saved(overrides: Readonly<Partial<DraftPledge>> = {}): DraftPledge {
     lastStep: 'review',
     tab: 'rewards',
     pendingToken: null,
+    autoOptOut: { poll: false, target: false },
     ...overrides,
   };
 }
@@ -1045,7 +1046,13 @@ describe('amount-first donate through the routed flow', () => {
     expect(polls).not.toHaveTextContent('You chose');
     expect(within(polls).queryByTestId('review-auto-note')).not.toBeInTheDocument();
     expect(polls).not.toHaveTextContent('locked');
-    expect(within(polls).queryByRole('button')).not.toBeInTheDocument();
+    // #516: the only control is the category's one ✕ — never one per row.
+    expect(within(polls).getAllByRole('button')).toHaveLength(1);
+    expect(
+      within(polls).getByRole('button', {
+        name: 'Remove the money added automatically to your polls',
+      }),
+    ).toBeInTheDocument();
     // No target picked: the target line names the stream's current target
     // from the live preview (#575 decision 3). The first target takes it all,
     // so no "and other targets".

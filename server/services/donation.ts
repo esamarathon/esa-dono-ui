@@ -15,10 +15,10 @@ import {
 import {
   targetEligibility,
   planPledge,
+  parsePledgePlan,
   pollEligibility,
   pollOptionEligibility,
   sameVariant,
-  type PledgePlan,
   type PledgeItemKind,
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
@@ -329,7 +329,11 @@ async function fulfillPooledPledge(
   const results: Array<Record<string, unknown>> = [];
   let totalSpent = 0;
   let skipped = 0;
-  const confirmed = JSON.parse(pledge.confirmed_plan!) as PledgePlan;
+  const confirmed = parsePledgePlan(pledge.confirmed_plan!);
+  // The donor removed the automatic money of a category (#516): only the typed
+  // amounts count, and money freed later never moves — not even through the
+  // repair re-plan below, which would add the removed top-ups back.
+  const autoOptOut = confirmed.auto_opt_out;
   const groups: Array<{
     item: Pledge['items'][number];
     donor: number;
@@ -439,12 +443,13 @@ async function fulfillPooledPledge(
       }
     }
     eligible.sort((a, b) => a.order - b.order);
-    if (eligible.length && eligible.length !== all.length) {
+    if (eligible.length && eligible.length !== all.length && !autoOptOut[category]) {
       // A live change releases its whole allocation. Re-run the SAME flat
       // proportional rule on the remaining donor choices (not per-poll groups).
       const repaired = planPledge({
         pledge_amount_cents: pledge.pledge_amount_cents!,
         available_wallet_cents: null,
+        auto_opt_out: autoOptOut,
         selections: eligible.map(({ item, donor, order }) => ({
           kind: item.kind as PledgeItemKind,
           target_id: item.target_id,
@@ -478,7 +483,9 @@ async function fulfillPooledPledge(
     if (category === 'target') {
       // #201: cap at live remaining need and continue the excess through the
       // donor's other target selections, then the Default target list. Money with
-      // no target selection at all starts at the Default target list.
+      // no target selection at all starts at the Default target list. With the
+      // target opt-out (#516) neither happens: no selection means no target money
+      // at all, and a capped target's excess stays Unused pool money.
       const outcome = await fulfillTargetMoneyTx(tx, {
         donorId,
         donationId,
@@ -489,7 +496,9 @@ async function fulfillPooledPledge(
           auto_cents: auto,
           order,
         })),
-        fallbackCents: eligible.length === 0 ? pledge.pledge_amount_cents! : 0,
+        fallbackCents:
+          eligible.length === 0 && !autoOptOut.target ? pledge.pledge_amount_cents! : 0,
+        auto_opt_out: autoOptOut.target,
       });
       if (eligible.length === 0) totalSpent += outcome.placedCents;
       else {

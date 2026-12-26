@@ -1,6 +1,6 @@
 import client from './client';
 import type { DraftSelection, PledgeResult, Pledge } from '../types';
-import type { PledgePlan } from '@dono/shared';
+import type { AutoOptOut, PledgePlan } from '@dono/shared';
 
 export interface CreatePledgeInput {
   email?: string;
@@ -10,6 +10,8 @@ export interface CreatePledgeInput {
   pledge_amount_cents: number;
   draft_id: string;
   plan: PledgePlan;
+  /** Per-category auto-allocation opt-out (#516); must match the shown plan. */
+  auto_opt_out?: AutoOptOut;
   items: Array<
     Pick<
       DraftSelection,

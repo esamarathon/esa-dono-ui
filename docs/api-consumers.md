@@ -245,6 +245,14 @@ Stored `plan.selections[]` rows carry `label` — the display name captured at p
 metadata: the exact plan comparison ignores it, so a corrected 409 plan can be
 resubmitted unchanged, and plans stored before this field simply omit it.
 
+`POST /pledge` accepts `auto_opt_out` (`{poll, target}` booleans, #516) — the donor's
+per-category removal of automatic money — and every `plan` carries `auto_opt_out`. The
+field must match the shown plan (the exact comparison covers it); absent means both
+false, and plans stored before this field read as both false. `planPledge` adds no
+top-ups for an opted-out category. `GET /moderator/unused-pool-money` items carry
+`donor_removed: {poll, target}` (information only: the donor removed that category's
+automatic money at review).
+
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled

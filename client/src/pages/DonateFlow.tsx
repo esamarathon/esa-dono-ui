@@ -1252,6 +1252,7 @@ export default function DonateFlow() {
               defaultTargetChain={flow.defaultTargetChain}
               targetRemaining={targetRemaining}
               previewError={flow.previewError}
+              onAutoOptOutChange={flow.setAutoOptOut}
             />
           )}
           {!plan || over ? (

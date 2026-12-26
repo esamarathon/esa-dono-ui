@@ -1725,3 +1725,234 @@ describe('Donation intake on SQLite', () => {
     },
   );
 });
+
+describe('auto-allocation opt-out at fulfillment (#516)', () => {
+  it('does not move a closed pick\u2019s money to the other picks; freed money stays Unused', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Which run',
+        options: { create: [{ label: 'A' }, { label: 'B' }] },
+      },
+      include: { options: true },
+    });
+    polls.push(poll.id);
+    const selections = [
+      {
+        kind: 'POLL_VOTE' as const,
+        variant_id: null,
+        target_id: poll.options[0]!.id,
+        poll_id: poll.id,
+        amount_cents: 100,
+        insertion_order: 0,
+      },
+      {
+        kind: 'POLL_VOTE' as const,
+        variant_id: null,
+        target_id: poll.options[1]!.id,
+        poll_id: poll.id,
+        amount_cents: 200,
+        insertion_order: 1,
+      },
+    ];
+    const auto_opt_out = { poll: true, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: selections,
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections,
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    // A pick closes before payment: pick A is no longer eligible.
+    await prisma.pollOption.update({
+      where: { id: poll.options[0]!.id },
+      data: { status: 'REJECTED' },
+    });
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // Only typed amounts count: B keeps its $2 with no top-up, and neither the
+    // closed pick\u2019s $1 nor the removed $7 is reallocated (today\u2019s repair would
+    // give B an $8 auto row).
+    expect(result.pledge).toMatchObject({ totalSpent: 200, skipped: 1 });
+    expect(
+      await prisma.pollVote.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([{ poll_id: poll.id, amount_cents: 200, source: 'donor' }]);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.poll.unused_cents).toBe(800);
+    // Removed money is Unused pool money: reserved, and no Wallet credit.
+    expect(result.donation).toMatchObject({
+      amount_cents: 1000,
+      pledge_amount_cents: 1000,
+      wallet_credit_granted_cents: 0,
+    });
+    expect(await prisma.donor.findUnique({ where: { id: result.donor.id } })).toMatchObject({
+      balance_remaining: 0,
+      balance_held_cents: 0,
+    });
+  });
+
+  it('with no target picked, no target receives money from the donation', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const auto_opt_out = { poll: false, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // The automatic target row (the whole target Pool) is gone: the Default
+    // target list and the auto-target-fallback step take nothing.
+    expect(
+      await prisma.fundContribution.findMany({ where: { donation_id: result.donation.id } }),
+    ).toEqual([]);
+    expect(await prisma.fundTarget.findUnique({ where: { id: listed.id } })).toMatchObject({
+      current_cents: 0,
+    });
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(1000);
+  });
+
+  it('a target that needs less than the donor typed keeps the excess Unused', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const reviewed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Reviewed',
+        channel_id: channel.id,
+        target_cents: 1000,
+      },
+    });
+    targets.push(reviewed.id);
+    const next = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Next',
+        channel_id: channel.id,
+        target_cents: 500,
+      },
+    });
+    targets.push(next.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: next.id, position: 0 },
+    });
+    const selections = [
+      {
+        kind: 'TARGET' as const,
+        variant_id: null,
+        target_id: reviewed.id,
+        amount_cents: 1000,
+        insertion_order: 0,
+      },
+    ];
+    const auto_opt_out = { poll: true, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: selections,
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections,
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    // A concurrent donation leaves only $10 of the reviewed target\u2019s need.
+    await prisma.fundTarget.update({ where: { id: reviewed.id }, data: { current_cents: 900 } });
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // The typed $10 lands; the $9 excess goes to no other target and no default
+    // list entry — it stays Unused pool money.
+    expect(
+      await prisma.fundContribution.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([{ target_id: reviewed.id, amount_cents: 100, source: 'donor' }]);
+    expect(await prisma.fundTarget.findUnique({ where: { id: next.id } })).toMatchObject({
+      current_cents: 0,
+    });
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(900);
+  });
+});

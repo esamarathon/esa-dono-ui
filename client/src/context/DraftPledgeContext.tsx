@@ -19,6 +19,8 @@ import {
   sameVariant,
   sellableUnits,
   unitKey,
+  type AutoOptOut,
+  type AutoOptOutCategory,
   type PledgePlan,
   type PledgeSelection,
 } from '@dono/shared';
@@ -83,6 +85,12 @@ export interface DraftPledge {
   lastStep: DraftStep;
   tab: IncentiveCategory;
   pendingToken: string | null;
+  /**
+   * Categories whose automatic money the donor removed at review (#516). It
+   * lasts until the donor undoes it — also across amount and pick changes and
+   * back-navigation, because it lives in the draft, not in the review render.
+   */
+  autoOptOut: AutoOptOut;
 }
 const STORAGE_KEY = 'donation_draft_v1';
 const TTL = 24 * 60 * 60 * 1000;
@@ -118,6 +126,13 @@ function parseDraft(raw: string | null): DraftPledge | null {
       (d.pendingToken !== null && typeof d.pendingToken !== 'string')
     )
       return null;
+    // Drafts saved before #516 have no opt-out; anything malformed reads as
+    // today's behaviour (both false), never as a dropped cart.
+    const opt = d.autoOptOut as Partial<AutoOptOut> | undefined;
+    d.autoOptOut = {
+      poll: opt?.poll === true,
+      target: opt?.target === true,
+    };
     if (
       d.selections.some(
         (i) =>
@@ -196,6 +211,8 @@ interface DraftContextValue {
   setEmail: (email: string) => void;
   setComment: (comment: string) => void;
   setDisplayName: (name: string) => void;
+  /** Remove or restore one category's automatic money at review (#516). */
+  setAutoOptOut: (category: AutoOptOutCategory, optedOut: boolean) => void;
   plan: PledgePlan | null;
   notices: string[];
   error: string;
@@ -325,9 +342,14 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       const structural = 'selections' in patch || 'amountCents' in patch || 'channelId' in patch;
       if (structural && catalogLock.current) return false;
       setError('');
-      if (structural) {
+      // Removing/restoring automatic money (#516) changes the plan like a
+      // structural edit, but it never needs a catalog refresh, so the review
+      // stays ready and only an outstanding server correction is dropped.
+      if (structural || 'autoOptOut' in patch) {
         setCorrectedPlan(null);
         setCorrected(false);
+      }
+      if (structural) {
         setReviewReady(false);
       }
       store({ ...d, ...patch, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
@@ -832,6 +854,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       return planPledge({
         pledge_amount_cents: draft.amountCents,
         available_wallet_cents: wallet,
+        auto_opt_out: draft.autoOptOut,
         selections: draft.selections.map((i, index): PledgeSelection => ({
           ...i,
           insertion_order: i.insertion_order ?? index,
@@ -919,6 +942,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           lastStep: step,
           tab: 'rewards',
           pendingToken: null,
+          autoOptOut: { poll: false, target: false },
         });
       }
       if (step === 'review') void loadEditable(true);
@@ -1108,6 +1132,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         pledge_amount_cents: d.amountCents,
         draft_id: d.id,
         plan,
+        auto_opt_out: d.autoOptOut,
         channel_id: d.channelId,
         email: email.trim() || undefined,
         comment: d.comment.trim() || undefined,
@@ -1216,6 +1241,10 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setEmail,
     setComment: (comment) => edit({ comment }),
     setDisplayName: (displayName) => edit({ displayName }),
+    setAutoOptOut: (category, optedOut) => {
+      const d = current.current;
+      if (d) edit({ autoOptOut: { ...d.autoOptOut, [category]: optedOut } });
+    },
     plan,
     notices,
     error,

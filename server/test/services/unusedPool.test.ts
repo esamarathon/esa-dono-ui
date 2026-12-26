@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { createFailTrigger, dropFailTrigger } from '../helpers/failTrigger.js';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
+import { planPledge } from '@dono/shared';
 import prisma from '../../lib/prisma.js';
 import { withWebhooks } from '../../services/webhooks/outbox.js';
 import { readDonationAccountingTx } from '../../services/poolAccounting.js';
@@ -405,4 +406,45 @@ it('assigns converted credit after end exactly once even though raw grants survi
   await expect(assign(f.donation.id, 'poll', f.poll.options[0]!.id, 70)).rejects.toMatchObject({
     status: 409,
   });
+});
+
+it('labels the category whose automatic money the donor removed (#516)', async () => {
+  const f = await fixture({ cents: 1000, targetTarget: 10 });
+  // No stored opt-out reads as today's behaviour on both categories.
+  const before = await prisma.$transaction((tx) => listUnusedTx(tx, {}));
+  expect(before.find((d) => d.id === f.donation.id)?.donor_removed).toEqual({
+    poll: false,
+    target: false,
+  });
+  const plan = planPledge({
+    pledge_amount_cents: 1000,
+    selections: [],
+    available_wallet_cents: null,
+    auto_opt_out: { poll: true, target: false },
+  });
+  const pledge = await prisma.pendingPledge.create({
+    data: {
+      pledge_token: crypto.randomUUID(),
+      format: 'POOLED',
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      confirmed_plan: JSON.stringify(plan),
+      new_money_cents: 1000,
+      expires_at: new Date(Date.now() + 60 * 60 * 1000),
+    },
+  });
+  try {
+    await prisma.donation.update({
+      where: { id: f.donation.id },
+      data: { pledge: { connect: { id: pledge.id } } },
+    });
+    // Information only: the label rides on the category the donor removed.
+    const listed = await prisma.$transaction((tx) => listUnusedTx(tx, {}));
+    expect(listed.find((d) => d.id === f.donation.id)?.donor_removed).toEqual({
+      poll: true,
+      target: false,
+    });
+  } finally {
+    await prisma.pendingPledge.deleteMany({ where: { id: pledge.id } });
+  }
 });
