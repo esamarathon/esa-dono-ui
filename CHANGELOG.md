@@ -53,6 +53,14 @@ breaking changes.
 
 ### Fixed
 
+- **The unused-category glow marks only a category the donor can pick from (#529).** It takes
+  the theme's accent instead of the danger red, and it lights only the trough's edge over a
+  faint fill — the middle stays dark, so an empty bar can never read as a full one. It pulses
+  twice on its 2.4s cycle and then holds steady (static under reduced motion), and it stays
+  off for an empty list, for one where everything is sold out or closed, and while the
+  catalog loads. The poll's committed-picks control is now named `Reset poll: <poll title>`
+  for assistive technology; its visible text is unchanged.
+
 - **The browser Back button walks the donate steps.** Back and Forward now move between the
   amount, incentive selection and review steps instead of leaving the flow: every step change
   is a history entry stamped with its step, so Back from review returns to the incentive

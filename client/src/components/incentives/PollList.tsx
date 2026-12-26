@@ -595,7 +595,7 @@ export default function PollList({
                 aria-label={
                   changes.dirty && !hasCommittedVotes
                     ? `Discard changes in ${poll.title}`
-                    : `Reset votes in ${poll.title}`
+                    : `Reset poll: ${poll.title}`
                 }
                 className="btrl-button btrl-button-outline text-sm"
               >

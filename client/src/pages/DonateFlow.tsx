@@ -18,7 +18,9 @@ import PledgeReview from '../components/PledgeReview';
 import ProgressBar from '../components/ProgressBar';
 import { sanitizeMoneyInput } from '../utils/money';
 import { CATEGORY_DISPLAY, CATEGORY_NOUN } from '../lib/categoryWords';
+import { siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { readBoundEventId, writeBoundEventId } from '../lib/theme';
+import { isPollOpen, sellableUnits } from '@dono/shared';
 import type { LookupResult, PublicEvent } from '../types';
 
 function fmt(cents: number) {
@@ -218,6 +220,10 @@ export default function DonateFlow() {
     loading,
     channels,
     selectedChannelId,
+    rewards,
+    polls,
+    targets,
+    selections,
     refreshEditable,
     success,
     acknowledgeSuccess,
@@ -308,6 +314,34 @@ export default function DonateFlow() {
           (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
       );
   }, [channels, boundEvent]);
+  /** Per category, something the donor can pick right now (#529): the empty-
+   *  category glow must not fire for an empty list, for one where everything is
+   *  sold out, closed or complete, or while the catalog is still loading (the
+   *  lists are empty then). The rules are the incentive lists' own: RewardList's
+   *  Add (active reward and variant, stock and caps leave room), PollList's rows
+   *  (an open poll with a pickable option or its write-in) and TargetList's add
+   *  row (active and not complete). Computed once here for both switchers. */
+  const pickable = useMemo(
+    () => ({
+      reward: rewards.some(
+        (r) =>
+          r.is_active !== false &&
+          sellableUnits(r).some(
+            (u) =>
+              u.variant?.is_active !== false &&
+              stepperMax(r, u.variant, siblingQuantity(selections, r.id, u.variant?.id ?? null)) >
+                0,
+          ),
+      ),
+      poll: polls.some(
+        (p) =>
+          isPollOpen({ is_active: p.is_active !== false, ends_at: p.ends_at }) &&
+          (p.options.some((o) => o.status !== 'REJECTED') || p.allow_custom_entries === true),
+      ),
+      target: targets.some((g) => g.is_active !== false && !g.is_complete),
+    }),
+    [rewards, polls, targets, selections],
+  );
 
   useEffect(() => {
     if (success && !success.acknowledged && !loading && !linkError && !pendingToken) {
@@ -1029,9 +1063,12 @@ export default function DonateFlow() {
                         fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
                         // An empty pool glows, so the pools the donor has not
                         // allocated to are the ones that catch the eye. The
-                        // selected tab is already marked, and nothing glows
-                        // before the plan lands (#517, #529).
-                        emptyGlow={!!plan && used === 0 && !selected}
+                        // selected tab is already marked, nothing glows before
+                        // the plan lands, and a category with nothing to pick
+                        // right now stays dark (#517, #529).
+                        emptyGlow={
+                          !!plan && !loading && used === 0 && !selected && pickable[category]
+                        }
                       />
                     </button>
                   );
@@ -1119,7 +1156,9 @@ export default function DonateFlow() {
                           max={draft!.amountCents}
                           animateOnChange={false}
                           fillColor={isOver ? 'var(--warn)' : selected ? undefined : 'var(--muted)'}
-                          emptyGlow={!!plan && used === 0 && !selected}
+                          emptyGlow={
+                            !!plan && !loading && used === 0 && !selected && pickable[category]
+                          }
                         />
                       </button>
                     );
