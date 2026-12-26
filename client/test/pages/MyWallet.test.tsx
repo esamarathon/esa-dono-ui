@@ -281,9 +281,61 @@ describe('MyWallet', () => {
     fireEvent.change(await screen.findByPlaceholderText('you@example.com'), {
       target: { value: 'alice@example.com' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send me a new link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }));
 
     expect(await screen.findByText(/fresh link is on its way/)).toBeInTheDocument();
+  });
+
+  it('shows the sections in decision-15 order, with sign-in in between (#575)', async () => {
+    mocks.getSession.mockResolvedValue({ authenticated: false });
+    mocks.getOAuthProviders.mockResolvedValue({ providers: ['discord'] });
+
+    const { container } = render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText(/Enter your email and we'll send you a link/),
+    ).toBeInTheDocument();
+    const text = container.textContent ?? '';
+    const emailAt = text.indexOf('Enter your email');
+    const signInAt = text.indexOf('Sign in with discord');
+    const linkAt = text.indexOf('Have a link already?');
+    expect(emailAt).toBeGreaterThan(-1);
+    expect(signInAt).toBeGreaterThan(emailAt);
+    expect(linkAt).toBeGreaterThan(signInAt);
+    expect(screen.getByRole('button', { name: 'Email me a link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open wallet' })).toBeInTheDocument();
+  });
+
+  it('shows a failed-link error first, above the email section (#575 decision 15)', async () => {
+    mocks.getSession.mockResolvedValue({ authenticated: false });
+    mocks.startSession.mockRejectedValue(new Error('expired'));
+
+    const { container } = render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.change(await screen.findByPlaceholderText('https://.../wallet?token=...'), {
+      target: { value: 'expired-link' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open wallet' }));
+
+    expect(
+      await screen.findByText(
+        'Invalid or expired link. Paste the newest link from your donation email.',
+      ),
+    ).toBeInTheDocument();
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Invalid or expired link.')).toBeLessThan(text.indexOf('Enter your email'));
   });
 
   it('logs out and clears the donor', async () => {
@@ -303,10 +355,10 @@ describe('MyWallet', () => {
     await waitFor(() => expect(mocks.endSession).toHaveBeenCalled());
   });
 
-  it('shows a validation error for an invalid email address', async () => {
+  it('shows a validation error for an invalid email address, beside its field', async () => {
     mocks.getDonor.mockRejectedValue(new Error('no session'));
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <FeatureFlagsProvider>
           <MyWallet />
@@ -317,9 +369,18 @@ describe('MyWallet', () => {
     fireEvent.change(await screen.findByPlaceholderText('you@example.com'), {
       target: { value: 'notanemail' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send me a new link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a link' }));
 
     expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
+    // The error stays beside its field (#575 decision 16): after the email
+    // sentence, before the field's button.
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Enter a valid email address.')).toBeGreaterThan(
+      text.indexOf('Enter your email'),
+    );
+    expect(text.indexOf('Enter a valid email address.')).toBeLessThan(
+      text.indexOf('Email me a link'),
+    );
   });
 
   it('renders donor labels and status badges at text-sm, never text-xs (D2)', async () => {

@@ -22,6 +22,12 @@ breaking changes.
   and "Pool" is gone from the donate flow and its accessible names. The hidden info
   tooltip no longer captures clicks on the controls behind it.
 
+- **The wallet access page leads with "Email me a link" (#575).** The page now shows any error
+  first, then "Enter your email and we'll send you a link that opens your wallet. No password
+  needed." with the email field, then Discord sign-in when enabled, then "Have a link already?"
+  with a field for the link from a donation email. Field errors stay beside their field, and
+  sign-in works as before.
+
 - **The staging host runs the tracked `docker-compose.yml`.** Its compose file was a
   108-line fork of an old generation (hard-coded `:dev` pins, inline pollers network,
   `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
