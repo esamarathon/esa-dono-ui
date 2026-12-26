@@ -42,6 +42,13 @@ breaking changes.
 
 ### Added
 
+- **Admin tooling: export the packing list from Stripe.**
+  `npm run export:warehouse --workspace server -- --from=… --to=… --out=…` writes one CSV
+  row per paid pledge Checkout Session that bought something to ship: the goods (the
+  zero-amount line items with `reward_id` product metadata, ADR-0015) and the shipping
+  address Stripe collected, which this app never stores (ADR-0002).
+  `docs/admin-packing-list.md` gives staff the Dashboard route, the export and its caveats.
+
 - **Staging ops-file sync and drift check.** The staging host's ops files (demo reset
   chain, simulator chain, seed helper, systemd units) are copies that went stale one
   file at a time. `scripts/staging-files.sha256` is now the bill of lading for that set:

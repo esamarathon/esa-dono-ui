@@ -113,6 +113,8 @@ Each of these has broken before or breaks silently. Detail: `docs/architecture.m
 - `docs/local-development.md`: bootstrap and the dev seed (accounts and the API-key banner).
 - `docs/simulating-donations.md`: simulate donations, record external donations (#62), the
   seeded simulator.
+- `docs/admin-packing-list.md`: how staff read a parcel out of Stripe — the
+  `export:warehouse` script and the Dashboard route.
 - `docs/outbound-events.md` and `docs/webhooks-and-metrics.md`: webhook messages, consumer setup,
   metrics.
 - `docs/api-consumers.md`: callers of this API in sibling repos. Check it before changing an
