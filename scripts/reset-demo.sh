@@ -29,12 +29,12 @@
 # run unless DEMO_RESET_ALLOWED=1 is set, so it can never wipe a non-demo stack
 # by accident.
 #
-# PRESERVED STATE: the wipe removes demo data by intent, so three kinds of
+# PRESERVED STATE: the wipe removes demo data by intent, so four kinds of
 # operator state survive it. Before teardown the script snapshots them to
 # DEMO_RESET_STATE_DIR (host-side, outside any Docker volume) and restores them
 # after re-seeding (step 4e): feature-flag toggles, donor accounts no seed
-# created (real testers and staff — the feedback agent donor is one) and the
-# feedback queue with its report files. Demo fixture donors are NOT preserved:
+# created (real testers and staff — the feedback agent donor is one), the
+# feedback queue with its report files, and Service tokens. Demo fixture donors are NOT preserved:
 # the seed recreates them fresh (simulator donors are synthetic traffic and are
 # dropped too). If the snapshot cannot be taken the script REFUSES to reset.
 #
@@ -112,7 +112,7 @@ echo "==> [$(ts)] Demo reset starting (BASE=$BASE)"
 # snapshot cannot be taken the script REFUSES to reset — nothing has been
 # deleted yet, and resetting without a snapshot would lose this state for good.
 if [ -n "$BACKEND_CID" ]; then
-  echo "==> Preserving operator state (feature flags, non-demo donors, feedback) to $STATE_DIR"
+  echo "==> Preserving operator state (feature flags, non-demo donors, feedback, Service tokens) to $STATE_DIR"
   mkdir -p "$STATE_DIR"
   chmod 700 "$STATE_DIR" # holds donor login tokens and feedback content
   STATE_TMP=$(mktemp -d "$STATE_DIR/tmp.XXXXXX")
@@ -292,7 +292,7 @@ fi
 # import can be re-run by hand before the next reset (the next export
 # overwrites the snapshot from the then-live database).
 if [ -f "$STATE_DIR/state.json" ]; then
-  echo "==> Restoring preserved state (feature flags, non-demo donors, feedback)"
+  echo "==> Restoring preserved state (feature flags, non-demo donors, feedback, Service tokens)"
   if ! $COMPOSE exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts import' < "$STATE_DIR/state.json"; then
     echo "WARN: could not restore the preserved state; retry before the next reset:" >&2
     echo "WARN:   docker compose exec -T -w /app/server dono-backend sh -c '/app/node_modules/.bin/tsx scripts/preserve-demo-state.ts import' < $STATE_DIR/state.json" >&2

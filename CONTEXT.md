@@ -13,6 +13,7 @@ guess which concept is meant.
 | **Primary channel**       | The Channel an Event routes a donation to when the donation names no Channel. An active Event always has an active one.                                                                                                                              | default channel                                        |
 | **Slug**                  | The lowercase, URL- and routing-safe name of an Event or Channel (`esa-summer-2025`), unique across both. Used in `/donate/<event>/<channel>` and AMQP routing keys.                                                                                 | handle, key, short name                                |
 | **Event theme**           | The admin-set seasonal look of an Event: `winter`, `summer` or none. It overrides the calendar season site-wide.                                                                                                                                     | seasonal theme, season                                 |
+| **Site link**             | An admin-set link to another website, shown to donors in the navbar. It belongs to the whole site, not to an Event; an Event's schedule link is a separate setting of that Event.                                                                    | custom link, menu item, donate link                    |
 | **Webhook message**       | One outbound notification that something happened (for example, a donation was made).                                                                                                                                                                | event, webhook event                                   |
 | **Destination**           | Where webhook messages are sent: an HTTP URL or a RabbitMQ exchange.                                                                                                                                                                                 | endpoint, event destination                            |
 | **Delivery**              | One queued attempt to send one webhook message to one Destination.                                                                                                                                                                                   | job, event delivery                                    |
@@ -77,9 +78,14 @@ reward keywords"):
 - Donors read **donate** as the verb and the money word ("Donate", "Donation amount").
   Donor copy never says "contribute" or "contribution". **Pledge** is internal
   (Draft pledge, Pending pledge, Pledge amount) and is not shown to donors.
+- **Pool** is internal in the donate flow and on the receipt: donors read the category
+  word alone ("Rewards", "Polls", "Targets"). **Pool credit** is a donor-facing term: the
+  wallet page shows it and the Help page explains it (#575).
 - The Channels of a live Event display as **Stream 1**, **Stream 2**, … — neutral
   ordinals, never "Main"/"Bonus". Descriptive text belongs in the channel description,
   not the name.
+  Donor copy says **Stream** wherever it means a Channel ("Choose a stream"); **Channel**
+  is the internal and staff word (#575).
 - Category display words are **Rewards**, **Polls** and **Targets** on every screen,
   donor and staff alike (#510). "Targets" takes the Tiltify wire's name for the category
   (its `targets` list; the wire's `target` field stays the amount, `target_cents` in

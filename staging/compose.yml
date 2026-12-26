@@ -1,0 +1,105 @@
+name: esa-consumers-staging
+
+services:
+  kollekt-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: kollekt
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run deploy.py to supply private credentials}
+    volumes:
+      - kollekt-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d kollekt']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    networks: [private]
+    restart: unless-stopped
+
+  kollekt-api:
+    image: ghcr.io/esamarathon/kollekt/api@sha256:5da73994c6c2721e209a58f23577ad625514a7a13af88060d2dacef3968d22f1
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: '8080'
+      ConnectionStrings__DefaultConnection: 'Host=kollekt-db;Database=kollekt;Username=postgres;Password=${DB_PASSWORD}'
+      AutoMigrate: 'true'
+      EnableSyncJob: 'true'
+      Rabbit__Enabled: 'true'
+      Rabbit__Url: ${AMQP_URL}
+      # The pollers-only alias keeps requests on the pinned IP that the donor
+      # backend exempts from RATE_LIMIT_API (RATE_LIMIT_EXEMPT_IPS).
+      TiltifyBridge__Url: http://dono-backend-pollers:3001/api/tiltify/
+      # Owner lookups file shared incentives under the Event's Campaign (ADR-0012).
+      TiltifyBridge__Source: EsaDono
+    depends_on:
+      kollekt-db:
+        condition: service_healthy
+    networks:
+      private: {}
+      dono: {}
+      pollers:
+        ipv4_address: 172.29.47.10
+    restart: unless-stopped
+
+  kollekt-web:
+    image: ghcr.io/esamarathon/kollekt/web@sha256:fb2e099f914edd6ce1453bc724b3b144df117eea1054a3f809aea82977e01305
+    environment:
+      API__BaseAddress: https://donate.codescales.xyz/kollekt/api/
+    depends_on: [kollekt-api]
+    networks: [private]
+    restart: unless-stopped
+
+  overlay:
+    image: ghcr.io/esamarathon/esa-layouts-v2@sha256:c04ce51cef1466542a1161e888abc8bbe44b8d931eae259ad288d05b6bf836b5
+    # Read private host-owned config without changing the image's non-root UID.
+    group_add: ['${CONFIG_GID}']
+    command: [node, /opt/nodecg/staging-prefix.cjs]
+    volumes:
+      - ./cfg:/opt/nodecg/cfg:ro
+      - ./overlay-prefix.cjs:/opt/nodecg/staging-prefix.cjs:ro
+      - overlay-db:/opt/nodecg/db
+      - overlay-assets:/opt/nodecg/assets
+      - overlay-logs:/opt/nodecg/logs
+    networks:
+      private: {}
+      dono: {}
+      pollers:
+        ipv4_address: 172.29.47.11
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [kollekt-web, overlay]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/health']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      private: {}
+      proxy:
+        aliases: [esa-consumers-gateway]
+    restart: unless-stopped
+
+volumes:
+  kollekt-data:
+  overlay-db:
+  overlay-assets:
+  overlay-logs:
+
+networks:
+  private: {}
+  dono:
+    external: true
+    name: esa-dono-ui_app
+  # Owned by the donor compose (subnet 172.29.47.0/28, backend alias
+  # dono-backend-pollers). The dono network still carries RabbitMQ traffic.
+  pollers:
+    external: true
+    name: esa-dono-pollers
+  proxy:
+    external: true
+    name: tiltify_dashboard_vm_net

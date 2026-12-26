@@ -286,4 +286,13 @@ describe('Navbar', () => {
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();
   });
+
+  it('keeps the top bar inside a 320px viewport (#574)', async () => {
+    renderNavbar();
+    // jsdom does not lay out: pin the responsive spacing that keeps the row
+    // (mark, links, donate, account) inside 320px — the real fit is measured
+    // in a browser at 320px, 375px and 1920px.
+    const nav = screen.getByRole('navigation');
+    expect(nav).toHaveClass('max-sm:gap-3', 'max-sm:px-4');
+  });
 });

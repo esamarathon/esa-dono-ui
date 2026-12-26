@@ -1,0 +1,61 @@
+# Optional donation reader: add with tests/e2e-harness/scripts/start-e2e.sh --with-kollekt.
+# The upstream application bootstraps admin/admin; localhost testing only.
+# KOLLEKT_BUILD_CONTEXT is resolved from this directory; the default is the
+# sibling checkout next to this repository.
+services:
+  kollekt-db:
+    image: docker.io/postgres:17-alpine
+    environment:
+      POSTGRES_DB: kollekt
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${E2E_KOLLEKT_DB_PASSWORD:-e2e-kollekt-db-password}
+    volumes:
+      - kollekt-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d kollekt']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
+  kollekt-api:
+    build:
+      context: ${KOLLEKT_BUILD_CONTEXT:-../../../kollekt}
+      dockerfile: Dockerfile-api
+    image: localhost/esa-e2e/kollekt-api:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: '8080'
+      ConnectionStrings__DefaultConnection: 'Host=kollekt-db;Database=kollekt;Username=postgres;Password=${E2E_KOLLEKT_DB_PASSWORD:-e2e-kollekt-db-password}'
+      AutoMigrate: 'true'
+      EnableSyncJob: 'true'
+      Rabbit__Enabled: 'true'
+      Rabbit__Url: 'amqp://${E2E_RABBITMQ_USER:-e2e}:${E2E_RABBITMQ_PASSWORD:-e2e-local-password}@rabbitmq:5672/'
+      TiltifyBridge__Url: http://dono-backend:3001/api/tiltify/
+    ports:
+      - '${E2E_BIND:-127.0.0.1}:${E2E_KOLLEKT_API_PORT:-18082}:8080'
+    depends_on:
+      kollekt-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      dono-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  kollekt-web:
+    build:
+      context: ${KOLLEKT_BUILD_CONTEXT:-../../../kollekt}
+      dockerfile: Dockerfile-web
+    image: localhost/esa-e2e/kollekt-web:local
+    environment:
+      # Browser-facing URL. Override with a reachable host URL for remote use.
+      API__BaseAddress: ${E2E_KOLLEKT_PUBLIC_API_URL:-http://localhost:18082/}
+    ports:
+      - '${E2E_BIND:-127.0.0.1}:${E2E_KOLLEKT_WEB_PORT:-18081}:80'
+    depends_on:
+      - kollekt-api
+    restart: unless-stopped
+
+volumes:
+  kollekt-data:

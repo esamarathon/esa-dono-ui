@@ -173,6 +173,40 @@ describe('PollList', () => {
     expect(screen.queryByText('Unsaved changes')).toBeNull();
   });
 
+  it('moves the intro into a tooltip and keeps "$1 = 1 vote" by the amount fields (#575)', async () => {
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Best Runner');
+    expect(screen.queryByText(/Choose votes from your poll/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused amounts top up/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward polls/)).toBeInTheDocument();
+    expect(screen.getByText('$1 = 1 vote')).toBeInTheDocument();
+  });
+
+  it('never says Pool in the write-in dialog (#575)', async () => {
+    mocks.getPolls.mockResolvedValue([
+      { ...poll, allow_custom_entries: true, auto_approve: false },
+    ]);
+    render(
+      <Wrapper>
+        <PollList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your own option' }));
+    expect(
+      screen.getByText(
+        /This option counts toward your polls and is submitted with your donation\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/if rejected, the amount becomes credit for other polls/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Pool/)).not.toBeInTheDocument();
+  });
+
   it('renders the option image with the option label as alt text (#220)', async () => {
     mocks.getPolls.mockResolvedValue([
       {
@@ -700,6 +734,18 @@ describe('TargetList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
+  it('moves the intro into a tooltip (#575)', async () => {
+    render(
+      <Wrapper>
+        <TargetList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('Race entry');
+    expect(screen.queryByText(/Choose amounts from your target/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Default target list/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward targets/)).toBeInTheDocument();
+  });
+
   it('renders targets with progress and adds a contribution', async () => {
     render(
       <Wrapper>
@@ -1071,6 +1117,24 @@ describe('RewardList', () => {
     mocks.trackAsync.mockImplementation((_n: string, fn: () => unknown) => fn());
   });
 
+  it('moves the intro into a tooltip and drops Pool from the claim dialog (#575)', async () => {
+    // SHOUTOUT carries a claim field, so Add opens the claim dialog.
+    mocks.getRewards.mockResolvedValue([{ ...reward, type: 'SHOUTOUT' }]);
+    render(
+      <Wrapper>
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+    await screen.findByText('T-shirt');
+    expect(screen.queryByText(/Choose rewards from your reward/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Your full donation counts toward rewards/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText(/This adds/)).toHaveTextContent(
+      'This adds $10.00 to your rewards.',
+    );
+    expect(screen.queryByText(/Pool/)).not.toBeInTheDocument();
+  });
+
   it('renders rewards and adds one to the cart', async () => {
     render(
       <Wrapper>
@@ -1218,6 +1282,51 @@ describe('RewardList', () => {
     ).toEqual(['TARGET']);
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(clear).toBeDisabled();
+  });
+
+  it('clears a variant reward pick in one click (#529)', async () => {
+    mocks.getRewards.mockResolvedValue([
+      {
+        ...reward,
+        id: 'rv',
+        variants: [
+          {
+            id: 'v-large',
+            options: '{"size":"Large"}',
+            options_key: 'size=Large',
+            quantity_total: null,
+            quantity_claimed: 0,
+            is_active: true,
+          },
+        ],
+      },
+    ]);
+    render(
+      <Wrapper
+        draft={{
+          selections: [
+            {
+              kind: 'REWARD',
+              target_id: 'rv',
+              variant_id: 'v-large',
+              amount_cents: 1000,
+              label: 'T-shirt (Large)',
+              quantity: 1,
+              insertion_order: 0,
+            },
+          ],
+        }}
+      >
+        <RewardList eventSlug="marathon" />
+      </Wrapper>,
+    );
+
+    await screen.findByText('T-shirt');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear rewards' }));
+    // A variant line is its own cart row (reward + variant), so the clear must
+    // remove it by its variant — not only the variant-less rows.
+    expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
+    expect(await screen.findByRole('button', { name: 'Add' })).toBeEnabled();
   });
 
   it('shows the empty state', async () => {

@@ -24,7 +24,7 @@ export default function ThemeVariantSelect() {
       : undefined;
   return (
     <label
-      className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-off-white/55"
+      className="flex items-center gap-2 font-mono text-sm uppercase tracking-widest text-off-white/55"
       title={title}
     >
       <span className="shrink-0">theme</span>
@@ -32,7 +32,7 @@ export default function ThemeVariantSelect() {
         aria-label="theme variant"
         value={variant}
         onChange={(e) => setVariant(e.target.value as ThemeVariant)}
-        className="font-mono text-xs uppercase tracking-widest px-2 py-1 rounded-sm"
+        className="font-mono text-sm uppercase tracking-widest px-2 py-1 rounded-sm"
       >
         {VARIANT_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>

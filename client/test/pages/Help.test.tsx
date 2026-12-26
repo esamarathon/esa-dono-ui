@@ -22,4 +22,54 @@ describe('Help page', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('explains pooled counting instead of a split across categories (#575)', () => {
+    render(<Help />);
+    expect(screen.getByText('How your donation counts')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Your full donation counts in each category\. A \$25 donation can get \$25 of rewards/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/If you pick no target, it goes to the stream/)).toBeInTheDocument();
+    expect(screen.getByText(/Unused reward money doesn/)).toBeInTheDocument();
+    expect(screen.queryByText(/split that amount/)).not.toBeInTheDocument();
+    // "channel" became "stream" everywhere in the donor copy (#575).
+    expect(screen.queryByText(/channel/i)).not.toBeInTheDocument();
+  });
+
+  it('explains wallet credit as rare and created by refunds (#575)', () => {
+    render(<Help />);
+    expect(screen.getByText('Wallet credit')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Most donations don.t create wallet credit\. You get it when a donation is refunded/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your wallet link stays the same after each donation/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Every donation adds to your wallet credit/)).not.toBeInTheDocument();
+  });
+
+  it('covers reversals with Pool credit and never mentions card refunds (#575)', () => {
+    render(<Help />);
+    expect(screen.getByRole('heading', { name: 'Refunds and reversals' })).toBeInTheDocument();
+    expect(screen.getByText(/If a vote, target amount or reward is reversed/)).toHaveTextContent(
+      'you get Pool credit',
+    );
+    expect(screen.getByText(/For refund questions/)).toHaveTextContent('orgs@esamarathon.com');
+    expect(
+      screen.queryByText(/payment card|original payment method|return of funds/i),
+    ).not.toBeInTheDocument();
+  });
+
+  it('links the organizers once, from refunds and from your data (#575)', () => {
+    render(<Help />);
+    const links = screen.getAllByRole('link', { name: 'orgs@esamarathon.com' });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', 'mailto:orgs@esamarathon.com');
+    }
+  });
 });

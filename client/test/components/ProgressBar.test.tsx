@@ -142,8 +142,12 @@ describe('ProgressBar', () => {
   it('glows the inside of an empty trough on request, and only then (#517)', () => {
     const glowing = render(<ProgressBar value={0} max={10000} emptyGlow />);
     const glow = glowing.container.querySelector('[data-testid="progress-glow"]') as HTMLElement;
-    // Light comes from the trough's interior and pulses; no halo on the bar.
-    expect(glow.style.boxShadow).toBe('inset 0 0 10px rgb(var(--glow-empty) / 0.6)');
+    // Light only at the trough's edge over a faint fill, the middle kept dark,
+    // so an empty bar can never read as a filled one (#529); no halo on the bar.
+    expect(glow.style.boxShadow).toBe(
+      'inset 0 0 0 1.5px rgb(var(--glow-empty) / 0.8), inset 0 0 6px rgb(var(--glow-empty) / 0.45)',
+    );
+    expect(glow.style.background).toBe('rgb(var(--glow-empty) / 0.06)');
     expect(glow.className).toContain('animate-pool-glow');
     const glowingTrack = glowing.container.querySelector(
       '[data-testid="progress-track"]',

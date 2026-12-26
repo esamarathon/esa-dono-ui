@@ -111,7 +111,13 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-        <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
+          <InfoTip
+            below
+            text="Your full donation counts toward rewards. Each reward has a fixed price. Any amount you don't use doesn't carry over."
+          />
+        </div>
         <button
           type="button"
           onClick={clearRewards}
@@ -121,10 +127,6 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
           Clear rewards
         </button>
       </div>
-      <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose rewards from your reward Pool. Each reward costs a fixed amount. Clearing your picks
-        leaves that money in the reward Pool: it is not returned as Wallet credit.
-      </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {rewards.map((r) => (
           <RewardCard
@@ -152,8 +154,10 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
           intro={
             <p className="font-body text-sm text-off-white/55 mb-3">
               {claiming.variant ? `${rewardLineLabel(claiming.reward, claiming.variant)} — ` : null}
-              This will use your reward Pool for{' '}
-              <strong className="text-d-yellow">{fmt(claiming.reward.cost_cents)}</strong>.
+              This adds <strong className="text-d-yellow">
+                {fmt(claiming.reward.cost_cents)}
+              </strong>{' '}
+              to your rewards.
             </p>
           }
           submitLabel="Add reward"

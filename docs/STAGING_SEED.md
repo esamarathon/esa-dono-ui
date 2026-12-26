@@ -151,19 +151,30 @@ Without the opt-in, the banner line is
 
 The reset runs the `seed-dev.sh` in the deployment directory
 (`/home/ubuntu/projects/esa-dono-ui`), not one from the image. Pulling a new
-image does not update it. When the repo's `seed-dev.sh` changes, or the seed
-calls an endpoint only a newer image has, copy it to the host by hand. Back up
-the old copy first, as the other files there are:
+image does not update it, and the same holds for the other host-side ops files
+(`scripts/reset-demo.sh`, `scripts/run-simulator.sh`, the systemd units).
+Sync the whole set from the repo with:
 
 ```bash
-ssh oci-public 'cd /home/ubuntu/projects/esa-dono-ui && cp -p seed-dev.sh seed-dev.sh.bak-$(date -u +%Y%m%dT%H%M%SZ)'
-git show origin/dev:seed-dev.sh > /tmp/seed-dev.sh
-scp /tmp/seed-dev.sh oci-public:/home/ubuntu/projects/esa-dono-ui/seed-dev.sh
-ssh oci-public 'cd /home/ubuntu/projects/esa-dono-ui && bash -n seed-dev.sh && chmod 755 seed-dev.sh'
+./scripts/deploy-staging.sh            # sync drifted/missing files (backup + checksum-verified replace)
+./scripts/deploy-staging.sh --check    # report drift only
 ```
 
-The next reset uses it. The copy must not need endpoints the deployed image
-lacks: a failed `curl` aborts the seed (`set -e`).
+Each replace keeps the previous copy in
+`/home/ubuntu/.cache/pi-backups/esa-dono-ui/`. If a file under
+`scripts/systemd/` changed, reinstall the units on the host:
+
+```bash
+ssh oci-public 'sudo /home/ubuntu/projects/esa-dono-ui/scripts/systemd/install-systemd-timers.sh'
+```
+
+Drift is also surfaced without anyone looking: `demo-reset.service` runs
+`scripts/check-staging-drift.sh` before every reset and journals any host copy
+that lags the manifest baked into the running image (warn-only, it never
+blocks the reset).
+
+The next reset uses the synced copy. It must not need endpoints the deployed
+image lacks: a failed `curl` aborts the seed (`set -e`).
 
 Last updated 2026-12-19 from `dev` at `dd6ab8e` (#499: the $5,000 Charity
 Milestone is an Event milestone, no longer a target), together with the image pin
@@ -181,7 +192,7 @@ seeding the older samples.
 
 ### Preserved state (survives every reset)
 
-`down -v` removes demo data by design, but three kinds of state are not demo
+`down -v` removes demo data by design, but four kinds of state are not demo
 data, so the script snapshots them to `DEMO_RESET_STATE_DIR` (default
 `~/.local/state/esa-dono-demo-reset`, kept mode 0700 — it holds donor login
 tokens) before the wipe and restores them after the re-seed:
@@ -197,6 +208,9 @@ tokens) before the wipe and restores them after the re-seed:
 - **Feedback** — the queue rows and the screenshot/DOM-snapshot files under
   `FEEDBACK_DIR`, with each report's sender remapped by email (the seed
   re-creates demo donors with fresh ids).
+- **Service tokens** — name, Scopes, expiry, revocation and the stored hash, so a
+  script or timer keeps working with the token it holds. A token that already
+  exists when the restore runs is left as it is.
 
 The restore is transactional and idempotent
 (`server/scripts/preserve-demo-state.ts import`). On a warning, re-run the

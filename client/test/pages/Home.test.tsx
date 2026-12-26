@@ -23,7 +23,7 @@ describe('Home page', () => {
 
     expect(screen.getByRole('heading', { name: 'ESA Charity Marathon' })).toBeInTheDocument();
     expect(
-      screen.getByText(/A charity speedrunning channel raising money for a great cause/),
+      screen.getByText(/A charity speedrunning stream raising money for a great cause/),
     ).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'ESA emblem' })).toHaveAttribute(
       'src',

@@ -82,19 +82,23 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 
 **F2. Browse step.**
 
-- The existing rewards / polls / targets tabs, under a **sticky pool bar**. The bar shows the pledge amount (click to edit), one compact meter per category (`used / pledge amount`), and "review →".
+- The existing rewards / polls / targets tabs, under a **sticky pool bar**. The bar shows the pledge amount (click to edit), one compact meter per category (`used / pledge amount`), and "review →". While the bar is pinned to the top it shrinks to one row of about the Review button's height (#574): the category switches keep their meters and each Pool's state, and the single action is "review →" — or the one-click "raise my donation to $25" while any category is over budget (wrapping as "raise my donation" below `sm`, where the row is tightest). The full bar keeps its place in the layout behind the pinned row, so nothing below jumps at the shrink.
+- Each category heading has an info tooltip that says how the donation counts there and what happens to an amount the donor does not direct (#575). There is no intro paragraph.
 - Polls and targets keep their progress bars, with the #52 impact preview driven by the pooled allocation. Rewards show their images (`Reward.image_url`).
-- **Overage.** When a category is over the pledge amount, its meter turns red. A banner in the bar says, for example, "Your rewards add up to $25, more than your $10 donation", with a one-click "raise my donation to $25". "review →" is disabled until every category fits.
+- **Overage.** When a category is over the pledge amount, its meter takes the warn tone and its switch is marked "!", so the state never relies on colour alone (#574). A banner in the bar says, for example, "Your rewards add up to $25, more than your $10 donation", with a one-click "raise my donation to $25". "review →" is disabled until every category fits.
 - The Previous/Next loop and the skipped-category reminder are removed.
 - `/rewards`, `/polls` and `/targets` redirect to the matching donate tab.
 
-**F3. Review step.**
+**F3. Review step.** (#575)
 
-- Lines are grouped by category. An auto-allocated amount shows as `$5 + $20`, with a locked "auto" tag and its reason ("topped up in proportion", "the Channel's current default target (now: X)"). Auto rows have no remove control.
-- Each category has a one-line explanation, for example: unused reward pool, unused poll money for a moderator, "checked again when your payment completes".
-- The totals block shows the pledge amount, the Wallet credit applied, and the new money charged plus shipping.
+- A category gets a section only when the donor picked something in it. Headings are "Rewards", "Polls" and "Targets" — never "Pool" (CONTEXT.md § Donor-facing display).
+- **Rows** lead with the total ("**Option A**: **$25.00**"). A topped-up row shows a split bar underneath: solid for the donor's pick, dim for the rest of the donation, with both amounts under it ("$5.00", "+$20.00"). One key above the rows ("Your pick", "Rest of your donation") explains every bar; there is no sentence per row. A row with no top-up has no bar and no key. Auto rows have no remove control.
+- **Capped target** (#201): one line under the row ("It only needs $12.00 more. The other $8.00 goes to other targets."). The remainder sentence shows only when the money goes to another target; money no target takes is not mentioned.
+- **Target line**, when no target is picked: "Your $25.00 also goes toward **Save the frames**, this stream's current target.", plus ", and other targets" when the first target cannot take it all (live preview). Preview failure: "Your donation also helps fund this stream's targets." No eligible target: no line. The read-only pending-payment view and the receipt always use the generic line — the API returns the plan confirmed at checkout, not where the money went.
+- Unused reward and poll money is not shown; `/help` explains it (ADR-0011 reservation rule).
+- **Totals** show only the rows that apply: the donation amount always; "Wallet credit applied" and "You pay" only when credit is applied; shipping only when something ships.
   - _Derived:_ the prototype's "Wallet credit returned" line is removed. Under the reservation rule a pooled donation creates no Wallet credit when it is fulfilled (#160, ADR-0011 §2).
-- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button.
+- Fields: message (≤500 characters, blocked-word filter) and **Display name** (empty = "Anonymous"). Then the pay button, "Confirm & donate $25.00".
 
 **F4. Draft pledge** (#162 §1–2).
 
@@ -103,6 +107,7 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - Available Wallet credit is recalculated at review. A stored estimate is not secured funding.
 - `CartDrawer` and its checkout path are removed. Review inside `/donate` is the only checkout path.
 - Outside `/donate`, the navbar "contribute" button becomes **"resume $25 donation"**. It opens `/donate/<event>/<channel>` at the last step seen.
+- **Step history** (#576): every step change pushes a browser history entry stamped with that step, and Back and Forward move between the amount, browse and review steps instead of leaving the flow. A resumed draft opens at the last step seen; Back there leaves the flow, because no earlier step was visited in that session.
 - **Payment state first.** If the draft holds a pending pledge token, resolve that pledge's payment state before any repair. While payment is unresolved, review shows the immutable server-side Pending pledge, not the local draft.
 - **Revalidation** of an editable draft runs on load, at "review →", and finally on the server at `createPledge`:
   - An inactive or deleted Channel: keep the amount and the shared items, remove that Channel's items, and show the Channel picker.
@@ -142,6 +147,17 @@ Use them in code, UI text, issues and docs. Avoid "refund" alone, "top-up", "car
 - The request carries the pledge plan result the client showed (Wallet credit applied, new money charged, top-up rows).
 - Requests are serialized by the draft id. If the draft already has a Pending pledge, `createPledge` resolves it first (§F5) and returns it unchanged on a retry, with no plan comparison. A retry would otherwise see its own hold as spent Wallet credit.
 - Only a new attempt runs the plan comparison. If the server's plan differs from the client's, it answers 409 with the server's plan and creates neither a pledge nor a hold, and the client shows the corrected review for confirmation (§F4). Otherwise it stores the plan and the hold in one transaction.
+
+**F7. Donate page at `/`** (#576, decided 2026-12-26, not built yet).
+
+The full decision list is in #576. When it ships, it replaces the layout in F1 and F2, the layout of F3, and the three-step history in F4. The accounting, revalidation and checkout rules do not change.
+
+- `/` shows the donate flow. There is no separate landing page. All `/donate/...` links keep working.
+- The amount and browse steps become one **donate step**: a slim header row with the Event, the Stream picker and the amounts (default $10), then polls, targets and rewards in three columns, or in tabs below 1024px wide. A bottom bar with the totals and the main button is always visible.
+- With several Streams and none chosen, the incentives stay hidden until the donor picks one. A Stream is never guessed; a single Stream is selected automatically.
+- Step history has two steps, donate and review, with the URL unchanged. Back from a reopened review goes to the donate step. Going back or forward loses nothing the donor entered, including typed but unconfirmed poll amounts.
+- With no active Event, `/` and `/donate` show the same closed page, with links to the wallet and help.
+- It replaces the old page without a feature flag.
 
 ### §P — Pools and accounting (#154, ADR-0011)
 

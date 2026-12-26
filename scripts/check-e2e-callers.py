@@ -1,49 +1,33 @@
 #!/usr/bin/env python3
-"""Check private caller copies, including purchase with mocked HTTP only; no network/containers."""
+"""Check the tracked E2E caller files: shell, Python, embedded JS, strict types and the extracted assertions, with no network, browser or containers."""
 import argparse
 import ast
 import pathlib
-import shutil
 import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--parent-root', type=pathlib.Path, required=True)
 parser.add_argument('--playwright-root', type=pathlib.Path, help='Private exact-version node_modules for full browser typechecking')
 args = parser.parse_args()
 repo = pathlib.Path(__file__).resolve().parent.parent
-patch = repo / 'scripts/parent-pledge-callers.patch'
-files = ['scripts/e2e-incentives.ts', 'scripts/test-incentives.sh', 'staging/incentive-test.py',
-         'scripts/e2e-incentives-browser.ts']
-with tempfile.TemporaryDirectory(prefix='caller-patch-') as name:
+harness = repo / 'tests/e2e-harness/scripts'
+files = [harness / 'e2e-incentives.ts', harness / 'test-incentives.sh',
+         repo / 'staging/incentive-test.py', harness / 'e2e-incentives-browser.ts']
+for file in files:
+    assert file.is_file(), f'Missing tracked caller: {file.relative_to(repo)}'
+with tempfile.TemporaryDirectory(prefix='caller-check-') as name:
     root = pathlib.Path(name)
-    for file in files:
-        target = root / file
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(args.parent_root.resolve() / file, target)
-    for file in files:
-        # Independently accept original/applied files, including a mixed 3+1 state.
-        command = ['git', 'apply', f'--include={file}']
-        check = subprocess.run([*command, '--check', str(patch)], cwd=root, capture_output=True)
-        if check.returncode == 0:
-            subprocess.run([*command, str(patch)], cwd=root, check=True)
-            print(f'PRIVATE APPLY: {file}', flush=True)
-        else:
-            # Never force over unrelated edits or assume the whole patch is applied.
-            subprocess.run([*command, '--reverse', '--check', str(patch)], cwd=root, check=True)
-            print(f'ALREADY APPLIED: {file}', flush=True)
-    assert not (root / '.git').exists()
-    subprocess.run(['bash', '-n', str(root / files[1])], check=True)
-    python = ast.parse((root / files[2]).read_text())
+    subprocess.run(['bash', '-n', str(files[1])], check=True)
+    python = ast.parse(files[2].read_text())
     for statement in python.body:
         if isinstance(statement, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ['fixture', 'probe'] for t in statement.targets):
             subprocess.run(['node', '--check', '--input-type=module'], input=ast.literal_eval(statement.value), text=True, check=True)
-    subprocess.run(['python3', str(root / files[2]), '--help'], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(['python3', str(files[2]), '--help'], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([str(repo / 'node_modules/.bin/tsc'), '--noEmit', '--strict', '--skipLibCheck',
                     '--target', 'ES2023', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--types', 'node',
-                    '--typeRoots', str(repo / 'node_modules/@types'), str(root / files[0])], check=True)
+                    '--typeRoots', str(repo / 'node_modules/@types'), str(files[0])], check=True)
     # Execute only the actual purchase function, not the caller's top-level runtime.
-    source = (root / files[0]).read_text()
+    source = files[0].read_text()
     start = source.index('async function purchase(')
     end = source.index('\nasync function fund(', start)
     purchase = source[start:end]
@@ -59,22 +43,23 @@ const items = [
   { kind: 'REWARD', target_id: 'digital', quantity: 3 },
   { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100 },
   { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200 },
-  { kind: 'GOAL', target_id: 'goal-a', amount_cents: 300 },
-  { kind: 'GOAL', target_id: 'goal-b', amount_cents: 400 },
+  { kind: 'TARGET', target_id: 'target-a', amount_cents: 300 },
+  { kind: 'TARGET', target_id: 'target-b', amount_cents: 400 },
 ];
 const canonicalItems = [
-  { kind: 'REWARD', target_id: 'digital', quantity: 3, amount_cents: 1500, insertion_order: 0, poll_id: null, unit_price_cents: 500, reward_type: 'DIGITAL', data: null },
-  { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100, insertion_order: 1, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200, insertion_order: 2, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'GOAL', target_id: 'goal-a', amount_cents: 300, insertion_order: 3, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
-  { kind: 'GOAL', target_id: 'goal-b', amount_cents: 400, insertion_order: 4, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, data: null },
+  { kind: 'REWARD', target_id: 'digital', quantity: 3, amount_cents: 1500, insertion_order: 0, poll_id: null, unit_price_cents: 500, reward_type: 'DIGITAL', variant_id: null, data: null },
+  { kind: 'POLL_VOTE', poll_id: 'poll-a', target_id: 'option-a', amount_cents: 100, insertion_order: 1, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'POLL_VOTE', poll_id: 'poll-b', target_id: 'option-b', amount_cents: 200, insertion_order: 2, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'TARGET', target_id: 'target-a', amount_cents: 300, insertion_order: 3, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
+  { kind: 'TARGET', target_id: 'target-b', amount_cents: 400, insertion_order: 4, poll_id: null, quantity: 1, unit_price_cents: null, reward_type: null, variant_id: null, data: null },
 ];
-// Literal server-response fixture; no planner or caller-derived expected money.
-// D=1500; independent Pools finish at reward=1500, poll=1500, goal=1500.
+// Literal server-plan fixture (display `label`s omitted: the server's exact plan
+// comparison ignores them); no planner or caller-derived expected money.
+// D=1500; independent Pools finish at reward=1500, poll=1500, target=1500.
 const canonicalPlan = {
   pledge_amount_cents: 1500, selections: canonicalItems,
-  usage_cents: { reward: 1500, poll: 300, goal: 700 },
-  overage_cents: { reward: 0, poll: 0, goal: 0 },
+  usage_cents: { reward: 1500, poll: 300, target: 700 },
+  overage_cents: { reward: 0, poll: 0, target: 0 },
   top_up_rows: [
     { selection_index: 1, amount_cents: 400 }, { selection_index: 2, amount_cents: 800 },
     { selection_index: 3, amount_cents: 343 }, { selection_index: 4, amount_cents: 457 },
@@ -160,18 +145,18 @@ console.log('PASS: actual purchase 409 -> canonical D/draft/plan -> exact-token 
     test.write_text(harness + purchase + verify)
     subprocess.run(compiler, check=True)
     subprocess.run(['node', str(test.with_suffix('.mjs'))], check=True)
-    browser = (root / files[3]).read_text()
+    browser = files[3].read_text()
     start = browser.index("      const items = label === 'donations'")
     end = browser.index("      if (label !== 'donations')", start)
     received = browser[start:end]
     browser_harness = r'''
 import assert from 'node:assert/strict';
 const label = 'donations';
-const mixed = { rewards: 3, pollNames: ['Poll A', 'Poll B'], goalNames: ['Goal A', 'Goal B'] };
-const report = { fixtures: { goals: [
-  { title: 'Goal A', expectedCents: 643 }, { title: 'Goal B', expectedCents: 857 },
+const mixed = { rewards: 3, pollNames: ['Poll A', 'Poll B'], targetNames: ['Target A', 'Target B'] };
+const report = { fixtures: { targets: [
+  { title: 'Target A', expectedCents: 643 }, { title: 'Target B', expectedCents: 857 },
 ] } };
-let rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Poll B', 'Goal A 6.43 USD', 'Goal B 8.57 USD'];
+let rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Poll B', 'Target A 6.43 USD', 'Target B 8.57 USD'];
 const locator = (entries: string[]) => ({
   count: async () => entries.length,
   innerText: async () => entries.join(' '),
@@ -184,13 +169,13 @@ async function verifyReceived() {
 }
 await verifyReceived();
 for (const bad of [
-  ['Goal A 3.00 USD', 'Goal B 4.00 USD'],
-  ['Goal A 8.57 USD', 'Goal B 6.43 USD'],
+  ['Target A 3.00 USD', 'Target B 4.00 USD'],
+  ['Target A 8.57 USD', 'Target B 6.43 USD'],
 ]) {
   rows = [...rows.slice(0, 5), ...bad];
   await assert.rejects(verifyReceived, 'Old or swapped target amounts must fail');
 }
-rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Goal A 6.43 USD', 'Goal B 8.57 USD'];
+rows = ['Reward 1', 'Reward 2', 'Reward 3', 'Poll A', 'Target A 6.43 USD', 'Target B 8.57 USD'];
 await assert.rejects(verifyReceived, 'Every received incentive remains required');
 console.log('PASS: actual browser received-incentive assertions accept literal 643/857 and reject 3/4, swapped values and a missing item');
 '''
@@ -232,14 +217,16 @@ console.log('PASS: actual fixed-hardware containment assertions retain overflow/
     subprocess.run(compiler, check=True)
     subprocess.run(['node', str(test.with_suffix('.mjs'))], check=True)
     if args.playwright_root:
+        checked = root / 'browser-check.ts'
+        checked.write_text(files[3].read_text())
         modules = root / 'node_modules'
         modules.mkdir()
         for package in ['playwright', 'playwright-core']:
             (modules / package).symlink_to(args.playwright_root.resolve() / package, target_is_directory=True)
         subprocess.run([str(repo / 'node_modules/.bin/tsc'), '--noEmit', '--strict', '--skipLibCheck',
                         '--target', 'ES2023', '--module', 'ESNext', '--moduleResolution', 'Bundler', '--types', 'node',
-                        '--typeRoots', str(repo / 'node_modules/@types'), str(root / files[3])], check=True)
+                        '--typeRoots', str(repo / 'node_modules/@types'), str(checked)], check=True)
         print('PASS: full browser strict typecheck with supplied real Playwright types')
     else:
         print('BOUNDARY: full browser typecheck needs --playwright-root with runtime-matching real types')
-    print('PASS: four-file private mixed-state Git apply/reverse-check, shell/Python/embedded JS/strict TS and extracted caller/browser assertions; no network, browser or container execution')
+    print('PASS: shell/Python/embedded JS/strict TS checks and extracted caller/browser assertions over the tracked E2E caller files; no network, browser or container execution')

@@ -606,7 +606,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     const availableChannel = !!channel;
     if (d.channelId && !availableChannel)
       changes.push(
-        'Channel is no longer available. Choose a Channel; shared selections and your amount are kept.',
+        'Stream is no longer available. Choose a stream; shared selections and your amount are kept.',
       );
     // ADR-0012: the Channel's own items, or shared items of its Event (null: shared only).
     const scope = channel ?? null;
@@ -615,7 +615,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     for (const item of d.selections) {
       let next = { ...item };
       let reason = '';
-      if (item.channel_id && item.channel_id !== channel?.id) reason = 'Channel item removed';
+      if (item.channel_id && item.channel_id !== channel?.id) reason = 'Stream item removed';
       else if (item.kind === 'REWARD') {
         const r = fresh.r.find((r) => r.id === item.target_id);
         const v = item.variant_id ? r?.variants?.find((v) => v.id === item.variant_id) : null;
@@ -1072,7 +1072,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (consumedLinks.current.has(key)) return null;
       if (item.channel_id && item.channel_id !== d.channelId) {
         selectChannel(item.channel_id);
-        return 'Confirm the Channel switch, then apply this link.';
+        return 'Confirm the stream switch, then apply this link.';
       }
       consumedLinks.current.add(key);
       addSelection(item);

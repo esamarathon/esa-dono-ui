@@ -73,7 +73,7 @@ export default function BroadcastBanner() {
         type="button"
         onClick={dismiss}
         aria-label="Dismiss banner"
-        className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-data uppercase tracking-wider"
+        className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm font-data uppercase tracking-wider"
         style={{ color: 'var(--text)', opacity: 0.7 }}
       >
         dismiss

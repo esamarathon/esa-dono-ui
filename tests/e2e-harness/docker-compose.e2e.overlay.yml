@@ -1,0 +1,31 @@
+# Combine with docker-compose.e2e.yml to run a fresh NodeCG instance.
+# Alternatively, tests/e2e-harness/scripts/start-e2e.sh --reuse-overlay esa-layouts-v2
+# connects an existing instance, preserving its schedule/volumes. Podman pasta
+# instances get a one-time bridge migration so they can join the test network.
+# E2E_LAYOUTS_CONTEXT is resolved from this directory; the default is the
+# sibling checkout next to this repository.
+services:
+  overlay:
+    build:
+      context: ${E2E_LAYOUTS_CONTEXT:-../../../esa-layouts-v2}
+      dockerfile: Dockerfile
+    image: localhost/esa-layouts-v2:test
+    ports:
+      - '${E2E_BIND:-127.0.0.1}:${E2E_OVERLAY_PORT:-19090}:9090'
+    volumes:
+      - overlay-config:/opt/nodecg/cfg
+      - overlay-db:/opt/nodecg/db
+      - overlay-assets:/opt/nodecg/assets
+      - overlay-logs:/opt/nodecg/logs
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      dono-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  overlay-config:
+  overlay-db:
+  overlay-assets:
+  overlay-logs:

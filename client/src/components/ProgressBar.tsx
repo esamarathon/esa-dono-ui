@@ -30,10 +30,11 @@ export interface ProgressBarProps {
   fillColor?: string;
   /**
    * Glow the inside of an empty gauge (#517), so a pool with nothing allocated
-   * reads as a deficit instead of as a plain empty track: the light comes from
-   * the trough's interior, not from a halo around the bar. It pulses slowly
-   * (`animate-pool-glow`, 2.4s, small delta) and stays static under
-   * `prefers-reduced-motion`, like the other gauges' animations.
+   * reads as an opportunity instead of as a plain empty track: the light is
+   * only at the trough's edge, never a halo around the bar or a wash across
+   * its middle (#529). It pulses twice and then holds steady
+   * (`animate-pool-glow`) and stays static under `prefers-reduced-motion`, like
+   * the other gauges' animations.
    */
   emptyGlow?: boolean;
   /** Extra classes for the root element, for spacing at the call site. */
@@ -98,16 +99,17 @@ export default function ProgressBar({
         }
         data-testid="progress-track"
       >
-        {/* Empty-pool glow (#517): light inside the trough's interior, pulsing
-            slowly. Rendered first/underneath so a fill covers it up to the
-            current pct — the glow is the empty remainder. */}
+        {/* Empty-pool glow (#517): a lit edge inside the trough with a faint
+            fill and the middle kept dark, so an empty bar can never read as a
+            filled one (#529). Rendered first/underneath so a fill covers it up
+            to the current pct — the glow is the empty remainder. */}
         {emptyGlow && (
           <div
             className="absolute inset-0 rounded-sm animate-pool-glow"
             style={{
-              background:
-                'radial-gradient(120% 100% at 50% 50%, rgb(var(--glow-empty) / 0.3), transparent 75%)',
-              boxShadow: 'inset 0 0 10px rgb(var(--glow-empty) / 0.6)',
+              background: 'rgb(var(--glow-empty) / 0.06)',
+              boxShadow:
+                'inset 0 0 0 1.5px rgb(var(--glow-empty) / 0.8), inset 0 0 6px rgb(var(--glow-empty) / 0.45)',
             }}
             data-testid="progress-glow"
           />

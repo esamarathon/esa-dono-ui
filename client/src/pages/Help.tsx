@@ -1,6 +1,17 @@
 import Card from '../components/Card';
 import { REWARD_TYPE_DEFINITIONS } from '../lib/rewardTypeDefinitions';
 
+/** The event organizers' address, defined once (#575). */
+const ORG_EMAIL = 'orgs@esamarathon.com';
+
+function OrgEmail() {
+  return (
+    <a className="underline text-off-white" href={`mailto:${ORG_EMAIL}`}>
+      {ORG_EMAIL}
+    </a>
+  );
+}
+
 function Section({
   title,
   id,
@@ -33,9 +44,17 @@ export default function Help() {
           <Term>polls</Term>, and <Term>targets</Term>.
         </p>
         <p>
-          You start by choosing a channel and a <Term>donation amount</Term>, then split that amount
-          across the three categories. Each category has its own Pool showing how much of your
-          donation it uses; unused amounts top up your selections in proportion.
+          <Term>How your donation counts</Term>
+        </p>
+        <p>
+          Your full donation counts in each category. A $25 donation can get $25 of rewards, cast
+          $25 of poll votes and put $25 toward targets.
+        </p>
+        <p>
+          If you pick polls or targets but don't use the full amount, the rest is added to your
+          picks in proportion. If you pick no target, it goes to the stream's current targets. A
+          target never gets more than it needs. If you pick no poll, a moderator may assign that
+          amount to one. Unused reward money doesn't carry over.
         </p>
         <p>
           <Term>Rewards</Term> are fixed-cost items you select. Each has one of four types:
@@ -65,9 +84,9 @@ export default function Help() {
           target, which completes once fully funded.
         </p>
         <p>
-          Every donation is routed to exactly one <Term>channel</Term>. An incentive is either
-          shared (available on every channel of its event) or tied to a specific channel, and you
-          can't mix incentives from two channels in one donation.
+          Every donation is routed to exactly one <Term>stream</Term>. An incentive is either shared
+          (available on every stream of its event) or tied to a specific stream, and you can't mix
+          incentives from two streams in one donation.
         </p>
       </Section>
 
@@ -77,21 +96,20 @@ export default function Help() {
           the link in your donation email. You can also sign in with Discord.
         </p>
         <p>
-          Every donation adds to your <Term>wallet credit</Term> (the donation amount, minus any
-          shipping cost). You spend that credit on rewards, polls, and targets.
+          <Term>Wallet credit</Term>
         </p>
         <p>
-          At review, your wallet credit applies to your donation amount; anything beyond it is
-          charged as new money through Stripe.
+          Most donations don't create wallet credit. You get it when a donation is refunded to your
+          wallet. It's applied automatically to your next donation when you're signed in, and you
+          pay only the rest. It can't pay for physical rewards.
+        </p>
+        <p>
+          Your wallet link stays the same after each donation. If it stops working, use the one in
+          your newest donation email.
         </p>
         <p>
           If your wallet credit covers your entire donation, it is fulfilled immediately — no
           payment is taken.
-        </p>
-        <p>
-          The one exception is <Term>physical rewards</Term>: those always go through Stripe
-          checkout to handle shipping (and any shipping fee), even when your credit covers the item
-          cost.
         </p>
         <p>
           Payments are handled by Stripe's hosted checkout, so your card details never touch this
@@ -99,19 +117,14 @@ export default function Help() {
         </p>
       </Section>
 
-      <Section title="Refunds">
+      <Section title="Refunds and reversals">
         <p>
-          Refunds are returned to your <Term>wallet credit</Term>, not automatically to your card.
-          An admin can reverse a reward claim, poll vote, or target donation, restoring the funds to
-          your credit.
+          If a vote, target amount or reward is reversed, or your write-in is rejected, you get{' '}
+          <Term>Pool credit</Term>. You can spend it in the same category until the event ends, but
+          not on physical rewards.
         </p>
         <p>
-          Funds are also returned to your credit automatically when a poll option or target you
-          funded is removed, or when a custom write-in is rejected.
-        </p>
-        <p>
-          To request a refund, or a return of funds to your payment card, contact the event
-          organizers by email.
+          For refund questions, email the event organizers at <OrgEmail />.
         </p>
       </Section>
 
@@ -143,9 +156,9 @@ export default function Help() {
         </p>
         <p>
           Moderators never see your email address — only admins can. To request access to,
-          correction of, or deletion of your personal data, contact the event organizers by email.
-          An admin can freeze your account (blocking spending and sign-in) or revoke its access
-          token while a request is processed.
+          correction of, or deletion of your personal data, contact the event organizers at{' '}
+          <OrgEmail />. An admin can freeze your account (blocking spending and sign-in) or revoke
+          its access token while a request is processed.
         </p>
       </Section>
     </div>

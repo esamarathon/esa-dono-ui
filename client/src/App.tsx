@@ -9,7 +9,7 @@ import { FeatureFlagsProvider } from './context/FeatureFlagsContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { track } from './lib/tracing';
 import Home from './pages/Home';
-import DonateFlow, { DonateEntry } from './pages/DonateFlow';
+import { DonateEntry } from './pages/DonateFlow';
 import PledgeReturn from './pages/PledgeReturn';
 import MyWallet from './pages/MyWallet';
 import Help from './pages/Help';
@@ -113,9 +113,7 @@ export default function App() {
                     <div className="flex-1">
                       <Routes>
                         <Route path="/" element={<Home />} />
-                        <Route path="/donate" element={<DonateEntry />} />
-                        <Route path="/donate/:eventSlug" element={<DonateFlow />} />
-                        <Route path="/donate/:eventSlug/:channelSlug" element={<DonateFlow />} />
+                        <Route path="/donate/:eventSlug?/:channelSlug?" element={<DonateEntry />} />
                         <Route path="/pledge/:token" element={<PledgeReturn />} />
                         <Route path="/wallet" element={<MyWallet />} />
                         <Route path="/help" element={<Help />} />

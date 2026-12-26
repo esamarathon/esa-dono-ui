@@ -1,0 +1,61 @@
+# Isolated local test services for tests/e2e-harness/scripts. The scripts pass
+# --env-file /dev/null, so application .env files, real Stripe keys and deployed
+# donation databases are not used. Build contexts resolve from this directory:
+# ../.. is this repository; sibling checkouts are overridable per file.
+services:
+  rabbitmq:
+    image: docker.io/rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${E2E_RABBITMQ_USER:-e2e}
+      RABBITMQ_DEFAULT_PASS: ${E2E_RABBITMQ_PASSWORD:-e2e-local-password}
+    ports:
+      - '${E2E_BIND:-127.0.0.1}:${E2E_RABBITMQ_MANAGEMENT_PORT:-15673}:15672'
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 5s
+      timeout: 10s
+      retries: 24
+    restart: unless-stopped
+
+  dono-backend:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.backend
+      target: runtime
+    image: localhost/esa-e2e/dono-backend:local
+    environment:
+      NODE_ENV: production
+      PORT: '3001'
+      DATABASE_URL: file:/data/dono.db
+      UPLOADS_DIR: /data/uploads
+      ADMIN_API_KEY: ${E2E_ADMIN_KEY:-e2e-local-admin-key}
+      APP_BASE_URL: ${E2E_APP_BASE_URL:-http://localhost:18080}
+      TRUST_PROXY: '1'
+      STRIPE_SECRET_KEY: ''
+      STRIPE_WEBHOOK_SECRET: ''
+      SMTP_HOST: ''
+      OTEL_TRACES_ENABLED: 'false'
+    volumes:
+      - dono-data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dono-frontend:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.frontend
+    image: localhost/esa-e2e/dono-frontend:local
+    ports:
+      - '${E2E_BIND:-127.0.0.1}:${E2E_FRONTEND_PORT:-18080}:8080'
+    depends_on:
+      dono-backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-data:
+  dono-data:
