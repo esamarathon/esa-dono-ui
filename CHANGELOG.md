@@ -101,6 +101,18 @@ breaking changes.
 
 ### Fixed
 
+- **The warehouse export lists only what must ship.** `npm run export:warehouse` now also reads
+  the application database (`DATABASE_URL`) and leaves out refunded, reversed and sold-out
+  rewards, refunded donations and payments kept as Wallet credit; it prints each of them with the
+  reason. Won physical auctions get a row. A new `check` column marks a payment the app does not
+  know. Donor text can no longer run as a spreadsheet formula, the file opens as UTF-8 in Excel,
+  and only its owner can read it.
+
+- **Staging: a failed overlay restart is tried again.** `staging/reconcile.py` recorded the new
+  overlay configuration before the restart, so a failed restart was never repeated. It now keeps
+  the restart pending until it succeeds, and fails instead of printing `PASS` when
+  `docker compose ps` fails.
+
 - **The navbar drops "home" and reads "resume $X donation" only outside the donation flow (#576).**
   This finishes decision 16 of the D2 donate page, which shipped incomplete: the logo keeps its
   `/` link and accessible name, and `/` counts as inside the flow, so with a draft the donation
