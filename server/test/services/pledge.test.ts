@@ -232,7 +232,7 @@ describe('pooled pledge creation on SQLite', () => {
     expect(result.plan.selections[0]!.label).toBe('Shirt');
   });
 
-  it('names every stored line at plan time and returns the Channel name (#FB-33150ba2)', async () => {
+  it('names every stored line at plan time and returns the Channel name and its Event (#581)', async () => {
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
     const reward = await prisma.reward.create({
@@ -289,6 +289,10 @@ describe('pooled pledge creation on SQLite', () => {
       'Runner Pizza Fund',
     ]);
     expect(result.channel_name).toBe(channel.name);
+    // The receipt's own Event (#581): name and slug in every read shape.
+    const event = await prisma.event.findUniqueOrThrow({ where: { id: DEFAULT_EVENT_ID } });
+    expect(result.event_name).toBe(event.name);
+    expect(result.event_slug).toBe(event.slug);
   });
 
   it('allows corrected surviving selections to be resubmitted without losing their insertion order', async () => {

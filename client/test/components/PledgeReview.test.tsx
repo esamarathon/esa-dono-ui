@@ -259,7 +259,6 @@ describe('PledgeReview automatic rows (#585)', () => {
       'auto-poll-pick': true,
       'auto-poll-pick-with-comment': true,
       'auto-target-pick-with-comment': true,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -284,5 +283,72 @@ describe('PledgeReview automatic rows (#585)', () => {
     expect(row).toHaveTextContent('Option B');
     expect(screen.queryByRole('button', { name: /Remove the money/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('PledgeReview read-only decisions and capped remainders', () => {
+  const generic = "Your donation also helps fund this stream's targets.";
+
+  it('read-only keeps a stored poll pick and the stored target decision, whatever the flags say now', () => {
+    // No provider: every flag reads as off, as after a later flag change.
+    const plan = planned({
+      selections: [],
+      auto_poll_pick: {
+        poll_id: 'p1',
+        option_id: 'o1',
+        amount_cents: 500,
+        label: 'Option B',
+        poll_title: 'Any%',
+      },
+    });
+    const { rerender } = render(
+      <PledgeReview plan={{ ...plan, comment_stops_target: false }} readOnly commentPresent />,
+    );
+    expect(screen.getByTestId('review-auto-poll-row')).toHaveTextContent('Option B');
+    expect(screen.getByTestId('review-target-line')).toHaveTextContent(generic);
+
+    rerender(
+      <PledgeReview plan={{ ...plan, comment_stops_target: true }} readOnly commentPresent />,
+    );
+    expect(screen.queryByTestId('review-target-line')).not.toBeInTheDocument();
+
+    // A plan stored before the decision was: that money went to the targets.
+    rerender(<PledgeReview plan={plan} readOnly commentPresent />);
+    expect(screen.getByTestId('review-target-line')).toHaveTextContent(generic);
+  });
+
+  const pick = (target_id: string, amount_cents: number, insertion_order = 0) => ({
+    kind: 'TARGET' as const,
+    target_id,
+    amount_cents,
+    insertion_order,
+    variant_id: null,
+  });
+
+  it("does not count the donor's own capped target as room for the rest", () => {
+    render(
+      <PledgeReview
+        plan={planned({ selections: [pick('g1', 1000)] })}
+        targetRemaining={{ g1: 300 }}
+        defaultTargetChain={[{ id: 'g1', title: 'Glitch run', remaining_cents: 300 }]}
+      />,
+    );
+    expect(screen.getByTestId('review-cap-note').textContent).toBe('It only needs $3.00 more.');
+  });
+
+  it('names only the part of the remainder that other targets can take', () => {
+    render(
+      <PledgeReview
+        plan={planned({ selections: [pick('g1', 1000)] })}
+        targetRemaining={{ g1: 300 }}
+        defaultTargetChain={[
+          { id: 'g1', title: 'Glitch run', remaining_cents: 300 },
+          { id: 'g2', title: 'Second', remaining_cents: 100 },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId('review-cap-note')).toHaveTextContent(
+      'It only needs $3.00 more. $1.00 goes to other targets.',
+    );
   });
 });

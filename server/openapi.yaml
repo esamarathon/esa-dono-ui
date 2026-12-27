@@ -219,9 +219,9 @@ paths:
       tags: [Campaign]
       summary: Get a donation total (overall, per Event, or per Channel)
       description: >-
-        The money total for API consumers (#148 amendment). The stream overlay owns the
-        public fundraising display; the donor site shows an Event's total on its donation
-        page only while the `event-total` feature flag is on. Without a
+        The money total for API consumers (#148 amendment). Since #581 the donor site's
+        navbar shows one Event's total on every donor page — always named with its
+        Event, never a sum across Events. Without a
         scope parameter this is the deployment-wide total. There is no target. The
         pre-0.10.0 shape (name, description, amount_raised, target) is gone.
       parameters:
@@ -322,7 +322,6 @@ paths:
                     auto-poll-pick,
                     auto-poll-pick-with-comment,
                     auto-target-pick-with-comment,
-                    event-total,
                     feedback,
                     seasonal-themes,
                   ]
@@ -339,9 +338,6 @@ paths:
                   auto-target-pick-with-comment:
                     type: boolean
                     description: Default target money is assigned even when the donation has a comment (#585)
-                  event-total:
-                    type: boolean
-                    description: The donation page shows its Event's money raised so far (read from GET /api/campaign?event=<slug>)
                   feedback:
                     type: boolean
                     description: Public feedback widget is enabled
@@ -6981,6 +6977,13 @@ components:
             The automatic poll pick (#585), or null when the rules suppress it.
             Always present on a planned or stored plan; plans stored before this
             field read as null.
+        comment_stops_target:
+          type: boolean
+          description: >-
+            The donor's comment keeps the automatic target money off (#585),
+            decided by the server at createPledge. Only on a stored or corrected
+            plan; the exact plan comparison ignores it, and plans stored before
+            this field lack it.
         wallet_applied_cents: { type: integer, minimum: 0 }
         new_money_cents: { type: integer, minimum: 0 }
         requires_shipping: { type: boolean }
@@ -7009,6 +7012,8 @@ components:
           display_name,
           channel_id,
           channel_name,
+          event_name,
+          event_slug,
         ]
       properties:
         comment: { type: string, nullable: true, description: Immutable confirmed public message }
@@ -7020,6 +7025,18 @@ components:
             type: string,
             nullable: true,
             description: 'Channel display name captured with the read; null when unassigned or the Channel is gone',
+          }
+        event_name:
+          {
+            type: string,
+            nullable: true,
+            description: 'The Event this donation goes to (#581), for the receipt page; null when unassigned or the Channel is gone',
+          }
+        event_slug:
+          {
+            type: string,
+            nullable: true,
+            description: 'Event slug of event_name (#581); null when unassigned or the Channel is gone',
           }
         payment_state:
           type: string

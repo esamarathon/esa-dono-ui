@@ -53,11 +53,6 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
     description:
       'Default target money is assigned even when the donation has a comment. While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment leaves the target money Unused pool money for a moderator to assign (the live behaviour change introduced with #585).',
   },
-  {
-    name: 'event-total',
-    description:
-      "The Event's money raised so far on its donation page. Off keeps the donor site free of totals; the stream overlay remains the public fundraising display.",
-  },
 ];
 
 /**

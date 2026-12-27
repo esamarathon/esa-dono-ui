@@ -8,6 +8,7 @@ import Card from '../components/Card';
 import { CheckIcon } from '../components/icons';
 import PledgeReview from '../components/PledgeReview';
 import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
+import { setReceiptEvent } from '../lib/navbarEvent';
 import type { Pledge } from '../types';
 
 function fmt(cents: number) {
@@ -28,6 +29,18 @@ export default function PledgeReturn() {
   const [error, setError] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const attempts = useRef(0);
+
+  // The navbar shows this donation's own Event on the receipt (#581 decisions
+  // 4 and 6) — even when another Event is active or none is — pinned while
+  // this page is mounted.
+  useEffect(() => {
+    const event =
+      pledge?.event_slug && pledge.event_name
+        ? { name: pledge.event_name, slug: pledge.event_slug }
+        : null;
+    setReceiptEvent(event);
+    return () => setReceiptEvent(null);
+  }, [pledge?.event_name, pledge?.event_slug]);
 
   useEffect(() => {
     if (!token) {

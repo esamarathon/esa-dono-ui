@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import prisma from '../../lib/prisma.js';
 import { intakeDonation } from '../../services/donation.js';
 import { createPledge as createPooledPledge } from '../../services/pledge.js';
-import { planAutoPollPick, planPledge } from '@dono/shared';
+import { planAutoPollPick, planPledge, type PledgePlan } from '@dono/shared';
 import { invalidateFlagCache } from '../../services/featureFlags.js';
 import { getPledge, reconcileCheckoutNotification } from '../../services/checkout.js';
 import { createDonationPublisher } from '../../services/webhooks/donationPublisher.js';
@@ -2193,6 +2193,60 @@ describe('automatic poll pick and comment rules at fulfillment (#585)', () => {
     );
     expect(accounting.pools.target.unused_cents).toBe(1000);
     expect(result.donation).toMatchObject({ wallet_credit_granted_cents: 0 });
+  });
+
+  it('pays and reads back the target decision made at createPledge, not the flag at payment', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const pledgeWithComment = async () => {
+      const { pledge_token } = await createPooledPledge({
+        draft_id: crypto.randomUUID(),
+        pledge_amount_cents: 1000,
+        channel_id: channel.id,
+        items: [],
+        comment: "runner's choice",
+        plan: planPledge({
+          pledge_amount_cents: 1000,
+          selections: [],
+          available_wallet_cents: null,
+        }),
+      });
+      pledges.push(pledge_token);
+      return pledge_token;
+    };
+    await setFlags({ 'auto-target-pick-with-comment': true });
+    const assigned = await pledgeWithComment();
+    await setFlags({});
+    const held = await pledgeWithComment();
+    const storedPlan = async (pledge_token: string) =>
+      JSON.parse((await getPledge(pledge_token))!.confirmed_plan!) as PledgePlan;
+    expect(await storedPlan(assigned)).toMatchObject({ comment_stops_target: false });
+    expect(await storedPlan(held)).toMatchObject({ comment_stops_target: true });
+
+    // Each flag state is the opposite of the one its pledge was made under.
+    const paid = await pay(assigned, email);
+    expect(await prisma.fundContribution.count({ where: { donation_id: paid.donation.id } })).toBe(
+      1,
+    );
+    await setFlags({ 'auto-target-pick-with-comment': true });
+    const paidHeld = await pay(held, email);
+    expect(
+      await prisma.fundContribution.count({ where: { donation_id: paidHeld.donation.id } }),
+    ).toBe(0);
   });
 
   it('auto-target-pick-with-comment restores the Default target money on a commented donation', async () => {

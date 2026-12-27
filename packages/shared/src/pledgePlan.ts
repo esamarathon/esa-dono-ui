@@ -92,6 +92,13 @@ export interface PledgePlan {
   auto_opt_out: AutoOptOut;
   /** The automatic poll pick (#585), or null when the rules suppress it. */
   auto_poll_pick: AutoPollPick | null;
+  /**
+   * The donor's comment keeps the automatic target money off (#585), decided at
+   * createPledge like the poll pick. Attached by the server to the stored plan
+   * only, so payment and every receipt follow the same decision even when
+   * `auto-target-pick-with-comment` changes later. Older stored plans lack it.
+   */
+  comment_stops_target?: boolean;
   wallet_applied_cents: number;
   new_money_cents: number;
   requires_shipping: boolean;

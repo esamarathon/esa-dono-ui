@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useParams,
+} from 'react-router-dom';
 import {
   useDraftPledge,
   type DraftStep,
@@ -16,6 +23,7 @@ import PollList from '../components/incentives/PollList';
 import TargetList from '../components/incentives/TargetList';
 import { CategorySwitcher, useCategoryUsage } from '../components/incentives/CategorySwitcher';
 import PledgeReview, { PledgeTotals } from '../components/PledgeReview';
+import { DEFAULT_DONATION_CENTS } from '../config';
 import { sanitizeMoneyInput } from '../utils/money';
 import { CATEGORY_DISPLAY, CATEGORY_NOUN, CATEGORY_TABS } from '../lib/categoryWords';
 import { emblemSrcFor, readBoundEventId, writeBoundEventId } from '../lib/theme';
@@ -243,21 +251,22 @@ export default function DonateFlow() {
   const [pendingEventSwitch, setPendingEventSwitch] = useState<PublicEvent | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const { eventSlug, channelSlug } = useParams<{ eventSlug?: string; channelSlug?: string }>();
-  const [amount, setAmount] = useState(draft ? (draft.amountCents / 100).toFixed(2) : '10');
-  /** The donor typed or picked an amount in the header: mirror it to the draft
-   *  once it lands (#576 decision 2). Untouched amounts never echo — a raise or
-   *  a cross-tab edit writes the draft on its own. */
-  const amountTouched = useRef(false);
+  /** `touched`: the donor typed or picked this amount in the header, so mirror it
+   *  to the draft once it lands (#576 decision 2). Untouched amounts never echo —
+   *  a raise or a cross-tab edit writes the draft on its own. One state, so an
+   *  effect that runs late never judges one amount by another's flag. */
+  const [{ text: amount, touched: amountTouched }, setAmount] = useState(() => ({
+    text: ((draft?.amountCents ?? DEFAULT_DONATION_CENTS) / 100).toFixed(draft ? 2 : 0),
+    touched: false,
+  }));
   /** A draft that existed and was deleted (sign-out, TTL) stays deleted: the
    *  donor must confirm an amount again (#576, F4 "Sign-out deletes the local
    *  draft only"). */
   const hadDraft = useRef(!!draft);
   if (draft) hadDraft.current = true;
-  const setAmountInput = (value: string) => {
-    amountTouched.current = true;
-    setAmount(value);
-  };
+  const setAmountInput = (text: string) => setAmount({ text, touched: true });
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
@@ -338,8 +347,25 @@ export default function DonateFlow() {
     if (rows.length === 1) return rows[0]!.label ?? '1 picked';
     return `${rows.length} picked`;
   };
-  /** Several Streams and no pick: incentives wait for the Stream choice (#576 decision 14). */
-  const awaitingStream = eventChannels.length > 1 && !selectedChannelId;
+  /** No Stream of the Event on screen is chosen: incentives, review and payment
+   *  wait for the Stream choice (#576 decision 14). A Stream that belongs to
+   *  another Event — a saved draft opened on this Event's page — is no choice
+   *  here, or the donor would pay into the other Event. */
+  const awaitingStream =
+    !selectedChannelId ||
+    // Before the catalog has loaded once, nothing says where the Stream belongs.
+    (channels.length > 0 && !eventChannels.some((c) => c.id === selectedChannelId));
+  /** The open Stream this URL names, by its slug, `?channel=` or an incentive
+   *  that only one Stream has; the link effect below selects it, once per URL. */
+  const linkParams = new URLSearchParams(location.search);
+  const linkedStreamId = (
+    channelSlug
+      ? eventChannels.find((c) => c.slug === channelSlug)
+      : eventChannels.find(
+          (c) => c.id === (linkParams.get('channel') ?? flow.linkedChannelId(linkParams)),
+        )
+  )?.id;
+  const linkConsumed = consumedSelection.current === `${location.pathname}${location.search}`;
   const raiseCents = plan ? Math.max(...Object.values(plan.usage_cents)) : 0;
 
   useEffect(() => {
@@ -354,10 +380,13 @@ export default function DonateFlow() {
   }, [refreshEditable]);
   useEffect(() => {
     if (amountCents === undefined) return;
-    // Keep what the donor typed when it parses to the same money ("12." for
-    // $12.00): the echo must never reformat an input mid-typing (#576).
+    // What the donor is typing wins over an echo of the draft it is about to
+    // change, and an amount that parses to the same money ("12." for $12.00) is
+    // never reformatted mid-typing (#576).
     setAmount((prev) =>
-      Math.round(Number(prev) * 100) === amountCents ? prev : (amountCents / 100).toFixed(2),
+      prev.touched || Math.round(Number(prev.text) * 100) === amountCents
+        ? prev
+        : { text: (amountCents / 100).toFixed(2), touched: false },
     );
   }, [amountCents]);
   // The header amount row is the amount confirmation (#576 decision 2): the
@@ -366,22 +395,47 @@ export default function DonateFlow() {
   // so a refused write retries on the next render.
   useEffect(() => {
     if (step !== 'donate' || pendingToken || !selectedChannelId || busy) return;
+    const settle = () =>
+      setAmount((prev) =>
+        prev.touched && prev.text === amount ? { ...prev, touched: false } : prev,
+      );
     if (!validAmount) {
       if (!draft) return;
       // Nothing to confirm for an invalid input; the alert names the minimum.
-      amountTouched.current = false;
+      settle();
       return;
     }
     if (cents === (draft?.amountCents ?? null)) {
-      amountTouched.current = false;
+      settle();
       return;
     }
     // Untouched: only the first creation. Later changes come from the input
     // (touched) or from a raise, which calls confirmAmount itself.
-    if (draft && !amountTouched.current) return;
-    if (!draft && hadDraft.current && !amountTouched.current) return;
+    if (draft && !amountTouched) return;
+    if (!draft && hadDraft.current && !amountTouched) return;
+    // Never open a draft on a Stream the Event on screen does not offer.
+    if (!draft && awaitingStream) return;
     flow.confirmAmount(cents, 'donate');
-  }, [step, cents, validAmount, draft, selectedChannelId, pendingToken, busy, flow]);
+  }, [
+    step,
+    amount,
+    amountTouched,
+    cents,
+    validAmount,
+    draft,
+    selectedChannelId,
+    awaitingStream,
+    pendingToken,
+    busy,
+    flow,
+  ]);
+  // The review names and charges the draft's Stream, so without one on this
+  // Event the donor goes back to the donate step to pick it.
+  const reviewWithoutStream =
+    step === 'review' && awaitingStream && !!boundEvent && !loading && !busy && !pendingToken;
+  useEffect(() => {
+    if (reviewWithoutStream) flow.setStep('donate');
+  }, [reviewWithoutStream, flow]);
   useEffect(() => {
     if (pendingToken || !eventSlug) {
       setSlugEvent(null);
@@ -436,8 +490,35 @@ export default function DonateFlow() {
       active = false;
     };
   }, [eventSlug, deadSlug, pendingToken]);
+  /** A Stream or Event pick replaces only the current history entry, so an
+   *  older step entry can still name the previous one. Back and Forward move
+   *  between steps, never between Streams: the entry takes the URL of the
+   *  Stream in use, and the link effect below never sees the old one. */
+  const flowUrl = useRef({
+    pathname: location.pathname,
+    search: location.search,
+    hash: location.hash,
+  });
+  const flowEntry = useRef(location.key);
+  const stalePop =
+    navigationType === 'POP' &&
+    flowEntry.current !== location.key &&
+    stepOfHistoryState(location.state) !== null &&
+    flowUrl.current.pathname !== location.pathname;
   useEffect(() => {
-    if (draft?.pendingToken || busy || loading || !boundEvent) return;
+    if (stalePop) {
+      navigate(flowUrl.current, { replace: true, state: location.state });
+      return;
+    }
+    flowEntry.current = location.key;
+    flowUrl.current = {
+      pathname: location.pathname,
+      search: location.search,
+      hash: location.hash,
+    };
+  }, [stalePop, location, navigate]);
+  useEffect(() => {
+    if (stalePop || draft?.pendingToken || busy || loading || !boundEvent) return;
     const params = new URLSearchParams(location.search);
     const key = `${location.pathname}${location.search}`;
     // The link resolves once per URL. A one-Stream Event additionally keeps
@@ -452,12 +533,21 @@ export default function DonateFlow() {
       let target: string | undefined;
       if (eventSlug) {
         if (!slugEvent || slugEvent.slug !== eventSlug) return;
+        // Only Streams that are open now: slugEvent is as old as the page, so
+        // it can still list one that closed since (its slug included).
+        const open = slugEvent.channels.filter(
+          (c) => channels.length === 0 || eventChannels.some((e) => e.id === c.id),
+        );
         target = channelSlug
-          ? slugEvent.channels.find((c) => c.slug === channelSlug)?.id
-          : slugEvent.channels.length === 1
-            ? slugEvent.channels[0]?.id
-            : // An event-level link shows the Stream choice rather than guessing (#400).
-              undefined;
+          ? open.find((c) => c.slug === channelSlug)?.id
+          : open.length === 1
+            ? open[0]?.id
+            : // An event-level link shows the Stream choice rather than guessing
+              // (#400), unless it names an incentive only one Stream has.
+              open.find((c) => c.id === flow.linkedChannelId(params))?.id;
+        // The linked Stream closed while the page was open: the catalog repair
+        // already asked the donor to choose, and the picker offers what is left.
+        if (channelSlug && !target && consumedSelection.current === key) return;
         if (channelSlug && !target) {
           consumedSelection.current = key;
           if (draft && !draft.channelId)
@@ -470,9 +560,7 @@ export default function DonateFlow() {
         if (!target) setLinkWarning('That stream is no longer available.');
       } else {
         target =
-          flow.rewards.find((r) => r.id === params.get('reward'))?.channel_id ??
-          flow.polls.find((p) => p.id === params.get('poll'))?.channel_id ??
-          flow.targets.find((g) => g.id === params.get('target'))?.channel_id ??
+          flow.linkedChannelId(params) ??
           // One Stream is no choice: when none is selected yet, it is
           // selected from the start, as on an Event link with a single Stream.
           // A link naming a Stream that is gone keeps its warning and the
@@ -526,14 +614,18 @@ export default function DonateFlow() {
     eventSlug,
     channelSlug,
     slugEvent,
+    channels,
     eventChannels,
     boundEvent,
+    stalePop,
     loading,
     busy,
     draft,
     pickedEventId,
     flow,
   ]);
+  /** The reopened review lays its donate entry first, then pushes itself. */
+  const layingDonate = useRef(false);
   // The Stream the donor picks belongs in the URL (#400, #574): a refresh, a
   // bookmark and a copied link then carry the Channel, on bare /donate and /
   // as on /donate/<event>. `replace`, never `push` — Back must not walk through
@@ -553,7 +645,15 @@ export default function DonateFlow() {
     if (!picked || picked.slug === channelSlug) return;
     navigate(
       pinnedDonateUrl(event.slug, picked.slug, new URLSearchParams(location.search), location.hash),
-      { replace: true },
+      // The entry keeps its step stamp, but never one the page has just left: its
+      // own entry may not be pushed yet, and an old stamp would undo the step.
+      {
+        replace: true,
+        state:
+          stepOfHistoryState(location.state) && !layingDonate.current
+            ? { ...location.state, donateStep: step }
+            : location.state,
+      },
     );
   }, [
     boundEvent,
@@ -562,11 +662,30 @@ export default function DonateFlow() {
     flow.pendingChannelId,
     location.hash,
     location.search,
+    location.state,
     navigate,
     selectedChannelId,
     slugEvent,
+    step,
   ]);
   useEffect(pinPickedChannel, [pinPickedChannel]);
+  // A saved draft opened on / or /donate already has its Stream: the URL becomes
+  // that Stream's link, as after a pick (#576 decision 17).
+  useEffect(() => {
+    if (eventSlug || loading || pendingToken || pickedEventId || awaitingStream) return;
+    if (legacyTarget(new URLSearchParams(location.search))) return;
+    pickIntent.current = selectedChannelId;
+    pinPickedChannel();
+  }, [
+    awaitingStream,
+    eventSlug,
+    loading,
+    location.search,
+    pendingToken,
+    pickedEventId,
+    pinPickedChannel,
+    selectedChannelId,
+  ]);
   useEffect(() => {
     if (step !== 'donate' || selectedTab !== 'polls') return;
     const pollId = new URLSearchParams(location.search).get('poll');
@@ -586,8 +705,6 @@ export default function DonateFlow() {
    *  restoration cannot cover the step swap. */
   const scrollByEntry = useRef(new Map<string, number>());
   const donateScroll = useRef(0);
-  /** The reopened review lays its donate entry first, then pushes itself. */
-  const layingDonate = useRef(false);
   const entryKey = useRef(location.key);
   const stepRef = useRef(step);
   entryKey.current = location.key;
@@ -614,6 +731,12 @@ export default function DonateFlow() {
   /** Enter the review step from the donate step: warn first when poll amounts
    *  are typed but unconfirmed (#576 decision 10). Nothing is ever discarded —
    *  the warning says they are not part of the donation yet. */
+  const openReview = () => {
+    if (draft) void flow.review();
+    // The draft expired or was deleted while the page stayed open: this press
+    // confirms the amount on screen again.
+    else flow.confirmAmount(cents, 'review');
+  };
   const reviewFromDonate = () => {
     if (stagedRef.current) {
       reviewPopWarned.current = false;
@@ -621,12 +744,11 @@ export default function DonateFlow() {
       return;
     }
     donateScroll.current = window.scrollY || 0;
-    void flow.review();
+    openReview();
   };
   /** The raise action sets the input with the draft, so no echo races it. */
   const raise = (to: DraftStep) => {
-    setAmount((raiseCents / 100).toFixed(2));
-    amountTouched.current = false;
+    setAmount({ text: (raiseCents / 100).toFixed(2), touched: false });
     flow.confirmAmount(raiseCents, to);
   };
   const reviewWarningGoBack = () => {
@@ -643,8 +765,9 @@ export default function DonateFlow() {
       // The pop already landed on the review entry: show the review there.
       reviewPopWarned.current = false;
       flow.setStep('review');
+      restoreScroll(0);
     }
-    void flow.review();
+    openReview();
   };
 
   /** Step history (#576, the #582 approach): each step is a history entry and
@@ -715,6 +838,9 @@ export default function DonateFlow() {
       return;
     }
     navigate(here, { state: stamped });
+    // The review heading and the payment card come first: a button pressed far
+    // down the incentives must not leave the donor below them.
+    if (step === 'review') restoreScroll(0);
     // Deliberately [location, step] only: `flow` has a fresh identity on every
     // provider render, and a run between a push and its echo would push twice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -783,8 +909,18 @@ export default function DonateFlow() {
     </Modal>
   );
 
+  /** A payment that did not start says why above the review, which can be
+   *  scrolled out of view under the fixed pay button. */
+  const messages = useRef<HTMLDivElement | null>(null);
+  const submitReview = async () => {
+    await flow.checkout();
+    setTimeout(() => {
+      if (messages.current?.childElementCount)
+        messages.current.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }, 0);
+  };
   const errors = (
-    <>
+    <div ref={messages}>
       {flow.error && (
         <p role="alert" className="font-data text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
           {flow.error}
@@ -795,7 +931,7 @@ export default function DonateFlow() {
           {notice}
         </p>
       ))}
-    </>
+    </div>
   );
   // Pending FIRST: no picker, draft fields, links, prices or repairs can edit this review.
   if (draft?.pendingToken)
@@ -872,6 +1008,10 @@ export default function DonateFlow() {
       </div>
     );
   if (loading) return <LoadingSpinner />;
+  // The link names an open Stream that the effect above is about to select: no
+  // "Choose a stream" state in between.
+  if (awaitingStream && linkedStreamId && !linkConsumed && !flow.pendingChannelId)
+    return <LoadingSpinner />;
   if (linkError)
     return (
       <div className="max-w-3xl mx-auto p-8">
@@ -953,11 +1093,24 @@ export default function DonateFlow() {
       type="submit"
       form="donate-review"
       className="btrl-button w-full min-h-[52px]"
-      disabled={busy || !flow.reviewReady || !plan || flow.corrected || !selectedChannelId}
+      disabled={busy || !flow.reviewReady || !plan || flow.corrected || awaitingStream}
     >
       {busy
         ? 'Checking review...'
         : `Confirm & donate ${fmt(plan?.new_money_cents ?? 0)}${plan?.requires_shipping ? ' + shipping' : ''}`}
+    </button>
+  );
+
+  /** Beside every pay button it unlocks: in the payment card and, below 1024px,
+   *  in the fixed bottom bar. */
+  const confirmCorrected = flow.corrected && (
+    <button
+      type="button"
+      className="btrl-button w-full mb-3"
+      disabled={busy}
+      onClick={flow.confirmCorrected}
+    >
+      Confirm corrected review
     </button>
   );
 
@@ -966,102 +1119,106 @@ export default function DonateFlow() {
       <div className="max-w-[1304px] mx-auto px-4 lg:px-8 pb-10">
         {/* One slim header row (#576 decision 2): Event, Stream picker (hidden
             for a single Stream) and the amounts. The charity name waits for
-            #589 and the total raised for #581. */}
-        <header className="grid grid-cols-[1fr_auto] lg:flex lg:items-center gap-x-4 lg:gap-x-8 gap-y-3 py-3 lg:py-4 items-center">
-          <div className="min-w-0 lg:mr-auto flex flex-wrap items-baseline gap-3">
-            <h1 className="font-display text-2xl lg:text-4xl leading-none">{boundEvent!.name}</h1>
-            {(entryEvents?.length ?? 0) > 1 && (
-              <button
-                className="font-data text-sm text-d-yellow"
-                disabled={busy}
-                onClick={() => setChoosingEvent(true)}
-              >
-                Change event
-              </button>
-            )}
-          </div>
-          {eventChannels.length === 0 ? (
-            <p className="font-body text-sm">No streams are open right now.</p>
-          ) : (
-            eventChannels.length > 1 && (
-              <div
-                ref={streamPicker}
-                className="shrink-0"
-                // With several Streams and none chosen the header draws
-                // attention to the picker (#576 decision 14).
-                style={
-                  awaitingStream
-                    ? { outline: '2px solid var(--accent)', padding: '6px' }
-                    : undefined
-                }
-              >
-                <div role="group" aria-label="Stream" className="flex flex-wrap gap-2">
-                  {eventChannels.map((c, index) => {
-                    // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
-                    const label = `Stream ${index + 1}`;
-                    return (
-                      <button
-                        key={c.id}
-                        disabled={busy}
-                        onClick={() => {
-                          pickIntent.current = c.id;
-                          flow.selectChannel(c.id);
-                          pinPickedChannel();
-                        }}
-                        className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                        style={{
-                          background:
-                            selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                          // The CTA ink on the accent fill, not literal black: black
-                          // is only 3.6:1 on the winter light accent (#529, #574).
-                          color: selectedChannelId === c.id ? 'var(--cta-text)' : undefined,
-                        }}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {!selectedChannelId && (
-                  <p className="font-body text-sm mt-2">Choose a stream before continuing.</p>
-                )}
-              </div>
-            )
-          )}
-          <div className="col-span-2 lg:w-[460px]">
-            <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
-              {[5, 10, 25, 50].map((value) => {
-                const selected = validAmount && cents === value * 100;
-                return (
-                  <button
-                    key={value}
-                    aria-pressed={selected}
-                    className={`btrl-button btrl-button-outline${selected ? ' btrl-button-accent' : ''}`}
-                    onClick={() => setAmountInput(String(value))}
-                  >
-                    ${value}
-                  </button>
-                );
-              })}
-              <input
-                aria-label="Other amount ($)"
-                type="number"
-                min="1"
-                step="0.01"
-                placeholder="Other"
-                className="min-w-0 px-3 py-2 font-data text-sm tabular-nums"
-                value={amount}
-                onChange={(e) => setAmountInput(sanitizeMoneyInput(e.target.value))}
-              />
+            #589; the total raised lives in the navbar and is never repeated
+            here (#581 decision 7). The review has no such row: an amount picked
+            there would not change what is charged. */}
+        {step === 'donate' && (
+          <header className="grid grid-cols-[1fr_auto] lg:flex lg:items-center gap-x-4 lg:gap-x-8 gap-y-3 py-3 lg:py-4 items-center">
+            <div className="min-w-0 lg:mr-auto flex flex-wrap items-baseline gap-3">
+              <h1 className="font-display text-2xl lg:text-4xl leading-none">{boundEvent!.name}</h1>
+              {(entryEvents?.length ?? 0) > 1 && (
+                <button
+                  className="font-data text-sm text-d-yellow"
+                  disabled={busy}
+                  onClick={() => setChoosingEvent(true)}
+                >
+                  Change event
+                </button>
+              )}
             </div>
-            {!validAmount && (
-              <p className="font-data text-sm mt-2" role="alert">
-                Minimum donation amount is $1.00.
-              </p>
+            {eventChannels.length === 0 ? (
+              <p className="font-body text-sm">No streams are open right now.</p>
+            ) : (
+              (eventChannels.length > 1 || awaitingStream) && (
+                <div
+                  ref={streamPicker}
+                  className="shrink-0"
+                  // With several Streams and none chosen the header draws
+                  // attention to the picker (#576 decision 14).
+                  style={
+                    awaitingStream
+                      ? { outline: '2px solid var(--accent)', padding: '6px' }
+                      : undefined
+                  }
+                >
+                  <div role="group" aria-label="Stream" className="flex flex-wrap gap-2">
+                    {eventChannels.map((c, index) => {
+                      // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
+                      const label = `Stream ${index + 1}`;
+                      return (
+                        <button
+                          key={c.id}
+                          disabled={busy}
+                          onClick={() => {
+                            pickIntent.current = c.id;
+                            flow.selectChannel(c.id);
+                            pinPickedChannel();
+                          }}
+                          className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
+                          style={{
+                            background:
+                              selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
+                            // The CTA ink on the accent fill, not literal black: black
+                            // is only 3.6:1 on the winter light accent (#529, #574).
+                            color: selectedChannelId === c.id ? 'var(--cta-text)' : undefined,
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {awaitingStream && (
+                    <p className="font-body text-sm mt-2">Choose a stream before continuing.</p>
+                  )}
+                </div>
+              )
             )}
-          </div>
-        </header>
-        {confirmation && confirmation === success?.receipt && (
+            <div className="col-span-2 lg:w-[460px]">
+              <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
+                {[5, 10, 25, 50].map((value) => {
+                  const selected = validAmount && cents === value * 100;
+                  return (
+                    <button
+                      key={value}
+                      aria-pressed={selected}
+                      className={`btrl-button btrl-button-outline${selected ? ' btrl-button-accent' : ''}`}
+                      onClick={() => setAmountInput(String(value))}
+                    >
+                      ${value}
+                    </button>
+                  );
+                })}
+                <input
+                  aria-label="Other amount ($)"
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  placeholder="Other"
+                  className="min-w-0 px-3 py-2 font-data text-sm tabular-nums"
+                  value={amount}
+                  onChange={(e) => setAmountInput(sanitizeMoneyInput(e.target.value))}
+                />
+              </div>
+              {!validAmount && (
+                <p className="font-data text-sm mt-2" role="alert">
+                  Minimum donation amount is $1.00.
+                </p>
+              )}
+            </div>
+          </header>
+        )}
+        {step === 'donate' && confirmation && confirmation === success?.receipt && (
           <p role="status" className="font-data text-d-yellow mb-4">
             Your {fmt(confirmation.amountCents)} donation went through.
           </p>
@@ -1120,7 +1277,14 @@ export default function DonateFlow() {
                 become tabs that stay in reach (#576 decision 4); the one
                 switcher, with one category mapping (#576 e). */}
             {!awaitingStream && (
-              <>
+              // A draft that expired or was deleted while the page stayed open
+              // comes back, at the amount on screen, with the donor's next
+              // action here: without one every Add would do nothing.
+              <div
+                onClickCapture={() => {
+                  if (!draft && validAmount) flow.confirmAmount(cents, 'donate');
+                }}
+              >
                 <CategorySwitcher />
                 <div className="grid lg:grid-cols-3 gap-5">
                   {CATEGORY_TABS.map(({ category, tab: tabKey }) => (
@@ -1132,6 +1296,7 @@ export default function DonateFlow() {
                       {category === 'poll' ? (
                         <PollList
                           eventSlug={boundEvent?.slug ?? ''}
+                          linkedPollId={new URLSearchParams(location.search).get('poll')}
                           onStagedChange={setPollEditsStaged}
                         />
                       ) : category === 'target' ? (
@@ -1142,7 +1307,7 @@ export default function DonateFlow() {
                     </section>
                   ))}
                 </div>
-              </>
+              </div>
             )}
           </>
         ) : (
@@ -1155,14 +1320,15 @@ export default function DonateFlow() {
             >
               ← Edit amount or incentives
             </button>
-            {/* tabIndex -1 lets the step swap move focus here (#576). */}
-            <h2
+            {/* The page heading of this step: the Event's header row is not on it.
+                tabIndex -1 lets the step swap move focus here (#576). */}
+            <h1
               ref={reviewHeading}
               tabIndex={-1}
               className="font-display text-3xl leading-none mb-3 outline-none"
             >
               Review
-            </h2>
+            </h1>
             {/* Two columns on desktop: incentives left, amount, donor fields and
                 the pay button right (#576 decision 8); below 1024px one column
                 with payment first (#576 decision 9). */}
@@ -1170,10 +1336,10 @@ export default function DonateFlow() {
               <form
                 id="donate-review"
                 aria-label="Your donation"
-                className="btrl-panel p-4 lg:p-6 lg:order-2 lg:sticky lg:top-4"
+                className="btrl-panel p-4 lg:p-6 lg:order-2 lg:sticky lg:top-[calc(var(--nav-bottom)+16px)]"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void flow.checkout();
+                  void submitReview();
                 }}
               >
                 {plan && <PledgeTotals plan={plan} />}
@@ -1227,15 +1393,6 @@ export default function DonateFlow() {
                     Refresh review
                   </button>
                 )}
-                {flow.corrected && (
-                  <button
-                    type="button"
-                    className="btrl-button mb-3"
-                    onClick={flow.confirmCorrected}
-                  >
-                    Confirm corrected review
-                  </button>
-                )}
                 {/* Name the Event where the money is committed; the button stays amount-only (#401). */}
                 {boundEvent && (
                   <p className="font-data text-sm mb-3">
@@ -1258,6 +1415,7 @@ export default function DonateFlow() {
                   className="max-lg:hidden sticky bottom-14 -mx-6 -mb-4 px-6 pt-3 pb-4 mt-2 rounded-b-sm"
                   style={{ background: 'var(--surface-raised)' }}
                 >
+                  {confirmCorrected}
                   {paySlot}
                 </div>
               </form>
@@ -1352,7 +1510,10 @@ export default function DonateFlow() {
             paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
           }}
         >
-          <div className="pl-4 pr-[112px] py-3">{paySlot}</div>
+          <div className="pl-4 pr-[112px] py-3">
+            {confirmCorrected}
+            {paySlot}
+          </div>
         </div>
       )}
     </>

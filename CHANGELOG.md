@@ -9,6 +9,23 @@ breaking changes.
 
 ### Changed
 
+- **The total raised shows in the navbar of every donor page, for the right Event (#581).**
+  Bold, always named with its Event and never added across Events: the Event in the donate
+  URL, then the Event chosen in this tab, then the Event of a donation in progress, then the
+  only active Event. With several active Events and none chosen the navbar shows the first
+  two with their own totals and a "+N" menu with the rest; pressing one chooses that Event.
+  Outside the donate flow the navbar switches Event — the donor is warned first when picks
+  would be dropped, the amount stays, and switching is locked while a payment is pending;
+  inside the flow the existing "Change event" does it. The receipt page shows its own
+  donation's Event even when another Event is active or none is (public pledge reads gain
+  `event_name`/`event_slug`). The donate page header no longer repeats the total; the Event
+  choice cards keep theirs. The figure refreshes every 15 seconds with the count-up and
+  coin, pauses while the tab is hidden and reads fresh when it returns. The `event-total`
+  feature flag is gone from the API, the admin page and the database (migrations on SQLite
+  and PostgreSQL; `GET /api/feature-flags` loses the key). This reverses #148's display
+  decision in part and keeps its safeguards: one Event's total, always named, the same
+  figure as the stream overlay (`GET /api/campaign?event=<slug>`).
+
 - **The donate page is the D2 rebuild, opened at `/` (#576).** `/` is the donate flow itself (no
   landing page) and rewrites its URL to `/donate/<event>/<stream>` once the Event and Stream are
   known; every existing `/donate/...` link keeps working. One slim header row carries the Event,
@@ -114,6 +131,40 @@ breaking changes.
   overlay configuration before the restart, so a failed restart was never repeated. It now keeps
   the restart pending until it succeeds, and fails instead of printing `PASS` when
   `docker compose ps` fails.
+
+- **The wallet's credit balances stay below the navbar while scrolling.** The sticky navbar (#581)
+  covered the balance bar on phones and the top of the balance panel on desktop.
+
+- **The category headings and tabs stay below the navbar while scrolling.** The navbar became
+  sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
+  total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
+  leaves out the word "donation".
+
+- **A link to a Stream opens it at once.** `/donate/<event>/<stream>` never shows the "Choose a
+  stream" state on the way, and `/donate/<event>?poll=…` opens the Stream that has the poll
+  instead of asking for one. A saved draft opened at `/` puts its Stream's link in the address bar.
+
+- **Review step: one confirm button on phones, and a page heading.** "Confirm corrected review"
+  showed twice below 1024px, and the review had no top-level heading for screen readers.
+
+- **The donate flow never pays into another Event or Stream than the one on screen.** A saved
+  draft from another Event asks for a Stream before the incentives, the review or payment;
+  browser Back after a Stream or Event change keeps the current one; and a Stream that closes
+  mid-donation is no longer selected again. The amount buttons are gone from the review, where
+  they did not change the charge.
+
+- **Donate flow fixes found in the pre-release review.** Picks and "Skip incentives" work again
+  after a draft expired or was deleted with the page open; the review opens at its top; a payment
+  that does not start scrolls to its message, and "Confirm corrected review" also sits in the
+  phone's fixed bar; a poll link opens its folded card clear of the sticky headings; the last
+  open card of a long category can be folded; links in info tooltips can be reached with the
+  mouse and keyboard; and the navbar offers "resume" only for a donation the donor worked on.
+
+- **The review and receipt say where automatic target money really goes.** A capped target names
+  only the part of the remainder other targets can take, and never counts the donor's own target.
+  Whether a comment keeps the automatic target money off is decided when the pledge is created
+  (`plan.comment_stops_target`), so changing `auto-target-pick-with-comment` later changes neither
+  the payment nor old receipts.
 
 - **The navbar drops "home" and reads "resume $X donation" only outside the donation flow (#576).**
   This finishes decision 16 of the D2 donate page, which shipped incomplete: the logo keeps its

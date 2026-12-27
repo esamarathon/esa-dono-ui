@@ -69,8 +69,19 @@ export interface CreatePledgeInput {
   top_up_cents?: unknown;
 }
 
+/** The read shape every pledge path loads: its items and, through its Channel,
+ *  the Event its money goes to (#581 — the receipt shows its own Event).
+ *  `services/checkout.ts` reads pledges with the same shape. */
+export const PLEDGE_INCLUDE = {
+  items: true,
+  channel: { select: { name: true, event: { select: { name: true, slug: true } } } },
+};
+
 type StoredPledge = Prisma.PendingPledgeGetPayload<{
-  include: { items: true; channel: { select: { name: true } } };
+  include: {
+    items: true;
+    channel: { select: { name: true; event: { select: { name: true; slug: true } } } };
+  };
 }>;
 
 export function pledgePaymentState(
@@ -122,6 +133,10 @@ export function pledgeResponse(pledge: StoredPledge) {
     channel_id: pledge.channel_id,
     /** Display name for read-only reviews; null when unassigned or the Channel is gone. */
     channel_name: pledge.channel?.name ?? null,
+    /** The Event this donation's money goes to (#581), for the receipt's own
+     *  Event; null when unassigned or the Channel is gone. */
+    event_name: pledge.channel?.event?.name ?? null,
+    event_slug: pledge.channel?.event?.slug ?? null,
     payment_state: paymentState,
     can_edit: pledge.format === 'POOLED' && paymentState === 'NON_PAYMENT',
     can_continue: canContinue,
@@ -206,8 +221,10 @@ function normalizeAutoOptOut(value: unknown): AutoOptOut {
  * corrected 409 plan can be resubmitted unchanged.
  */
 function planForComparison(plan: PledgePlan): PledgePlan {
+  const compared = { ...plan };
+  delete compared.comment_stops_target;
   return {
-    ...plan,
+    ...compared,
     selections: plan.selections.map((selection) => {
       const rest = { ...selection };
       delete rest.label;
@@ -290,7 +307,7 @@ export async function createPledge(input: CreatePledgeInput) {
           ],
         },
         orderBy: { created_at: 'desc' },
-        include: { items: true, channel: { select: { name: true } } },
+        include: PLEDGE_INCLUDE,
       });
       if (existing) {
         if (existing.wallet_donor_id && existing.wallet_donor_id !== input.walletDonorId) {
@@ -503,6 +520,12 @@ export async function createPledge(input: CreatePledgeInput) {
           ...s,
           label: displayLabels[index] ?? null,
         })),
+        // Decided here, once, like the automatic poll pick (#585): a flag change
+        // before payment must not make the receipt and the money disagree.
+        comment_stops_target:
+          comment !== null &&
+          !selections.some((selection) => selection.kind === 'TARGET') &&
+          !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment')),
       };
       if (Object.values(plan.overage_cents).some((cents) => cents > 0)) {
         throw Object.assign(httpError(400, 'Selections exceed the pledge amount in a Pool'), {
@@ -594,7 +617,7 @@ export async function createPledge(input: CreatePledgeInput) {
             ],
           },
         },
-        include: { items: true, channel: { select: { name: true } } },
+        include: PLEDGE_INCLUDE,
       });
     });
     return pledgeResponse(pledge);
@@ -640,7 +663,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   const pledge = await prisma.$transaction(async (tx) => {
     const stored = await tx.pendingPledge.findUniqueOrThrow({
       where: { pledge_token: pledgeToken },
-      include: { items: true, channel: { select: { name: true } } },
+      include: PLEDGE_INCLUDE,
     });
     if (stored.format !== 'POOLED') throw httpError(409, 'Legacy pledges are read-only');
     if (
@@ -686,7 +709,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
         checkout_requested_at: new Date(),
         checkout_request: JSON.stringify(request),
       },
-      include: { items: true, channel: { select: { name: true } } },
+      include: PLEDGE_INCLUDE,
     });
   });
   if (pledge.checkout_session_id || (pledge.status !== 'OPEN' && !pledge.checkout_requested_at)) {
@@ -739,7 +762,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   }
   const latest = await prisma.pendingPledge.findUniqueOrThrow({
     where: { id: pledge.id },
-    include: { items: true, channel: { select: { name: true } } },
+    include: PLEDGE_INCLUDE,
   });
   if (latest.checkout_session_id !== session.id)
     throw httpError(409, 'Checkout Session identity changed');

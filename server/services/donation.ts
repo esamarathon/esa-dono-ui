@@ -487,11 +487,14 @@ async function fulfillPooledPledge(
       // automatic target money is off unless `auto-target-pick-with-comment`
       // says otherwise: it skips both the Default target lists and the
       // `auto-target-fallback` step, and stays Unused pool money. With a pick,
-      // top-ups and overflow work as in #516, whatever the comment says.
+      // top-ups and overflow work as in #516, whatever the comment says. The
+      // plan carries the decision from createPledge; only a pledge created
+      // before it did asks the flag now.
       const commentSuppressesTargetAuto =
-        !!pledge.comment?.trim() &&
-        !confirmed.selections.some((selection) => selection.kind === 'TARGET') &&
-        !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment'));
+        confirmed.comment_stops_target ??
+        (!!pledge.comment?.trim() &&
+          !confirmed.selections.some((selection) => selection.kind === 'TARGET') &&
+          !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment')));
       // #201: cap at live remaining need and continue the excess through the
       // donor's other target selections, then the Default target list. Money with
       // no target selection at all starts at the Default target list. With the

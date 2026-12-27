@@ -107,6 +107,12 @@ Paths below are relative to `/api`.
   (`Authorization: Bearer key_feed_<key>`, never the admin key). No consumer calls it yet;
   kollekt and esa-layouts-v2 are the expected first callers. Items are state statements
   byte-identical to the queued body (ADR-0013), so a consumer's upsert rule is unchanged.
+- **Total raised in the navbar (#581)**: the public pledge reads (`POST /pledge`,
+  `GET /pledge/:token`) gain nullable `event_name` and `event_slug` — the Event the
+  donation goes to (additive; null when unassigned or the Channel is gone). Breaking for
+  exact-shape readers of `GET /api/feature-flags`: the `event-total` key is gone (the
+  total raised is always shown now), and the fixed-shape `required` list in
+  `server/openapi.yaml` drops it. `GET /api/campaign` is unchanged.
 - **Goal → target rename (#510), breaking**: routes moved to `/targets`,
   `/admin/targets`, `/moderator/targets`, `/pledge/default-target/:channelId` and
   `/lookup/target/:id`; fields and values moved to `default_targets`, `total_targets`,
@@ -238,7 +244,9 @@ New POST/GET responses have `format: POOLED`, `pledge_amount_cents`, `plan`,
 `format: LEGACY` variant with historical totals/items; it is not a new pledge contract.
 No donor email or session token is exposed by this read endpoint. Every read shape also
 carries `channel_name` next to `channel_id` (null when unassigned or the Channel is gone)
-so a read-only review never has to render a raw id.
+so a read-only review never has to render a raw id. Since #581 every read shape also
+carries `event_name` and `event_slug` (null under the same condition) — the Event the
+donation goes to, so the receipt can show its own Event.
 
 Stored `plan.selections[]` rows carry `label` — the display name captured at plan time
 (reward title with its variant options, or the target/option name). It is display-only
@@ -258,7 +266,9 @@ Every `plan` also carries `auto_poll_pick` (#585): the automatic poll pick
 selection and never receives top-ups; `label` and `poll_title` are display metadata
 that the exact plan comparison ignores. Client and server compute it from the same
 shared rule over live votes and the public flags, so a changed pick is a changed plan
-(resolved by the corrected 409 review). `GET /api/feature-flags` gains the three
+(resolved by the corrected 409 review). A stored or corrected `plan` also carries
+`comment_stops_target`: whether the comment keeps the automatic target money off,
+decided at `createPledge`; the exact plan comparison ignores it. `GET /api/feature-flags` gains the three
 public flags `auto-poll-pick`, `auto-poll-pick-with-comment` and
 `auto-target-pick-with-comment`.
 
