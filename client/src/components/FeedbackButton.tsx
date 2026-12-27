@@ -255,8 +255,13 @@ export default function FeedbackButton() {
         onClick={handleOpen}
         disabled={capturing}
         aria-label="Send feedback"
-        className="fixed bottom-4 right-4 z-40 btrl-button text-sm py-2 px-3"
-        style={{ background: 'var(--accent)', color: 'var(--ink)' }}
+        className="fixed right-4 z-40 btrl-button text-sm py-2 px-3"
+        // Above the donate page's bottom bar while there is one (index.css).
+        style={{
+          bottom: 'calc(var(--bottom-bar, 0px) + 16px)',
+          background: 'var(--accent)',
+          color: 'var(--ink)',
+        }}
       >
         {capturing ? '...' : 'Feedback'}
       </button>

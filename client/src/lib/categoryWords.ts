@@ -33,16 +33,16 @@ export const CATEGORY_TIP = {
 } as const;
 
 /**
- * The categories in donate-page order — polls, targets, rewards (#576 decision
- * 3) — each with the tab state its links and the resumable draft carry
- * (?tab=rewards|polls|targets). The one mapping: the switcher, the headings and
- * the bottom bar read their order and words from here.
+ * The categories in donor-page order — rewards, polls, targets — each with the
+ * tab state its links and the resumable draft carry (?tab=rewards|polls|targets).
+ * The one mapping: the switcher, the headings, the bottom bar and the review read
+ * their order and words from here, and a new draft opens on the first one.
  */
 export const CATEGORY_TABS: readonly {
   category: PoolCategory;
   tab: 'rewards' | 'polls' | 'targets';
 }[] = [
+  { category: 'reward', tab: 'rewards' },
   { category: 'poll', tab: 'polls' },
   { category: 'target', tab: 'targets' },
-  { category: 'reward', tab: 'rewards' },
 ];

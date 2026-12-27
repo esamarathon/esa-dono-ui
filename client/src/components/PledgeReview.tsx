@@ -4,13 +4,12 @@ import {
   type PledgePlan,
   type PoolCategory,
 } from '@dono/shared';
-import { CATEGORY_DISPLAY } from '../lib/categoryWords';
+import { CATEGORY_DISPLAY, CATEGORY_TABS } from '../lib/categoryWords';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import type { DraftSelection } from '../types';
 
 type TargetChain = Array<{ id: string; title: string; remaining_cents: number }>;
 
-const CATEGORIES: PoolCategory[] = ['reward', 'poll', 'target'];
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -211,30 +210,57 @@ export default function PledgeReview({
           </span>
         </div>
       )}
-      {CATEGORIES.filter(picked).map((category) => (
-        <section
-          key={category}
-          aria-label={`${CATEGORY_DISPLAY[category]} review`}
-          className="btrl-panel p-4 mb-3"
-        >
-          <div className="flex items-center justify-between gap-4 mb-2">
-            <h3 className="font-data font-bold uppercase">{CATEGORY_DISPLAY[category]}</h3>
-            {category !== 'reward' &&
-              editable &&
-              !optOut[category] &&
-              removedCents(category) > 0 &&
-              removeButton(category)}
-          </div>
-          {category !== 'reward' && optOut[category] && editable && removedLine(category)}
-          {plan.selections.map((s, index) => {
-            if (categoryFor(s.kind) !== category) return null;
-            const label = labelFor(s);
-            const capRow = capRowFor(s);
-            if (capRow?.capped) {
-              // The row leads with what the target actually gets (#575): its
-              // remaining need. The old two cap paragraphs collapse to one line.
-              const placed = capRow.donor_cents + capRow.auto_cents;
-              const moved = movedFrom.get(s.target_id) ?? 0;
+      {CATEGORY_TABS.map((t) => t.category)
+        .filter(picked)
+        .map((category) => (
+          <section
+            key={category}
+            aria-label={`${CATEGORY_DISPLAY[category]} review`}
+            className="btrl-panel p-4 mb-3"
+          >
+            <div className="flex items-center justify-between gap-4 mb-2">
+              <h3 className="font-data font-bold uppercase">{CATEGORY_DISPLAY[category]}</h3>
+              {category !== 'reward' &&
+                editable &&
+                !optOut[category] &&
+                removedCents(category) > 0 &&
+                removeButton(category)}
+            </div>
+            {category !== 'reward' && optOut[category] && editable && removedLine(category)}
+            {plan.selections.map((s, index) => {
+              if (categoryFor(s.kind) !== category) return null;
+              const label = labelFor(s);
+              const capRow = capRowFor(s);
+              if (capRow?.capped) {
+                // The row leads with what the target actually gets (#575): its
+                // remaining need. The old two cap paragraphs collapse to one line.
+                const placed = capRow.donor_cents + capRow.auto_cents;
+                const moved = movedFrom.get(s.target_id) ?? 0;
+                return (
+                  <div key={index} className="mb-2 font-data text-sm">
+                    <div className="flex justify-between gap-4">
+                      <strong className="min-w-0 break-words">
+                        {s.quantity > 1 ? `${s.quantity}× ` : ''}
+                        {label}
+                      </strong>
+                      <strong className="text-d-yellow" data-testid="review-row-total">
+                        {fmt(placed)}
+                      </strong>
+                    </div>
+                    <p
+                      className="font-body text-sm text-off-white/55"
+                      data-testid="review-cap-note"
+                    >
+                      It only needs {fmt(targetRemaining?.[s.target_id] ?? 0)} more.
+                      {moved > 0
+                        ? ` ${moved < capRow.intended_cents - placed ? '' : 'The other '}${fmt(moved)} goes to other targets.`
+                        : ''}
+                    </p>
+                  </div>
+                );
+              }
+              const donor = capRow ? capRow.donor_cents : s.amount_cents;
+              const added = addedTo(s, index);
               return (
                 <div key={index} className="mb-2 font-data text-sm">
                   <div className="flex justify-between gap-4">
@@ -243,58 +269,36 @@ export default function PledgeReview({
                       {label}
                     </strong>
                     <strong className="text-d-yellow" data-testid="review-row-total">
-                      {fmt(placed)}
+                      {fmt(donor + added)}
                     </strong>
                   </div>
-                  <p className="font-body text-sm text-off-white/55" data-testid="review-cap-note">
-                    It only needs {fmt(targetRemaining?.[s.target_id] ?? 0)} more.
-                    {moved > 0
-                      ? ` ${moved < capRow.intended_cents - placed ? '' : 'The other '}${fmt(moved)} goes to other targets.`
-                      : ''}
-                  </p>
+                  {added > 0 && (
+                    <div data-testid="review-row-split">
+                      <div
+                        aria-hidden="true"
+                        className="h-2.5 my-1 rounded overflow-hidden bg-d-yellow/35"
+                      >
+                        <div
+                          className="h-full bg-d-yellow"
+                          style={{ width: `${(donor / (donor + added)) * 100}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between gap-4">
+                        <strong>
+                          <span className="sr-only">Your pick: </span>
+                          {fmt(donor)}
+                        </strong>
+                        <span>
+                          <span className="sr-only">Rest of your donation: </span>+{fmt(added)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
-            }
-            const donor = capRow ? capRow.donor_cents : s.amount_cents;
-            const added = addedTo(s, index);
-            return (
-              <div key={index} className="mb-2 font-data text-sm">
-                <div className="flex justify-between gap-4">
-                  <strong className="min-w-0 break-words">
-                    {s.quantity > 1 ? `${s.quantity}× ` : ''}
-                    {label}
-                  </strong>
-                  <strong className="text-d-yellow" data-testid="review-row-total">
-                    {fmt(donor + added)}
-                  </strong>
-                </div>
-                {added > 0 && (
-                  <div data-testid="review-row-split">
-                    <div
-                      aria-hidden="true"
-                      className="h-2.5 my-1 rounded overflow-hidden bg-d-yellow/35"
-                    >
-                      <div
-                        className="h-full bg-d-yellow"
-                        style={{ width: `${(donor / (donor + added)) * 100}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <strong>
-                        <span className="sr-only">Your pick: </span>
-                        {fmt(donor)}
-                      </strong>
-                      <span>
-                        <span className="sr-only">Rest of your donation: </span>+{fmt(added)}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      ))}
+            })}
+          </section>
+        ))}
       {/* The automatic poll pick (#585): fixed at createPledge, so the row
           names its option even read-only. The ✕ and undo are the ones from
           (#516). */}

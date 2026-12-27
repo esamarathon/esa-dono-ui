@@ -3,9 +3,10 @@ import Card from '../Card';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import InfoTip from '../InfoTip';
+import { GiftIcon } from '../icons';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
-import { CategoryHeading } from './CategorySwitcher';
-import { CardTitle, useCardFold, type Fold } from './FoldableCard';
+import { CategoryHeading, ClearControl } from './CategorySwitcher';
+import { CardTitle, foldCardClass, foldRowClass, useCardFold, type Fold } from './FoldableCard';
 import { rewardTypeDefinition } from '../../lib/rewardTypeDefinitions';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
 import {
@@ -55,7 +56,7 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
   );
 
   // A long category folds its cards, the first one open (#576 decision 5).
-  const foldFor = useCardFold(rewards);
+  const foldFor = useCardFold('reward', rewards);
 
   // Draft pledge lines are keyed by (reward, variant): distinct variants are
   // distinct lines and quantities never merge across them (#67).
@@ -112,19 +113,15 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
   };
 
   return (
-    <div>
+    // Full column height, so the sticky heading stays to the end of the page
+    // beside a longer column.
+    <div className="lg:h-full">
       {/* The heading button shows only when there is something to clear (#576 d). */}
       <CategoryHeading
         category="reward"
         actions={
           cart.some((i) => i.kind === 'REWARD') ? (
-            <button
-              type="button"
-              onClick={clearRewards}
-              className="btrl-button btrl-button-outline text-sm"
-            >
-              Clear rewards
-            </button>
+            <ClearControl onClick={clearRewards}>Clear rewards</ClearControl>
           ) : undefined
         }
       />
@@ -178,6 +175,35 @@ export default function RewardList({ eventSlug }: { eventSlug: string }) {
   );
 }
 
+/** A folded card's picture, beside the title that names it. A reward without a
+ *  picture, or with one that does not load, gets a neutral gift instead, so all
+ *  titles line up. */
+function RewardThumbnail({ src }: { src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (src && !failed)
+    return (
+      <img
+        src={src}
+        alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-10 h-10 shrink-0 object-cover rounded"
+      />
+    );
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="reward-placeholder"
+      className="w-10 h-10 shrink-0 flex items-center justify-center rounded"
+      style={{ background: 'rgb(var(--text-rgb) / 0.08)', color: 'var(--link)' }}
+    >
+      <GiftIcon strokeWidth={1.7} className="w-6 h-6" />
+    </span>
+  );
+}
+
 /** One reward card: variant picker when the reward has variant rows (#67). */
 function RewardCard({
   eventSlug,
@@ -224,45 +250,73 @@ function RewardCard({
   const inCartHere = inCart(variant?.id ?? null);
   const key = unitKey(r.id, variant?.id ?? null);
   const flash = flashKey === key;
+  const picture = r.image_url && (
+    <img
+      src={r.image_url}
+      alt={r.title}
+      loading="lazy"
+      className="w-full h-40 object-cover rounded-sm mb-3"
+    />
+  );
 
   return (
-    <Card className={soldOut || unavailable ? 'opacity-50' : ''}>
-      {(!fold || fold.open) && r.image_url && (
-        <img
-          src={r.image_url}
-          alt={r.title}
-          loading="lazy"
-          className="w-full h-40 object-cover rounded-sm mb-3"
-        />
-      )}
-      <div className="flex justify-between items-start">
-        <div className="flex-1 min-w-0">
-          <CardTitle
-            title={r.title}
-            picked={inCartHere}
-            fold={fold}
-            meta={
-              <>
-                {fmt(r.cost_cents)}
-                {left === 0 ? ' · none left' : ''}
-              </>
-            }
-          />
-          {(!fold || fold.open) && (
+    <Card className={`${foldCardClass(fold)} ${soldOut || unavailable ? 'opacity-50' : ''}`}>
+      {!fold && picture}
+      <div className={`flex justify-between items-start gap-4 ${foldRowClass(fold)}`}>
+        <CardTitle
+          title={r.title}
+          picked={inCartHere}
+          thumbnail={<RewardThumbnail key={r.image_url} src={r.image_url} />}
+          fold={fold}
+          meta={
             <>
-              {r.description && (
-                <p className="font-body text-sm text-off-white/55 mt-1">{r.description}</p>
-              )}
-              {r.is_active === false && (
-                <span
-                  className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                  style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+              {fmt(r.cost_cents)}
+              {left === 0 ? ' · none left' : ''}
+            </>
+          }
+        />
+        {(!fold || fold.open) && (
+          <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
+        )}
+      </div>
+      {(!fold || fold.open) && (
+        <>
+          {/* Below the title, so opening a card never moves its title away. */}
+          {fold && picture && <div className="mt-3">{picture}</div>}
+          {r.description && (
+            <p className="font-body text-sm text-off-white/55 mt-1">{r.description}</p>
+          )}
+          {r.is_active === false && (
+            <span
+              className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
+              style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+            >
+              No longer available
+            </span>
+          )}
+          {hasVariants && (
+            <div className="mt-2">
+              <label className="font-body text-sm text-off-white/55 block mb-1">
+                Choose an option
+                <select
+                  aria-label={`${r.title} option`}
+                  className="w-full px-3 py-2 text-sm mt-1"
+                  value={variant?.id ?? ''}
+                  onChange={(e) => setSelectedId(e.target.value)}
                 >
-                  No longer available
-                </span>
-              )}
+                  {variants.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {variantOptionsText(v.options)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+            <div>
               <span
-                className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
+                className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm"
                 style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
               >
                 {r.type}
@@ -278,32 +332,8 @@ function RewardCard({
               {left !== Infinity && (
                 <span className="font-mono text-sm text-off-white/55 ml-2">{left} left</span>
               )}
-              {hasVariants && (
-                <div className="mt-2">
-                  <label className="font-body text-sm text-off-white/55 block mb-1">
-                    Choose an option
-                    <select
-                      aria-label={`${r.title} option`}
-                      className="w-full px-3 py-2 text-sm mt-1"
-                      value={variant?.id ?? ''}
-                      onChange={(e) => setSelectedId(e.target.value)}
-                    >
-                      {variants.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {variantOptionsText(v.options)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-        {(!fold || fold.open) && (
-          <div className="text-right ml-4">
-            <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
-            <div className="flex items-center justify-end gap-2 mt-2">
+            </div>
+            <div className="flex items-center gap-2 ml-auto">
               <ShareLinkButton
                 path={`/donate/${eventSlug}?reward=${r.id}${
                   variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
@@ -325,7 +355,7 @@ function RewardCard({
                       onClick={() => onIncrement(variant)}
                       disabled={quantity >= stepperMax(r, variant, taken)}
                       aria-label="Increase quantity"
-                      className={`btrl-button text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
+                      className={`btrl-button btrl-button-outline text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
                     >
                       +
                     </button>
@@ -333,7 +363,7 @@ function RewardCard({
                 ) : (
                   <button
                     onClick={() => onRemove(variant)}
-                    className={`btrl-button btrl-button-outline text-sm ${flash ? 'animate-add-flash' : ''}`}
+                    className={`btrl-button btrl-button-purple text-sm min-w-[88px] ${flash ? 'animate-add-flash' : ''}`}
                   >
                     Remove
                   </button>
@@ -342,15 +372,15 @@ function RewardCard({
                 <button
                   onClick={() => onAdd(r, variant)}
                   disabled={soldOut || unavailable}
-                  className={`btrl-button text-sm ${flash ? 'animate-add-flash' : ''}`}
+                  className={`btrl-button btrl-button-outline text-sm min-w-[88px] ${flash ? 'animate-add-flash' : ''}`}
                 >
                   {soldOut ? 'Sold out' : 'Add'}
                 </button>
               )}
             </div>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </Card>
   );
 }

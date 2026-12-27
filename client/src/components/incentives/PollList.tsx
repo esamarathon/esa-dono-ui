@@ -7,7 +7,7 @@ import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge, type PollStaging } from '../../context/DraftPledgeContext';
 import { CategoryHeading } from './CategorySwitcher';
-import { CardTitle, useCardFold } from './FoldableCard';
+import { CardTitle, foldCardClass, foldRowClass, useCardFold } from './FoldableCard';
 import { sanitizeMoneyInput } from '../../utils/money';
 import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
 import {
@@ -411,10 +411,12 @@ export default function PollList({
   }, [anyStaged, onStagedChange]);
 
   // A long category folds its cards, the first one open (#576 decision 5).
-  const foldFor = useCardFold(polls, linkedPollId);
+  const foldFor = useCardFold('poll', polls, linkedPollId);
 
   return (
-    <div>
+    // Full column height, so the sticky heading stays to the end of the page
+    // beside a longer column.
+    <div className="lg:h-full">
       <CategoryHeading category="poll" />
       {loading ? (
         <LoadingSpinner />
@@ -448,9 +450,11 @@ export default function PollList({
               <Card
                 key={poll.id}
                 id={`poll-${poll.id}`}
-                className={`mb-4 scroll-mt-[calc(var(--nav-bottom)+108px)] lg:scroll-mt-[calc(var(--nav-bottom)+96px)] ${pollUnavailable ? 'opacity-50' : ''}`}
+                className={`mb-4 ${foldCardClass(fold)} ${pollUnavailable ? 'opacity-50' : ''}`}
               >
-                <div className="flex justify-between items-start mb-1">
+                <div
+                  className={`flex justify-between items-start gap-2 ${foldRowClass(fold)} ${fold && !fold.open ? '' : 'mb-1'}`}
+                >
                   <CardTitle
                     title={poll.title}
                     picked={hasCommittedVotes}
@@ -551,13 +555,13 @@ export default function PollList({
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => openWriteInEdit(poll, shownWriteIn)}
-                                className="btrl-button btrl-button-ghost text-sm"
+                                className="btrl-button btrl-button-outline text-sm"
                               >
                                 Edit
                               </button>
                               <button
                                 onClick={() => stageWriteInRemoval(poll)}
-                                className="btrl-button btrl-button-outline text-sm"
+                                className="btrl-button btrl-button-purple text-sm"
                               >
                                 Remove
                               </button>
@@ -566,7 +570,7 @@ export default function PollList({
                         ) : (
                           <button
                             onClick={() => openWriteIn(poll)}
-                            className="btrl-button btrl-button-ghost text-sm"
+                            className="btrl-button btrl-button-outline text-sm"
                           >
                             Add your own option
                           </button>
@@ -575,12 +579,12 @@ export default function PollList({
                     )}
 
                     <div
-                      className="mt-3 pt-3 flex items-center justify-end gap-3"
+                      className="mt-3 pt-3 flex flex-wrap items-stretch gap-2"
                       style={{ borderTop: '1px solid var(--border)' }}
                     >
                       {changes.dirty && (
                         <span
-                          className="font-mono text-sm uppercase tracking-wider"
+                          className="basis-full font-mono text-sm uppercase tracking-wider"
                           style={{ color: 'var(--accent-text)' }}
                         >
                           Unsaved changes
@@ -599,16 +603,18 @@ export default function PollList({
                             ? `Discard changes in ${poll.title}`
                             : `Reset poll: ${poll.title}`
                         }
-                        className="btrl-button btrl-button-outline text-sm"
+                        className="btrl-button btrl-button-outline text-sm px-3"
                       >
                         {changes.dirty && !hasCommittedVotes ? 'Discard changes' : 'Reset poll'}
                       </button>
                       <button
                         onClick={() => confirmPoll(poll)}
                         disabled={!changes.dirty || changes.hasErrors}
-                        className="btrl-button"
+                        className="btrl-button btrl-button-outline flex-1 text-sm px-3"
                       >
-                        Confirm this poll
+                        {hasCommittedVotes && !changes.dirty
+                          ? 'Votes confirmed'
+                          : 'Confirm this poll'}
                       </button>
                     </div>
                   </>

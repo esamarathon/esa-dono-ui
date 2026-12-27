@@ -6,8 +6,8 @@ import AddRemoveButton from '../AddRemoveButton';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
-import { CategoryHeading } from './CategorySwitcher';
-import { CardTitle, useCardFold } from './FoldableCard';
+import { CategoryHeading, ClearControl } from './CategorySwitcher';
+import { CardTitle, foldCardClass, foldRowClass, useCardFold } from './FoldableCard';
 import { sanitizeMoneyInput } from '../../utils/money';
 import { CART_SYNC_DEBOUNCE_MS, MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
 import type { Target } from '../../types';
@@ -33,19 +33,29 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
     selections: cart,
     addSelection: addToCart,
     removeSelection: removeFromCart,
+    // On the provider, so the review and back keeps what the donor typed
+    // (#576 decision 11).
+    targetAmounts: amounts,
+    setTargetAmounts: setAmounts,
   } = useDraftPledge();
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Debounce syncing an edited amount to an already-in-cart target — see the
   // matching pattern in PollList for why.
-  const cartSyncTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const cartSyncTimers = useRef<
+    Record<string, { timer: ReturnType<typeof setTimeout>; sync: () => void }>
+  >({});
 
   useEffect(() => {
     const timers = cartSyncTimers.current;
     return () => {
-      Object.values(timers).forEach(clearTimeout);
+      // Browser Back can leave this step inside the debounce: the pick takes the
+      // typed amount now, or the review would show another one.
+      for (const { timer, sync } of Object.values(timers)) {
+        clearTimeout(timer);
+        sync();
+      }
       if (flashTimer.current) clearTimeout(flashTimer.current);
     };
   }, []);
@@ -104,17 +114,18 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
     if (!inCart(target.id)) return;
 
     if (cartSyncTimers.current[target.id]) {
-      clearTimeout(cartSyncTimers.current[target.id]);
+      clearTimeout(cartSyncTimers.current[target.id]!.timer);
     }
-    cartSyncTimers.current[target.id] = setTimeout(() => {
+    const sync = () => {
       delete cartSyncTimers.current[target.id];
       syncCartAmount(target, sanitized);
-    }, CART_SYNC_DEBOUNCE_MS);
+    };
+    cartSyncTimers.current[target.id] = { timer: setTimeout(sync, CART_SYNC_DEBOUNCE_MS), sync };
   };
 
   const handleAmountBlur = (target: Target) => {
     if (cartSyncTimers.current[target.id]) {
-      clearTimeout(cartSyncTimers.current[target.id]);
+      clearTimeout(cartSyncTimers.current[target.id]!.timer);
       delete cartSyncTimers.current[target.id];
       if (inCart(target.id)) {
         syncCartAmount(target, amounts[target.id] ?? '');
@@ -144,28 +155,24 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       cleared = removeFromCart('TARGET', item.target_id) && cleared;
     }
     if (!cleared) return;
-    for (const timer of Object.values(cartSyncTimers.current)) clearTimeout(timer);
+    for (const { timer } of Object.values(cartSyncTimers.current)) clearTimeout(timer);
     cartSyncTimers.current = {};
     setAmounts({});
   };
 
   // A long category folds its cards, the first one open (#576 decision 5).
-  const foldFor = useCardFold(targets);
+  const foldFor = useCardFold('target', targets);
 
   return (
-    <div>
+    // Full column height, so the sticky heading stays to the end of the page
+    // beside a longer column.
+    <div className="lg:h-full">
       {/* The heading button shows only when there is something to clear (#576 d). */}
       <CategoryHeading
         category="target"
         actions={
           cart.some((i) => i.kind === 'TARGET') || Object.keys(amounts).length > 0 ? (
-            <button
-              type="button"
-              onClick={clearTargets}
-              className="btrl-button btrl-button-outline text-sm"
-            >
-              Clear targets
-            </button>
+            <ClearControl onClick={clearTargets}>Clear targets</ClearControl>
           ) : undefined
         }
       />
@@ -181,72 +188,35 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
             return (
               <Card
                 key={g.id}
-                className={`mb-4 ${g.is_complete || unavailable ? 'opacity-50' : ''}`}
+                className={`mb-4 ${foldCardClass(fold)} ${g.is_complete || unavailable ? 'opacity-50' : ''}`}
               >
-                <div className="flex justify-between items-start mb-2">
-                  <div className="min-w-0 flex-1">
-                    <CardTitle
-                      title={g.title}
-                      picked={inCart(g.id)}
-                      fold={fold}
-                      meta={`${fmt(g.current_cents)} of ${fmt(g.target_cents)}`}
-                    />
-                    {(!fold || fold.open) && (
-                      <>
-                        {g.description && (
-                          <p className="font-body text-sm text-off-white/55">{g.description}</p>
-                        )}
-                        {unavailable && (
-                          <span
-                            className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                            style={{
-                              background: 'var(--danger-tint)',
-                              color: 'var(--danger-text)',
-                            }}
-                          >
-                            No longer available
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
+                <div className={`flex justify-between items-start gap-2 ${foldRowClass(fold)}`}>
+                  <CardTitle
+                    title={g.title}
+                    picked={inCart(g.id)}
+                    fold={fold}
+                    meta={`${fmt(g.current_cents)} of ${fmt(g.target_cents)}`}
+                  />
                   {(!fold || fold.open) && !g.is_complete && !unavailable && (
-                    <div className="flex items-center gap-2 shrink-0 ml-4">
-                      <div className="shrink-0">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min={MIN_SPEND_DOLLARS}
-                          placeholder="0.00"
-                          className="w-20 px-2 py-1 text-sm"
-                          value={getAmount(g.id)}
-                          onChange={(e) => handleAmountChange(g, e.target.value)}
-                          onBlur={() => handleAmountBlur(g)}
-                        />
-                        {error && (
-                          <p
-                            className="font-mono text-sm mt-1 text-right"
-                            style={{ color: 'var(--danger-text)' }}
-                          >
-                            {error}
-                          </p>
-                        )}
-                      </div>
-                      <AddRemoveButton
-                        added={inCart(g.id)}
-                        onAdd={() => handleAdd(g)}
-                        onRemove={() => removeFromCart('TARGET', g.id)}
-                        flash={flashId === g.id}
-                      />
-                      <ShareLinkButton
-                        path={`/donate/${eventSlug}?target=${g.id}`}
-                        label="Copy a link that starts a donation with this target selected"
-                      />
-                    </div>
+                    <ShareLinkButton
+                      path={`/donate/${eventSlug}?target=${g.id}`}
+                      label="Copy a link that starts a donation with this target selected"
+                    />
                   )}
                 </div>
                 {fold && !fold.open ? null : (
                   <>
+                    {g.description && (
+                      <p className="font-body text-sm text-off-white/55 mb-2">{g.description}</p>
+                    )}
+                    {unavailable && (
+                      <span
+                        className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mb-2"
+                        style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+                      >
+                        No longer available
+                      </span>
+                    )}
                     <ProgressBar
                       value={g.current_cents}
                       max={g.target_cents}
@@ -263,6 +233,37 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
                       )}
                       <span className="text-static-value">Target: {fmt(g.target_cents)}</span>
                     </div>
+                    {!g.is_complete && !unavailable && (
+                      <>
+                        <div className="flex items-stretch gap-2 mt-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            min={MIN_SPEND_DOLLARS}
+                            placeholder="0.00"
+                            aria-label={`Amount for ${g.title}`}
+                            className="flex-1 min-w-0 px-2 py-2 text-sm"
+                            value={getAmount(g.id)}
+                            onChange={(e) => handleAmountChange(g, e.target.value)}
+                            onBlur={() => handleAmountBlur(g)}
+                          />
+                          <AddRemoveButton
+                            added={inCart(g.id)}
+                            onAdd={() => handleAdd(g)}
+                            onRemove={() => removeFromCart('TARGET', g.id)}
+                            flash={flashId === g.id}
+                          />
+                        </div>
+                        {error && (
+                          <p
+                            className="font-mono text-sm mt-1"
+                            style={{ color: 'var(--danger-text)' }}
+                          >
+                            {error}
+                          </p>
+                        )}
+                      </>
+                    )}
                   </>
                 )}
               </Card>

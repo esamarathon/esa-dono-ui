@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Link,
   Navigate,
@@ -39,6 +39,8 @@ const TABS: IncentiveCategory[] = ['rewards', 'polls', 'targets'];
 function categoryOf(kind: string): PoolCategory {
   return kind === 'REWARD' ? 'reward' : kind === 'TARGET' ? 'target' : 'poll';
 }
+/** Tailwind's `lg`: room for the centred Stream picker. */
+const DESKTOP = '(min-width: 1024px)';
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
 type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'target';
@@ -267,6 +269,10 @@ export default function DonateFlow() {
   const hadDraft = useRef(!!draft);
   if (draft) hadDraft.current = true;
   const setAmountInput = (text: string) => setAmount({ text, touched: true });
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  /** The Stream just picked, until the donor's next key or press. */
+  const focusPicked = useRef<string | null>(null);
+  const desktop = useDesktop();
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
@@ -284,7 +290,6 @@ export default function DonateFlow() {
    *  it is the flow's Channel — at once, or after a confirmed switch. */
   const pickIntent = useRef<string | null>(null);
   /** "Choose a stream" focuses the picker (#576 decision 14). */
-  const streamPicker = useRef<HTMLDivElement | null>(null);
   const reviewHeading = useRef<HTMLHeadingElement | null>(null);
   const amountCents = draft?.amountCents;
   /** Live remaining need per target, so the review models the target cap (#201). */
@@ -339,7 +344,7 @@ export default function DonateFlow() {
   const validAmount =
     !!amount && Number.isSafeInteger(cents) && cents >= 100 && cents <= 2147483647;
   const over = !!plan && Object.values(plan.overage_cents).some((v) => v > 0);
-  const tab = draft?.tab ?? 'polls';
+  const tab = draft?.tab ?? CATEGORY_TABS[0]!.tab;
   /** One pick summary per category for the bottom bar (#576 decision 6). */
   const pickedText = (category: PoolCategory) => {
     const rows = selections.filter((i) => categoryOf(i.kind) === category);
@@ -355,6 +360,9 @@ export default function DonateFlow() {
     !selectedChannelId ||
     // Before the catalog has loaded once, nothing says where the Stream belongs.
     (channels.length > 0 && !eventChannels.some((c) => c.id === selectedChannelId));
+  /** Several Streams and none chosen: the picker is the one thing that stands
+   *  out, and the amount waits, dimmed. An only Stream is selected on its own. */
+  const choosingStream = awaitingStream && eventChannels.length > 1;
   /** The open Stream this URL names, by its slug, `?channel=` or an incentive
    *  that only one Stream has; the link effect below selects it, once per URL. */
   const linkParams = new URLSearchParams(location.search);
@@ -825,6 +833,8 @@ export default function DonateFlow() {
           setConfirmReview(true);
           return;
         }
+        // A typed target amount is on its debounce; blur hands it over first.
+        (document.activeElement as HTMLElement | null)?.blur?.();
         flow.setStep('review');
         void flow.review();
       } else {
@@ -845,6 +855,30 @@ export default function DonateFlow() {
     // provider render, and a run between a push and its echo would push twice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location, step]);
+  // A pick moves the picker into the header, and the refresh that follows disables
+  // it for a moment; both drop the focus to the page. It goes back to the picked
+  // Stream until the donor does something else.
+  useEffect(() => {
+    if (
+      focusPicked.current &&
+      focusPicked.current === selectedChannelId &&
+      document.activeElement === document.body
+    )
+      pickerRef.current
+        ?.querySelector<HTMLElement>('[aria-pressed="true"]:enabled')
+        ?.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    const release = () => {
+      focusPicked.current = null;
+    };
+    document.addEventListener('pointerdown', release, true);
+    document.addEventListener('keydown', release, true);
+    return () => {
+      document.removeEventListener('pointerdown', release, true);
+      document.removeEventListener('keydown', release, true);
+    };
+  }, []);
   // Focus follows the step swap (#576 acceptance: keyboard order tracks the
   // visual order). Only on a change of step, so typing is never interrupted.
   useEffect(() => {
@@ -1044,7 +1078,7 @@ export default function DonateFlow() {
           />
           <p className="font-body mb-4">No event is open for donations right now.</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Link to="/wallet" className="btrl-button">
+            <Link to="/wallet" className="btrl-button btrl-button-outline">
               My wallet
             </Link>
             <Link to="/help" className="btrl-button btrl-button-outline">
@@ -1075,6 +1109,52 @@ export default function DonateFlow() {
       </div>
     );
   }
+
+  /** The one Stream picker: in the header row, or in the middle of the page on
+   *  desktop while the Event waits for the pick. */
+  const centredPicker = choosingStream && desktop;
+  const streamPicker = (
+    <div
+      ref={pickerRef}
+      role="group"
+      aria-label="Stream"
+      className={
+        centredPicker ? 'flex flex-wrap justify-center gap-4' : 'shrink-0 flex flex-wrap gap-2'
+      }
+    >
+      {eventChannels.map((c, index) => {
+        const selected = selectedChannelId === c.id;
+        return (
+          <button
+            key={c.id}
+            aria-pressed={selected}
+            disabled={busy}
+            onClick={() => {
+              pickIntent.current = c.id;
+              focusPicked.current = c.id;
+              flow.selectChannel(c.id);
+              pinPickedChannel();
+            }}
+            className={`font-data font-bold uppercase px-4 rounded-sm border-2 ${
+              centredPicker ? 'min-w-[208px] min-h-[64px] text-[22px]' : 'text-sm py-2'
+            }`}
+            style={{
+              // Until one is chosen the Streams are the one thing that stands
+              // out (#576 decision 14).
+              borderColor: awaitingStream ? 'var(--accent)' : 'transparent',
+              background: selected ? 'var(--accent)' : 'var(--border)',
+              // The CTA ink on the accent fill, not literal black: black is only
+              // 3.6:1 on the winter light accent (#529, #574).
+              color: selected ? 'var(--cta-text)' : undefined,
+            }}
+          >
+            {/* CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, … */}
+            {`Stream ${index + 1}`}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   /** The one pay button of the review, in the payment card on desktop and in
    *  the fixed bottom bar below 1024px (#576 decisions 8–9). Over budget it
@@ -1139,52 +1219,16 @@ export default function DonateFlow() {
             {eventChannels.length === 0 ? (
               <p className="font-body text-sm">No streams are open right now.</p>
             ) : (
-              (eventChannels.length > 1 || awaitingStream) && (
-                <div
-                  ref={streamPicker}
-                  className="shrink-0"
-                  // With several Streams and none chosen the header draws
-                  // attention to the picker (#576 decision 14).
-                  style={
-                    awaitingStream
-                      ? { outline: '2px solid var(--accent)', padding: '6px' }
-                      : undefined
-                  }
-                >
-                  <div role="group" aria-label="Stream" className="flex flex-wrap gap-2">
-                    {eventChannels.map((c, index) => {
-                      // CONTEXT.md: the Channels of a live Event display as Stream 1, Stream 2, …
-                      const label = `Stream ${index + 1}`;
-                      return (
-                        <button
-                          key={c.id}
-                          disabled={busy}
-                          onClick={() => {
-                            pickIntent.current = c.id;
-                            flow.selectChannel(c.id);
-                            pinPickedChannel();
-                          }}
-                          className="font-data font-bold text-sm uppercase px-4 py-2 rounded-sm"
-                          style={{
-                            background:
-                              selectedChannelId === c.id ? 'var(--accent)' : 'var(--border)',
-                            // The CTA ink on the accent fill, not literal black: black
-                            // is only 3.6:1 on the winter light accent (#529, #574).
-                            color: selectedChannelId === c.id ? 'var(--cta-text)' : undefined,
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {awaitingStream && (
-                    <p className="font-body text-sm mt-2">Choose a stream before continuing.</p>
-                  )}
-                </div>
-              )
+              (eventChannels.length > 1 || awaitingStream) && !centredPicker && streamPicker
             )}
-            <div className="col-span-2 lg:w-[460px]">
+            {/* The amount waits for the Stream: dimmed and inactive, with the
+                saved amount still marked. */}
+            <div
+              role="group"
+              aria-label="Donation amount"
+              aria-describedby={choosingStream ? 'choose-stream' : undefined}
+              className="col-span-2 lg:w-[460px]"
+            >
               <div className="grid grid-cols-5 gap-1.5 lg:gap-2">
                 {[5, 10, 25, 50].map((value) => {
                   const selected = validAmount && cents === value * 100;
@@ -1192,7 +1236,8 @@ export default function DonateFlow() {
                     <button
                       key={value}
                       aria-pressed={selected}
-                      className={`btrl-button btrl-button-outline${selected ? ' btrl-button-accent' : ''}`}
+                      disabled={choosingStream}
+                      className={`btrl-button px-0 ${selected ? 'btrl-button-purple' : 'btrl-button-outline'}`}
                       onClick={() => setAmountInput(String(value))}
                     >
                       ${value}
@@ -1205,7 +1250,8 @@ export default function DonateFlow() {
                   min="1"
                   step="0.01"
                   placeholder="Other"
-                  className="min-w-0 px-3 py-2 font-data text-sm tabular-nums"
+                  className="min-w-0 px-3 py-2 font-data text-sm tabular-nums disabled:opacity-50"
+                  disabled={choosingStream}
                   value={amount}
                   onChange={(e) => setAmountInput(sanitizeMoneyInput(e.target.value))}
                 />
@@ -1272,6 +1318,19 @@ export default function DonateFlow() {
         )}
         {step === 'donate' ? (
           <>
+            {choosingStream && (
+              <div className="py-12 lg:py-32 text-center">
+                <h2 className="font-display text-4xl lg:text-5xl leading-none mb-4">
+                  Choose a stream
+                </h2>
+                <p id="choose-stream" className="font-body">
+                  {centredPicker
+                    ? 'Pick a stream to see its polls, targets and rewards.'
+                    : 'Pick a stream above to see its polls, targets and rewards.'}
+                </p>
+                {centredPicker && <div className="mt-8">{streamPicker}</div>}
+              </div>
+            )}
             {/* Several Streams and none chosen: the incentives wait for the
                 Stream pick (#576 decision 14). Below 1024px the three columns
                 become tabs that stay in reach (#576 decision 4); the one
@@ -1439,37 +1498,50 @@ export default function DonateFlow() {
         )}
       </div>
       {/* The bottom bar is always visible, with the totals, the picks and the
-          one main button (#576 decision 6). The right lane keeps that button
-          clear of the floating Feedback button (#576 decision 12) (#578). */}
+          one main button (#576 decision 6). Fixed, with one height for every
+          state: neither the bar nor the amount in it moves as picks come and
+          go. The spacer keeps the end of the page clear of the bar and of the
+          Feedback button, which floats above it (#576 decision 12) (#578). */}
+      {step === 'donate' && (
+        <div aria-hidden="true" style={{ height: 'calc(var(--bottom-bar, 72px) + 24px)' }} />
+      )}
       {step === 'donate' && (
         <div
           data-testid="donate-bottom-bar"
-          className="sticky bottom-0 z-30 border-t"
+          className="donate-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t"
           style={{
+            height: 'var(--bottom-bar, 72px)',
             background: 'var(--surface-raised)',
             borderColor: 'var(--border-strong)',
-            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
           }}
         >
-          <div className="max-w-[1304px] mx-auto pl-4 lg:pl-8 pr-[112px] py-3 flex flex-wrap items-center gap-x-4 lg:gap-x-8 gap-y-2">
-            <div className="font-data text-sm shrink-0">
+          <div className="h-full max-w-[1304px] mx-auto px-4 lg:px-8 flex items-center gap-x-4 lg:gap-x-8">
+            <div className="font-data text-sm shrink-0 min-w-[75px]">
               <span className="block leading-tight">Donation</span>
-              <span className="block font-display text-2xl leading-none text-d-yellow">
+              <span
+                className={`block font-display text-2xl leading-none text-d-yellow ${choosingStream ? 'opacity-50' : ''}`}
+              >
                 {fmt(draft?.amountCents ?? cents)}
               </span>
             </div>
-            {CATEGORY_TABS.map(({ category }) => (
-              <BottomSummary key={category} category={category} pickedText={pickedText(category)} />
-            ))}
-            <div className="ml-auto shrink-0">
+            {!awaitingStream &&
+              CATEGORY_TABS.map(({ category }) => (
+                <BottomSummary
+                  key={category}
+                  category={category}
+                  pickedText={pickedText(category)}
+                />
+              ))}
+            <div className="ml-auto min-w-0 lg:shrink-0 flex">
               {awaitingStream ? (
+                // Dimmed like the amounts: it leads to the picker, never onward.
                 <button
                   type="button"
-                  className="btrl-button min-h-[48px]"
+                  className="btrl-button h-12 px-2 lg:px-5 opacity-50"
                   onClick={() => {
-                    const first = streamPicker.current?.querySelector('button');
-                    first?.focus();
-                    streamPicker.current?.scrollIntoView?.({ block: 'center' });
+                    pickerRef.current?.querySelector('button')?.focus({ preventScroll: true });
+                    pickerRef.current?.scrollIntoView?.({ block: 'center' });
                   }}
                 >
                   Choose a stream
@@ -1477,7 +1549,8 @@ export default function DonateFlow() {
               ) : over ? (
                 <button
                   type="button"
-                  className="btrl-button min-h-[48px]"
+                  // Two lines on phones, inside the one button height.
+                  className="btrl-button h-12 max-lg:w-[140px] py-0 px-1 lg:px-3 max-lg:text-[16px] max-lg:leading-tight"
                   disabled={busy}
                   onClick={() => raise('donate')}
                 >
@@ -1486,7 +1559,7 @@ export default function DonateFlow() {
               ) : (
                 <button
                   type="button"
-                  className="btrl-button min-h-[48px]"
+                  className="btrl-button h-12 min-w-[140px] whitespace-nowrap max-lg:px-3"
                   disabled={!validAmount || busy}
                   onClick={reviewFromDonate}
                 >
@@ -1520,6 +1593,17 @@ export default function DonateFlow() {
   );
 }
 
+function useDesktop() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia?.(DESKTOP);
+      query?.addEventListener('change', onChange);
+      return () => query?.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia?.(DESKTOP).matches ?? false,
+  );
+}
+
 /** One bottom-bar category summary: the picks and the Pool total (#576 decision 6). */
 function BottomSummary({ category, pickedText }: { category: PoolCategory; pickedText: string }) {
   const { used, amount, over } = useCategoryUsage(category);
@@ -1530,7 +1614,13 @@ function BottomSummary({ category, pickedText }: { category: PoolCategory; picke
       </span>
       <span className="block tabular-nums" style={{ color: over ? 'var(--warn-text)' : undefined }}>
         {fmt(used)} of {fmt(amount)}
-        {over && <span className="sr-only">, over budget</span>}
+        {over && (
+          <>
+            {' '}
+            <span aria-hidden="true">!</span>
+            <span className="sr-only">, over budget</span>
+          </>
+        )}
       </span>
     </div>
   );

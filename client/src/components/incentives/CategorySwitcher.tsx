@@ -58,6 +58,21 @@ export function useCategoryUsage(category: PoolCategory) {
   return { used, amount, over, loading, planned: !!plan };
 }
 
+/** "Clear targets" / "Clear rewards" in a category heading (#518): a text
+ *  control, so the heading keeps its height when it appears. */
+export function ClearControl({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="font-data font-bold text-sm uppercase underline underline-offset-2"
+      style={{ color: 'var(--link)' }}
+    >
+      {children}
+    </button>
+  );
+}
+
 /**
  * One progress bar for one category's pool (#517). It carries the #529
  * empty-bar glow: an unused category with something to pick right now lights
@@ -84,9 +99,9 @@ export function CategoryMeter({
       max={amount}
       animateOnChange={false}
       // Over budget takes the web's warn tone (Deep Gold), never the fixed
-      // error red (#574). The selected tab's bar carries the accent; the other
-      // tabs read muted, so all three pool states stay visible (#517).
-      fillColor={over ? 'var(--warn)' : mode === 'tab' && !selected ? 'var(--muted)' : undefined}
+      // error red (#574). The selected tab is filled with the accent, where warn
+      // is nearly invisible: its bar takes the CTA ink, like its text.
+      fillColor={mode === 'tab' && selected ? 'var(--cta-text)' : over ? 'var(--warn)' : undefined}
       emptyGlow={planned && !loading && used === 0 && pickable && (mode === 'heading' || !selected)}
     />
   );
@@ -120,6 +135,7 @@ export function CategoryHeading({
           <InfoTip below text={CATEGORY_TIP[category]} />
         </div>
         <div className="flex items-center gap-3">
+          {actions}
           <span
             className="font-data font-bold text-sm tabular-nums"
             style={{ color: over ? 'var(--warn-text)' : undefined }}
@@ -135,7 +151,6 @@ export function CategoryHeading({
               </>
             )}
           </span>
-          {actions}
         </div>
       </div>
       <div className="hidden lg:block">
