@@ -6977,6 +6977,13 @@ components:
             The automatic poll pick (#585), or null when the rules suppress it.
             Always present on a planned or stored plan; plans stored before this
             field read as null.
+        comment_stops_target:
+          type: boolean
+          description: >-
+            The donor's comment keeps the automatic target money off (#585),
+            decided by the server at createPledge. Only on a stored or corrected
+            plan; the exact plan comparison ignores it, and plans stored before
+            this field lack it.
         wallet_applied_cents: { type: integer, minimum: 0 }
         new_money_cents: { type: integer, minimum: 0 }
         requires_shipping: { type: boolean }

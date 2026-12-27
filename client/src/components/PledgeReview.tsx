@@ -97,14 +97,18 @@ export default function PledgeReview({
   const optOut = plan.auto_opt_out ?? { poll: false, target: false };
   const editable = !!onAutoOptOutChange;
   const { flags } = useFeatureFlags();
-  /** The comment turns this category's automatic money off (#585). */
+  /** The comment turns this category's automatic money off (#585). A confirmed
+   *  plan carries its own decisions — a stored poll pick was made, and the target
+   *  decision rides beside it — so today's flags never rewrite a receipt. */
   const commentOff = (category: AutoOptOutCategory) =>
-    commentPresent &&
-    (category === 'poll'
-      ? // The poll pick never reaches the plan when a comment suppresses it;
-        // this guard only covers a plan computed before the comment was typed.
-        !flags['auto-poll-pick-with-comment']
-      : !flags['auto-target-pick-with-comment']);
+    readOnly
+      ? category === 'target' && plan.comment_stops_target === true
+      : commentPresent &&
+        (category === 'poll'
+          ? // The poll pick never reaches the plan when a comment suppresses it;
+            // this guard only covers a plan computed before the comment was typed.
+            !flags['auto-poll-pick-with-comment']
+          : !flags['auto-target-pick-with-comment']);
   /** Automatic money the ✕ removes / the undo restores: the Pool money the
    *  donor did not direct (the top-ups, the automatic poll pick, or the
    *  automatic target row). The poll pick adds only its tie amount, never the
@@ -153,18 +157,30 @@ export default function PledgeReview({
   // target: another pick absorbs it, or the Default target list has room.
   // Money no target takes is not mentioned (#575), and with the target opt-out
   // the excess reaches no target at all, so the review never says it does (#516).
-  const remainderReachesTargets =
-    !optOut.target &&
-    !!cap &&
-    cap.rows.reduce(
-      (sum, row) => sum + Math.max(0, row.donor_cents + row.auto_cents - row.intended_cents),
-      0,
-    ) +
-      Math.min(
-        cap.continuation_cents,
-        defaultTargetChain.reduce((sum, row) => sum + row.remaining_cents, 0),
-      ) >
-      0;
+  // The list still holds the donor's own targets; their room is spent already.
+  let movedCents =
+    !cap || optOut.target
+      ? 0
+      : cap.rows.reduce(
+          (sum, row) => sum + Math.max(0, row.donor_cents + row.auto_cents - row.intended_cents),
+          0,
+        ) +
+        Math.min(
+          cap.continuation_cents,
+          defaultTargetChain
+            .filter((row) => !cap.rows.some((picked) => picked.target_id === row.id))
+            .reduce((sum, row) => sum + row.remaining_cents, 0),
+        );
+  /** What each capped row's remainder really moves, in row order. */
+  const movedFrom = new Map<string, number>();
+  for (const row of cap?.rows ?? []) {
+    const moved = Math.min(
+      movedCents,
+      Math.max(0, row.intended_cents - row.donor_cents - row.auto_cents),
+    );
+    movedFrom.set(row.target_id, moved);
+    movedCents -= moved;
+  }
   // The target line names a target only from the live preview (#575): with no
   // target picked, the whole donation goes toward the stream's current target.
   const currentTargetTitle = defaultTargetChain[0]?.title ?? defaultTarget?.title ?? null;
@@ -218,7 +234,7 @@ export default function PledgeReview({
               // The row leads with what the target actually gets (#575): its
               // remaining need. The old two cap paragraphs collapse to one line.
               const placed = capRow.donor_cents + capRow.auto_cents;
-              const remainder = capRow.intended_cents - placed;
+              const moved = movedFrom.get(s.target_id) ?? 0;
               return (
                 <div key={index} className="mb-2 font-data text-sm">
                   <div className="flex justify-between gap-4">
@@ -232,8 +248,8 @@ export default function PledgeReview({
                   </div>
                   <p className="font-body text-sm text-off-white/55" data-testid="review-cap-note">
                     It only needs {fmt(targetRemaining?.[s.target_id] ?? 0)} more.
-                    {remainderReachesTargets && remainder > 0
-                      ? ` The other ${fmt(remainder)} goes to other targets.`
+                    {moved > 0
+                      ? ` ${moved < capRow.intended_cents - placed ? '' : 'The other '}${fmt(moved)} goes to other targets.`
                       : ''}
                   </p>
                 </div>

@@ -221,8 +221,10 @@ function normalizeAutoOptOut(value: unknown): AutoOptOut {
  * corrected 409 plan can be resubmitted unchanged.
  */
 function planForComparison(plan: PledgePlan): PledgePlan {
+  const compared = { ...plan };
+  delete compared.comment_stops_target;
   return {
-    ...plan,
+    ...compared,
     selections: plan.selections.map((selection) => {
       const rest = { ...selection };
       delete rest.label;
@@ -518,6 +520,12 @@ export async function createPledge(input: CreatePledgeInput) {
           ...s,
           label: displayLabels[index] ?? null,
         })),
+        // Decided here, once, like the automatic poll pick (#585): a flag change
+        // before payment must not make the receipt and the money disagree.
+        comment_stops_target:
+          comment !== null &&
+          !selections.some((selection) => selection.kind === 'TARGET') &&
+          !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment')),
       };
       if (Object.values(plan.overage_cents).some((cents) => cents > 0)) {
         throw Object.assign(httpError(400, 'Selections exceed the pledge amount in a Pool'), {
