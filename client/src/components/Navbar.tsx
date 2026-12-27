@@ -22,9 +22,10 @@ export default function Navbar() {
   // The resume call to action reads the shell's draft store (#467). Staff
   // shells render this nav bar without one — staff screens never couple to the
   // browser draft (#193) — so there the call to action is the plain "donate",
-  // as inside the donation flow itself.
+  // as inside the donation flow itself. `/` counts as inside the flow too
+  // (#576).
   const draft = useOptionalDraftPledge()?.draft ?? null;
-  const resume = draft && !location.pathname.startsWith('/donate');
+  const resume = draft && location.pathname !== '/' && !location.pathname.startsWith('/donate');
   const donatePath = draft
     ? `${draft.path}?${new URLSearchParams({
         step: draft.lastStep,
@@ -69,15 +70,6 @@ export default function Navbar() {
             and this slot is 40px. The homepage link stays the accessible name. */}
         <img src={navMarkSrcFor(resolved, season)} alt="ESA" width={40} height={40} />
       </Link>
-      <NavLink
-        to="/"
-        end
-        className={({ isActive }) =>
-          `font-data font-bold text-sm tracking-wider uppercase ${isActive ? 'text-off-white' : 'text-off-white/55 hover:text-off-white'}`
-        }
-      >
-        home
-      </NavLink>
       <NavLink
         to="/help"
         className={({ isActive }) =>

@@ -101,6 +101,11 @@ breaking changes.
 
 ### Fixed
 
+- **The navbar drops "home" and reads "resume $X donation" only outside the donation flow (#576).**
+  This finishes decision 16 of the D2 donate page, which shipped incomplete: the logo keeps its
+  `/` link and accessible name, and `/` counts as inside the flow, so with a draft the donation
+  link reads "donate" there and "resume $X donation" on pages like `/help`.
+
 - **The staging incentive test no longer makes Kollekt log a duplicate-tag error (#533).** It
   now reads the `staging-incentive-list-demo` tag first and creates it only when it is missing
   (a create that loses the race to an overlapping run is still accepted), so the second run in a
