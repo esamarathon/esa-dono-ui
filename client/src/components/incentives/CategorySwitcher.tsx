@@ -25,6 +25,8 @@ function fmt(cents: number) {
  * (an open poll with a pickable option or its write-in) and TargetList's add
  * row (active and not complete). One computation for every meter (#576 e).
  */
+// Context hooks share the provider module; they do not define render components.
+// eslint-disable-next-line react-refresh/only-export-components
 export function usePickable(): Record<PoolCategory, boolean> {
   const { rewards, polls, targets, selections } = useDraftPledge();
   return {
@@ -47,6 +49,7 @@ export function usePickable(): Record<PoolCategory, boolean> {
 }
 
 /** One category's pool usage against the donation amount (#517). */
+// eslint-disable-next-line react-refresh/only-export-components
 export function useCategoryUsage(category: PoolCategory) {
   const { draft, plan, loading } = useDraftPledge();
   const used = plan?.usage_cents[category] ?? 0;

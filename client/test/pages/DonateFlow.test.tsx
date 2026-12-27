@@ -284,32 +284,6 @@ function poolName(name: string) {
   );
 }
 
-/**
- * Drives the pinned state of the sticky pool bar (#574). jsdom has no
- *  IntersectionObserver: this records the callbacks and fires them the way
- *  the sentinel above the bar does when it crosses the top edge of the
- *  viewport (scrolled past: not intersecting, above the root).
- */
-function mockPinDetection() {
-  const callbacks: ((entries: unknown[]) => void)[] = [];
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      constructor(cb: (entries: unknown[]) => void) {
-        callbacks.push(cb);
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  return (pinned: boolean) =>
-    act(() => {
-      for (const cb of callbacks)
-        cb([{ isIntersecting: false, boundingClientRect: { top: pinned ? -5 : 5 } }]);
-    });
-}
-
 describe('amount-first donate through the routed flow', () => {
   beforeEach(() => {
     vi.clearAllMocks();

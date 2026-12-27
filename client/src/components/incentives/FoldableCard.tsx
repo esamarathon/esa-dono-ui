@@ -13,6 +13,8 @@ export interface Fold {
  * jumps (the prototype's `long` mode). Short categories render their cards as
  * always-open.
  */
+// The fold hook shares this module with its card pieces; it renders nothing.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useCardFold<T extends { id: string }>(
   items: readonly T[],
 ): (id: string) => Fold | undefined {

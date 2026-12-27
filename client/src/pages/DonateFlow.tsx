@@ -220,9 +220,6 @@ export default function DonateFlow() {
     loading,
     channels,
     selectedChannelId,
-    rewards,
-    polls,
-    targets,
     selections,
     refreshEditable,
     success,
@@ -1158,7 +1155,7 @@ export default function DonateFlow() {
             >
               ← Edit amount or incentives
             </button>
-            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+            {/* tabIndex -1 lets the step swap move focus here (#576). */}
             <h2
               ref={reviewHeading}
               tabIndex={-1}
