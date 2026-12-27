@@ -6,8 +6,8 @@
  * what is still owed. A paid Checkout Session alone is not a parcel: its reward
  * may be refunded, its claim reversed, or the payment kept as Wallet credit
  * because the goods sold out. So each paid session is matched with the donation
- * (or the auction win) it settled, and only live claims are packed. The database
- * is read, never written.
+ * (or the auction win) it settled, and only claims still waiting to be fulfilled
+ * are packed. The database is read, never written.
  *
  * The zero-amount line items are the purchased goods: this app writes one per
  * physical reward row, each with `reward_id`/`variant_id` product metadata
@@ -76,9 +76,22 @@ function utcDay(value: string, endOfDay: boolean): number {
   return Math.floor(ms / 1000) + (endOfDay ? 86_399 : 0);
 }
 
+/** What the `check` column says: a human decides before the parcel is packed. */
+const CHECK = {
+  unknown: 'Not recorded in the app; do not pack yet',
+  partRefund: 'Partly refunded in Stripe; ask before packing',
+};
+
 /** What one paid session means for the packer. */
 type Verdict =
-  | { kind: 'ship'; items: string; donationId?: string; check?: string }
+  | {
+      kind: 'ship';
+      items: string;
+      donationId?: string;
+      check?: string;
+      /** Money the app itself sent back for this payment. */
+      appRefundedCents?: number;
+    }
   /** Nothing in it was ever a parcel (a digital-only pledge). */
   | { kind: 'nothing' }
   /** Goods were paid for, but must not leave the warehouse. */
@@ -120,6 +133,7 @@ async function pledgeVerdict(
       status: true,
       pledge: { select: { status: true } },
       reward_claims: { select: { reward_id: true, variant_id: true, status: true } },
+      payment_refunds: { select: { status: true, item_cents: true, shipping_cents: true } },
     },
   });
   // Paid, but the app has no record of it: a human decides, so it stays listed.
@@ -127,25 +141,42 @@ async function pledgeVerdict(
     return {
       kind: 'ship',
       items: itemList(goods),
-      check: 'Not recorded in the app; do not pack yet',
+      check: CHECK.unknown,
     };
   if (donation.status !== 'COMPLETED')
     return { kind: 'held', reason: `donation is ${donation.status}` };
   if (donation.pledge && donation.pledge.status !== 'FULFILLED')
     return { kind: 'held', reason: `kept as wallet credit (${donation.pledge.status})` };
-  // One claim is one unit. CANCELLING (a refund on its way) and REVERSED are not owed.
+  // One claim is one unit, and only PENDING is still owed: FULFILLED is packed
+  // already, CANCELLING is a refund on its way, REVERSED is gone.
   const owed = new Map<string, number>();
   for (const claim of donation.reward_claims) {
-    if (claim.status !== 'PENDING' && claim.status !== 'FULFILLED') continue;
+    if (claim.status !== 'PENDING') continue;
     const key = unitKey(claim.reward_id, claim.variant_id);
     owed.set(key, (owed.get(key) ?? 0) + 1);
   }
   const live = goods
     .map((item) => ({ ...item, quantity: Math.min(item.quantity, owed.get(item.key) ?? 0) }))
     .filter((item) => item.quantity > 0);
-  return live.length > 0
-    ? { kind: 'ship', items: itemList(live), donationId: donation.id }
-    : { kind: 'held', reason: 'no live claim (refunded, reversed or sold out)' };
+  if (live.length === 0) {
+    const bought = new Set(goods.map((item) => item.key));
+    const fulfilled = donation.reward_claims.some(
+      (claim) =>
+        claim.status === 'FULFILLED' && bought.has(unitKey(claim.reward_id, claim.variant_id)),
+    );
+    return {
+      kind: 'held',
+      reason: fulfilled
+        ? 'already marked fulfilled'
+        : 'no live claim (refunded, reversed or sold out)',
+    };
+  }
+  // FAILED and RESOLVED refunds never left, or came back. A REQUESTED one may
+  // have reached Stripe already.
+  const appRefundedCents = donation.payment_refunds
+    .filter((refund) => refund.status !== 'FAILED' && refund.status !== 'RESOLVED')
+    .reduce((sum, refund) => sum + refund.item_cents + refund.shipping_cents, 0);
+  return { kind: 'ship', items: itemList(live), donationId: donation.id, appRefundedCents };
 }
 
 async function auctionVerdict(
@@ -167,7 +198,7 @@ async function auctionVerdict(
       ? {
           kind: 'ship',
           items: '1× Auction prize',
-          check: 'Not recorded in the app; do not pack yet',
+          check: CHECK.unknown,
         }
       : { kind: 'nothing' };
   if (auction.type !== 'PHYSICAL') return { kind: 'nothing' };
@@ -205,9 +236,16 @@ export async function collectParcels(
     let verdict = auctionId
       ? await auctionVerdict(db, auctionId, session.id, !!address)
       : await pledgeVerdict(stripe, db, session.id);
-    // A refund made in the Stripe Dashboard never reaches the claim.
+    // A refund made in the Stripe Dashboard never reaches the claim. A partial one
+    // does not say what it was for, so a human decides.
     if (verdict.kind === 'ship' && charge?.refunded)
       verdict = { kind: 'held', reason: 'fully refunded in Stripe' };
+    else if (
+      verdict.kind === 'ship' &&
+      !verdict.check &&
+      (charge?.amount_refunded ?? 0) > (verdict.appRefundedCents ?? 0)
+    )
+      verdict = { ...verdict, check: CHECK.partRefund };
     if (verdict.kind === 'nothing') {
       nothingToShip++;
       continue;
@@ -263,12 +301,16 @@ async function main() {
 
   const { rows, held, nothingToShip } = await collectParcels(new Stripe(key), prisma, { from, to });
   await writeCsv(out, rows);
-  const unknown = rows.filter((row) => row.at(-1)).length;
+  const checks = (text: string) => rows.filter((row) => row.at(-1) === text).length;
+  const unknown = checks(CHECK.unknown);
+  const partRefunds = checks(CHECK.partRefund);
   console.log(`orders: ${rows.length} → ${out}`);
   if (unknown)
     console.log(
       `check: ${unknown} order(s) not recorded in the app — if that is all of them, DATABASE_URL is the wrong database`,
     );
+  if (partRefunds)
+    console.log(`check: ${partRefunds} order(s) partly refunded in Stripe — ask before packing`);
   if (held.length) {
     console.log(`held back: ${held.length} paid session(s) with goods that must not ship`);
     for (const { sessionId, reason } of held) console.log(`  ${sessionId}: ${reason}`);

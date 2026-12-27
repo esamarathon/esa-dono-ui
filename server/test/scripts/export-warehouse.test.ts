@@ -19,6 +19,7 @@ const reward = await prisma.reward.create({
 afterEach(async () => {
   await prisma.auctionWin.deleteMany({ where: { donor_id: donor.id } });
   await prisma.auction.deleteMany({ where: { event_id: event.id } });
+  await prisma.paymentRefund.deleteMany({ where: { donation: { donor_id: donor.id } } });
   await prisma.rewardClaim.deleteMany({ where: { donor_id: donor.id } });
   await prisma.donation.deleteMany({ where: { donor_id: donor.id } });
 });
@@ -33,12 +34,14 @@ type Session = {
   metadata?: Record<string, string>;
   goods?: number;
   refunded?: boolean;
+  /** Everything Stripe sent back so far, whoever asked for it. */
+  refundedCents?: number;
 };
 
 /** The two Stripe lists the export reads. */
 function stripeWith(...sessions: Session[]): Stripe {
   async function* list() {
-    for (const { id, metadata = {}, refunded = false } of sessions)
+    for (const { id, metadata = {}, refunded = false, refundedCents = 0 } of sessions)
       yield {
         id,
         created: 1_796_083_200,
@@ -46,7 +49,7 @@ function stripeWith(...sessions: Session[]): Stripe {
         metadata,
         payment_intent: {
           metadata: {},
-          latest_charge: { refunded },
+          latest_charge: { refunded, amount_refunded: refundedCents },
           shipping: { name: 'Åsa', address: { line1: 'Storgatan 1', postal_code: '01234' } },
         },
       };
@@ -83,13 +86,14 @@ async function donation(id: string, status: string, claims: string[]) {
         })),
       },
     },
+    include: { reward_claims: true },
   });
 }
 
-it('packs only the units with a live claim', async () => {
+it('packs only the units still waiting to be fulfilled', async () => {
   const id = `cs_live_${randomUUID()}`;
-  const row = await donation(id, 'COMPLETED', ['PENDING', 'REVERSED', 'CANCELLING']);
-  const { rows, held } = await collect({ id, goods: 3 });
+  const row = await donation(id, 'COMPLETED', ['PENDING', 'FULFILLED', 'REVERSED', 'CANCELLING']);
+  const { rows, held } = await collect({ id, goods: 4 });
   expect(held).toEqual([]);
   expect(rows).toHaveLength(1);
   expect(rows[0]).toContain('1× Race Tee');
@@ -108,6 +112,42 @@ it.each([
   const { rows, held } = await collect({ id, goods: 1, refunded });
   expect(rows).toEqual([]);
   expect(held.map((row) => row.sessionId)).toEqual([id]);
+});
+
+it('does not list a parcel again once its claims are marked fulfilled', async () => {
+  const id = `cs_packed_${randomUUID()}`;
+  await donation(id, 'COMPLETED', ['FULFILLED', 'FULFILLED']);
+  expect(await collect({ id, goods: 2 })).toEqual({
+    rows: [],
+    held: [{ sessionId: id, reason: 'already marked fulfilled' }],
+    nothingToShip: 0,
+  });
+});
+
+it.each([
+  ['a partial refund made in Stripe', 500, null, /partly refunded in stripe/i],
+  ['a partial refund the app made', 3000, 'SUCCEEDED', /^$/],
+  ['an app refund still on its way', 3000, 'REQUESTED', /^$/],
+  ['a Stripe refund on top of the one the app made', 3500, 'SUCCEEDED', /partly refunded/i],
+  ['a Stripe refund after the app one failed', 500, 'FAILED', /partly refunded/i],
+])('keeps the row and checks it for %s', async (_name, refundedCents, status, check) => {
+  const id = `cs_part_${randomUUID()}`;
+  const row = await donation(id, 'COMPLETED', ['PENDING', 'REVERSED']);
+  if (status)
+    await prisma.paymentRefund.create({
+      data: {
+        donation_id: row.id,
+        claim_id: row.reward_claims.find((claim) => claim.status === 'REVERSED')!.id,
+        item_cents: 2500,
+        shipping_cents: 500,
+        status,
+        created_by: 'admin',
+      },
+    });
+  const { rows } = await collect({ id, goods: 2, refundedCents });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toContain('1× Race Tee');
+  expect(rows[0]!.at(-1)).toMatch(check);
 });
 
 it('flags a paid session the app does not know, and counts one without goods apart', async () => {

@@ -106,7 +106,9 @@ breaking changes.
   rewards, refunded donations and payments kept as Wallet credit; it prints each of them with the
   reason. Won physical auctions get a row. A new `check` column marks a payment the app does not
   know. Donor text can no longer run as a spreadsheet formula, the file opens as UTF-8 in Excel,
-  and only its owner can read it.
+  and only its owner can read it. A reward already marked `FULFILLED` is not
+  listed again on a later export, and a payment partly refunded in the Stripe Dashboard keeps
+  its row with a warning in the `check` column.
 
 - **Staging: a failed overlay restart is tried again.** `staging/reconcile.py` recorded the new
   overlay configuration before the restart, so a failed restart was never repeated. It now keeps

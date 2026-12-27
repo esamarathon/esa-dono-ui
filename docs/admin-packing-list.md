@@ -33,11 +33,17 @@ The script writes one CSV row per parcel: a paid pledge with a physical reward, 
 auction for a physical item. Stripe supplies the goods and the address. The application
 database says what is still owed, so these payments are left out:
 
+- a reward already marked `FULFILLED` (§3), so a later export of the same dates does not
+  list it again;
 - a reward that was refunded, reversed, or is being refunded;
 - a donation marked refunded or charged back, and a payment fully refunded in Stripe;
 - a pledge whose goods sold out before the payment arrived: the donor has Wallet credit.
 
-The run lists each of them under `held back` with the reason. The script reads the
+A won auction has no claim to mark, so it appears on every export that covers its payment
+date: tick those parcels off yourself.
+
+The run lists each payment it leaves out under `held back` with the reason. A pledge with
+some items left to pack keeps its row, with only those items. The script reads the
 application database and never writes to it.
 
 From the repository root:
@@ -71,9 +77,11 @@ What the run reports:
 ```
 mode: LIVE
 orders: 214 → /home/packer/packing/warehouse.csv
-held back: 2 paid session(s) with goods that must not ship
+check: 1 order(s) partly refunded in Stripe — ask before packing
+held back: 3 paid session(s) with goods that must not ship
   cs_live_a1…: donation is REFUNDED
   cs_live_b2…: no live claim (refunded, reversed or sold out)
+  cs_live_c3…: already marked fulfilled
 skipped: 37 paid session(s) with nothing to ship
 ```
 
@@ -121,16 +129,16 @@ whole Event, use the export script.
 1. Work down the CSV, one row per parcel, and tick each line in `items` against the box.
 2. Mark the claim `FULFILLED` in the app: `/admin/donations` lists the claims
    (`PATCH /api/admin/claims/<id>` from the API). The claim row is what staff read later
-   when a donor asks where their reward is.
-3. Do not pack a row with text in the `check` column until someone has found the payment
-   in the app.
+   when a donor asks where their reward is, and what keeps the parcel off the next export.
+3. Do not pack a row with text in the `check` column until someone has looked into it (§4).
 
 ## 4. When a row looks wrong
 
 | Symptom                                         | Likely cause                                                                                                         | What to do                                                                                  |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | No row for a donor who expected a parcel        | The payment was recorded before the zero-amount rows existed, or the pledge was Wallet-only and never reached Stripe | Read the payment in the Dashboard (**Option 2**), and the claims at `/admin/donations/<id>` |
-| The payment is under `held back`                | The reward was refunded or reversed, or it sold out and the donor has Wallet credit                                  | Nothing to pack; read the claims at `/admin/donations/<id>` if the donor asks               |
+| The payment is under `held back`                | The reward was refunded or reversed, it sold out and the donor has Wallet credit, or it is already marked fulfilled  | Nothing to pack; read the claims at `/admin/donations/<id>` if the donor asks               |
+| `check` says `Partly refunded in Stripe`        | Someone refunded part of the payment in the Stripe Dashboard, so the app does not know what it was for               | Ask whoever made the refund which items still ship                                          |
 | `check` says `Not recorded in the app`          | The paid notification never reached the app, or `DATABASE_URL` is another database                                   | Check the webhook deliveries and the database before packing                                |
 | Address columns are empty                       | Checkout collected no shipping details for that payment                                                              | Open the payment in Stripe; contact the donor for an address                                |
 | `donation_id` is empty                          | The paid notification never reached the app, or the metadata write failed                                            | Match the parcel by `pledge_token`; check the webhook deliveries                            |
