@@ -118,6 +118,9 @@ breaking changes.
 
 ### Fixed
 
+- **The wallet's credit balances stay below the navbar while scrolling.** The sticky navbar (#581)
+  covered the balance bar on phones and the top of the balance panel on desktop.
+
 - **The category headings and tabs stay below the navbar while scrolling.** The navbar became
   sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
   total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
