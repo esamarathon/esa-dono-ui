@@ -139,6 +139,15 @@ export default function StaffHelp({ role }: { role: Role }) {
           admin can use the ordinary reversal otherwise. A donor can remove the automatic
           poll/target money at review (#516); the list then labels that category{' '}
           <Term>donor removed this</Term> — information only, no block and no extra confirm step.
+          With <Term>auto-poll-pick</Term> on, a donation with no poll selection instead puts just
+          enough poll money on the open poll ending soonest to tie its leading option: one
+          (auto-assigned) vote with <Term>source = auto</Term>, option and amount fixed at pledge
+          time. A poll with no end time is never picked, and money past the tie — or all of it when
+          the options are already tied — stays Unused pool money. A non-blank donor comment turns
+          the automatic money off in a category where the donor picked nothing (#585), unless the
+          matching <Term>-with-comment</Term> flag is on; with one of those flags on, moderators
+          cannot move the automatic money on a commented donation, and an admin reversal gives the
+          donor Pool credit, not Unused pool money.
         </p>
         <p>
           <Term>Default target list</Term> is an ordered list of own-Channel or shared targets. The
@@ -147,7 +156,10 @@ export default function StaffHelp({ role }: { role: Role }) {
           closest shared target. The Channel editor names the current recipient; fulfillment checks
           again. A donation whose donor removed the automatic target money gets none of this: only
           the typed amounts count, and money a capped target or a closed pick releases stays Unused
-          pool money instead of moving onward.
+          pool money instead of moving onward. With a non-blank donor comment and{' '}
+          <Term>auto-target-pick-with-comment</Term> off, a donation with no target selection gets
+          no automatic target money at all: the lists and the fallback are both skipped and the
+          money stays Unused pool money (#585).
         </p>
         <p>
           <Term>Event end</Term> is distinct from deactivation. Only admins can End an inactive

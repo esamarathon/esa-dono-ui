@@ -71,4 +71,5 @@ dry-run line for line.
 Activation is dono-side: imported incentives start INACTIVE, and `is_active`,
 `ends_at` and quantities are never synced. Activate the incentives at launch
 and set poll end times by hand (`closeAtHint` is not imported), then activate
-the Event — all following docs/admin-event-setup.md.
+the Event — all following docs/admin-event-setup.md. The automatic poll pick
+(#585) needs an end time: a poll without one is never picked.

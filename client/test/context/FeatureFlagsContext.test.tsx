@@ -24,6 +24,9 @@ describe('FeatureFlagsContext', () => {
     expect(result.current.loading).toBe(true);
     expect(result.current.flags).toEqual({
       auctions: false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: false,
       'seasonal-themes': false,
@@ -38,6 +41,9 @@ describe('FeatureFlagsContext', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.flags).toEqual({
       auctions: false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: false,
       'seasonal-themes': false,
@@ -47,6 +53,9 @@ describe('FeatureFlagsContext', () => {
   it('shows the real values after a successful fetch', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: true,
       'seasonal-themes': true,
@@ -57,6 +66,9 @@ describe('FeatureFlagsContext', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.flags).toEqual({
       auctions: true,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: true,
       'seasonal-themes': true,

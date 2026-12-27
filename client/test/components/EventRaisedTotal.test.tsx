@@ -13,6 +13,9 @@ import { EVENT_TOTAL_COIN_MS, EVENT_TOTAL_POLL_MS } from '../../src/config';
 function flags(eventTotal: boolean) {
   return {
     auctions: false,
+    'auto-poll-pick': false,
+    'auto-poll-pick-with-comment': false,
+    'auto-target-pick-with-comment': false,
     'event-total': eventTotal,
     feedback: false,
     'seasonal-themes': false,

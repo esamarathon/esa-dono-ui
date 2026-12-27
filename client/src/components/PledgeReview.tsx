@@ -5,6 +5,7 @@ import {
   type PoolCategory,
 } from '@dono/shared';
 import { CATEGORY_DISPLAY } from '../lib/categoryWords';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import type { DraftSelection } from '../types';
 
 type TargetChain = Array<{ id: string; title: string; remaining_cents: number }>;
@@ -27,6 +28,7 @@ export default function PledgeReview({
   previewError = false,
   readOnly = false,
   onAutoOptOutChange,
+  commentPresent = false,
 }: {
   plan: PledgePlan;
   selections?: DraftSelection[];
@@ -48,6 +50,12 @@ export default function PledgeReview({
    * shows no ✕ and no undo, as the read-only pending view and the receipt do.
    */
   onAutoOptOutChange?: (category: AutoOptOutCategory, optedOut: boolean) => void;
+  /**
+   * A non-blank donor comment (#585): it turns the automatic money off in a
+   * category the donor picked nothing in, unless a `-with-comment` flag says
+   * otherwise — so the review shows no automatic row there.
+   */
+  commentPresent?: boolean;
 }) {
   // Only model the cap when every selected target's live need is known; a stale
   // or empty catalog must not read as "this target is full".
@@ -81,10 +89,23 @@ export default function PledgeReview({
   // amounts count. Plans stored before the opt-out read as both false.
   const optOut = plan.auto_opt_out ?? { poll: false, target: false };
   const editable = !!onAutoOptOutChange;
+  const { flags } = useFeatureFlags();
+  /** The comment turns this category's automatic money off (#585). */
+  const commentOff = (category: AutoOptOutCategory) =>
+    commentPresent &&
+    (category === 'poll'
+      ? // The poll pick never reaches the plan when a comment suppresses it;
+        // this guard only covers a plan computed before the comment was typed.
+        !flags['auto-poll-pick-with-comment']
+      : !flags['auto-target-pick-with-comment']);
   /** Automatic money the ✕ removes / the undo restores: the Pool money the
-   *  donor did not direct (the top-ups, or the automatic target row). */
+   *  donor did not direct (the top-ups, the automatic poll pick, or the
+   *  automatic target row). The poll pick adds only its tie amount, never the
+   *  whole Pool. */
   const removedCents = (category: AutoOptOutCategory) =>
-    Math.max(0, plan.pledge_amount_cents - plan.usage_cents[category]);
+    category === 'poll' && plan.auto_poll_pick
+      ? plan.auto_poll_pick.amount_cents
+      : Math.max(0, plan.pledge_amount_cents - plan.usage_cents[category]);
   const categoryWord = (category: AutoOptOutCategory) => CATEGORY_DISPLAY[category].toLowerCase();
   const removeName = (category: AutoOptOutCategory) =>
     `Remove the money added automatically to your ${categoryWord(category)}`;
@@ -251,15 +272,41 @@ export default function PledgeReview({
           })}
         </section>
       ))}
+      {/* The automatic poll pick (#585): fixed at createPledge, so the row
+          names its option even read-only. The ✕ and undo are the ones from
+          (#516). */}
+      {plan.auto_poll_pick &&
+        (optOut.poll ? (
+          editable ? (
+            removedLine('poll')
+          ) : null
+        ) : commentOff('poll') ? null : (
+          <div
+            className="flex items-start justify-between gap-4"
+            data-testid="review-auto-poll-row"
+          >
+            <p className="font-body text-sm text-off-white/55">
+              Your {fmt(plan.auto_poll_pick.amount_cents)} also goes toward{' '}
+              <strong>{plan.auto_poll_pick.label}</strong> in{' '}
+              <strong>{plan.auto_poll_pick.poll_title}</strong>.{' '}
+              <span className="font-data text-xs uppercase tracking-wide text-off-white/45">
+                (auto-assigned)
+              </span>
+            </p>
+            {editable && removeButton('poll')}
+          </div>
+        ))}
       {/* With no target picked, the automatic target row carries the whole
           target Pool to the Default target list and the auto-target-fallback
-          step; its ✕ is the targets category's one ✕ (#516). */}
+          step; its ✕ is the targets category's one ✕ (#516). A comment turns
+          this row off (#585) until `auto-target-pick-with-comment` says
+          otherwise. */}
       {!picked('target') &&
         (optOut.target ? (
           editable ? (
             removedLine('target')
           ) : null
-        ) : readOnly ? (
+        ) : commentOff('target') ? null : readOnly ? (
           genericTargetLine
         ) : previewError || currentTargetTitle ? (
           <div

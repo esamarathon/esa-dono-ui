@@ -14,10 +14,30 @@ export interface AutoOptOut {
 }
 export type AutoOptOutCategory = keyof AutoOptOut;
 
-/** Stored plans predate later fields (#67 label, #516 auto_opt_out). */
+/**
+ * The automatic poll pick (#585): where the donation's undirected poll money
+ * goes when the flags allow it. Its own place in the plan — never an ordinary
+ * selection (a selection would be topped up to the full pledge, past the tie
+ * limit) and never part of `usage_cents`. Fixed at `createPledge` (option and
+ * amount), recorded as one `source = auto` vote at fulfillment unless the poll
+ * or the option closed first. `label` and `poll_title` are display metadata
+ * like `PlannedSelection.label`: the exact plan comparison ignores them.
+ */
+export interface AutoPollPick {
+  poll_id: string;
+  option_id: string;
+  amount_cents: number;
+  /** Option display name captured at pick time. */
+  label: string;
+  /** Poll display name captured at pick time. */
+  poll_title: string;
+}
+
+/** Stored plans predate later fields (#67 label, #516 auto_opt_out, #585 auto_poll_pick). */
 export function parsePledgePlan(json: string): PledgePlan {
-  const plan = JSON.parse(json) as Omit<PledgePlan, 'auto_opt_out'> & {
+  const plan = JSON.parse(json) as Omit<PledgePlan, 'auto_opt_out' | 'auto_poll_pick'> & {
     auto_opt_out?: Partial<AutoOptOut>;
+    auto_poll_pick?: AutoPollPick | null;
   };
   return {
     ...plan,
@@ -25,6 +45,7 @@ export function parsePledgePlan(json: string): PledgePlan {
       poll: plan.auto_opt_out?.poll ?? false,
       target: plan.auto_opt_out?.target ?? false,
     },
+    auto_poll_pick: plan.auto_poll_pick ?? null,
   };
 }
 
@@ -69,6 +90,8 @@ export interface PledgePlan {
   top_up_rows: Array<{ selection_index: number; amount_cents: number }>;
   /** Categories whose automatic money the donor removed at review (#516). */
   auto_opt_out: AutoOptOut;
+  /** The automatic poll pick (#585), or null when the rules suppress it. */
+  auto_poll_pick: AutoPollPick | null;
   wallet_applied_cents: number;
   new_money_cents: number;
   requires_shipping: boolean;
@@ -92,6 +115,12 @@ export function planPledge(input: {
   available_wallet_cents: number | null;
   /** The donor removed the automatic money of these categories (#516). */
   auto_opt_out?: Partial<AutoOptOut> | undefined;
+  /**
+   * The automatic poll pick (#585), computed by the caller with
+   * `planAutoPollPick` from live votes and flags. Stored verbatim and never
+   * topped up; absent means no pick.
+   */
+  auto_poll_pick?: AutoPollPick | null | undefined;
 }): PledgePlan {
   const d = input.pledge_amount_cents;
   const autoOptOut: AutoOptOut = {
@@ -194,6 +223,7 @@ export function planPledge(input: {
     overage_cents: overage,
     top_up_rows: topUps,
     auto_opt_out: autoOptOut,
+    auto_poll_pick: input.auto_poll_pick ?? null,
     wallet_applied_cents: wallet,
     new_money_cents: d - wallet,
     requires_shipping: physical > 0,

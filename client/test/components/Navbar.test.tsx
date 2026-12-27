@@ -77,6 +77,9 @@ describe('Navbar', () => {
     vi.mocked(getChannels).mockResolvedValue([]);
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: false,
       'seasonal-themes': false,
@@ -126,6 +129,9 @@ describe('Navbar', () => {
     // follows the calendar while the seasonal-themes flag is on (#402).
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: false,
       'seasonal-themes': true,
@@ -279,6 +285,9 @@ describe('Navbar', () => {
   it('shows the auctions nav link when the auctions feature flag is enabled', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': false,
       feedback: false,
       'seasonal-themes': false,

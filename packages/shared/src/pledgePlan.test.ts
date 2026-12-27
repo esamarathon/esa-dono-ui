@@ -282,3 +282,53 @@ describe('auto-allocation opt-out (#516)', () => {
     });
   });
 });
+
+describe('the automatic poll pick has its own place in the plan (#585)', () => {
+  const pick = {
+    poll_id: 'p1',
+    option_id: 'o2',
+    amount_cents: 37,
+    label: 'Option b',
+    poll_title: 'Poll one',
+  };
+  const withPick = {
+    pledge_amount_cents: 1000,
+    selections: [],
+    available_wallet_cents: null,
+    auto_poll_pick: pick,
+  };
+
+  it('is stored verbatim and never counted as a selection, usage or top-up', () => {
+    const plan = planPledge(withPick);
+    expect(plan.auto_poll_pick).toEqual(pick);
+    expect(plan.selections).toEqual([]);
+    expect(plan.top_up_rows).toEqual([]);
+    expect(plan.usage_cents).toEqual({ reward: 0, poll: 0, target: 0 });
+    expect(plan.overage_cents).toEqual({ reward: 0, poll: 0, target: 0 });
+  });
+
+  it('exempts the tie gap from the $1 selection minimum', () => {
+    expect(planPledge(withPick).auto_poll_pick!.amount_cents).toBe(37);
+  });
+
+  it('client and server plans compare exactly while both compute the same pick', () => {
+    const shown = planPledge(withPick);
+    expect(isDeepStrictEqual(shown, planPledge(withPick))).toBe(true);
+    // A changed pick is a changed plan: createPledge's exact comparison rejects
+    // the stale review and returns the corrected one.
+    expect(
+      isDeepStrictEqual(
+        shown,
+        planPledge({ ...withPick, auto_poll_pick: { ...pick, amount_cents: 38 } }),
+      ),
+    ).toBe(false);
+    expect(isDeepStrictEqual(shown, planPledge({ ...withPick, auto_poll_pick: null }))).toBe(false);
+  });
+
+  it('parses stored plans with their defaults: older plans read as no pick', () => {
+    expect(parsePledgePlan(JSON.stringify(planPledge(withPick))).auto_poll_pick).toEqual(pick);
+    const before = { ...planPledge(withPick) } as Record<string, unknown>;
+    delete before.auto_poll_pick;
+    expect(parsePledgePlan(JSON.stringify(before))).toMatchObject({ auto_poll_pick: null });
+  });
+});

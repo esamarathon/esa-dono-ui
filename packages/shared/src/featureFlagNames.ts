@@ -10,6 +10,12 @@ export const FEATURE_FLAG_VISIBILITY = {
   'seasonal-themes': 'public',
   'donation-acknowledgements': 'private',
   'auto-target-fallback': 'private',
+  // The #585 flags gate donor-visible review rows and ride in the exact plan
+  // comparison (the client and server both compute the automatic poll pick), so
+  // the donate client must read all three.
+  'auto-poll-pick': 'public',
+  'auto-poll-pick-with-comment': 'public',
+  'auto-target-pick-with-comment': 'public',
   'event-total': 'public',
 } as const;
 
@@ -24,6 +30,9 @@ export const FEATURE_FLAG_NAMES = Object.keys(FEATURE_FLAG_VISIBILITY) as Featur
 /** Public flags in a stable order (the response key order of `GET /api/feature-flags`). */
 export const PUBLIC_FEATURE_FLAG_NAMES = [
   'auctions',
+  'auto-poll-pick',
+  'auto-poll-pick-with-comment',
+  'auto-target-pick-with-comment',
   'event-total',
   'feedback',
   'seasonal-themes',

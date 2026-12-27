@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { planPledge, type PledgePlan, type PledgeSelection } from '@dono/shared';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { planPledge, type AutoPollPick, type PledgePlan, type PledgeSelection } from '@dono/shared';
 import PledgeReview from '../../src/components/PledgeReview';
+import { FeatureFlagsProvider } from '../../src/context/FeatureFlagsContext';
+
+vi.mock('../../src/api/featureFlags', () => ({ getFeatureFlags: vi.fn() }));
+import { getFeatureFlags } from '../../src/api/featureFlags';
 
 /** Review facts for a $10 donation with one $2 poll pick and no target pick. */
 function planned(overrides: {
   auto_opt_out?: { poll: boolean; target: boolean };
   selections?: readonly PledgeSelection[];
   pledge_amount_cents?: number;
+  auto_poll_pick?: AutoPollPick | null;
 }): PledgePlan {
   const selections = overrides.selections ?? [
     {
@@ -23,6 +28,7 @@ function planned(overrides: {
     pledge_amount_cents: overrides.pledge_amount_cents ?? 1000,
     available_wallet_cents: null,
     auto_opt_out: overrides.auto_opt_out,
+    auto_poll_pick: overrides.auto_poll_pick,
     selections,
   });
 }
@@ -173,5 +179,110 @@ describe('PledgeReview auto-allocation opt-out (#516)', () => {
     // target and the review does not say that it does.
     expect(screen.getByTestId('review-cap-note')).toHaveTextContent('It only needs $3.00 more.');
     expect(screen.getByTestId('review-cap-note')).not.toHaveTextContent(/goes to other targets/);
+  });
+});
+
+const autoPick: AutoPollPick = {
+  poll_id: 'p9',
+  option_id: 'o9',
+  amount_cents: 500,
+  label: 'Option B',
+  poll_title: 'Any%',
+};
+
+describe('PledgeReview automatic rows (#585)', () => {
+  it('shows the automatic poll pick row "(auto-assigned)" with the #516 ✕ and undo', () => {
+    const onAutoOptOutChange = vi.fn();
+    render(
+      <PledgeReview
+        plan={planned({ selections: [], auto_poll_pick: autoPick })}
+        defaultTarget={defaultTarget}
+        defaultTargetChain={defaultTargetChain}
+        onAutoOptOutChange={onAutoOptOutChange}
+      />,
+    );
+    const row = screen.getByTestId('review-auto-poll-row');
+    expect(row).toHaveTextContent('(auto-assigned)');
+    expect(row).toHaveTextContent('$5.00');
+    expect(row).toHaveTextContent('Option B');
+    expect(row).toHaveTextContent('Any%');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove the money added automatically to your polls' }),
+    );
+    expect(onAutoOptOutChange).toHaveBeenCalledWith('poll', true);
+  });
+
+  it('after the poll ✕ names the pick amount as removed, with the undo', () => {
+    const onAutoOptOutChange = vi.fn();
+    render(
+      <PledgeReview
+        plan={planned({
+          selections: [],
+          auto_poll_pick: autoPick,
+          auto_opt_out: { poll: true, target: false },
+        })}
+        defaultTarget={defaultTarget}
+        defaultTargetChain={defaultTargetChain}
+        onAutoOptOutChange={onAutoOptOutChange}
+      />,
+    );
+    // The removed money is the pick's tie amount, not the whole Polls Pool.
+    const removed = screen.getByTestId('review-auto-removed-poll');
+    expect(removed).toHaveTextContent('Removed $5.00 that was added automatically.');
+    expect(screen.queryByTestId('review-auto-poll-row')).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Undo: restore the money added automatically to your polls',
+      }),
+    );
+    expect(onAutoOptOutChange).toHaveBeenCalledWith('poll', false);
+  });
+
+  it('shows no automatic row in a category the comment turns off', () => {
+    render(
+      <PledgeReview
+        plan={planned({ selections: [], auto_poll_pick: autoPick })}
+        commentPresent
+        defaultTarget={defaultTarget}
+        defaultTargetChain={defaultTargetChain}
+        onAutoOptOutChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('review-auto-poll-row')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('review-target-line')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remove the money/ })).not.toBeInTheDocument();
+  });
+
+  it('with the -with-comment flags on, a commented donation keeps both automatic rows', async () => {
+    vi.mocked(getFeatureFlags).mockResolvedValue({
+      auctions: false,
+      'auto-poll-pick': true,
+      'auto-poll-pick-with-comment': true,
+      'auto-target-pick-with-comment': true,
+      'event-total': false,
+      feedback: false,
+      'seasonal-themes': false,
+    });
+    render(
+      <FeatureFlagsProvider>
+        <PledgeReview
+          plan={planned({ selections: [], auto_poll_pick: autoPick })}
+          commentPresent
+          defaultTarget={defaultTarget}
+          defaultTargetChain={defaultTargetChain}
+          onAutoOptOutChange={vi.fn()}
+        />
+      </FeatureFlagsProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('review-auto-poll-row')).toBeInTheDocument());
+    expect(screen.getByTestId('review-auto-target-row')).toBeInTheDocument();
+  });
+
+  it('read-only names the fixed pick but shows no ✕ and no undo', () => {
+    render(<PledgeReview plan={planned({ selections: [], auto_poll_pick: autoPick })} readOnly />);
+    const row = screen.getByTestId('review-auto-poll-row');
+    expect(row).toHaveTextContent('Option B');
+    expect(screen.queryByRole('button', { name: /Remove the money/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Undo/ })).not.toBeInTheDocument();
   });
 });
