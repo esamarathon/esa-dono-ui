@@ -262,6 +262,8 @@ interface DraftContextValue {
   editPending: () => Promise<void>;
   continuePayment: () => Promise<void>;
   prefillFromLink: (params: URLSearchParams) => string | null;
+  /** The Channel of the incentive a link names; null for a shared or unknown one. */
+  linkedChannelId: (params: URLSearchParams) => string | null;
   paymentObserver: (token: string) => (pledge: Pledge) => void;
 }
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -1085,6 +1087,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [allRewards, removeSelection, addSelection],
   );
 
+  // The whole catalog, not the selected Stream's part of it: a link to another
+  // Stream's incentive must find it.
+  const linkedChannelId = useCallback(
+    (params: URLSearchParams) =>
+      allRewards.find((r) => r.id === params.get('reward'))?.channel_id ??
+      allPolls.find((p) => p.id === params.get('poll'))?.channel_id ??
+      allTargets.find((g) => g.id === (params.get('target') ?? params.get('goal')))?.channel_id ??
+      null,
+    [allRewards, allPolls, allTargets],
+  );
   const prefillFromLink = useCallback(
     (params: URLSearchParams): string | null => {
       const d = current.current;
@@ -1344,6 +1356,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     editPending,
     continuePayment,
     prefillFromLink,
+    linkedChannelId,
     paymentObserver,
   };
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

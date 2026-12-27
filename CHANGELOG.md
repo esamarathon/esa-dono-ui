@@ -118,6 +118,13 @@ breaking changes.
 
 ### Fixed
 
+- **A link to a Stream opens it at once.** `/donate/<event>/<stream>` never shows the "Choose a
+  stream" state on the way, and `/donate/<event>?poll=…` opens the Stream that has the poll
+  instead of asking for one. A saved draft opened at `/` puts its Stream's link in the address bar.
+
+- **Review step: one confirm button on phones, and a page heading.** "Confirm corrected review"
+  showed twice below 1024px, and the review had no top-level heading for screen readers.
+
 - **The donate flow never pays into another Event or Stream than the one on screen.** A saved
   draft from another Event asks for a Stream before the incentives, the review or payment;
   browser Back after a Stream or Event change keeps the current one; and a Stream that closes
