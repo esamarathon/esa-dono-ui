@@ -53,6 +53,8 @@ async function wait(check, label) {
   assert.ok(token);
   const reference = 'staging-consumer-smoke-' + randomUUID();
   const name = 'Staging consumer smoke ' + reference.slice(-8);
+  // The overlay warning "Could not find alert and/or asset for amount of …" is
+  // expected on staging: no alert sounds are set up there.
   const result = await api('/admin/simulate-donation', {
     email: 'staging-consumer-smoke@example.test', donor_name: name,
     amount_cents: 2500, channel_id: channel.id, external_id: reference,
