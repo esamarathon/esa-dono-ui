@@ -87,16 +87,18 @@ export function CategoryMeter({
 }) {
   const { used, amount, over, loading, planned } = useCategoryUsage(category);
   const pickable = usePickable()[category];
+  const onAccent = mode === 'tab' && selected;
   return (
     <ProgressBar
-      className="mt-1"
+      // The selected tab is filled with the accent, where the error red is
+      // nearly invisible: a frame in the page colour sets it apart.
+      className={`mt-1 ${over && onAccent ? 'rounded-sm ring-2 ring-[var(--bg)]' : ''}`}
       value={used}
       max={amount}
       animateOnChange={false}
-      // Over budget takes the web's warn tone (Deep Gold), never the fixed
-      // error red (#574). The selected tab is filled with the accent, where warn
-      // is nearly invisible: its bar takes the CTA ink, like its text.
-      fillColor={mode === 'tab' && selected ? 'var(--cta-text)' : over ? 'var(--warn)' : undefined}
+      // Over budget is an error (it replaces the warn tone of #574). On the
+      // accent fill any other bar takes the CTA ink, like the tab's text.
+      fillColor={over ? 'var(--danger-text)' : onAccent ? 'var(--cta-text)' : undefined}
       emptyGlow={planned && !loading && used === 0 && pickable && (mode === 'heading' || !selected)}
     />
   );
@@ -133,7 +135,7 @@ export function CategoryHeading({
           {actions}
           <span
             className="font-data font-bold text-sm tabular-nums"
-            style={{ color: over ? 'var(--warn-text)' : undefined }}
+            style={{ color: over ? 'var(--danger-text)' : undefined }}
           >
             {fmt(used)} of {fmt(amount)}
             {/* Over budget is marked in the label, never signalled by colour
@@ -177,11 +179,11 @@ function CategoryTab({
       aria-pressed={selected}
       className="flex flex-col min-w-0 px-2 py-2 rounded-sm text-left font-data text-sm"
       style={{
-        // The over-budget state takes the web's warn tone on its tint,
-        // the selected tab the accent with the CTA ink (#574, #529).
-        background:
-          over && !selected ? 'var(--warn-tint)' : selected ? 'var(--accent)' : 'var(--border)',
-        color: over && !selected ? 'var(--warn-text)' : selected ? 'var(--cta-text)' : undefined,
+        // The selected tab takes the accent with the CTA ink (#529), an
+        // over-budget one the error tint. Its text keeps the normal ink: the
+        // error red is below AA on its own tint.
+        background: selected ? 'var(--accent)' : over ? 'var(--danger-tint)' : 'var(--border)',
+        color: selected ? 'var(--cta-text)' : undefined,
       }}
       onClick={() => setTab(tab)}
     >

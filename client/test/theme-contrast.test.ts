@@ -5,9 +5,9 @@ import { join } from 'node:path';
 /**
  * Text-contrast guard for the over-budget state and the ink on the accent
  * fill (#574). Every theme, season and variant keeps these at WCAG AA (4.5:1):
- * the over-budget text on the page ground (the banner and the pinned bar) and
- * on its warn-tinted switch, and the selected switch's ink on the accent fill
- * — the #529 finding, kept fixed. index.css is the one place literal colours
+ * the over-budget error text on the page ground (the category headings) and on
+ * the bottom bar, and the selected switch's ink on the accent fill — the #529
+ * finding, kept fixed. The error-coloured meter keeps 3:1 on its tinted switch. index.css is the one place literal colours
  * may live (theme-token-guard.test.ts), so the values are read from it: a
  * token change that breaks contrast fails here, in every theme block.
  */
@@ -166,13 +166,17 @@ describe('theme contrast guard (#574)', () => {
     it(`keeps over-budget and on-accent text at WCAG AA in ${state.name}`, () => {
       const tokens = tokensFor(state);
       const bg = parseColor('var(--bg)', tokens);
-      const [wr, wg, wb] = parseTriplet('var(--warn-text-rgb)', tokens);
-      const warnText: RGB = { r: wr, g: wg, b: wb, a: 1 };
-      // Over-budget banner and pinned-bar text on the page ground.
-      expect(contrast(warnText, bg)).toBeGreaterThanOrEqual(4.5);
-      // Over-budget switch: its text on the warn tint over the page ground.
-      const switchGround = blend(parseColor('var(--warn-tint)', tokens), bg);
-      expect(contrast(warnText, switchGround)).toBeGreaterThanOrEqual(4.5);
+      const [er, eg, eb] = parseTriplet('var(--danger-text-rgb)', tokens);
+      const errorText: RGB = { r: er, g: eg, b: eb, a: 1 };
+      // Over-budget heading text, and the selected switch's meter in its frame.
+      expect(contrast(errorText, bg)).toBeGreaterThanOrEqual(4.5);
+      // The donation amount and the summaries in the bottom bar.
+      expect(
+        contrast(errorText, parseColor('var(--surface-raised)', tokens)),
+      ).toBeGreaterThanOrEqual(4.5);
+      // Over-budget switch: its meter on the error tint over the page ground.
+      const switchGround = blend(parseColor('var(--danger-tint)', tokens), bg);
+      expect(contrast(errorText, switchGround)).toBeGreaterThanOrEqual(3);
       // Selected switch ink on the accent fill (the #529 finding).
       expect(
         contrast(parseColor('var(--cta-text)', tokens), parseColor('var(--accent)', tokens)),

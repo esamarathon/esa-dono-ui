@@ -23,9 +23,9 @@ export interface ProgressBarProps {
    */
   shadowedTrack?: boolean;
   /**
-   * Override the fill colour. The donate page's pool tabs use `--danger` for a
-   * pool whose selections exceed the donation (#517); the default is the
-   * accent gradient.
+   * Override the fill colour. The donate page's meters use `--danger-text` for
+   * a pool whose selections exceed the donation; the default is the accent
+   * gradient.
    */
   fillColor?: string;
   /**

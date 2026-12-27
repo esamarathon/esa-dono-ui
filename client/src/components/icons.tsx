@@ -205,6 +205,16 @@ export function InfoIcon(props: IconProps) {
   );
 }
 
+export function AlertIcon(props: IconProps) {
+  return base(
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v5M10 13.5v.01" />
+    </>,
+    props,
+  );
+}
+
 export function BroadcastIcon(props: IconProps) {
   return base(
     <>
