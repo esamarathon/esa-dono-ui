@@ -40,4 +40,13 @@ describe('InfoTip', () => {
     expect(screen.getByRole('tooltip')).toHaveClass('top-full');
     expect(screen.getByRole('tooltip')).not.toHaveClass('bottom-full');
   });
+
+  it('explains its own content instead of an icon, which stays readable', () => {
+    render(<InfoTip text={TEXT}>Donation $5.00</InfoTip>);
+    const trigger = screen.getByRole('group');
+    expect(trigger).toHaveTextContent('Donation $5.00');
+    expect(trigger).toHaveAccessibleDescription(TEXT);
+    expect(trigger).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('tooltip')).toHaveClass('left-0');
+  });
 });

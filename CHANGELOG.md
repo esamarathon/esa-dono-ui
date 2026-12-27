@@ -9,6 +9,11 @@ breaking changes.
 
 ### Changed
 
+- **Picks over the donation show as an error.** On the donate page the category's progress bar
+  and figures turn red instead of the warn tone of #574, and the donation amount in the bottom
+  bar turns red with an exclamation mark. Its tooltip says what was picked, what the donation
+  is, and to raise it or remove some picks.
+
 - **The total raised shows in the navbar of every donor page, for the right Event (#581).**
   Bold, always named with its Event and never added across Events: the Event in the donate
   URL, then the Event chosen in this tab, then the Event of a donation in progress, then the

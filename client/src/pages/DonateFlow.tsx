@@ -17,6 +17,7 @@ import { lookupOwningEvent } from '../api/lookup';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Modal from '../components/Modal';
 import InfoTip from '../components/InfoTip';
+import { AlertIcon } from '../components/icons';
 import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
@@ -375,6 +376,18 @@ export default function DonateFlow() {
   )?.id;
   const linkConsumed = consumedSelection.current === `${location.pathname}${location.search}`;
   const raiseCents = plan ? Math.max(...Object.values(plan.usage_cents)) : 0;
+  /** Why the donation amount is an error; each category counts on its own. */
+  const overText =
+    plan && over
+      ? `You picked ${CATEGORY_TABS.filter(({ category }) => plan.overage_cents[category] > 0)
+          .map(
+            ({ category }) =>
+              `${fmt(plan.usage_cents[category])} in ${CATEGORY_DISPLAY[category].toLowerCase()}`,
+          )
+          .join(
+            ' and ',
+          )}, but your donation is ${fmt(plan.pledge_amount_cents)}. Raise it to ${fmt(raiseCents)} or remove some picks.`
+      : null;
 
   useEffect(() => {
     if (success && !success.acknowledged && !loading && !linkError && !pendingToken) {
@@ -1518,12 +1531,33 @@ export default function DonateFlow() {
         >
           <div className="h-full max-w-[1304px] mx-auto px-4 lg:px-8 flex items-center gap-x-4 lg:gap-x-8">
             <div className="font-data text-sm shrink-0 min-w-[75px]">
-              <span className="block leading-tight">Donation</span>
-              <span
-                className={`block font-display text-2xl leading-none text-d-yellow ${choosingStream ? 'opacity-50' : ''}`}
-              >
-                {fmt(draft?.amountCents ?? cents)}
-              </span>
+              {overText ? (
+                <InfoTip text={overText}>
+                  <span className="flex items-center gap-1 leading-tight">
+                    Donation
+                    <AlertIcon
+                      strokeWidth={2}
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{ color: 'var(--danger-text)' }}
+                    />
+                  </span>
+                  <span
+                    className="block font-display text-2xl leading-none"
+                    style={{ color: 'var(--danger-text)' }}
+                  >
+                    {fmt(draft?.amountCents ?? cents)}
+                  </span>
+                </InfoTip>
+              ) : (
+                <>
+                  <span className="block leading-tight">Donation</span>
+                  <span
+                    className={`block font-display text-2xl leading-none text-d-yellow ${choosingStream ? 'opacity-50' : ''}`}
+                  >
+                    {fmt(draft?.amountCents ?? cents)}
+                  </span>
+                </>
+              )}
             </div>
             {!awaitingStream &&
               CATEGORY_TABS.map(({ category }) => (
@@ -1612,7 +1646,10 @@ function BottomSummary({ category, pickedText }: { category: PoolCategory; picke
       <span className="block truncate">
         <strong>{CATEGORY_DISPLAY[category]}:</strong> {pickedText}
       </span>
-      <span className="block tabular-nums" style={{ color: over ? 'var(--warn-text)' : undefined }}>
+      <span
+        className="block tabular-nums"
+        style={{ color: over ? 'var(--danger-text)' : undefined }}
+      >
         {fmt(used)} of {fmt(amount)}
         {over && (
           <>

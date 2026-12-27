@@ -797,22 +797,37 @@ describe('amount-first donate through the routed flow', () => {
     // inline style: jsdom resolves an unfillable var() token to the property's
     // initial value in getComputedStyle.
     expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--cta-text)');
-    // Its bar takes the same ink: warn is nearly invisible on the accent.
+    // Its bar is the error red, framed so it stands out on the accent.
     // Asserted on the inline style: jsdom cannot resolve a var() token through
     // the background shorthand in getComputedStyle.
-    expect(
-      within(poolTab('Rewards')).getByTestId('progress-fill').style.getPropertyValue('background'),
-    ).toBe('var(--cta-text)');
+    const rewardsFill = () => within(poolTab('Rewards')).getByTestId('progress-fill');
+    expect(rewardsFill().style.getPropertyValue('background')).toBe('var(--danger-text)');
+    expect(rewardsFill().closest('.ring-2')).toBeInTheDocument();
+    // The donation amount is marked as the error, and a tooltip says why.
+    const donation = within(screen.getByTestId('donate-bottom-bar')).getByRole('group');
+    expect(donation).toHaveTextContent('Donation$5.00');
+    expect(donation).toHaveAccessibleDescription(
+      'You picked $25.00 in rewards, but your donation is $5.00. Raise it to $25.00 or remove some picks.',
+    );
+    expect(donation).toHaveAttribute('tabindex', '0');
+    expect(within(donation).getByText('$5.00').style.getPropertyValue('color')).toBe(
+      'var(--danger-text)',
+    );
     fireEvent.click(poolTab('Targets'));
     expect(poolTab('Targets')).toHaveAttribute('aria-pressed', 'true');
     expect(poolTab('Rewards')).toHaveAttribute('aria-pressed', 'false');
-    // Off the accent fill the over-budget tab carries the warn tone on its
-    // tint (#574).
-    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('var(--warn-text)');
-    expect(poolTab('Rewards').style.getPropertyValue('background')).toBe('var(--warn-tint)');
+    // Off the accent fill the over-budget tab carries the error tint, and its
+    // text keeps the normal ink.
+    expect(poolTab('Rewards').style.getPropertyValue('color')).toBe('');
+    expect(poolTab('Rewards').style.getPropertyValue('background')).toBe('var(--danger-tint)');
+    expect(rewardsFill().style.getPropertyValue('background')).toBe('var(--danger-text)');
     expect(await screen.findByText(/No active targets/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /raise my donation to \$25\.00/i }));
     expect(await screen.findByRole('button', { name: /^Review/ })).toBeEnabled();
+    // Everything fits again: no error, no tooltip.
+    expect(
+      within(screen.getByTestId('donate-bottom-bar')).queryByRole('tooltip'),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Review/ }));
     expect(await screen.findByRole('region', { name: 'Rewards review' })).toHaveTextContent(
       '$25.00',
