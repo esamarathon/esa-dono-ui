@@ -4,13 +4,13 @@ import { channelTotalCents, countedDonation, eventTotalCents } from '../lib/dona
 
 const router = Router();
 
-// The donor site shows no public aggregate total or target (#148): the stream
-// overlay owns the public fundraising display and the homepage's static
+// The donor site shows no public aggregate target (#148): the stream overlay
+// owns the public fundraising target and the homepage's static
 // name/description live in the client. The total itself stays in the API for
 // external tools (#148 amendment) as a minimal integer-cents shape; there is
-// no target (the deployment-wide target was retired with the display, D1). The
-// donation page reads its Event's total here only while the `event-total`
-// feature flag is on.
+// no target (the deployment-wide target was retired with the display, D1).
+// Since #581 the navbar shows the money raised on every donor page — always
+// one Event's total with that Event's name, read here.
 // An `event` or `channel` slug scopes the same money rule to that Event or
 // Channel (the overlay's own numbers, ADR-0010); the slugs resolve whether
 // active or not, like GET /api/tiltify/campaigns/{id}.

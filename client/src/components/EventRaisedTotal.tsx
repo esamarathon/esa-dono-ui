@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEventTotal } from '../api/campaign';
 import { EVENT_TOTAL_COIN_MS, EVENT_TOTAL_COUNT_UP_MS, EVENT_TOTAL_POLL_MS } from '../config';
-import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { fmt } from '../utils/money';
 
 /** prefers-reduced-motion: the total then changes in place, with no count-up or coin. */
@@ -10,38 +9,35 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * The Event's money raised so far, on its donation page, behind the
- * `event-total` feature flag (default off). With the flag off the donor site
- * shows no total, as since #148: the stream overlay owns the public
- * fundraising display. The figure is the same money total the overlay reads
- * (`GET /api/campaign?event=<slug>`, `lib/donationTotals.ts`). Hidden until
- * the first read succeeds; a failed refresh keeps the last figure.
+ * One Event's money raised so far (#581): the same money total the stream
+ * overlay reads (`GET /api/campaign?event=<slug>`, `lib/donationTotals.ts`).
+ * Always shown — the `event-total` flag is gone (#581 decision 5); this
+ * replaces the flag-gated page-header total of #148's opt-in exception.
+ * Hidden until the first read succeeds; a failed refresh keeps the last
+ * figure. While the tab is hidden no reads are sent, and showing the tab
+ * again re-reads at once (decision 11).
  *
- * An increase counts up to the new total and pops the ProgressBar's coin and
- * "+$X" gain (`animate-coin-bounce` / `animate-plus-float`). The first figure
- * and any decrease (a refund or chargeback) show at once, without the coin.
- * Screen readers hear only the settled total, never the in-between figures.
+ * An increase counts up to the new total and pops a coin and "+$X" gain
+ * (`animate-coin-bounce` / `animate-plus-float`). The first figure and any
+ * decrease (a refund or chargeback) show at once, without the coin. Screen
+ * readers hear only the settled total, never the in-between figures.
  *
- * Rendered as a block `<span>` so it fits inside the Event picker's card
- * buttons as well as the donation page header. `announce={false}` (the picker
- * cards) drops the live region: the settled total stays in the card's
- * accessible name, but several cards never announce over each other.
- *
- * `size="lg"` (the donation page header) sets the figure in large display type
- * and pushes it to the far end of its flex row, opposite the Event name; on a
- * narrow screen it wraps to its own line, still right-aligned.
+ * `variant="card"` (the Event picker's cards) is an inline "Raised so far:
+ * $X". `variant="nav"` (the navbar total, #581) is the bold display figure
+ * alone, so the caller can pair it with the Event name ("raised at NAME");
+ * `announce={false}` (picker cards and the navbar's multi-Event buttons)
+ * drops the live region: the settled total stays in the accessible name, but
+ * several figures never announce over each other.
  */
 export default function EventRaisedTotal({
   eventSlug,
   announce = true,
-  size = 'sm',
+  variant = 'card',
 }: {
   eventSlug: string;
   announce?: boolean;
-  size?: 'sm' | 'lg';
+  variant?: 'card' | 'nav';
 }) {
-  const { flags } = useFeatureFlags();
-  const enabled = flags['event-total'];
   const [cents, setCents] = useState<number | null>(null);
   /** The figure on screen; trails `cents` while counting up. */
   const [shown, setShown] = useState<number | null>(null);
@@ -51,21 +47,35 @@ export default function EventRaisedTotal({
 
   useEffect(() => {
     setCents(null);
-    if (!enabled) return;
     let active = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
     const load = () =>
       getEventTotal(eventSlug)
         .then((total) => {
           if (active) setCents(total);
         })
         .catch(() => {});
-    void load();
-    const timer = setInterval(load, EVENT_TOTAL_POLL_MS);
+    // A hidden tab sends no total requests (decision 11): the poll only runs
+    // while the tab is shown, and showing it again reads fresh at once.
+    const sync = () => {
+      if (document.hidden) {
+        if (timer !== null) {
+          clearInterval(timer);
+          timer = null;
+        }
+        return;
+      }
+      if (timer === null) timer = setInterval(load, EVENT_TOTAL_POLL_MS);
+      load();
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
     return () => {
       active = false;
-      clearInterval(timer);
+      if (timer !== null) clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
     };
-  }, [enabled, eventSlug]);
+  }, [eventSlug]);
 
   useEffect(() => {
     const from = shownRef.current;
@@ -95,36 +105,37 @@ export default function EventRaisedTotal({
     };
   }, [cents]);
 
-  if (!enabled || cents === null || shown === null) return null;
-  return (
-    <span className={`block font-data text-sm ${size === 'lg' ? 'ml-auto text-right' : ''}`}>
-      Raised so far:{' '}
-      <span className="relative inline-block">
+  if (cents === null || shown === null) return null;
+  const figure = (
+    <span className="relative inline-block">
+      <span className="text-d-yellow tabular-nums" aria-hidden="true">
+        {fmt(shown)}
+      </span>
+      {gain && (
         <span
-          className={`text-d-yellow tabular-nums ${size === 'lg' ? 'font-display text-3xl leading-none' : ''}`}
+          key={gain.key}
+          className="absolute right-0 bottom-full flex items-center gap-1 pointer-events-none"
           aria-hidden="true"
+          data-testid="event-total-gain"
         >
-          {fmt(shown)}
-        </span>
-        {gain && (
-          <span
-            key={gain.key}
-            className="absolute right-0 bottom-full flex items-center gap-1 pointer-events-none"
-            aria-hidden="true"
-            data-testid="event-total-gain"
-          >
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow text-dark-gray font-mono font-bold text-sm shadow-md animate-coin-bounce select-none border border-d-yellow">
-              🪙
-            </span>
-            <span className="font-data font-bold text-sm text-d-yellow px-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-raised)] shadow-md animate-plus-float select-none whitespace-nowrap">
-              +{fmt(gain.cents)}
-            </span>
+          <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow text-dark-gray font-mono font-bold text-sm shadow-md animate-coin-bounce select-none border border-d-yellow">
+            🪙
           </span>
-        )}
-        <span className="sr-only" aria-live={announce ? 'polite' : undefined}>
-          {fmt(cents)}
+          <span className="font-data font-bold text-sm text-d-yellow px-1.5 rounded-sm border border-[var(--border)] bg-[var(--surface-raised)] shadow-md animate-plus-float select-none whitespace-nowrap">
+            +{fmt(gain.cents)}
+          </span>
         </span>
+      )}
+      <span className="sr-only" aria-live={announce ? 'polite' : undefined}>
+        {fmt(cents)}
       </span>
     </span>
   );
+  if (variant === 'nav')
+    return (
+      <span className="block font-display font-bold text-2xl lg:text-3xl leading-none">
+        {figure}
+      </span>
+    );
+  return <span className="block font-data text-sm">Raised so far: {figure}</span>;
 }

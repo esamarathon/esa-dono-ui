@@ -259,7 +259,6 @@ describe('PledgeReview automatic rows (#585)', () => {
       'auto-poll-pick': true,
       'auto-poll-pick-with-comment': true,
       'auto-target-pick-with-comment': true,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });

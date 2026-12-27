@@ -9,6 +9,23 @@ breaking changes.
 
 ### Changed
 
+- **The total raised shows in the navbar of every donor page, for the right Event (#581).**
+  Bold, always named with its Event and never added across Events: the Event in the donate
+  URL, then the Event chosen in this tab, then the Event of a donation in progress, then the
+  only active Event. With several active Events and none chosen the navbar shows the first
+  two with their own totals and a "+N" menu with the rest; pressing one chooses that Event.
+  Outside the donate flow the navbar switches Event — the donor is warned first when picks
+  would be dropped, the amount stays, and switching is locked while a payment is pending;
+  inside the flow the existing "Change event" does it. The receipt page shows its own
+  donation's Event even when another Event is active or none is (public pledge reads gain
+  `event_name`/`event_slug`). The donate page header no longer repeats the total; the Event
+  choice cards keep theirs. The figure refreshes every 15 seconds with the count-up and
+  coin, pauses while the tab is hidden and reads fresh when it returns. The `event-total`
+  feature flag is gone from the API, the admin page and the database (migrations on SQLite
+  and PostgreSQL; `GET /api/feature-flags` loses the key). This reverses #148's display
+  decision in part and keeps its safeguards: one Event's total, always named, the same
+  figure as the stream overlay (`GET /api/campaign?event=<slug>`).
+
 - **The donate page is the D2 rebuild, opened at `/` (#576).** `/` is the donate flow itself (no
   landing page) and rewrites its URL to `/donate/<event>/<stream>` once the Event and Stream are
   known; every existing `/donate/...` link keeps working. One slim header row carries the Event,

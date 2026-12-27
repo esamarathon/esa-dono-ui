@@ -55,7 +55,6 @@ it('returns only the fixed public shape and never other flag rows', async () => 
     'auto-poll-pick': false,
     'auto-poll-pick-with-comment': false,
     'auto-target-pick-with-comment': false,
-    'event-total': false,
     feedback: false,
     'seasonal-themes': true,
   });
@@ -72,7 +71,6 @@ it('always answers with every public key as a boolean, false when the rows are m
           'auto-poll-pick',
           'auto-poll-pick-with-comment',
           'auto-target-pick-with-comment',
-          'event-total',
           'feedback',
           'seasonal-themes',
         ],
@@ -88,7 +86,6 @@ it('always answers with every public key as a boolean, false when the rows are m
     'auto-poll-pick': false,
     'auto-poll-pick-with-comment': false,
     'auto-target-pick-with-comment': false,
-    'event-total': false,
     feedback: false,
     'seasonal-themes': false,
   });

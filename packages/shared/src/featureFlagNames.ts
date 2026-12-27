@@ -16,7 +16,6 @@ export const FEATURE_FLAG_VISIBILITY = {
   'auto-poll-pick': 'public',
   'auto-poll-pick-with-comment': 'public',
   'auto-target-pick-with-comment': 'public',
-  'event-total': 'public',
 } as const;
 
 export type FeatureFlagName = keyof typeof FEATURE_FLAG_VISIBILITY;
@@ -33,7 +32,6 @@ export const PUBLIC_FEATURE_FLAG_NAMES = [
   'auto-poll-pick',
   'auto-poll-pick-with-comment',
   'auto-target-pick-with-comment',
-  'event-total',
   'feedback',
   'seasonal-themes',
 ] as const satisfies readonly PublicFeatureFlagName[];

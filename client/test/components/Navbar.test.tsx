@@ -103,7 +103,6 @@ describe('Navbar', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -121,6 +120,22 @@ describe('Navbar', () => {
       '/brand/emblem-dark.svg',
     );
     expect(screen.queryByText('esa dono')).not.toBeInTheDocument();
+  });
+
+  it('shows the total raised only when the shell passes the slot (#581)', async () => {
+    render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <CartProvider>
+            <Navbar total={<span data-testid="nav-total-slot">total</span>} />
+          </CartProvider>
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId('nav-total-slot')).toBeVisible();
+    // Staff shells render the plain Navbar: no slot, no total on staff pages.
+    renderNavbar();
+    expect(screen.getAllByTestId('nav-total-slot')).toHaveLength(1);
   });
 
   it('shows the light-background ESA emblem in light mode, still linked home (#198)', async () => {
@@ -155,7 +170,6 @@ describe('Navbar', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': true,
     });
@@ -322,7 +336,6 @@ describe('Navbar', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });
