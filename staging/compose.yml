@@ -51,7 +51,10 @@ services:
     restart: unless-stopped
 
   overlay:
-    image: ghcr.io/esamarathon/esa-layouts-v2@sha256:c04ce51cef1466542a1161e888abc8bbe44b8d931eae259ad288d05b6bf836b5
+    image: ghcr.io/esamarathon/esa-layouts-v2@sha256:1e9bb8fadf29ef566e2fb22f15e4efbf66e03da51cbd23d52fdcaef0faa4e919
+    environment:
+      # Login is off in cfg/nodecg.json; the overlay has no published ports.
+      ALLOW_INSECURE_DASHBOARD: "1"
     # Read private host-owned config without changing the image's non-root UID.
     group_add: ['${CONFIG_GID}']
     command: [node, /opt/nodecg/staging-prefix.cjs]

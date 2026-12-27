@@ -12,17 +12,31 @@ const hasPython = spawnSync('python3', ['--version']).status === 0;
 
 let root: string;
 let server: http.Server;
+/** The Destinations the fake API holds, and the writes it got. */
+let destinations: Record<string, unknown>[];
+let writes: string[];
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'reconcile-'));
-  server = http.createServer((req, res) => {
+  destinations = [];
+  writes = [];
+  server = http.createServer(async (req, res) => {
+    let sent = '';
+    for await (const chunk of req) sent += chunk;
+    if (req.method === 'POST') {
+      const created = JSON.parse(sent);
+      // The API never shows the AMQP password (#127).
+      created.amqp_url = created.amqp_url.replace(':p@', ':****@');
+      destinations.push({ id: `d${destinations.length}`, ...created });
+    }
+    if (req.method !== 'GET') writes.push(`${req.method} ${req.url?.split('/api')[1]}`);
     const body = req.url?.endsWith('/channels')
       ? [{ id: 'ch1', slug: 'main-marathon', is_active: true, event_id: 'ev1' }]
       : req.url?.endsWith('/admin/events')
         ? [{ id: 'ev1', slug: 'winter' }]
-        : req.method === 'POST'
-          ? {}
-          : [];
+        : req.method === 'GET'
+          ? destinations
+          : {};
     res.setHeader('Content-Type', 'application/json').end(JSON.stringify(body));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -88,5 +102,25 @@ it.skipIf(!hasPython).each(['restart-fails', 'ps-fails'])(
     // Applied: an unchanged configuration never restarts the overlay again.
     expect((await run()).code).toBe(0);
     expect(await restarts()).toBe(before + 1);
+  },
+);
+
+it.skipIf(!hasPython)(
+  'writes a Destination only when it differs, password mask aside',
+  async () => {
+    expect((await run()).code).toBe(0);
+    expect(writes).toEqual(['POST /admin/destinations', 'POST /admin/destinations']);
+    expect(destinations).toMatchObject([
+      { payload_format: 'TILTIFY', is_active: true },
+      { payload_format: 'NATIVE', is_active: false },
+    ]);
+
+    writes = [];
+    expect((await run()).code).toBe(0);
+    expect(writes).toEqual([]);
+
+    destinations[0]!.is_active = false;
+    expect((await run()).code).toBe(0);
+    expect(writes).toEqual(['PUT /admin/destinations/d0']);
   },
 );

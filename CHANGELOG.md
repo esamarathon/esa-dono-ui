@@ -145,6 +145,11 @@ breaking changes.
   listed again on a later export, and a payment partly refunded in the Stripe Dashboard keeps
   its row with a warning in the `check` column.
 
+- **Staging: the consumer files match the host again.** `staging/reconcile.py` compares the AMQP
+  address without its masked password, so it no longer rewrites the Destination on every run; it
+  also keeps a paused NATIVE Destination and sets the overlay's fundraising source.
+  `staging/compose.yml` pins the overlay image that staging runs.
+
 - **Staging: a failed overlay restart is tried again.** `staging/reconcile.py` recorded the new
   overlay configuration before the restart, so a failed restart was never repeated. It now keeps
   the restart pending until it succeeds, and fails instead of printing `PASS` when
