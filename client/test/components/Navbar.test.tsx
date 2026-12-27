@@ -33,9 +33,9 @@ import { getChannels } from '../../src/api/channels';
 import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getPublicEvents } from '../../src/api/events';
 
-function renderNavbar() {
+function renderNavbar(initialEntry = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <FeatureFlagsProvider>
         <CartProvider>
           <Navbar />
@@ -64,6 +64,29 @@ function donor(overrides: Partial<DonorWallet> = {}): DonorWallet {
     custom_entries: [],
     ...overrides,
   };
+}
+
+/** A saved draft pledge in the shell's draft store (#467): $25.00 on the
+ *  marathon Main Channel. The legacy step spelling (#576 decision 11) reads as
+ *  the donate step. */
+function seedDraft() {
+  localStorage.setItem(
+    'donation_draft_v1',
+    JSON.stringify({
+      id: 'nav-draft',
+      updatedAt: Date.now(),
+      amountCents: 2500,
+      selections: [],
+      channelId: 'c1',
+      eventSlug: 'marathon',
+      path: '/donate/marathon/main',
+      comment: '',
+      displayName: '',
+      lastStep: 'browse',
+      tab: 'polls',
+      pendingToken: null,
+    }),
+  );
 }
 
 describe('Navbar', () => {
@@ -161,6 +184,14 @@ describe('Navbar', () => {
     month.mockRestore();
   });
 
+  it('drops the home nav item while the logo keeps the homepage link (#576)', async () => {
+    renderNavbar();
+    expect(await screen.findByRole('link', { name: 'ESA home' })).toHaveAttribute('href', '/');
+    // Accessible names match whole strings, so this catches only the text nav
+    // item, never the logo's "ESA home".
+    expect(screen.queryByRole('link', { name: 'home' })).not.toBeInTheDocument();
+  });
+
   it('hides the login entry under the account menu when no donor token is present', async () => {
     renderNavbar();
     // nothing theme- or login-related sits inline in the navbar (#344)
@@ -247,34 +278,36 @@ describe('Navbar', () => {
     expect(screen.queryByText('Logged in as')).toBeNull();
   });
 
-  it('offers resume to the saved Channel and step outside donate, with no cart button', async () => {
-    localStorage.setItem(
-      'donation_draft_v1',
-      JSON.stringify({
-        id: 'nav-draft',
-        updatedAt: Date.now(),
-        amountCents: 2500,
-        selections: [],
-        channelId: 'c1',
-        eventSlug: 'marathon',
-        path: '/donate/marathon/main',
-        comment: '',
-        displayName: '',
-        // A legacy step spelling (#576 decision 11): read as the donate step.
-        lastStep: 'browse',
-        tab: 'polls',
-        pendingToken: null,
-      }),
-    );
+  it('labels the donation link donate with no draft outside the flow too (#576)', async () => {
+    renderNavbar('/help');
+    expect(await screen.findByRole('link', { name: 'donate' })).toHaveAttribute('href', '/donate');
+  });
+
+  it('offers resume to the saved Channel and step outside the flow, with no cart button (#576)', async () => {
+    seedDraft();
     vi.mocked(getChannels).mockResolvedValue([
       { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
     ]);
-    renderNavbar();
+    renderNavbar('/help');
     expect(await screen.findByRole('link', { name: 'resume $25.00 donation' })).toHaveAttribute(
       'href',
       '/donate/marathon/main?step=donate&tab=polls&channel=c1',
     );
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
+  });
+
+  it('reads donate at / with a draft, since / counts as inside the flow (#576)', async () => {
+    seedDraft();
+    vi.mocked(getChannels).mockResolvedValue([
+      { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
+    ]);
+    renderNavbar('/');
+    // The label is plain here, but the link still returns to the draft.
+    expect(await screen.findByRole('link', { name: 'donate' })).toHaveAttribute(
+      'href',
+      '/donate/marathon/main?step=donate&tab=polls&channel=c1',
+    );
+    expect(screen.queryByRole('link', { name: 'resume $25.00 donation' })).not.toBeInTheDocument();
   });
 
   it('hides the auctions nav link when the auctions feature flag is disabled', async () => {

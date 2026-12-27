@@ -1928,7 +1928,7 @@ describe('amount-first donate through the routed flow', () => {
       theme: null,
       channels: [channel],
     });
-    renderAt('/');
+    renderAt('/wallet');
     fireEvent.click(await screen.findByRole('link', { name: 'resume $25.00 donation' }));
     expect(await screen.findByRole('button', { name: /^Targets\s*\$/ })).toHaveAttribute(
       'aria-pressed',
