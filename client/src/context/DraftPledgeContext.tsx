@@ -6,7 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from 'react';
 import {
   effectiveStock,
@@ -73,8 +75,23 @@ const asPoll = (p: Poll) => ({
   allow_custom_entries: !!p.allow_custom_entries,
 });
 
-export type DraftStep = 'amount' | 'browse' | 'review';
+/** The donate flow has two steps: donate and review (#576 decision 11). Drafts
+ *  saved before the D2 page carry `amount` or `browse`; parseDraft reads both as
+ *  `donate`. */
+export type DraftStep = 'donate' | 'review';
 export type IncentiveCategory = 'rewards' | 'polls' | 'targets';
+
+/** One poll's staged (uncommitted) edits (#76). Staged amounts never enter the
+ *  resumable browser draft; they live on the provider so back and forward
+ *  between the donate and review steps keeps them (#576 decision 11). */
+export interface PollStaging {
+  /** Typed money strings per option id; '' stages a removal of a committed option. */
+  amounts: Record<string, string>;
+  /** A staged write-in (validated when staged in the modal). */
+  writeIn?: { label: string; amount: string };
+  /** A staged removal of the committed write-in. */
+  writeInRemoval?: boolean;
+}
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -107,6 +124,11 @@ function parseDraft(raw: string | null): DraftPledge | null {
     // A draft saved before the goal -> target rename (#510) keeps its old
     // names; read them as the new ones instead of dropping the cart.
     if (d && (d.tab as string) === 'goals') d.tab = 'targets';
+    // A draft saved before the two-step D2 page (#576) opened at `amount` or
+    // `browse`; both open at the donate step now. Read raw JSON, not the type:
+    // the old values are exactly what this maps.
+    if (d && ((d.lastStep as string) === 'amount' || (d.lastStep as string) === 'browse'))
+      d.lastStep = 'donate';
     if (d && Array.isArray(d.selections))
       for (const i of d.selections) if (i && (i.kind as string) === 'GOAL') i.kind = 'TARGET';
     if (
@@ -118,7 +140,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.amountCents < 100 ||
       d.amountCents > 2147483647 ||
       !Array.isArray(d.selections) ||
-      !['amount', 'browse', 'review'].includes(d.lastStep) ||
+      !['donate', 'review'].includes(d.lastStep) ||
       !['rewards', 'polls', 'targets'].includes(d.tab) ||
       typeof d.path !== 'string' ||
       !/^\/donate(?:\/[a-z0-9-]+){0,2}$/.test(d.path) ||
@@ -216,6 +238,9 @@ interface DraftContextValue {
   setDisplayName: (name: string) => void;
   /** Remove or restore one category's automatic money at review (#516). */
   setAutoOptOut: (category: AutoOptOutCategory, optedOut: boolean) => void;
+  /** Typed but unconfirmed poll amounts, kept across step history (#576 decision 11). */
+  pollStaging: Record<string, PollStaging>;
+  setPollStaging: Dispatch<SetStateAction<Record<string, PollStaging>>>;
   plan: PledgePlan | null;
   notices: string[];
   error: string;
@@ -276,6 +301,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pledge | null>(null);
   const [paymentChecking, setPaymentChecking] = useState(!!draft?.pendingToken);
   const [success, setSuccess] = useState<PaymentSuccess | null>(null);
+  const [pollStaging, setPollStaging] = useState<Record<string, PollStaging>>({});
   const acknowledgeSuccess = useCallback((receipt: SuccessReceipt) => {
     // Receipt identity binds acknowledgement to the matched draft/token outcome.
     setSuccess((latest) =>
@@ -376,6 +402,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setSuccess(null);
     setError('');
     setNotices([]);
+    setPollStaging({});
     consumedLinks.current.clear();
     store(null);
   }, [store]);
@@ -941,6 +968,9 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (!d) return true;
       const hadSelections = d.selections.length > 0;
       edit({ channelId: null, selections: [], eventSlug: null, path: '/donate' });
+      // The new Event has its own polls: the old Event's typed amounts go with
+      // its picks (#576 decision 7).
+      setPollStaging({});
       if (hadSelections)
         setNotices((old) => [...old, `Selections from ${fromEventName} were removed.`]);
       return true;
@@ -972,7 +1002,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           comment: '',
           displayName: localStorage.getItem(NAME_KEY) ?? '',
           lastStep: step,
-          tab: 'rewards',
+          // The donate page opens on its first category: polls (#576 decision 3).
+          tab: 'polls',
           pendingToken: null,
           autoOptOut: { poll: false, target: false },
         });
@@ -1288,6 +1319,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       const d = current.current;
       if (d) edit({ autoOptOut: { ...d.autoOptOut, [category]: optedOut } });
     },
+    pollStaging,
+    setPollStaging,
     plan,
     notices,
     error,

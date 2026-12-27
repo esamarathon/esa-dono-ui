@@ -60,7 +60,7 @@ function seedDraft() {
       path: '/donate',
       comment: '',
       displayName: '',
-      lastStep: 'browse',
+      lastStep: 'donate',
       tab: 'polls',
       pendingToken: null,
     }),
@@ -128,7 +128,7 @@ describe('draft auto-allocation opt-out (#516)', () => {
     expect(ctx!.plan!.top_up_rows).toEqual([]);
     // Changing the amount keeps the removal.
     await eventually(
-      () => ctx!.confirmAmount(5000, 'browse'),
+      () => ctx!.confirmAmount(5000, 'donate'),
       () => expect(ctx!.plan!.pledge_amount_cents).toBe(5000),
     );
     expect(ctx!.plan!.top_up_rows).toEqual([]);

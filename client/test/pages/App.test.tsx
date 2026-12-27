@@ -49,10 +49,16 @@ describe('App', () => {
     vi.mocked(getDonor).mockRejectedValue(new Error('no session'));
   });
 
-  it('renders the home page hero', async () => {
+  it('renders the donate flow at / — with no active Event, the closed page (#576)', async () => {
     render(<App />);
 
-    expect(await screen.findByText('ESA Charity Marathon')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Donate now' })).toHaveAttribute('href', '/donate');
+    // #576 decision 15: / and /donate show the same closed page — the emblem,
+    // the notice and links to the wallet and help.
+    expect(
+      await screen.findByText('No event is open for donations right now.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'ESA emblem' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My wallet' })).toHaveAttribute('href', '/wallet');
+    expect(screen.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help');
   });
 });

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, screen, act } from '@testing-library/react';
 import ProgressBar from '../../src/components/ProgressBar';
 
@@ -158,5 +159,19 @@ describe('ProgressBar', () => {
 
     const plain = render(<ProgressBar value={0} max={10000} />);
     expect(plain.container.querySelector('[data-testid="progress-glow"]')).toBeNull();
+  });
+
+  it('keeps the glow static under prefers-reduced-motion (#529, #576 b)', () => {
+    // Under reduced motion the pulse class applies no animation at all: the
+    // keyframes and the class live inside the no-preference media query in the
+    // token layer (checked here the way the token guard checks colours), so the
+    // glow sits at its steady opacity from the start.
+    const css = readFileSync('src/index.css', 'utf8');
+    const guardAt = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const keyframesAt = css.indexOf('@keyframes pool-glow-pulse');
+    const classAt = css.indexOf('.animate-pool-glow');
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(keyframesAt).toBeGreaterThan(guardAt);
+    expect(classAt).toBeGreaterThan(keyframesAt);
   });
 });

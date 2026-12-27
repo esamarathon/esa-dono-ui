@@ -8,7 +8,6 @@ import { DraftPledgeProvider } from './context/DraftPledgeContext';
 import { FeatureFlagsProvider } from './context/FeatureFlagsContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { track } from './lib/tracing';
-import Home from './pages/Home';
 import { DonateEntry } from './pages/DonateFlow';
 import PledgeReturn from './pages/PledgeReturn';
 import MyWallet from './pages/MyWallet';
@@ -112,7 +111,10 @@ export default function App() {
                     <FeedbackButton />
                     <div className="flex-1">
                       <Routes>
-                        <Route path="/" element={<Home />} />
+                        {/* #576: / opens the donate flow itself. The landing
+                            page is gone; once the Event and Stream are known
+                            the URL becomes /donate/<event>/<stream>. */}
+                        <Route path="/" element={<DonateEntry />} />
                         <Route path="/donate/:eventSlug?/:channelSlug?" element={<DonateEntry />} />
                         <Route path="/pledge/:token" element={<PledgeReturn />} />
                         <Route path="/wallet" element={<MyWallet />} />

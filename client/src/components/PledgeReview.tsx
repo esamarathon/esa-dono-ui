@@ -29,6 +29,7 @@ export default function PledgeReview({
   readOnly = false,
   onAutoOptOutChange,
   commentPresent = false,
+  totals = true,
 }: {
   plan: PledgePlan;
   selections?: DraftSelection[];
@@ -56,6 +57,12 @@ export default function PledgeReview({
    * otherwise — so the review shows no automatic row there.
    */
   commentPresent?: boolean;
+  /**
+   * The D2 review step (#576 decision 8) splits the review: the incentive rows
+   * stay here (left column) and PledgeTotals moves into the payment column.
+   * The read-only pending view and the receipt keep the one-column form.
+   */
+  totals?: boolean;
 }) {
   // Only model the cap when every selected target's live need is known; a stale
   // or empty catalog must not read as "this target is full".
@@ -330,30 +337,41 @@ export default function PledgeReview({
             {editable && removeButton('target')}
           </div>
         ) : null)}
-      <dl className="btrl-panel p-4 mb-4 font-data text-sm space-y-2">
-        <div className="flex justify-between">
-          <dt>Donation amount</dt>
-          <dd className="text-d-yellow">{fmt(plan.pledge_amount_cents)}</dd>
-        </div>
-        {plan.wallet_applied_cents > 0 && (
-          <>
-            <div className="flex justify-between">
-              <dt>Wallet credit applied</dt>
-              <dd>{fmt(plan.wallet_applied_cents)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>You pay</dt>
-              <dd className="text-d-yellow">{fmt(plan.new_money_cents)}</dd>
-            </div>
-          </>
-        )}
-        {plan.requires_shipping && (
-          <div className="flex justify-between">
-            <dt>Shipping</dt>
-            <dd>Added at payment; outside the donation</dd>
-          </div>
-        )}
-      </dl>
+      {totals && <PledgeTotals plan={plan} />}
     </>
+  );
+}
+
+/**
+ * The review's totals (#575 copy, kept): the donation amount always; wallet
+ * and shipping rows only when they apply. The D2 review step renders it in the
+ * payment column beside the rows (#576 decision 8).
+ */
+export function PledgeTotals({ plan }: { plan: PledgePlan }) {
+  return (
+    <dl className="btrl-panel p-4 mb-4 font-data text-sm space-y-2">
+      <div className="flex justify-between">
+        <dt>Donation amount</dt>
+        <dd className="text-d-yellow">{fmt(plan.pledge_amount_cents)}</dd>
+      </div>
+      {plan.wallet_applied_cents > 0 && (
+        <>
+          <div className="flex justify-between">
+            <dt>Wallet credit applied</dt>
+            <dd>{fmt(plan.wallet_applied_cents)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>You pay</dt>
+            <dd className="text-d-yellow">{fmt(plan.new_money_cents)}</dd>
+          </div>
+        </>
+      )}
+      {plan.requires_shipping && (
+        <div className="flex justify-between">
+          <dt>Shipping</dt>
+          <dd>Added at payment; outside the donation</dd>
+        </div>
+      )}
+    </dl>
   );
 }

@@ -260,6 +260,7 @@ describe('Navbar', () => {
         path: '/donate/marathon/main',
         comment: '',
         displayName: '',
+        // A legacy step spelling (#576 decision 11): read as the donate step.
         lastStep: 'browse',
         tab: 'polls',
         pendingToken: null,
@@ -271,7 +272,7 @@ describe('Navbar', () => {
     renderNavbar();
     expect(await screen.findByRole('link', { name: 'resume $25.00 donation' })).toHaveAttribute(
       'href',
-      '/donate/marathon/main?step=browse&tab=polls&channel=c1',
+      '/donate/marathon/main?step=donate&tab=polls&channel=c1',
     );
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
   });
