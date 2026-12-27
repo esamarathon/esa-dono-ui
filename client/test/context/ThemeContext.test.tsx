@@ -132,7 +132,6 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/se
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': true,
     });
@@ -226,7 +225,6 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/se
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -248,7 +246,6 @@ describe('ThemeContext pre-paint overlay (#449): the default palette never repla
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': true,
     });

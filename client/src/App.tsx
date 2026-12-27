@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import Navbar from './components/Navbar';
+import NavbarTotal from './components/NavbarTotal';
 import ScheduleStrip from './components/ScheduleStrip';
 import FeedbackButton from './components/FeedbackButton';
 import BroadcastBanner from './components/BroadcastBanner';
@@ -106,7 +107,9 @@ export default function App() {
                   <BroadcastBanner />
                   <DraftPledgeProvider>
                     <PageViewTracker />
-                    <Navbar />
+                    {/* The total raised on every donor page (#581); staff
+                        shells render the plain Navbar without the slot. */}
+                    <Navbar total={<NavbarTotal />} />
                     <ScheduleStrip />
                     <FeedbackButton />
                     <div className="flex-1">

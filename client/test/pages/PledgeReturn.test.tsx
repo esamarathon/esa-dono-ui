@@ -20,6 +20,7 @@ vi.mock('../../src/utils/authToken', () => ({ isSessionActive: mocks.isSessionAc
 vi.mock('../../src/lib/tracing', () => ({ track: mocks.track }));
 
 import PledgeReturn from '../../src/pages/PledgeReturn';
+import { useReceiptEvent } from '../../src/lib/navbarEvent';
 
 const fulfilledPledge = {
   format: 'LEGACY',
@@ -32,7 +33,15 @@ const fulfilledPledge = {
   comment: null,
   display_name: null,
   channel_id: null,
+  event_name: null,
+  event_slug: null,
 };
+
+/** Shows the receipt Event pin the navbar total reads (#581). */
+function PinProbe() {
+  const event = useReceiptEvent();
+  return <span data-testid="pin">{event ? `${event.name} (${event.slug})` : 'none'}</span>;
+}
 
 function renderWithToken(token: string) {
   return render(
@@ -241,5 +250,36 @@ describe('PledgeReturn', () => {
 
     await screen.findByText(/Your donation has been fulfilled/);
     expect(screen.queryByText('wallet page')).not.toBeInTheDocument();
+  });
+
+  it("pins the navbar to the donation's own Event (#581 decisions 4 and 6)", async () => {
+    mocks.getPledge.mockResolvedValue({
+      ...fulfilledPledge,
+      event_name: 'Old Event',
+      event_slug: 'old-event',
+    });
+    render(
+      <MemoryRouter initialEntries={['/pledge/tok']}>
+        <PinProbe />
+        <Routes>
+          <Route path="/pledge/:token" element={<PledgeReturn />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Old Event (old-event)')).toBeVisible();
+  });
+
+  it('pins nothing when the pledge has no Event (decision 6)', async () => {
+    mocks.getPledge.mockResolvedValue(fulfilledPledge);
+    render(
+      <MemoryRouter initialEntries={['/pledge/tok']}>
+        <PinProbe />
+        <Routes>
+          <Route path="/pledge/:token" element={<PledgeReturn />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText(/Your donation has been fulfilled/);
+    expect(screen.getByTestId('pin')).toHaveTextContent('none');
   });
 });

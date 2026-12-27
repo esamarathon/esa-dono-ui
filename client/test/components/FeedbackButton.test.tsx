@@ -50,7 +50,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -65,7 +64,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -79,7 +77,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -105,7 +102,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -125,7 +121,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -152,7 +147,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -172,7 +166,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -213,7 +206,6 @@ describe('FeedbackButton', () => {
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': false,
       feedback: true,
       'seasonal-themes': false,
     });

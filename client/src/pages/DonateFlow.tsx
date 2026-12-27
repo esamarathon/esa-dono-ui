@@ -966,7 +966,8 @@ export default function DonateFlow() {
       <div className="max-w-[1304px] mx-auto px-4 lg:px-8 pb-10">
         {/* One slim header row (#576 decision 2): Event, Stream picker (hidden
             for a single Stream) and the amounts. The charity name waits for
-            #589 and the total raised for #581. */}
+            #589; the total raised lives in the navbar and is never repeated
+            here (#581 decision 7). */}
         <header className="grid grid-cols-[1fr_auto] lg:flex lg:items-center gap-x-4 lg:gap-x-8 gap-y-3 py-3 lg:py-4 items-center">
           <div className="min-w-0 lg:mr-auto flex flex-wrap items-baseline gap-3">
             <h1 className="font-display text-2xl lg:text-4xl leading-none">{boundEvent!.name}</h1>

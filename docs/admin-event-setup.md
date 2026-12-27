@@ -196,10 +196,11 @@ and $10 toward a target. That is not $30 raised. Unused poll/target selections c
 auto-allocated; reward claims are not automatically chosen for a donor.
 
 **Money totals count money, not the sum of incentive progress.** The donation
-site shows no public target and, unless the `event-total` flag is on, no total
-(#148): the stream overlay owns the public fundraising display. Check Event and
-Channel totals in the corresponding stream tools rather than expecting a new
-Event to reset a home-page counter.
+site shows no public target (#148), and since #581 its navbar shows the money
+raised on every donor page: one Event's total, always named with its Event and
+never added across Events, the same money total the stream tools show. Check
+Event and Channel totals in the corresponding stream tools rather than
+expecting a new Event to reset a counter.
 
 ### Optional: auctions
 
@@ -249,7 +250,6 @@ until code checks them — only the flags listed here have an effect.
 | `auto-poll-pick`                | Automatic poll pick for a donation with **no comment** and no poll selection: just enough poll money to tie the leading option goes to the `ACTIVE` option with the fewest votes (ties: first listed) on the open poll with the soonest **ends at** (own Stream or shared). The review shows it "(auto-assigned)" with the #516 ✕/undo; option and amount are fixed at pledge time and recorded as one `source = auto` vote unless the poll or option closed first (then the money is Unused pool money). Polls **without an end time are never picked**, and money past the tie — or all of it when the options are already tied — stays Unused pool money for a moderator to assign. | Disabled |
 | `auto-poll-pick-with-comment`   | The automatic poll pick also runs when the donation has a comment. **Does nothing unless `auto-poll-pick` is on.** While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment turns the poll pick off and the money stays Unused pool money.                                                                                                                                                                                                                                                                                                                                  | Disabled |
 | `auto-target-pick-with-comment` | Default target money (the Default target lists and the `auto-target-fallback` step) is assigned even when the donation has a comment, as before #585. While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment leaves the target money Unused pool money for a moderator to assign. **This is the live behaviour change on upgrade** (see below).                                                                                                                                                                                                                           | Disabled |
-| `event-total`                   | The Event's money raised so far ("Raised so far: $X") in large type opposite the Event name on its donation page, and small on its Event picker card, refreshed every 15 seconds; an increase counts up with a coin and "+$X" gain. Same money total as the stream overlay. Off keeps the donor site free of totals (#148).                                                                                                                                                                                                                                                                                                                                                            | Disabled |
 
 The seasonal look is the **Event theme** on the Event (section 2), behind the
 `seasonal-themes` flag above: while the flag is on, an Event without a theme

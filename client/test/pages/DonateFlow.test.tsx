@@ -206,6 +206,8 @@ function payment(overrides: Readonly<Partial<PledgeResult>> = {}): PledgeResult 
     display_name: 'Server name',
     channel_id: 'c1',
     channel_name: null,
+    event_name: null,
+    event_slug: null,
     pledge_amount_cents: 2500,
     wallet_applied_cents: 0,
     new_money_cents: 2500,
@@ -307,6 +309,8 @@ describe('amount-first donate through the routed flow', () => {
       return event ? Promise.resolve({ kind, id, event }) : Promise.reject(new Error('Not found'));
     });
     vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
+    // The always-on Event total (#581) reads the campaign on every picker card.
+    vi.mocked(getEventTotal).mockResolvedValue(0);
     vi.mocked(reconcilePledge).mockReset();
     vi.mocked(cancelPledge).mockReset();
     vi.mocked(createPledge).mockReset();
@@ -464,13 +468,12 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByRole('button', { name: /Marathon/ })).not.toBeInTheDocument();
   });
 
-  it("shows each Event's total on its picker card while event-total is on", async () => {
+  it("shows each Event's total on its picker card (#581: always shown)", async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
-      'event-total': true,
       feedback: false,
       'seasonal-themes': false,
     });
