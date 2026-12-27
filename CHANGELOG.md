@@ -29,8 +29,8 @@ breaking changes.
 - **The donate page is the D2 rebuild, opened at `/` (#576).** `/` is the donate flow itself (no
   landing page) and rewrites its URL to `/donate/<event>/<stream>` once the Event and Stream are
   known; every existing `/donate/...` link keeps working. One slim header row carries the Event,
-  the Stream picker (hidden for one Stream) and the amounts (default $10). Polls, targets and
-  rewards sit in three columns with sticky headings and progress bars, or in three sticky tabs
+  the Stream picker (hidden for one Stream) and the amounts (default $10). Rewards, polls and
+  targets sit in three columns with sticky headings and progress bars, or in three sticky tabs
   below 1024px; a category with more than 5 items folds its cards, the first one open. An
   always-visible bottom bar shows the totals, the picks and the one main button — "Skip
   incentives" until something is picked, then "Review", and "Raise my donation to $X" over
@@ -41,7 +41,8 @@ breaking changes.
   button becomes "Raise my donation to $X". Typed but unconfirmed poll amounts warn before the
   review — including when browser Forward leads to it — and Back and Forward between the two
   steps lose nothing the donor entered. With several Streams and none chosen the incentives wait
-  for the pick and the main button reads "Choose a stream"; changing Event drops the picks after
+  for the pick and the main button reads "Choose a stream" and
+  leads to the Stream buttons; changing Event drops the picks after
   a warning and keeps the amount; with no active Event both `/` and `/donate` show the closed
   page with the emblem and links to the wallet and help.
 
@@ -117,6 +118,18 @@ breaking changes.
   (`scripts/check-staging-drift.sh`, warn-only).
 
 ### Fixed
+
+- **The donate page matches its approved design (#576).** Rewards, polls and targets come in that
+  order in the columns, tabs, bottom bar and review, under headings of just those words, and a
+  new donation opens on Rewards. Until a
+  Stream is chosen the amounts are dimmed and the Stream buttons stand out, in the middle of the
+  page on desktop. The bottom bar keeps one height at the bottom of the window, so the amount
+  never moves as incentives are added or removed. Only the main button is gold; Add and Confirm
+  are outlined and Remove is purple. The schedule strip shows at `/` too.
+
+- **Folded cards open and close from one place.** A chevron in the card's top right corner
+  replaces the plus and minus and never moves, and a closed reward shows a small picture, or a
+  gift icon without one. Typed target amounts and open cards survive the review and back.
 
 - **The warehouse export lists only what must ship.** `npm run export:warehouse` now also reads
   the application database (`DATABASE_URL`) and leaves out refunded, reversed and sold-out

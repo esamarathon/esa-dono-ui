@@ -135,13 +135,12 @@ describe('ScheduleStrip', () => {
     expect(container.querySelector('[data-testid="schedule-strip"]')).toBeNull();
   });
 
-  it('is hidden on the homepage', async () => {
+  it('shows on / too, which is the donate flow (#576)', async () => {
     vi.mocked(getSchedule).mockResolvedValue(liveAndNext);
 
-    const { container } = renderStrip('/');
+    renderStrip('/');
 
-    await act(async () => {});
-    expect(container.querySelector('[data-testid="schedule-strip"]')).toBeNull();
+    expect(await screen.findByTestId('schedule-strip')).toBeInTheDocument();
   });
 
   it('keeps a fixed height, no focusable controls and aria-live off', async () => {

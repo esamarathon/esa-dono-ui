@@ -633,6 +633,16 @@
     }
   }
 
+  /* The donate step's fixed bottom bar and its sticky headings cover the edges
+   * of the page: a field reached by keyboard, or a card a link names, scrolls
+   * clear of both and of the Feedback button that floats above the bar. The bar's own
+   * height is this value too, so the two never drift. */
+  html:has(.donate-bottom-bar) {
+    --bottom-bar: calc(72px + env(safe-area-inset-bottom, 0px));
+    /* A wrapped heading is 120px; Feedback is 44px high, 16px above the bar. */
+    scroll-padding: calc(var(--nav-bottom) + 128px) 0 calc(var(--bottom-bar) + 68px);
+  }
+
   body {
     min-height: 100%;
     color: var(--text);

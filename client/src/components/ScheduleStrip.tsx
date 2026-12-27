@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useMatch } from 'react-router-dom';
+import { useMatch } from 'react-router-dom';
 import { getSchedule, type ScheduleQuery } from '../api/schedule';
 import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
 import { ACK_SLOT_MS, SCHEDULE_POLL_MS } from '../config';
@@ -25,7 +25,8 @@ function ackLine(donation: ScheduleRecentDonation): string {
 /**
  * "Live / Up next" schedule strip (#148) with step 2's donation
  * acknowledgements (#250), mounted where GlobalProgressBar used to sit (above
- * the navbar on non-home pages). It follows the donation flow's context: the
+ * the navbar on every donor page, `/` included: that is the donate flow, #576).
+ * It follows the donation flow's context: the
  * Channel pinned in the path, else the Stream the donor picked, else the
  * selected Event's primary Channel (its "default" Channel), else the single
  * active Event's primary Channel. It renders NOTHING when the state is unclear
@@ -48,7 +49,6 @@ function ackLine(donation: ScheduleRecentDonation): string {
  * schedule <-> acknowledgement swap.
  */
 export default function ScheduleStrip() {
-  const location = useLocation();
   // The Event in context: the /donate path's event segment.
   const channelMatch = useMatch('/donate/:eventSlug/:channelSlug');
   const eventMatch = useMatch('/donate/:eventSlug');
@@ -143,10 +143,6 @@ export default function ScheduleStrip() {
       clearInterval(timer);
     };
   }, [query]);
-
-  // The homepage has its own hero; the strip only appears above the navbar on
-  // the other donation pages.
-  if (location.pathname === '/') return null;
 
   const live = schedule?.live ?? null;
   const next = schedule?.next ?? null;

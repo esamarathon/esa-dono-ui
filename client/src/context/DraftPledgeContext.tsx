@@ -27,8 +27,10 @@ import {
   type AutoPickPoll,
   type PledgePlan,
   type PledgeSelection,
+  type PoolCategory,
 } from '@dono/shared';
 import { getRewards } from '../api/rewards';
+import { CATEGORY_TABS } from '../lib/categoryWords';
 import { rewardLineLabel, siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getTargets } from '../api/targets';
@@ -92,6 +94,7 @@ export interface PollStaging {
   /** A staged removal of the committed write-in. */
   writeInRemoval?: boolean;
 }
+export type OpenCards = Partial<Record<PoolCategory, string[]>>;
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -241,6 +244,12 @@ interface DraftContextValue {
   /** Typed but unconfirmed poll amounts, kept across step history (#576 decision 11). */
   pollStaging: Record<string, PollStaging>;
   setPollStaging: Dispatch<SetStateAction<Record<string, PollStaging>>>;
+  /** Typed target amounts per target id, kept across step history like pollStaging. */
+  targetAmounts: Record<string, string>;
+  setTargetAmounts: Dispatch<SetStateAction<Record<string, string>>>;
+  /** The unfolded cards of a long category; unset until the donor touches one. */
+  openCards: OpenCards;
+  setOpenCards: Dispatch<SetStateAction<OpenCards>>;
   plan: PledgePlan | null;
   notices: string[];
   error: string;
@@ -304,6 +313,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const [paymentChecking, setPaymentChecking] = useState(!!draft?.pendingToken);
   const [success, setSuccess] = useState<PaymentSuccess | null>(null);
   const [pollStaging, setPollStaging] = useState<Record<string, PollStaging>>({});
+  const [targetAmounts, setTargetAmounts] = useState<Record<string, string>>({});
+  const [openCards, setOpenCards] = useState<OpenCards>({});
   const acknowledgeSuccess = useCallback((receipt: SuccessReceipt) => {
     // Receipt identity binds acknowledgement to the matched draft/token outcome.
     setSuccess((latest) =>
@@ -405,6 +416,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setError('');
     setNotices([]);
     setPollStaging({});
+    setTargetAmounts({});
+    setOpenCards({});
     consumedLinks.current.clear();
     store(null);
   }, [store]);
@@ -511,6 +524,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           acknowledged: false,
         });
         store(null);
+        // They belong to the donation that just went through.
+        setTargetAmounts({});
         setPending(null);
       } else if (
         pledge.payment_state === 'NON_PAYMENT' &&
@@ -973,6 +988,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       // The new Event has its own polls: the old Event's typed amounts go with
       // its picks (#576 decision 7).
       setPollStaging({});
+      setTargetAmounts({});
+      setOpenCards({});
       if (hadSelections)
         setNotices((old) => [...old, `Selections from ${fromEventName} were removed.`]);
       return true;
@@ -1003,8 +1020,8 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           comment: '',
           displayName: localStorage.getItem(NAME_KEY) ?? '',
           lastStep: step,
-          // The donate page opens on its first category: polls (#576 decision 3).
-          tab: 'polls',
+          // The donate page opens on its first category.
+          tab: CATEGORY_TABS[0]!.tab,
           pendingToken: null,
           autoOptOut: { poll: false, target: false },
         });
@@ -1332,6 +1349,10 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     },
     pollStaging,
     setPollStaging,
+    targetAmounts,
+    setTargetAmounts,
+    openCards,
+    setOpenCards,
     plan,
     notices,
     error,

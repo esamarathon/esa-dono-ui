@@ -5,7 +5,8 @@
  * a flex row with the button) to shift width depending on which word was
  * showing, making bars in the same list look uneven. A fixed width plus a
  * smaller, centered font keeps the button's footprint constant regardless
- * of which label it shows.
+ * of which label it shows. Add is outlined and Remove filled purple: gold is
+ * kept for Review and Pay (#576).
  */
 export interface AddRemoveButtonProps {
   added: boolean;
@@ -15,7 +16,7 @@ export interface AddRemoveButtonProps {
   flash?: boolean;
 }
 
-const FIXED_SIZE = 'w-20 px-1 text-center text-sm shrink-0';
+const FIXED_SIZE = 'w-[88px] px-1 text-center text-sm shrink-0';
 
 export default function AddRemoveButton({
   added,
@@ -28,14 +29,18 @@ export default function AddRemoveButton({
     return (
       <button
         onClick={onRemove}
-        className={`btrl-button btrl-button-outline ${FIXED_SIZE} ${flash ? 'animate-add-flash' : ''}`}
+        className={`btrl-button btrl-button-purple ${FIXED_SIZE} ${flash ? 'animate-add-flash' : ''}`}
       >
         Remove
       </button>
     );
   }
   return (
-    <button onClick={onAdd} disabled={disabled} className={`btrl-button ${FIXED_SIZE}`}>
+    <button
+      onClick={onAdd}
+      disabled={disabled}
+      className={`btrl-button btrl-button-outline ${FIXED_SIZE}`}
+    >
       Add
     </button>
   );

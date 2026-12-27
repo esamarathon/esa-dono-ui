@@ -32,7 +32,10 @@ export default function InfoTip({ text, link, below = false }: InfoTipProps) {
         role="tooltip"
         className={`${
           link ? 'group-hover:pointer-events-auto group-focus-within:pointer-events-auto ' : ''
-        }${below ? 'top-full pt-1.5' : 'bottom-full pb-1.5'} pointer-events-none absolute left-1/2 z-20 w-56 -translate-x-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100`}
+        }${
+          // In a phone's heading row the centred box would reach past the screen edge.
+          below ? 'top-full pt-1.5 max-lg:-translate-x-[60%]' : 'bottom-full pb-1.5'
+        } pointer-events-none absolute left-1/2 z-20 w-56 -translate-x-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100`}
       >
         <span
           className="block rounded-sm border p-2.5 text-left font-body text-sm leading-snug shadow-lg"
