@@ -1090,7 +1090,12 @@ describe('Reversal accounting on SQLite', () => {
     expect(await prisma.donor.findUnique({ where: { id: owner.id } })).toMatchObject({
       balance_remaining: 1300,
     });
-    expect(await prisma.fundContribution.findMany({ where: { target_id: target.id } })).toEqual([
+    expect(
+      await prisma.fundContribution.findMany({
+        where: { target_id: target.id },
+        orderBy: { amount_cents: 'asc' },
+      }),
+    ).toEqual([
       expect.objectContaining({
         id: first.id,
         reversed_at: expect.any(Date),
