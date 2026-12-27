@@ -5,6 +5,9 @@ import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '@dono/shared';
 
 export { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS };
 
+/** The amount the donate page opens with (#576). */
+export const DEFAULT_DONATION_CENTS = 1000;
+
 /** Default amount when a poll share link prefills a vote without ?amount= (#76). */
 export const DEFAULT_VOTE_AMOUNT = '1.00';
 

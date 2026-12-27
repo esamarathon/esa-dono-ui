@@ -16,6 +16,8 @@ interface InfoTipProps {
  * hidden so an invisible box never traps a click on what sits behind it; a
  * link-bearing tooltip regains pointer events on hover/focus, so the link
  * stays clickable and the aria-label keeps matching the visible tooltip text.
+ * The gap to the icon is padding, not margin: the pointer crosses it without
+ * leaving the tooltip.
  */
 export default function InfoTip({ text, link, below = false }: InfoTipProps) {
   const label = link ? `${text} ${link.label}` : text;
@@ -29,23 +31,27 @@ export default function InfoTip({ text, link, below = false }: InfoTipProps) {
       <span
         role="tooltip"
         className={`${
-          link ? 'group-hover:pointer-events-auto group-focus:pointer-events-auto ' : ''
-        }${below ? 'top-full mt-1.5' : 'bottom-full mb-1.5'} pointer-events-none absolute left-1/2 z-20 w-56 -translate-x-1/2 rounded-sm border p-2.5 text-left font-body text-sm leading-snug opacity-0 shadow-lg transition-opacity duration-100 group-hover:opacity-100 group-focus:opacity-100`}
-        style={{
-          background: 'var(--surface-raised)',
-          borderColor: 'var(--border)',
-          color: 'var(--text)',
-        }}
+          link ? 'group-hover:pointer-events-auto group-focus-within:pointer-events-auto ' : ''
+        }${below ? 'top-full pt-1.5' : 'bottom-full pb-1.5'} pointer-events-none absolute left-1/2 z-20 w-56 -translate-x-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100`}
       >
-        {text}
-        {link && (
-          <>
-            {' '}
-            <a href={link.href} className="underline text-off-white">
-              {link.label}
-            </a>
-          </>
-        )}
+        <span
+          className="block rounded-sm border p-2.5 text-left font-body text-sm leading-snug shadow-lg"
+          style={{
+            background: 'var(--surface-raised)',
+            borderColor: 'var(--border)',
+            color: 'var(--text)',
+          }}
+        >
+          {text}
+          {link && (
+            <>
+              {' '}
+              <a href={link.href} className="underline text-off-white">
+                {link.label}
+              </a>
+            </>
+          )}
+        </span>
       </span>
     </span>
   );

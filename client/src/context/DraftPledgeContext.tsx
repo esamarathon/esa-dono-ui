@@ -991,7 +991,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         return;
       if (current.current) edit({ amountCents: amount, lastStep: step });
       else {
-        setSuccess(null);
         store({
           id: crypto.randomUUID(),
           updatedAt: Date.now(),

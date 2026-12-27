@@ -38,9 +38,12 @@ function amountErrorFor(raw: string): string | null {
 export default function PollList({
   onStagedChange,
   eventSlug,
+  linkedPollId,
 }: {
   onStagedChange?: (staged: boolean) => void;
   eventSlug: string;
+  /** The poll a share link names (`?poll=`); its card opens unfolded. */
+  linkedPollId?: string | null;
 }) {
   const {
     polls,
@@ -408,7 +411,7 @@ export default function PollList({
   }, [anyStaged, onStagedChange]);
 
   // A long category folds its cards, the first one open (#576 decision 5).
-  const foldFor = useCardFold(polls);
+  const foldFor = useCardFold(polls, linkedPollId);
 
   return (
     <div>
@@ -445,7 +448,7 @@ export default function PollList({
               <Card
                 key={poll.id}
                 id={`poll-${poll.id}`}
-                className={`mb-4 ${pollUnavailable ? 'opacity-50' : ''}`}
+                className={`mb-4 scroll-mt-24 lg:scroll-mt-28 ${pollUnavailable ? 'opacity-50' : ''}`}
               >
                 <div className="flex justify-between items-start mb-1">
                   <CardTitle

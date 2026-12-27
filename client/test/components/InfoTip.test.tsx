@@ -27,6 +27,12 @@ describe('InfoTip', () => {
     expect(tooltip.className).toContain('pointer-events-none');
     expect(tooltip.className).toContain('group-hover:pointer-events-auto');
     expect(tooltip).toHaveTextContent('More in Help');
+    // The pointer crosses the gap to the icon inside the tooltip's own box: a
+    // margin there would end the hover before it reaches the link.
+    expect(tooltip.className).toMatch(/\bpb-1\.5\b/);
+    expect(tooltip.className).not.toMatch(/\bm[bt]-/);
+    // Tabbing from the icon to the link keeps the tooltip open.
+    expect(tooltip.className).toContain('group-focus-within:opacity-100');
   });
 
   it('opens below the icon when asked, so a bar above cannot cover it (#575)', () => {

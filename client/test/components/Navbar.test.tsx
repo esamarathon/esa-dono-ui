@@ -310,6 +310,15 @@ describe('Navbar', () => {
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
   });
 
+  it('does not offer to resume the untouched draft the donate page saves on opening', async () => {
+    seedDraft();
+    const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+    localStorage.setItem('donation_draft_v1', JSON.stringify({ ...draft, amountCents: 1000 }));
+    renderNavbar('/help');
+    expect(await screen.findByRole('link', { name: 'donate' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^resume/ })).not.toBeInTheDocument();
+  });
+
   it('reads donate at / with a draft, since / counts as inside the flow (#576)', async () => {
     seedDraft();
     vi.mocked(getChannels).mockResolvedValue([

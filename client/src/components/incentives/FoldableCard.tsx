@@ -17,17 +17,20 @@ export interface Fold {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useCardFold<T extends { id: string }>(
   items: readonly T[],
+  /** The card a share link names: open from the start, beside the first one. */
+  linkedId?: string | null,
 ): (id: string) => Fold | undefined {
-  const [openIds, setOpenIds] = useState<string[]>([]);
+  const [openIds, setOpenIds] = useState<string[] | null>(null);
   return (id: string) => {
     if (items.length <= 5) return undefined;
-    const first = items[0]?.id;
-    const open = openIds.length > 0 ? openIds.includes(id) : id === first;
+    // null until the donor folds or unfolds a card; [] is every card closed.
+    const initial = [items[0]!.id, ...(linkedId ? [linkedId] : [])];
+    const open = (openIds ?? initial).includes(id);
     return {
       open,
       toggle: () =>
         setOpenIds((prev) => {
-          const ids = prev.length > 0 ? prev : first ? [first] : [];
+          const ids = prev ?? initial;
           return open ? ids.filter((x) => x !== id) : [...ids, id];
         }),
     };

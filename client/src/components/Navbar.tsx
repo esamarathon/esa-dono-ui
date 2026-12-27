@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { navMarkSrcFor } from '../lib/theme';
 import { isSessionActive, endSession } from '../utils/authToken';
 import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
+import { DEFAULT_DONATION_CENTS } from '../config';
 import ProfileMenu from './ProfileMenu';
 import type { SessionDonor } from '../types';
 
@@ -25,7 +26,15 @@ export default function Navbar({ total }: { total?: ReactNode }) {
   // as inside the donation flow itself. `/` counts as inside the flow too
   // (#576).
   const draft = useOptionalDraftPledge()?.draft ?? null;
-  const resume = draft && location.pathname !== '/' && !location.pathname.startsWith('/donate');
+  // The donate page saves a draft as soon as it opens. Only a draft the donor
+  // worked on is a donation to resume.
+  const started =
+    draft &&
+    (draft.selections.length > 0 ||
+      draft.amountCents !== DEFAULT_DONATION_CENTS ||
+      draft.lastStep === 'review' ||
+      draft.pendingToken !== null);
+  const resume = started && location.pathname !== '/' && !location.pathname.startsWith('/donate');
   const donatePath = draft
     ? `${draft.path}?${new URLSearchParams({
         step: draft.lastStep,
