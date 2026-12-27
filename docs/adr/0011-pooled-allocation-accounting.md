@@ -76,7 +76,9 @@ off at install): `auto-poll-pick`, `auto-poll-pick-with-comment`,
 money in a category where the donor picked nothing — the automatic poll pick, and
 the whole Default target path (§3.2 plus the `auto-target-fallback` step) — unless
 the matching `-with-comment` flag is on; with a donor pick in the category,
-top-ups and overflow are unchanged whatever the comment says. With a
+top-ups and overflow are unchanged whatever the comment says. Both decisions are
+fixed at `createPledge`, so a flag change before payment never moves the money
+away from what the donor's review and receipt say. With a
 `-with-comment` flag on, a moderator cannot move the automatic money of a
 commented donation; an admin reversal gives Pool credit, never Unused pool money.
 

@@ -118,6 +118,37 @@ breaking changes.
 
 ### Fixed
 
+- **The category headings and tabs stay below the navbar while scrolling.** The navbar became
+  sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
+  total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
+  leaves out the word "donation".
+
+- **A link to a Stream opens it at once.** `/donate/<event>/<stream>` never shows the "Choose a
+  stream" state on the way, and `/donate/<event>?poll=…` opens the Stream that has the poll
+  instead of asking for one. A saved draft opened at `/` puts its Stream's link in the address bar.
+
+- **Review step: one confirm button on phones, and a page heading.** "Confirm corrected review"
+  showed twice below 1024px, and the review had no top-level heading for screen readers.
+
+- **The donate flow never pays into another Event or Stream than the one on screen.** A saved
+  draft from another Event asks for a Stream before the incentives, the review or payment;
+  browser Back after a Stream or Event change keeps the current one; and a Stream that closes
+  mid-donation is no longer selected again. The amount buttons are gone from the review, where
+  they did not change the charge.
+
+- **Donate flow fixes found in the pre-release review.** Picks and "Skip incentives" work again
+  after a draft expired or was deleted with the page open; the review opens at its top; a payment
+  that does not start scrolls to its message, and "Confirm corrected review" also sits in the
+  phone's fixed bar; a poll link opens its folded card clear of the sticky headings; the last
+  open card of a long category can be folded; links in info tooltips can be reached with the
+  mouse and keyboard; and the navbar offers "resume" only for a donation the donor worked on.
+
+- **The review and receipt say where automatic target money really goes.** A capped target names
+  only the part of the remainder other targets can take, and never counts the donor's own target.
+  Whether a comment keeps the automatic target money off is decided when the pledge is created
+  (`plan.comment_stops_target`), so changing `auto-target-pick-with-comment` later changes neither
+  the payment nor old receipts.
+
 - **The navbar drops "home" and reads "resume $X donation" only outside the donation flow (#576).**
   This finishes decision 16 of the D2 donate page, which shipped incomplete: the logo keeps its
   `/` link and accessible name, and `/` counts as inside the flow, so with a draft the donation

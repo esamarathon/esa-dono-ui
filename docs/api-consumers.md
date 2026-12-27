@@ -266,7 +266,9 @@ Every `plan` also carries `auto_poll_pick` (#585): the automatic poll pick
 selection and never receives top-ups; `label` and `poll_title` are display metadata
 that the exact plan comparison ignores. Client and server compute it from the same
 shared rule over live votes and the public flags, so a changed pick is a changed plan
-(resolved by the corrected 409 review). `GET /api/feature-flags` gains the three
+(resolved by the corrected 409 review). A stored or corrected `plan` also carries
+`comment_stops_target`: whether the comment keeps the automatic target money off,
+decided at `createPledge`; the exact plan comparison ignores it. `GET /api/feature-flags` gains the three
 public flags `auto-poll-pick`, `auto-poll-pick-with-comment` and
 `auto-target-pick-with-comment`.
 
