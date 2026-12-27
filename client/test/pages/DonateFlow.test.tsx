@@ -786,6 +786,8 @@ describe('amount-first donate through the routed flow', () => {
     expect(group).toHaveClass('grid', 'grid-cols-3');
     // The switcher sticks with its bars below 1024px (#576 decision 4).
     expect(group).toHaveClass('sticky', 'lg:hidden');
+    // Below the navbar, which sticks at the top of the window too (#581).
+    expect(group).toHaveClass('top-[var(--nav-bottom)]');
     expect(group.querySelectorAll('button')).toHaveLength(3);
     // The one category mapping walks polls, targets, rewards (#576 decision 3).
     expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
@@ -900,7 +902,7 @@ describe('amount-first donate through the routed flow', () => {
       const section = screen.getByRole('region', { name: region });
       const heading = within(section).getByTestId('category-heading');
       // Sticky at desktop, with its own pool meter.
-      expect(heading).toHaveClass('lg:sticky');
+      expect(heading).toHaveClass('lg:sticky', 'lg:top-[var(--nav-bottom)]');
       expect(within(heading).getByTestId('progress-track')).toBeInTheDocument();
       expect(within(heading).getByRole('heading', { name: title })).toBeInTheDocument();
     }

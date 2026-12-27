@@ -448,7 +448,7 @@ export default function PollList({
               <Card
                 key={poll.id}
                 id={`poll-${poll.id}`}
-                className={`mb-4 scroll-mt-24 lg:scroll-mt-28 ${pollUnavailable ? 'opacity-50' : ''}`}
+                className={`mb-4 scroll-mt-[calc(var(--nav-bottom)+108px)] lg:scroll-mt-[calc(var(--nav-bottom)+96px)] ${pollUnavailable ? 'opacity-50' : ''}`}
               >
                 <div className="flex justify-between items-start mb-1">
                   <CardTitle

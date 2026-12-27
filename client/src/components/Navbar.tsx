@@ -66,12 +66,14 @@ export default function Navbar({ total }: { total?: ReactNode }) {
 
   return (
     <nav
-      className={`flex items-center gap-6 px-6 py-4 border-b max-sm:gap-3 max-sm:px-4 ${
+      className={`flex items-center gap-6 px-6 py-4 border-b max-sm:gap-3 max-[374px]:gap-2 max-sm:px-4 ${
         // With the total raised (#581) the navbar stays while scrolling
         // (decisions 1 and 10): on desktop the whole row, on phones only the
-        // total's row — the links row (72px: the 40px mark + py-4) scrolls off
-        // above it. The sticky Pool bar stays fully visible below it.
-        total ? 'sticky z-40 top-[-72px] lg:top-0 max-lg:flex-wrap !gap-y-0 max-lg:pb-0' : ''
+        // total's row — the links row (56px: the 40px mark + pt-4) scrolls off
+        // above it. What sticks below it starts at --nav-bottom (index.css).
+        total
+          ? 'donor-nav sticky z-40 top-[-56px] lg:top-0 max-lg:flex-wrap !gap-y-0 max-lg:pb-0'
+          : ''
       }`}
       style={{
         background: 'var(--bg)',
@@ -106,11 +108,20 @@ export default function Navbar({ total }: { total?: ReactNode }) {
       <NavLink
         to={donatePath}
         className={({ isActive }) =>
-          `font-data font-bold text-sm tracking-wider uppercase text-ink no-underline px-3 py-1 rounded-sm hover:opacity-90 ${isActive ? 'opacity-80' : ''}`
+          `font-data font-bold text-sm tracking-wider uppercase text-ink no-underline px-3 max-[374px]:px-2 py-1 rounded-sm hover:opacity-90 ${isActive ? 'opacity-80' : ''}`
         }
         style={{ background: 'var(--accent)' }}
       >
-        {resume ? `resume ${fmt(draft.amountCents)} donation` : 'donate'}
+        {resume ? (
+          <>
+            resume {fmt(draft.amountCents)}{' '}
+            {/* Heard, not shown, on phones: the whole label would wrap the links
+                into a second row, and the sticky offset above counts on one. */}
+            <span className="max-sm:sr-only">donation</span>
+          </>
+        ) : (
+          'donate'
+        )}
       </NavLink>
       {/* The total raised (#581): donor shell only — staff shells render this
           nav bar without the slot, so no staff page shows a total. */}

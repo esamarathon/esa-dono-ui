@@ -132,7 +132,7 @@ export default function NavbarTotal() {
     <div
       ref={menuBox}
       data-testid="nav-total"
-      className="relative flex items-center justify-center gap-4 max-lg:order-last max-lg:basis-full max-lg:h-[52px] min-w-0 lg:ml-auto lg:-my-0.5"
+      className="nav-total relative flex items-center justify-center gap-4 max-lg:order-last max-lg:basis-full max-lg:h-[52px] min-w-0 lg:ml-auto lg:-my-0.5"
     >
       {current ? (
         switchable ? (

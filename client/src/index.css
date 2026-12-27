@@ -617,6 +617,20 @@
   html {
     min-height: 100%;
     background: var(--bg);
+    /* What the sticky donor navbar (#581) covers at the top of the window:
+     * everything else that sticks there starts below it. */
+    --nav-bottom: 0px;
+  }
+
+  /* Phones: the total's row (52px) and the navbar's border. */
+  html:has(.nav-total) {
+    --nav-bottom: 53px;
+  }
+
+  @media (min-width: 1024px) {
+    html:has(.donor-nav) {
+      --nav-bottom: 73px;
+    }
   }
 
   body {

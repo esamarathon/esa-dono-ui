@@ -118,6 +118,11 @@ breaking changes.
 
 ### Fixed
 
+- **The category headings and tabs stay below the navbar while scrolling.** The navbar became
+  sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
+  total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
+  leaves out the word "donation".
+
 - **A link to a Stream opens it at once.** `/donate/<event>/<stream>` never shows the "Choose a
   stream" state on the way, and `/donate/<event>?poll=…` opens the Stream that has the poll
   instead of asking for one. A saved draft opened at `/` puts its Stream's link in the address bar.

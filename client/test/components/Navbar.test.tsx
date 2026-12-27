@@ -133,6 +133,9 @@ describe('Navbar', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByTestId('nav-total-slot')).toBeVisible();
+    // jsdom does no layout: pin what index.css reads for --nav-bottom, and the
+    // height of the links row that scrolls away on phones.
+    expect(screen.getByRole('navigation')).toHaveClass('donor-nav', 'top-[-56px]', 'lg:top-0');
     // Staff shells render the plain Navbar: no slot, no total on staff pages.
     renderNavbar();
     expect(screen.getAllByTestId('nav-total-slot')).toHaveLength(1);
@@ -308,6 +311,9 @@ describe('Navbar', () => {
       '/donate/marathon/main?step=donate&tab=polls&channel=c1',
     );
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
+    // Phones hear the whole label but show a short one, so the links stay on the
+    // one row the sticky navbar scrolls away (#581).
+    expect(screen.getByText('donation')).toHaveClass('max-sm:sr-only');
   });
 
   it('does not offer to resume the untouched draft the donate page saves on opening', async () => {

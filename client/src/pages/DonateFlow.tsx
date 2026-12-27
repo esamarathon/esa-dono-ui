@@ -1336,7 +1336,7 @@ export default function DonateFlow() {
               <form
                 id="donate-review"
                 aria-label="Your donation"
-                className="btrl-panel p-4 lg:p-6 lg:order-2 lg:sticky lg:top-4"
+                className="btrl-panel p-4 lg:p-6 lg:order-2 lg:sticky lg:top-[calc(var(--nav-bottom)+16px)]"
                 onSubmit={(e) => {
                   e.preventDefault();
                   void submitReview();

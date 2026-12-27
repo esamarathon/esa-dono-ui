@@ -109,7 +109,7 @@ export function CategoryHeading({
   const { used, amount, over } = useCategoryUsage(category);
   return (
     <div
-      className="max-lg:mt-2 lg:sticky lg:top-0 lg:z-10 lg:-mx-2.5 lg:px-2.5 lg:py-3 lg:bg-[var(--bg)]"
+      className="max-lg:mt-2 lg:sticky lg:top-[var(--nav-bottom)] lg:z-10 lg:-mx-2.5 lg:px-2.5 lg:py-3 lg:bg-[var(--bg)]"
       data-testid="category-heading"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
@@ -205,7 +205,7 @@ export function CategorySwitcher() {
     <div
       role="group"
       aria-label="Incentive categories"
-      className="lg:hidden sticky top-0 z-20 grid grid-cols-3 gap-2 -mx-4 px-4 py-2"
+      className="lg:hidden sticky top-[var(--nav-bottom)] z-20 grid grid-cols-3 gap-2 -mx-4 px-4 py-2"
       style={{ background: 'var(--bg)' }}
     >
       {CATEGORY_TABS.map(({ category, tab }) => (
