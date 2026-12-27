@@ -1,12 +1,7 @@
 import type { ReactNode } from 'react';
 import { isPollOpen, sellableUnits } from '@dono/shared';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
-import {
-  CATEGORY_DISPLAY,
-  CATEGORY_TABS,
-  CATEGORY_TITLE,
-  CATEGORY_TIP,
-} from '../../lib/categoryWords';
+import { CATEGORY_DISPLAY, CATEGORY_TABS, CATEGORY_TIP } from '../../lib/categoryWords';
 import { siblingQuantity, stepperMax } from '../../lib/rewardVariants';
 import InfoTip from '../InfoTip';
 import ProgressBar from '../ProgressBar';
@@ -130,7 +125,7 @@ export function CategoryHeading({
       <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
         <div className="flex items-center gap-2">
           <h2 className="font-display text-3xl uppercase text-off-white">
-            {CATEGORY_TITLE[category]}
+            {CATEGORY_DISPLAY[category]}
           </h2>
           <InfoTip below text={CATEGORY_TIP[category]} />
         </div>

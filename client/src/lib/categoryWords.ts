@@ -16,13 +16,6 @@ export const CATEGORY_DISPLAY = { reward: 'Rewards', poll: 'Polls', target: 'Tar
 /** Lowercase singular noun per pool category, for donor sentences. */
 export const CATEGORY_NOUN = { reward: 'reward', poll: 'poll', target: 'target' } as const;
 
-/** Heading word per pool category (the copy pass words, kept per #576 decision 13). */
-export const CATEGORY_TITLE = {
-  poll: 'Vote in polls',
-  target: 'Support targets',
-  reward: 'Rewards',
-} as const;
-
 /** How the donation counts in one category: the heading's info tooltip (#575, kept). */
 export const CATEGORY_TIP = {
   poll: "Your full donation counts toward polls. If you vote with less, the rest is added to your votes in proportion. If you don't vote, a moderator may assign the amount to a poll.",

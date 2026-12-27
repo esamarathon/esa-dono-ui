@@ -120,7 +120,8 @@ breaking changes.
 ### Fixed
 
 - **The donate page matches its approved design (#576).** Rewards, polls and targets come in that
-  order in the columns, tabs, bottom bar and review, and a new donation opens on Rewards. Until a
+  order in the columns, tabs, bottom bar and review, under headings of just those words, and a
+  new donation opens on Rewards. Until a
   Stream is chosen the amounts are dimmed and the Stream buttons stand out, in the middle of the
   page on desktop. The bottom bar keeps one height at the bottom of the window, so the amount
   never moves as incentives are added or removed. Only the main button is gold; Add and Confirm

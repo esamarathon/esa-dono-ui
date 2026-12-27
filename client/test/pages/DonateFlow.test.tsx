@@ -947,12 +947,8 @@ describe('amount-first donate through the routed flow', () => {
   it('keeps the column headings and their progress bars in view (#576 decisions 3–4)', async () => {
     renderAt();
     await choose('$5');
-    for (const [region, title] of [
-      ['Polls', 'Vote in polls'],
-      ['Targets', 'Support targets'],
-      ['Rewards', 'Rewards'],
-    ] as const) {
-      const section = screen.getByRole('region', { name: region });
+    for (const title of ['Rewards', 'Polls', 'Targets']) {
+      const section = screen.getByRole('region', { name: title });
       const heading = within(section).getByTestId('category-heading');
       // Sticky at desktop, with its own pool meter.
       expect(heading).toHaveClass('lg:sticky', 'lg:top-[var(--nav-bottom)]');
