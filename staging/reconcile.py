@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 root = Path(__file__).resolve().parent
@@ -59,20 +59,52 @@ amqp_url = (
     + quote(credentials['rabbit_password'], safe='') + '@rabbitmq:5672/'
     + quote(credentials['rabbit_vhost'], safe='') + '?heartbeat=30'
 )
+def same_amqp_url(shown, wanted):
+    # The API masks the AMQP password (esa-dono-ui #127), so compare everything
+    # else. A password change in credentials.json is therefore not pushed; the
+    # daily reset recreates the destinations with the current credentials.
+    if not shown:
+        return False
+    a, b = urlsplit(shown), urlsplit(wanted)
+    return ((a.scheme, unquote(a.username or ''), a.hostname, a.port, unquote(a.path), a.query)
+            == (b.scheme, unquote(b.username or ''), b.hostname, b.port, unquote(b.path), b.query))
+
+
+def differs(destination, destination_data):
+    return any(not same_amqp_url(destination.get(key), value) if key == 'amqp_url'
+               else destination.get(key) != value
+               for key, value in destination_data.items())
+
+
+def reconcile_destination(destination_data, label):
+    destination = next((d for d in api('/admin/destinations')
+                        if d['description'] == destination_data['description']), None)
+    if destination is None:
+        api('/admin/destinations', destination_data)
+        print('Created the ' + label + ' destination.')
+    elif differs(destination, destination_data):
+        api('/admin/destinations/' + destination['id'], destination_data, 'PUT')
+        print('Reconciled the ' + label + ' destination.')
+
+
 # A separate vhost preserves the existing NATIVE publisher and its tap queue.
-destination_data = {
+# Kollekt reads the TILTIFY destination.
+reconcile_destination({
     'description': 'Staging: Kollekt + overlay (TILTIFY)',
     'destination_type': 'RABBITMQ', 'payload_format': 'TILTIFY',
     'amqp_url': amqp_url, 'amqp_exchange': 'tiltify', 'is_active': True,
-}
-destination = next((d for d in api('/admin/destinations')
-                    if d['description'] == destination_data['description']), None)
-if destination is None:
-    destination = api('/admin/destinations', destination_data)
-    print('Created the staging-consumer TILTIFY destination.')
-elif any(destination.get(key) != value for key, value in destination_data.items()):
-    destination = api('/admin/destinations/' + destination['id'], destination_data, 'PUT')
-    print('Reconciled the staging-consumer TILTIFY destination.')
+}, 'staging-consumer TILTIFY')
+# Kept ready for the native source (PR #18); the overlay reads the TILTIFY one above.
+# Paused 2026-12-22: no `dono` exchange exists in the staging vhost, so an active
+# Destination stalls its FIFO queue on 404 NOT-FOUND from every publish. Set it active
+# again only once the exchange exists and something binds `esa-layouts`.
+reconcile_destination({
+    'description': 'Staging: overlay (NATIVE)',
+    'destination_type': 'RABBITMQ', 'payload_format': 'NATIVE',
+    'amqp_url': amqp_url, 'amqp_exchange': 'dono', 'amqp_routing_key': 'esa-layouts',
+    'event_types': ['donation.created', 'donation.updated', 'donation.hidden', 'donation.unhidden'],
+    'is_active': False,
+}, 'staging-overlay NATIVE')
 
 cfg = root / 'cfg'
 cfg.mkdir(mode=0o750, exist_ok=True)
@@ -87,6 +119,7 @@ layouts = {
         'username': credentials['rabbit_user'], 'password': credentials['rabbit_password'],
         'event': 'esa-staging', 'queuePrepend': 'esa-staging-nodecg',
     },
+    'fundraising': {'source': 'tiltify'},
     'tiltify': {
         # Pollers-only alias: requests leave from the pinned, rate-limit-exempt IP.
         'api': {'enabled': True, 'url': 'http://dono-backend-pollers:3001/api/tiltify/'},
