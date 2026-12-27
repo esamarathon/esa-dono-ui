@@ -23,6 +23,7 @@ import {
 } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import { fulfillTargetMoneyTx } from './targetAllocation.js';
+import { isFeatureFlagEnabledTx } from './featureFlags.js';
 
 type Pledge = Prisma.PendingPledgeGetPayload<{ include: { items: true } }>;
 
@@ -481,6 +482,16 @@ async function fulfillPooledPledge(
       } else writes.set(key, { ...group });
     }
     if (category === 'target') {
+      // #585: the comment rules apply per category, and only when the donor
+      // picked nothing in it. With no target pick and a non-blank comment, the
+      // automatic target money is off unless `auto-target-pick-with-comment`
+      // says otherwise: it skips both the Default target lists and the
+      // `auto-target-fallback` step, and stays Unused pool money. With a pick,
+      // top-ups and overflow work as in #516, whatever the comment says.
+      const commentSuppressesTargetAuto =
+        !!pledge.comment?.trim() &&
+        !confirmed.selections.some((selection) => selection.kind === 'TARGET') &&
+        !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment'));
       // #201: cap at live remaining need and continue the excess through the
       // donor's other target selections, then the Default target list. Money with
       // no target selection at all starts at the Default target list. With the
@@ -497,7 +508,9 @@ async function fulfillPooledPledge(
           order,
         })),
         fallbackCents:
-          eligible.length === 0 && !autoOptOut.target ? pledge.pledge_amount_cents! : 0,
+          eligible.length === 0 && !autoOptOut.target && !commentSuppressesTargetAuto
+            ? pledge.pledge_amount_cents!
+            : 0,
         auto_opt_out: autoOptOut.target,
       });
       if (eligible.length === 0) totalSpent += outcome.placedCents;
@@ -514,6 +527,55 @@ async function fulfillPooledPledge(
         totalSpent += outcome.placedCents;
       }
       continue;
+    }
+    // #585: the automatic poll pick, fixed at createPledge (option and amount).
+    // Votes can move before payment, so the tie limit held at checkout, not
+    // here. If the poll or the option closed first, the money becomes Unused
+    // pool money — it never moves onward and no other poll is tried.
+    const autoPick = confirmed.auto_poll_pick;
+    const autoPickItem =
+      autoPick && !autoOptOut.poll
+        ? pledge.items.find(
+            (item) =>
+              item.source === 'auto' &&
+              item.kind === 'POLL_VOTE' &&
+              item.poll_id === autoPick.poll_id &&
+              item.target_id === autoPick.option_id &&
+              item.amount_cents === autoPick.amount_cents,
+          )
+        : undefined;
+    if (autoPick && autoPickItem) {
+      const poll = await tx.poll.findUnique({ where: { id: autoPick.poll_id } });
+      const option = await tx.pollOption.findUnique({ where: { id: autoPick.option_id } });
+      const pickValid =
+        !!poll &&
+        !!pledgeChannel &&
+        pollEligibility(poll, pledgeChannel, new Date()).ok &&
+        !!option &&
+        option.status === 'ACTIVE' &&
+        pollOptionEligibility(option, autoPick.poll_id).ok;
+      if (pickValid) {
+        await votePollTx(tx, donorId, autoPick.poll_id, autoPick.option_id, autoPick.amount_cents, {
+          mode: 'pool',
+          donation_id: donationId,
+          source: 'auto',
+        });
+        totalSpent += autoPick.amount_cents;
+        results.push({
+          item_id: autoPickItem.id,
+          kind: autoPickItem.kind,
+          status: 'fulfilled',
+          cost: autoPick.amount_cents,
+        });
+      } else {
+        skipped++;
+        results.push({
+          item_id: autoPickItem.id,
+          kind: autoPickItem.kind,
+          status: 'skipped',
+          reason: 'Automatic poll pick is no longer eligible',
+        });
+      }
     }
     for (const { item, donor, auto } of writes.values()) {
       const amount = donor + auto;

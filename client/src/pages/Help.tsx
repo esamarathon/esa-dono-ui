@@ -52,11 +52,15 @@ export default function Help() {
         </p>
         <p>
           If you pick polls or targets but don't use the full amount, the rest is added to your
-          picks in proportion. If you pick no target, it goes to the stream's current targets. On
-          the review step you can remove this automatic money with the ✕ — one for polls and one for
-          targets — and then only the amounts you typed count. A target never gets more than it
-          needs. Money no incentive receives stays unallocated: a moderator can assign it, for
-          example to fix a donor's mistake. Unused reward money doesn't carry over.
+          picks in proportion. If you pick no target, it goes to the stream's current targets; if
+          you pick no poll, it can go to the poll ending soonest, just enough to tie the leading
+          option. The review marks this money “(auto-assigned)”, and you can remove it with the ✕ —
+          one for polls and one for targets — and then only the amounts you typed count. If you
+          write a message, the review shows no such automatic row in a category where you picked
+          nothing: your message may ask for something else (a runner's choice), so that money waits
+          for a moderator instead. A target never gets more than it needs. Money no incentive
+          receives stays unallocated: a moderator can assign it, for example to fix a donor's
+          mistake. Unused reward money doesn't carry over.
         </p>
         <p>
           <Term>Rewards</Term> are fixed-cost items you select. Each has one of four types:

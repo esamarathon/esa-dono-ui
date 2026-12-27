@@ -457,6 +457,9 @@ describe('amount-first donate through the routed flow', () => {
   it("shows each Event's total on its picker card while event-total is on", async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       'event-total': true,
       feedback: false,
       'seasonal-themes': false,
@@ -2018,7 +2021,9 @@ describe('amount-first donate through the routed flow', () => {
       selections: plan.selections.map((s) => ({ ...s, label: 'Shirt · Small' })),
     };
     await act(async () =>
-      pending.resolve(payment({ channel_id: 'c1', channel_name: 'Main', plan: labeled })),
+      pending.resolve(
+        payment({ channel_id: 'c1', channel_name: 'Main', plan: labeled, comment: null }),
+      ),
     );
     expect(await screen.findByText('Shirt · Small')).toBeInTheDocument();
     expect(screen.queryByText('4e9b2308-5580-496b-a290-8ca74ac53232')).not.toBeInTheDocument();

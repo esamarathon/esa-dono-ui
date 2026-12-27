@@ -194,7 +194,7 @@ export default function PledgeReturn() {
           <>
             {/* readOnly: the API returns the plan confirmed at checkout, not
                 where the money went, so the target line stays generic (#575). */}
-            <PledgeReview plan={pledge.plan} readOnly />
+            <PledgeReview plan={pledge.plan} readOnly commentPresent={!!pledge.comment?.trim()} />
             <p className="font-data text-sm mb-2">
               Display name: {pledge.display_name || 'Anonymous'}
             </p>

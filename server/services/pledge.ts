@@ -7,11 +7,13 @@ import {
   claimAnswerError,
   effectiveStock,
   parsePledgePlan,
+  planAutoPollPick,
   planPledge,
   rewardLineLabel,
   sameVariant,
   sellableUnits,
   unitKey,
+  type AutoPollPick,
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
@@ -24,6 +26,7 @@ import {
 import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
 import { httpError } from '../lib/httpError.js';
+import { isFeatureFlagEnabledTx } from './featureFlags.js';
 import { isStripeConfigured, createCheckoutSession, pledgeCheckoutRequest } from './stripe.js';
 import { pledgeShippingItems, shippingListDescription } from './paymentDescription.js';
 import type Stripe from 'stripe';
@@ -194,6 +197,32 @@ function normalizeAutoOptOut(value: unknown): AutoOptOut {
   if (typeof flags.poll !== 'boolean' || typeof flags.target !== 'boolean')
     throw httpError(400, 'auto_opt_out requires boolean poll and target');
   return { poll: flags.poll, target: flags.target };
+}
+
+/**
+ * Display metadata never fails the comparison (#67, #585): `label` rides in the
+ * stored plan so read-only reviews never need the live catalog, but the exact
+ * comparison covers money and structure only. Applied to both sides, so a
+ * corrected 409 plan can be resubmitted unchanged.
+ */
+function planForComparison(plan: PledgePlan): PledgePlan {
+  return {
+    ...plan,
+    selections: plan.selections.map((selection) => {
+      const rest = { ...selection };
+      delete rest.label;
+      return rest;
+    }),
+    auto_poll_pick: plan.auto_poll_pick
+      ? {
+          poll_id: plan.auto_poll_pick.poll_id,
+          option_id: plan.auto_poll_pick.option_id,
+          amount_cents: plan.auto_poll_pick.amount_cents,
+          label: '',
+          poll_title: '',
+        }
+      : null,
+  };
 }
 
 /**
@@ -425,12 +454,41 @@ export async function createPledge(input: CreatePledgeInput) {
         correctedItems.push({ ...corrected, insertion_order: selection.insertion_order });
       }
       let plan: PledgePlan;
+      let autoPick: AutoPollPick | null = null;
       try {
+        // The automatic poll pick (#585): computed here from live votes and
+        // flags with the same shared rule the client used at review, so a
+        // changed pick surfaces as the corrected review below. It is never an
+        // ordinary selection (it must not be topped up past the tie limit).
+        autoPick = planAutoPollPick({
+          pledge_amount_cents: input.pledge_amount_cents,
+          has_poll_selection: selections.some(
+            (selection) => selection.kind === 'POLL_VOTE' || selection.kind === 'POLL_CUSTOM',
+          ),
+          comment_present: comment !== null,
+          flags: {
+            'auto-poll-pick': await isFeatureFlagEnabledTx(tx, 'auto-poll-pick'),
+            'auto-poll-pick-with-comment': await isFeatureFlagEnabledTx(
+              tx,
+              'auto-poll-pick-with-comment',
+            ),
+          },
+          polls: await tx.poll.findMany({
+            where: {
+              is_active: true,
+              event_id: channel.event_id,
+              OR: [{ channel_id: channel.id }, { channel_id: null }],
+            },
+            include: { options: { where: { status: 'ACTIVE' } } },
+          }),
+          channel,
+        });
         plan = planPledge({
           pledge_amount_cents: input.pledge_amount_cents,
           selections,
           available_wallet_cents: donor?.balance_remaining ?? null,
           auto_opt_out: autoOptOut,
+          auto_poll_pick: autoPick,
         });
       } catch (error) {
         throw httpError(400, (error as Error).message);
@@ -454,20 +512,15 @@ export async function createPledge(input: CreatePledgeInput) {
       }
       if (!input.plan) throw httpError(400, 'The client-shown plan is required');
       // A resubmitted corrected plan carries labels back (#67); compare money
-      // and structure only. A malformed client plan (a missing selections
-      // array, as the seed demo's `plan: {}`) must fail the comparison like any
-      // mismatch, never throw.
-      const shown: PledgePlan = {
-        ...input.plan,
-        selections: Array.isArray(input.plan.selections)
-          ? input.plan.selections.map((s) => {
-              const rest = { ...s };
-              delete rest.label;
-              return rest;
-            })
-          : input.plan.selections,
-      };
-      if (!isDeepStrictEqual(shown, plan)) {
+      // and structure only (planForComparison strips display metadata on both
+      // sides, #585). A malformed client plan (a missing selections array, as
+      // the seed demo's `plan: {}`) must fail the comparison like any mismatch,
+      // never throw.
+      const shownReady = Array.isArray(input.plan.selections);
+      if (
+        !shownReady ||
+        !isDeepStrictEqual(planForComparison(input.plan as PledgePlan), planForComparison(plan))
+      ) {
         throw Object.assign(
           httpError(409, 'The pledge plan changed. Confirm the corrected review.'),
           { plan: labeledPlan, items: correctedItems },
@@ -519,6 +572,25 @@ export async function createPledge(input: CreatePledgeInput) {
                 source: 'auto',
                 amount_cents: topUp.amount_cents,
               })),
+              // The automatic poll pick (#585): option and amount fixed here.
+              // The donor's ✕ opt-out removes the money — like #516's top-ups,
+              // no automatic item exists for an opted-out category.
+              ...(plan.auto_poll_pick && !autoOptOut.poll
+                ? [
+                    {
+                      kind: 'POLL_VOTE',
+                      target_id: plan.auto_poll_pick.option_id,
+                      poll_id: plan.auto_poll_pick.poll_id,
+                      variant_id: null,
+                      amount_cents: plan.auto_poll_pick.amount_cents,
+                      quantity: 1,
+                      unit_price_cents: null,
+                      confirmed_reward_type: null,
+                      source: 'auto',
+                      data: null,
+                    },
+                  ]
+                : []),
             ],
           },
         },

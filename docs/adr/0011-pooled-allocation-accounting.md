@@ -40,7 +40,7 @@ These rules are hard to reverse once money is recorded under them, and some of t
    - live rows (claims, votes, contributions of any source);
    - outstanding **Pool credit**;
    - **Unused pool money**.
-2. **Unused pool money is reserved** (#160). It is poll or target money of a live pooled donation that no incentive received and that is neither Pool credit nor Wallet credit. It is computed, not stored: per category, D − live rows − outstanding Pool credit − Wallet credit granted from a failed Payment refund (#171 §3). Polls have no default, so the polls category is always full. **A pooled donation therefore creates no Wallet credit when it is fulfilled.** Wallet credit comes from Wallet refunds, chargebacks of wallet-funded money, failed Payment refunds given as credit, and donations without a pledge.
+2. **Unused pool money is reserved** (#160). It is poll or target money of a live pooled donation that no incentive received and that is neither Pool credit nor Wallet credit. It is computed, not stored: per category, D − live rows − outstanding Pool credit − Wallet credit granted from a failed Payment refund (#171 §3). Polls have no default, so the polls category is always full. **A pooled donation therefore creates no Wallet credit when it is fulfilled.** Wallet credit comes from Wallet refunds, chargebacks of wallet-funded money, failed Payment refunds given as credit, and donations without a pledge. _Amended for #585:_ the polls category is still always full, but not only through reserved money: with `auto-poll-pick` on, part of the undirected poll money becomes `auto` vote rows at fulfillment (the automatic poll pick, §3), and only the rest is reserved as Unused pool money.
 3. Over a donation's life, each category receives at most D. Spending Wallet credit creates a new pooled pledge, so the same bound holds again for that pledge.
 
 ### 3. Auto-allocation
@@ -60,6 +60,25 @@ label on that category.
 2. Target money with no selection goes to the Channel's **Default target list**, then to the primary Channel's list (entries eligible for the donation's Channel only), then to the eligible target closest to completion. This target is resolved at fulfillment, against live eligibility.
 3. Polls have no default. Poll money with no open selection stays Unused pool money.
 4. Every `PollVote` and `FundContribution` row records its `source`: `donor`, `auto` or `moderator`. Reward claims are always `donor`.
+
+_Amended for #585:_ **#155 ("Polls have no default") is reversed in part.** With
+`auto-poll-pick` on, a donation with no poll selection gets one **automatic poll
+pick**: the open poll of the donation's Channel or shared with the soonest
+`ends_at` (polls without an end time are never picked), its `ACTIVE` option with
+the fewest votes (ties go to the first listed), and only enough money to tie the
+leading option — exempt from the $1 selection minimum, at most one poll, the rest
+stays Unused pool money. Option and amount are fixed at `createPledge` (a
+`PledgeItem` with `source = auto`); fulfillment records one vote with
+`source = auto`, unless the poll or the option closed first, in which case the
+money becomes Unused pool money. Three flags gate this and the comment rules (all
+off at install): `auto-poll-pick`, `auto-poll-pick-with-comment`,
+`auto-target-pick-with-comment`. A non-blank comment suppresses the automatic
+money in a category where the donor picked nothing — the automatic poll pick, and
+the whole Default target path (§3.2 plus the `auto-target-fallback` step) — unless
+the matching `-with-comment` flag is on; with a donor pick in the category,
+top-ups and overflow are unchanged whatever the comment says. With a
+`-with-comment` flag on, a moderator cannot move the automatic money of a
+commented donation; an admin reversal gives Pool credit, never Unused pool money.
 
 ### 4. Pool credit and Unused pool money
 

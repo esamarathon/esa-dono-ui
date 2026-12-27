@@ -253,6 +253,15 @@ top-ups for an opted-out category. `GET /moderator/unused-pool-money` items carr
 `donor_removed: {poll, target}` (information only: the donor removed that category's
 automatic money at review).
 
+Every `plan` also carries `auto_poll_pick` (#585): the automatic poll pick
+(`{poll_id, option_id, amount_cents, label, poll_title}`) or null. It is not a
+selection and never receives top-ups; `label` and `poll_title` are display metadata
+that the exact plan comparison ignores. Client and server compute it from the same
+shared rule over live votes and the public flags, so a changed pick is a changed plan
+(resolved by the corrected 409 review). `GET /api/feature-flags` gains the three
+public flags `auto-poll-pick`, `auto-poll-pick-with-comment` and
+`auto-target-pick-with-comment`.
+
 The repo simulator reads `/donor` and live `/rewards`, sends the shared plan and a stable
 run/donor/sequence draft id, and verifies `/pledge/:token` fulfillment. It does not
 complete Stripe or release held funding. Tiltify retains its existing shape; pooled

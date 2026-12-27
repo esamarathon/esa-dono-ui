@@ -42,6 +42,19 @@ breaking changes.
 
 ### Added
 
+- **Automatic poll pick, and comments keep automatic money off (#585).** Three new feature flags,
+  all off: `auto-poll-pick` puts a donation's poll money on the open poll ending soonest (own
+  Stream or shared) when the donor picked no poll — one ACTIVE option with the fewest votes,
+  only enough to tie the leading option, fixed at pledge time, shown "(auto-assigned)" with the
+  #516 ✕ and undo, and recorded as one `source = auto` vote unless the poll or option closed
+  first; polls without an end time are never picked and money past the tie stays Unused pool
+  money. `auto-poll-pick-with-comment` and `auto-target-pick-with-comment` let the automatic money
+  of that category also run on donations with a comment (moderators cannot move it there; an admin
+  reversal gives the donor Pool credit, not Unused pool money). **Live behaviour change on
+  upgrade:** `auto-target-pick-with-comment` starts off, so a donation with a comment and no
+  target pick no longer sends its target money to the Default target list — the money stays Unused
+  pool money until a moderator assigns it (`docs/admin-event-setup.md` § Feature flags).
+
 - **Donors can remove automatically added poll and target money at review (#516).** One ✕ per
   category (polls, targets) removes all automatic money of that category — the proportional
   top-ups on the donor's own picks, or the "(auto-assigned)" target row when no target is picked —

@@ -231,6 +231,18 @@ The chain-placed target money is always an `auto` row, even when it lands on the
 - Entries are never removed automatically.
 - It ships empty (§T6).
 
+**Amended for #585 (automatic poll pick and the comment rules).** A3 ("Polls have no default")
+is reversed in part: with `auto-poll-pick` on, a donation with no poll selection gets one
+automatic poll pick — the open poll (own Channel or shared) with the soonest `ends_at` (polls
+without an end time are never picked), its `ACTIVE` option with the fewest votes (ties: first
+listed), only enough money to tie the leading option (exempt from the $1 minimum), one poll at
+most, fixed at `createPledge`, recorded as one `source = auto` vote unless the poll or option
+closed first (then Unused pool money). A non-blank comment suppresses the automatic money in a
+category where the donor picked nothing (the poll pick and the whole A2/A4 target path), unless
+the matching `-with-comment` feature flag is on; with a pick in the category, A1 top-ups and A4
+overflow are unchanged. Full rules and flags: ADR-0011 §2.2/§3 and `docs/admin-event-setup.md`
+§ Feature flags.
+
 ### §C — Pool credit and the credits page (#159, #166)
 
 **C1. Sources of Pool credit.** Admin reverse-spend of a pooled `donor` or `auto` row, a per-item poll option or target reverse, and a rejected write-in (the whole polls category).

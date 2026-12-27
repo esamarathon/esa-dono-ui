@@ -12,6 +12,7 @@ import {
   effectiveStock,
   targetEligibility,
   isAvailableOn,
+  planAutoPollPick,
   planPledge,
   pollEligibility,
   pollOptionEligibility,
@@ -21,6 +22,7 @@ import {
   unitKey,
   type AutoOptOut,
   type AutoOptOutCategory,
+  type AutoPickPoll,
   type PledgePlan,
   type PledgeSelection,
 } from '@dono/shared';
@@ -39,6 +41,7 @@ import {
   type DefaultTargetPreview,
 } from '../api/pledge';
 import { isSessionActive } from '../utils/authToken';
+import { useFeatureFlags } from './FeatureFlagsContext';
 import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_TARGET_AMOUNT } from '../config';
 import {
   apiErrorMessage,
@@ -846,15 +849,44 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [catalogRow, availableOn],
   );
   const selections = draft?.selections ?? [];
+  const { flags } = useFeatureFlags();
   const plan = useMemo(() => {
     if (pending?.format === 'POOLED') return pending.plan;
     if (correctedPlan) return correctedPlan;
     if (!draft) return null;
     try {
+      // The automatic poll pick (#585) is computed with the shared rule from
+      // this catalog's live votes and the public flags — the server recomputes
+      // it at createPledge and the exact comparison ties the two together.
+      const pickPolls: AutoPickPoll[] = allPolls.map((poll) => ({
+        id: poll.id,
+        title: poll.title,
+        is_active: poll.is_active !== false,
+        ends_at: poll.ends_at ?? null,
+        channel_id: poll.channel_id ?? null,
+        event_id: poll.event_id,
+        allow_custom_entries: !!poll.allow_custom_entries,
+        options: (poll.options ?? []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          votes_cents: option.votes_cents,
+          status: option.status ?? 'ACTIVE',
+        })),
+      }));
       return planPledge({
         pledge_amount_cents: draft.amountCents,
         available_wallet_cents: wallet,
         auto_opt_out: draft.autoOptOut,
+        auto_poll_pick: planAutoPollPick({
+          pledge_amount_cents: draft.amountCents,
+          has_poll_selection: draft.selections.some(
+            (item) => item.kind === 'POLL_VOTE' || item.kind === 'POLL_CUSTOM',
+          ),
+          comment_present: draft.comment.trim().length > 0,
+          flags,
+          polls: pickPolls,
+          channel: channels.find((channel) => channel.id === draft.channelId) ?? null,
+        }),
         selections: draft.selections.map((i, index): PledgeSelection => ({
           ...i,
           insertion_order: i.insertion_order ?? index,
@@ -863,7 +895,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     } catch {
       return null;
     }
-  }, [pending, correctedPlan, draft, wallet]);
+  }, [pending, correctedPlan, draft, wallet, flags, allPolls, channels]);
 
   const selectChannel = useCallback(
     (id: string, path = '/donate', eventSlug: string | null = null) => {
@@ -1203,6 +1235,17 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           }
         }
         setNotices((old) => [...old, ...changes]);
+        // A changed automatic pick (#585) is silent in the per-row notices; name
+        // it so the donor knows why the corrected review differs. The comment
+        // rules still update the shown rows live (PledgeReview), so a typed
+        // comment never waives the correction itself.
+        const shownPick = plan.auto_poll_pick;
+        const correctedPick = nextPlan.auto_poll_pick;
+        if (
+          (shownPick?.option_id ?? null) !== (correctedPick?.option_id ?? null) ||
+          (shownPick?.amount_cents ?? null) !== (correctedPick?.amount_cents ?? null)
+        )
+          setNotices((old) => [...old, 'The automatic pick was updated in the corrected review']);
         store({ ...d, selections: repaired, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
         setCorrectedPlan(nextPlan);
         setCorrected(true);

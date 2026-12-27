@@ -630,6 +630,7 @@ export default function DonateFlow() {
               <PledgeReview
                 plan={pending.plan}
                 readOnly
+                commentPresent={!!pending.comment?.trim()}
                 defaultTarget={flow.defaultTarget}
                 defaultTargetChain={flow.defaultTargetChain}
                 targetRemaining={targetRemaining}
@@ -1248,6 +1249,7 @@ export default function DonateFlow() {
             <PledgeReview
               plan={plan}
               selections={draft!.selections}
+              commentPresent={!!draft!.comment.trim()}
               defaultTarget={flow.defaultTarget}
               defaultTargetChain={flow.defaultTargetChain}
               targetRemaining={targetRemaining}

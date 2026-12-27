@@ -316,11 +316,29 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [auctions, event-total, feedback, seasonal-themes]
+                required:
+                  [
+                    auctions,
+                    auto-poll-pick,
+                    auto-poll-pick-with-comment,
+                    auto-target-pick-with-comment,
+                    event-total,
+                    feedback,
+                    seasonal-themes,
+                  ]
                 properties:
                   auctions:
                     type: boolean
                     description: Donor-facing auction system is enabled
+                  auto-poll-pick:
+                    type: boolean
+                    description: The automatic poll pick (#585) runs for donations without a comment and without a poll selection
+                  auto-poll-pick-with-comment:
+                    type: boolean
+                    description: The automatic poll pick also runs when the donation has a comment (does nothing unless auto-poll-pick is on)
+                  auto-target-pick-with-comment:
+                    type: boolean
+                    description: Default target money is assigned even when the donation has a comment (#585)
                   event-total:
                     type: boolean
                     description: The donation page shows its Event's money raised so far (read from GET /api/campaign?event=<slug>)
@@ -1663,6 +1681,9 @@ paths:
 
         The client sends the exact plan returned by @dono/shared planPledge.
         A new attempt validates live Channel, stock, prices, eligibility and text.
+        The automatic poll pick (#585) is computed on both sides from the same
+        shared rule over live votes and flags and rides in `plan.auto_poll_pick`;
+        a changed pick is a changed plan, resolved by the corrected review.
         Category overage returns 400. A changed plan returns 409 with the corrected
         plan and items, creating neither a pledge nor a Wallet hold. Confirmed
         prices, types, auto rows and initial Wallet hold are stored atomically.
@@ -6891,6 +6912,27 @@ components:
             nullable: true,
             description: 'Display name captured at plan time ("T-shirt · Large / Black"). Server-stored plans carry it; it is display metadata and the exact plan comparison ignores it. Older stored plans omit it.',
           }
+    AutoPollPick:
+      type: object
+      additionalProperties: false
+      required: [poll_id, option_id, amount_cents, label, poll_title]
+      description: >-
+        The automatic poll pick (#585): one open poll (own Stream or shared, soonest
+        `ends_at`), its ACTIVE option with the fewest votes, and only enough money to
+        tie the leading option. Its own place in the plan — never a selection (it
+        must not be topped up past the tie limit) and never part of `usage_cents`.
+        Fixed at `createPledge` (option and amount); null when the flags, a comment
+        or the donor's ✕ opt-out suppress it. `label` and `poll_title` are display
+        metadata and the exact plan comparison ignores them (#67).
+      properties:
+        poll_id: { type: string }
+        option_id: { type: string }
+        amount_cents:
+          type: integer
+          minimum: 1
+          description: Only enough to tie the leading option, so under $1 is possible; exempt from the $1 selection minimum
+        label: { type: string, description: Option display name captured at pick time }
+        poll_title: { type: string, description: Poll display name captured at pick time }
     PledgePlan:
       type: object
       additionalProperties: false
@@ -6902,6 +6944,7 @@ components:
           overage_cents,
           top_up_rows,
           auto_opt_out,
+          auto_poll_pick,
           wallet_applied_cents,
           new_money_cents,
           requires_shipping,
@@ -6931,6 +6974,13 @@ components:
           properties:
             poll: { type: boolean }
             target: { type: boolean }
+        auto_poll_pick:
+          allOf: [{ $ref: '#/components/schemas/AutoPollPick' }]
+          nullable: true
+          description: >-
+            The automatic poll pick (#585), or null when the rules suppress it.
+            Always present on a planned or stored plan; plans stored before this
+            field read as null.
         wallet_applied_cents: { type: integer, minimum: 0 }
         new_money_cents: { type: integer, minimum: 0 }
         requires_shipping: { type: boolean }
