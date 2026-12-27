@@ -29,14 +29,29 @@ One pledge is one Checkout Session and one payment. Read it as follows
 
 ## Option 1: export every parcel for a date range (recommended)
 
-The script reads Stripe and writes one CSV row per paid pledge that has something to
-ship. It never writes to the application database.
+The script writes one CSV row per parcel: a paid pledge with a physical reward, or a won
+auction for a physical item. Stripe supplies the goods and the address. The application
+database says what is still owed, so these payments are left out:
+
+- a reward already marked `FULFILLED` (§3), so a later export of the same dates does not
+  list it again;
+- a reward that was refunded, reversed, or is being refunded;
+- a donation marked refunded or charged back, and a payment fully refunded in Stripe;
+- a pledge whose goods sold out before the payment arrived: the donor has Wallet credit.
+
+A won auction has no claim to mark, so it appears on every export that covers its payment
+date: tick those parcels off yourself.
+
+The run lists each payment it leaves out under `held back` with the reason. A pledge with
+some items left to pack keeps its row, with only those items. The script reads the
+application database and never writes to it.
 
 From the repository root:
 
 ```bash
-STRIPE_SECRET_KEY=rk_live_… npm run export:warehouse --workspace server -- \
-  --from=2026-12-01 --to=2026-12-24 --out=/tmp/warehouse.csv
+mkdir -p -m 700 "$HOME/packing"
+STRIPE_SECRET_KEY=rk_live_… DATABASE_URL=… npm run export:warehouse --workspace server -- \
+  --from=2026-12-01 --to=2026-12-24 --out="$HOME/packing/warehouse.csv"
 ```
 
 | Option              | Meaning                                                       |
@@ -48,9 +63,12 @@ STRIPE_SECRET_KEY=rk_live_… npm run export:warehouse --workspace server -- \
 Prerequisites:
 
 - Node.js 22+ and `npm install` done in the repository.
+- `DATABASE_URL` set to the database of the application that took the payments, after
+  `npm run db:generate --workspace server`. With the wrong database every row is marked
+  `Not recorded in the app` in the `check` column.
 - `STRIPE_SECRET_KEY` set in the environment. A **restricted** key (`rk_live_…`) is
   enough: it needs read access to Checkout Sessions, Checkout line items, Products
-  (the product is expanded from each line item) and PaymentIntents.
+  (the product is expanded from each line item), PaymentIntents and Charges.
 - A test-mode key (`sk_test_…`, `rk_test_…`) exports test payments. The run prints
   `mode: LIVE` or `mode: test` before it starts.
 
@@ -58,7 +76,12 @@ What the run reports:
 
 ```
 mode: LIVE
-orders: 214 → /tmp/warehouse.csv
+orders: 214 → /home/packer/packing/warehouse.csv
+check: 1 order(s) partly refunded in Stripe — ask before packing
+held back: 3 paid session(s) with goods that must not ship
+  cs_live_a1…: donation is REFUNDED
+  cs_live_b2…: no live claim (refunded, reversed or sold out)
+  cs_live_c3…: already marked fulfilled
 skipped: 37 paid session(s) with nothing to ship
 ```
 
@@ -74,9 +97,14 @@ skipped: 37 paid session(s) with nothing to ship
 | `ship_to_name`                                                              | Name for the parcel. Falls back to the payment's customer name.              |
 | `phone`                                                                     | Phone from Checkout, when the donor gave one.                                |
 | `address_line1`, `address_line2`, `city`, `postal_code`, `state`, `country` | Shipping address from Checkout.                                              |
+| `check`                                                                     | Empty for a normal parcel. Any text means: ask before you pack.              |
 
-Cells are RFC 4180 quoted and rows end with CRLF, so Excel and LibreOffice open the
-file directly. Everything after the header is one parcel.
+The file is UTF-8 with a byte order mark, cells are RFC 4180 quoted and rows end with CRLF,
+so Excel and LibreOffice show names such as `Åsa` correctly. Everything after the header is
+one parcel. A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe in front (a phone
+number reads `'+46…`), so a spreadsheet never runs donor text as a formula. Excel also drops
+the leading zero of a postal code when it opens the file directly: use **Data → From
+Text/CSV** and set `postal_code` to **Text**.
 
 ## Option 2: read one payment in the Stripe Dashboard
 
@@ -101,16 +129,17 @@ whole Event, use the export script.
 1. Work down the CSV, one row per parcel, and tick each line in `items` against the box.
 2. Mark the claim `FULFILLED` in the app: `/admin/donations` lists the claims
    (`PATCH /api/admin/claims/<id>` from the API). The claim row is what staff read later
-   when a donor asks where their reward is.
-3. Treat a row with an empty `items` cell as a payment that needs a human: read the
-   claim records at `/admin/donations/<id>` before you decide.
+   when a donor asks where their reward is, and what keeps the parcel off the next export.
+3. Do not pack a row with text in the `check` column until someone has looked into it (§4).
 
 ## 4. When a row looks wrong
 
 | Symptom                                         | Likely cause                                                                                                         | What to do                                                                                  |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | No row for a donor who expected a parcel        | The payment was recorded before the zero-amount rows existed, or the pledge was Wallet-only and never reached Stripe | Read the payment in the Dashboard (**Option 2**), and the claims at `/admin/donations/<id>` |
-| `items` cell is empty                           | The pledge bought nothing that ships                                                                                 | Check the claims; a digital-only pledge is not a parcel                                     |
+| The payment is under `held back`                | The reward was refunded or reversed, it sold out and the donor has Wallet credit, or it is already marked fulfilled  | Nothing to pack; read the claims at `/admin/donations/<id>` if the donor asks               |
+| `check` says `Partly refunded in Stripe`        | Someone refunded part of the payment in the Stripe Dashboard, so the app does not know what it was for               | Ask whoever made the refund which items still ship                                          |
+| `check` says `Not recorded in the app`          | The paid notification never reached the app, or `DATABASE_URL` is another database                                   | Check the webhook deliveries and the database before packing                                |
 | Address columns are empty                       | Checkout collected no shipping details for that payment                                                              | Open the payment in Stripe; contact the donor for an address                                |
 | `donation_id` is empty                          | The paid notification never reached the app, or the metadata write failed                                            | Match the parcel by `pledge_token`; check the webhook deliveries                            |
 | The run prints `mode: test` and exports nothing | Wrong key in `STRIPE_SECRET_KEY`                                                                                     | Use the live key for real payments                                                          |
@@ -124,6 +153,8 @@ the payment.
 
 The file holds names, phone numbers and postal addresses.
 
+- The script makes the file readable by your user only. Write it to a private folder, not
+  `/tmp`.
 - Keep it off the repository, off shared drives with wider access than the packing team,
   and out of chat. Delete it when the parcels are gone.
 - Do not upload it to a third-party service to render labels unless that is the agreed

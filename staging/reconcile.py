@@ -33,17 +33,22 @@ def api(path, body=None, method=None):
         return json.load(response)
 
 
+# Present from before a config write until the overlay runs with it. A restart that
+# failed leaves it behind, so the next timer run tries again.
+restart_pending = root / '.overlay-restart-pending'
+
+
 def save_changed(path, data):
     if path.exists():
         os.chmod(path, 0o640)
         if json.loads(path.read_text()) == data:
-            return False
+            return
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as temporary:
         os.fchmod(temporary.fileno(), 0o640)
         json.dump(data, temporary, indent=2)
         temporary.write('\n')
+    restart_pending.touch()
     os.replace(temporary.name, path)
-    return True
 
 
 channels = api('/channels')
@@ -89,16 +94,21 @@ layouts = {
         'campaigns': [{'id': main['id'], 'slug': main['slug'], 'thisStream': True}],
     },
 }
-changed = save_changed(cfg / 'nodecg.json', nodecg)
-changed = save_changed(cfg / 'esa-layouts-v2.json', layouts) or changed
-if changed:
+save_changed(cfg / 'nodecg.json', nodecg)
+save_changed(cfg / 'esa-layouts-v2.json', layouts)
+if restart_pending.exists():
     # Channel UUIDs change on daily resets. Only restart this overlay; its named
     # DB/assets/logs volumes and the stored schedule remain intact.
     container = subprocess.run(['docker', 'compose', '-f', str(root / 'compose.yml'),
                                 'ps', '-q', 'overlay'], capture_output=True, text=True,
                                env=dict(os.environ, DB_PASSWORD=credentials['db_password'],
                                         AMQP_URL=amqp_url, CONFIG_GID=str(os.getgid())))
-    if container.returncode == 0 and container.stdout.strip():
+    if container.returncode != 0:
+        # Compose errors can quote rendered values, so only the code is printed.
+        raise SystemExit(f'FAIL: docker compose ps exited {container.returncode}; overlay not reloaded.')
+    # A stopped overlay reads the new configuration when it starts.
+    if container.stdout.strip():
         subprocess.run(['python3', str(root / 'deploy.py'), 'restart', 'overlay'], check=True)
         print('Reloaded overlay campaign configuration; data volumes preserved.')
+    restart_pending.unlink()
 print('PASS: staging destination and overlay channel configuration reconciled; secrets hidden.')
