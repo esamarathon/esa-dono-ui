@@ -9,6 +9,25 @@ breaking changes.
 
 ### Changed
 
+- **The donate page is the D2 rebuild, opened at `/` (#576).** `/` is the donate flow itself (no
+  landing page) and rewrites its URL to `/donate/<event>/<stream>` once the Event and Stream are
+  known; every existing `/donate/...` link keeps working. One slim header row carries the Event,
+  the Stream picker (hidden for one Stream) and the amounts (default $10). Polls, targets and
+  rewards sit in three columns with sticky headings and progress bars, or in three sticky tabs
+  below 1024px; a category with more than 5 items folds its cards, the first one open. An
+  always-visible bottom bar shows the totals, the picks and the one main button — "Skip
+  incentives" until something is picked, then "Review", and "Raise my donation to $X" over
+  budget. An unused category with something to pick glows in every column heading (every
+  unselected tab below 1024px), never when nothing is pickable. The review is two columns on
+  desktop (incentives left; amount, donor fields and the pay button right) and one column with
+  payment first below 1024px, where the pay button is fixed at the bottom; over budget the pay
+  button becomes "Raise my donation to $X". Typed but unconfirmed poll amounts warn before the
+  review — including when browser Forward leads to it — and Back and Forward between the two
+  steps lose nothing the donor entered. With several Streams and none chosen the incentives wait
+  for the pick and the main button reads "Choose a stream"; changing Event drops the picks after
+  a warning and keeps the amount; with no active Event both `/` and `/donate` show the closed
+  page with the emblem and links to the wallet and help.
+
 - **Simplified donation review and incentive copy (#575).** The review and receipt show a
   category section only when the donor picked something in it; rows lead with the total and a
   topped-up row shows a split bar of the donor's pick and the rest of the donation; the pay

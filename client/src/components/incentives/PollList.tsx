@@ -3,10 +3,11 @@ import Card from '../Card';
 import Modal from '../Modal';
 import ProgressBar from '../ProgressBar';
 import StagedTotal from './StagedTotal';
-import InfoTip from '../InfoTip';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
-import { useDraftPledge } from '../../context/DraftPledgeContext';
+import { useDraftPledge, type PollStaging } from '../../context/DraftPledgeContext';
+import { CategoryHeading } from './CategorySwitcher';
+import { CardTitle, useCardFold } from './FoldableCard';
 import { sanitizeMoneyInput } from '../../utils/money';
 import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
 import {
@@ -19,21 +20,6 @@ import type { Poll, PollOption } from '../../types';
 
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
-}
-
-/**
- * One poll's staged (uncommitted) edits (#76). Staged amounts are ephemeral
- * component state: they are never part of the resumable browser draft, and
- * leaving the polls tab (unmount) discards them. Only "Confirm this poll"
- * writes them to the draft pledge (the cart).
- */
-interface PollStaging {
-  /** Typed money strings per option id; '' stages a removal of a committed option. */
-  amounts: Record<string, string>;
-  /** A staged write-in (validated when staged in the modal). */
-  writeIn?: { label: string; amount: string };
-  /** A staged removal of the committed write-in. */
-  writeInRemoval?: boolean;
 }
 
 /** Parsed staged cents, or null for empty/unstaged/below-minimum input. */
@@ -64,9 +50,13 @@ export default function PollList({
     removeSelection: removeFromCart,
     plan,
     draft,
+    // Typed but unconfirmed amounts live on the provider, so step history
+    // keeps them (#576 decision 11). Only "Confirm this poll" writes them to
+    // the draft pledge (the cart).
+    pollStaging: staging,
+    setPollStaging: setStaging,
   } = useDraftPledge();
 
-  const [staging, setStaging] = useState<Record<string, PollStaging>>({});
   const [writingIn, setWritingIn] = useState<Poll | null>(null);
   const [writeInEditing, setWriteInEditing] = useState(false);
   const [writeInLabel, setWriteInLabel] = useState('');
@@ -409,211 +399,224 @@ export default function PollList({
     if (writingIn?.id === poll.id) setWritingIn(null);
   };
 
-  // Report staged-edit presence upward (DonateFlow warns at "Review →") and
-  // clear it on unmount: leaving the polls tab discards staged edits.
+  // Report staged-edit presence upward (the flow warns before Review — #576
+  // decision 10). The staged amounts themselves stay on the provider across
+  // step changes; they clear on "Discard changes", "Reset poll" and sign-out.
   const anyStaged = polls.some((poll) => pollChanges(poll).dirty);
   useEffect(() => {
     onStagedChange?.(anyStaged);
-    return () => onStagedChange?.(false);
   }, [anyStaged, onStagedChange]);
 
-  if (loading) return <LoadingSpinner />;
+  // A long category folds its cards, the first one open (#576 decision 5).
+  const foldFor = useCardFold(polls);
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-2">
-        <h2 className="font-display text-3xl uppercase text-off-white">Vote in polls</h2>
-        <InfoTip
-          below
-          text="Your full donation counts toward polls. If you vote with less, the rest is added to your votes in proportion. If you don't vote, a moderator may assign the amount to a poll."
-        />
-      </div>
-      {polls.map((poll) => {
-        const s = staging[poll.id];
-        const projection = projectionFor(poll);
-        const changes = pollChanges(poll);
-        const pollUnavailable = !isPollOpen({
-          is_active: poll.is_active !== false,
-          ends_at: poll.ends_at,
-        });
-        const committed = committedWriteIn(poll.id);
-        const hasCommittedVotes = committedItems(poll.id).length > 0;
-        const stagedWriteIn = s?.writeIn;
-        const shownWriteIn = stagedWriteIn
-          ? {
-              label: stagedWriteIn.label,
-              cents: Math.round(parseFloat(stagedWriteIn.amount) * 100),
-            }
-          : committed && !s?.writeInRemoval
-            ? {
-                label:
-                  committed.label ?? (committed.data as { label?: string } | null)?.label ?? '',
-                cents: committed.amount_cents,
-              }
-            : null;
-        return (
-          <Card
-            key={poll.id}
-            id={`poll-${poll.id}`}
-            className={`mb-4 ${pollUnavailable ? 'opacity-50' : ''}`}
-          >
-            <div className="flex justify-between items-start mb-1">
-              <h3 className="font-data font-bold text-lg text-off-white">{poll.title}</h3>
-              <ShareLinkButton
-                path={`/donate/${eventSlug}?poll=${poll.id}`}
-                label="Copy a link to this poll"
-              />
-            </div>
-            {poll.description && (
-              <p className="font-body text-sm text-off-white/55 mb-3">{poll.description}</p>
-            )}
-            {pollUnavailable && (
-              <span
-                className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mb-3"
-                style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+      <CategoryHeading category="poll" />
+      {loading ? (
+        <LoadingSpinner />
+      ) : (
+        <>
+          {polls.map((poll) => {
+            const s = staging[poll.id];
+            const projection = projectionFor(poll);
+            const changes = pollChanges(poll);
+            const pollUnavailable = !isPollOpen({
+              is_active: poll.is_active !== false,
+              ends_at: poll.ends_at,
+            });
+            const committed = committedWriteIn(poll.id);
+            const hasCommittedVotes = committedItems(poll.id).length > 0;
+            const fold = foldFor(poll.id);
+            const stagedWriteIn = s?.writeIn;
+            const shownWriteIn = stagedWriteIn
+              ? {
+                  label: stagedWriteIn.label,
+                  cents: Math.round(parseFloat(stagedWriteIn.amount) * 100),
+                }
+              : committed && !s?.writeInRemoval
+                ? {
+                    label:
+                      committed.label ?? (committed.data as { label?: string } | null)?.label ?? '',
+                    cents: committed.amount_cents,
+                  }
+                : null;
+            return (
+              <Card
+                key={poll.id}
+                id={`poll-${poll.id}`}
+                className={`mb-4 ${pollUnavailable ? 'opacity-50' : ''}`}
               >
-                No longer available
-              </span>
-            )}
-            <div className="space-y-3">
-              <p className="font-data text-sm text-off-white/55">$1 = 1 vote</p>
-              {poll.options.map((opt) => {
-                const optionUnavailable = pollUnavailable || opt.status === 'REJECTED';
-                const raw = s?.amounts[opt.id];
-                const error = raw !== undefined ? amountErrorFor(raw) : null;
-                return (
-                  <div key={opt.id} className="flex items-center gap-3">
-                    {opt.image_url && (
-                      <img
-                        src={opt.image_url}
-                        alt={opt.label}
-                        loading="lazy"
-                        className="h-16 w-16 shrink-0 object-cover rounded-sm"
-                      />
+                <div className="flex justify-between items-start mb-1">
+                  <CardTitle
+                    title={poll.title}
+                    picked={hasCommittedVotes}
+                    fold={fold}
+                    meta={`${poll.options.length} options`}
+                  />
+                  {(!fold || fold.open) && (
+                    <ShareLinkButton
+                      path={`/donate/${eventSlug}?poll=${poll.id}`}
+                      label="Copy a link to this poll"
+                    />
+                  )}
+                </div>
+                {fold && !fold.open ? null : (
+                  <>
+                    {poll.description && (
+                      <p className="font-body text-sm text-off-white/55 mb-3">{poll.description}</p>
                     )}
-                    <div className="flex-1">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="font-data font-bold text-sm text-off-white">
-                          {opt.label}
-                        </span>
-                        <StagedTotal
-                          current={opt.votes_cents}
-                          projected={projection.projectedCents(opt)}
-                          className="font-data text-sm text-off-white/55"
-                        />
+                    {pollUnavailable && (
+                      <span
+                        className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mb-3"
+                        style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
+                      >
+                        No longer available
+                      </span>
+                    )}
+                    <div className="space-y-3">
+                      <p className="font-data text-sm text-off-white/55">$1 = 1 vote</p>
+                      {poll.options.map((opt) => {
+                        const optionUnavailable = pollUnavailable || opt.status === 'REJECTED';
+                        const raw = s?.amounts[opt.id];
+                        const error = raw !== undefined ? amountErrorFor(raw) : null;
+                        return (
+                          <div key={opt.id} className="flex items-center gap-3">
+                            {opt.image_url && (
+                              <img
+                                src={opt.image_url}
+                                alt={opt.label}
+                                loading="lazy"
+                                className="h-16 w-16 shrink-0 object-cover rounded-sm"
+                              />
+                            )}
+                            <div className="flex-1">
+                              <div className="flex justify-between items-center mb-1">
+                                <span className="font-data font-bold text-sm text-off-white">
+                                  {opt.label}
+                                </span>
+                                <StagedTotal
+                                  current={opt.votes_cents}
+                                  projected={projection.projectedCents(opt)}
+                                  className="font-data text-sm text-off-white/55"
+                                />
+                              </div>
+                              <ProgressBar
+                                value={opt.votes_cents}
+                                max={projection.leader}
+                                previewPct={projection.previewPct(opt)}
+                                shadowedTrack
+                              />
+                            </div>
+                            <div className="shrink-0">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0.00"
+                                aria-label={`Amount for ${opt.label}`}
+                                className={`w-20 px-2 py-1 text-sm ${flashPollId === poll.id ? 'animate-add-flash' : ''}`}
+                                value={displayAmount(poll.id, opt.id)}
+                                onChange={(e) => handleAmountChange(poll, opt, e.target.value)}
+                                disabled={optionUnavailable}
+                              />
+                              {error && (
+                                <p
+                                  className="font-mono text-sm mt-1 text-right"
+                                  style={{ color: 'var(--danger-text)' }}
+                                >
+                                  {error}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {poll.allow_custom_entries && !pollUnavailable && (
+                      <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
+                        {shownWriteIn ? (
+                          <div className="flex justify-between items-center text-sm">
+                            <div>
+                              <span className="font-data font-bold text-off-white">
+                                Your option: "{shownWriteIn.label}"
+                              </span>
+                              <span className="font-data text-off-white/55 ml-2">
+                                {fmt(shownWriteIn.cents)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => openWriteInEdit(poll, shownWriteIn)}
+                                className="btrl-button btrl-button-ghost text-sm"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => stageWriteInRemoval(poll)}
+                                className="btrl-button btrl-button-outline text-sm"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => openWriteIn(poll)}
+                            className="btrl-button btrl-button-ghost text-sm"
+                          >
+                            Add your own option
+                          </button>
+                        )}
                       </div>
-                      <ProgressBar
-                        value={opt.votes_cents}
-                        max={projection.leader}
-                        previewPct={projection.previewPct(opt)}
-                        shadowedTrack
-                      />
-                    </div>
-                    <div className="shrink-0">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        aria-label={`Amount for ${opt.label}`}
-                        className={`w-20 px-2 py-1 text-sm ${flashPollId === poll.id ? 'animate-add-flash' : ''}`}
-                        value={displayAmount(poll.id, opt.id)}
-                        onChange={(e) => handleAmountChange(poll, opt, e.target.value)}
-                        disabled={optionUnavailable}
-                      />
-                      {error && (
-                        <p
-                          className="font-mono text-sm mt-1 text-right"
-                          style={{ color: 'var(--danger-text)' }}
+                    )}
+
+                    <div
+                      className="mt-3 pt-3 flex items-center justify-end gap-3"
+                      style={{ borderTop: '1px solid var(--border)' }}
+                    >
+                      {changes.dirty && (
+                        <span
+                          className="font-mono text-sm uppercase tracking-wider"
+                          style={{ color: 'var(--accent-text)' }}
                         >
-                          {error}
-                        </p>
+                          Unsaved changes
+                        </span>
                       )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {poll.allow_custom_entries && !pollUnavailable && (
-              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-                {shownWriteIn ? (
-                  <div className="flex justify-between items-center text-sm">
-                    <div>
-                      <span className="font-data font-bold text-off-white">
-                        Your option: "{shownWriteIn.label}"
-                      </span>
-                      <span className="font-data text-off-white/55 ml-2">
-                        {fmt(shownWriteIn.cents)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => openWriteInEdit(poll, shownWriteIn)}
-                        className="btrl-button btrl-button-ghost text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => stageWriteInRemoval(poll)}
-                        className="btrl-button btrl-button-outline text-sm"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => openWriteIn(poll)}
-                    className="btrl-button btrl-button-ghost text-sm"
-                  >
-                    Add your own option
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div
-              className="mt-3 pt-3 flex items-center justify-end gap-3"
-              style={{ borderTop: '1px solid var(--border)' }}
-            >
-              {changes.dirty && (
-                <span
-                  className="font-mono text-sm uppercase tracking-wider"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  Unsaved changes
-                </span>
-              )}
-              {/* One control for both layers of poll selection (#518): "Discard
+                      {/* One control for both layers of poll selection (#518): "Discard
                   changes" drops staged edits, "Reset poll" also clears the
                   committed draft-cart rows, and with both it covers both — the
                   donor means "clear this poll", not two operations. */}
-              <button
-                type="button"
-                onClick={() => resetPoll(poll)}
-                disabled={!hasCommittedVotes && !changes.dirty}
-                aria-label={
-                  changes.dirty && !hasCommittedVotes
-                    ? `Discard changes in ${poll.title}`
-                    : `Reset poll: ${poll.title}`
-                }
-                className="btrl-button btrl-button-outline text-sm"
-              >
-                {changes.dirty && !hasCommittedVotes ? 'Discard changes' : 'Reset poll'}
-              </button>
-              <button
-                onClick={() => confirmPoll(poll)}
-                disabled={!changes.dirty || changes.hasErrors}
-                className="btrl-button"
-              >
-                Confirm this poll
-              </button>
-            </div>
-          </Card>
-        );
-      })}
-      {polls.length === 0 && (
-        <p className="font-body text-sm text-off-white/55">No active polls.</p>
+                      <button
+                        type="button"
+                        onClick={() => resetPoll(poll)}
+                        disabled={!hasCommittedVotes && !changes.dirty}
+                        aria-label={
+                          changes.dirty && !hasCommittedVotes
+                            ? `Discard changes in ${poll.title}`
+                            : `Reset poll: ${poll.title}`
+                        }
+                        className="btrl-button btrl-button-outline text-sm"
+                      >
+                        {changes.dirty && !hasCommittedVotes ? 'Discard changes' : 'Reset poll'}
+                      </button>
+                      <button
+                        onClick={() => confirmPoll(poll)}
+                        disabled={!changes.dirty || changes.hasErrors}
+                        className="btrl-button"
+                      >
+                        Confirm this poll
+                      </button>
+                    </div>
+                  </>
+                )}
+              </Card>
+            );
+          })}
+          {polls.length === 0 && (
+            <p className="font-body text-sm text-off-white/55">No active polls.</p>
+          )}
+        </>
       )}
 
       {writingIn && (

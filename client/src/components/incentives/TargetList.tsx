@@ -3,10 +3,11 @@ import Card from '../Card';
 import ProgressBar from '../ProgressBar';
 import StagedTotal from './StagedTotal';
 import AddRemoveButton from '../AddRemoveButton';
-import InfoTip from '../InfoTip';
 import LoadingSpinner from '../LoadingSpinner';
 import ShareLinkButton from '../ShareLinkButton';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
+import { CategoryHeading } from './CategorySwitcher';
+import { CardTitle, useCardFold } from './FoldableCard';
 import { sanitizeMoneyInput } from '../../utils/money';
 import { CART_SYNC_DEBOUNCE_MS, MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
 import type { Target } from '../../types';
@@ -48,8 +49,6 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
       if (flashTimer.current) clearTimeout(flashTimer.current);
     };
   }, []);
-
-  if (loading) return <LoadingSpinner />;
 
   const getAmount = (targetId: string) => {
     const selected = cart.find((i) => i.kind === 'TARGET' && i.target_id === targetId);
@@ -150,101 +149,129 @@ export default function TargetList({ eventSlug }: { eventSlug: string }) {
     setAmounts({});
   };
 
+  // A long category folds its cards, the first one open (#576 decision 5).
+  const foldFor = useCardFold(targets);
+
   return (
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-3xl uppercase text-off-white">Support targets</h2>
-          <InfoTip
-            below
-            text="Your full donation counts toward targets. If you choose less, the rest is added to your picks in proportion. If you pick none, it goes to this stream's current targets."
-          />
-        </div>
-        <button
-          type="button"
-          onClick={clearTargets}
-          disabled={!cart.some((i) => i.kind === 'TARGET') && Object.keys(amounts).length === 0}
-          className="btrl-button btrl-button-outline text-sm"
-        >
-          Clear targets
-        </button>
-      </div>
-      {targets.map((g) => {
-        const unavailable = g.is_active === false;
-        const raw = amounts[g.id] ?? '';
-        const error = amountErrorFor(raw);
-        return (
-          <Card key={g.id} className={`mb-4 ${g.is_complete || unavailable ? 'opacity-50' : ''}`}>
-            <div className="flex justify-between items-start mb-2">
-              <div>
-                <h3 className="font-data font-bold text-lg text-off-white">{g.title}</h3>
-                {g.description && (
-                  <p className="font-body text-sm text-off-white/55">{g.description}</p>
-                )}
-                {unavailable && (
-                  <span
-                    className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-                    style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
-                  >
-                    No longer available
-                  </span>
-                )}
-              </div>
-              {!g.is_complete && !unavailable && (
-                <div className="flex items-center gap-2 shrink-0 ml-4">
-                  <div className="shrink-0">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min={MIN_SPEND_DOLLARS}
-                      placeholder="0.00"
-                      className="w-20 px-2 py-1 text-sm"
-                      value={getAmount(g.id)}
-                      onChange={(e) => handleAmountChange(g, e.target.value)}
-                      onBlur={() => handleAmountBlur(g)}
+      {/* The heading button shows only when there is something to clear (#576 d). */}
+      <CategoryHeading
+        category="target"
+        actions={
+          cart.some((i) => i.kind === 'TARGET') || Object.keys(amounts).length > 0 ? (
+            <button
+              type="button"
+              onClick={clearTargets}
+              className="btrl-button btrl-button-outline text-sm"
+            >
+              Clear targets
+            </button>
+          ) : undefined
+        }
+      />
+      {loading ? (
+        <LoadingSpinner />
+      ) : (
+        <>
+          {targets.map((g) => {
+            const unavailable = g.is_active === false;
+            const raw = amounts[g.id] ?? '';
+            const error = amountErrorFor(raw);
+            const fold = foldFor(g.id);
+            return (
+              <Card
+                key={g.id}
+                className={`mb-4 ${g.is_complete || unavailable ? 'opacity-50' : ''}`}
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <div className="min-w-0 flex-1">
+                    <CardTitle
+                      title={g.title}
+                      picked={inCart(g.id)}
+                      fold={fold}
+                      meta={`${fmt(g.current_cents)} of ${fmt(g.target_cents)}`}
                     />
-                    {error && (
-                      <p
-                        className="font-mono text-sm mt-1 text-right"
-                        style={{ color: 'var(--danger-text)' }}
-                      >
-                        {error}
-                      </p>
+                    {(!fold || fold.open) && (
+                      <>
+                        {g.description && (
+                          <p className="font-body text-sm text-off-white/55">{g.description}</p>
+                        )}
+                        {unavailable && (
+                          <span
+                            className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
+                            style={{
+                              background: 'var(--danger-tint)',
+                              color: 'var(--danger-text)',
+                            }}
+                          >
+                            No longer available
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
-                  <AddRemoveButton
-                    added={inCart(g.id)}
-                    onAdd={() => handleAdd(g)}
-                    onRemove={() => removeFromCart('TARGET', g.id)}
-                    flash={flashId === g.id}
-                  />
-                  <ShareLinkButton
-                    path={`/donate/${eventSlug}?target=${g.id}`}
-                    label="Copy a link that starts a donation with this target selected"
-                  />
+                  {(!fold || fold.open) && !g.is_complete && !unavailable && (
+                    <div className="flex items-center gap-2 shrink-0 ml-4">
+                      <div className="shrink-0">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min={MIN_SPEND_DOLLARS}
+                          placeholder="0.00"
+                          className="w-20 px-2 py-1 text-sm"
+                          value={getAmount(g.id)}
+                          onChange={(e) => handleAmountChange(g, e.target.value)}
+                          onBlur={() => handleAmountBlur(g)}
+                        />
+                        {error && (
+                          <p
+                            className="font-mono text-sm mt-1 text-right"
+                            style={{ color: 'var(--danger-text)' }}
+                          >
+                            {error}
+                          </p>
+                        )}
+                      </div>
+                      <AddRemoveButton
+                        added={inCart(g.id)}
+                        onAdd={() => handleAdd(g)}
+                        onRemove={() => removeFromCart('TARGET', g.id)}
+                        flash={flashId === g.id}
+                      />
+                      <ShareLinkButton
+                        path={`/donate/${eventSlug}?target=${g.id}`}
+                        label="Copy a link that starts a donation with this target selected"
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <ProgressBar
-              value={g.current_cents}
-              max={g.target_cents}
-              previewPct={previewPctFor(g)}
-            />
-            <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
-              {projectedCentsFor(g) === undefined ? (
-                <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
-              ) : (
-                <span className="text-d-yellow">
-                  <StagedTotal current={g.current_cents} projected={projectedCentsFor(g)} /> raised
-                </span>
-              )}
-              <span className="text-static-value">Target: {fmt(g.target_cents)}</span>
-            </div>
-          </Card>
-        );
-      })}
-      {targets.length === 0 && (
-        <p className="font-body text-sm text-off-white/55">No active targets.</p>
+                {fold && !fold.open ? null : (
+                  <>
+                    <ProgressBar
+                      value={g.current_cents}
+                      max={g.target_cents}
+                      previewPct={previewPctFor(g)}
+                    />
+                    <div className="flex justify-between font-data text-sm text-off-white/55 mt-1">
+                      {projectedCentsFor(g) === undefined ? (
+                        <span className="text-d-yellow">{fmt(g.current_cents)} raised</span>
+                      ) : (
+                        <span className="text-d-yellow">
+                          <StagedTotal current={g.current_cents} projected={projectedCentsFor(g)} />{' '}
+                          raised
+                        </span>
+                      )}
+                      <span className="text-static-value">Target: {fmt(g.target_cents)}</span>
+                    </div>
+                  </>
+                )}
+              </Card>
+            );
+          })}
+          {targets.length === 0 && (
+            <p className="font-body text-sm text-off-white/55">No active targets.</p>
+          )}
+        </>
       )}
     </div>
   );

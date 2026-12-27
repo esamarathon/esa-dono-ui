@@ -529,12 +529,14 @@ describe('PollList', () => {
     ],
     total_votes_cents: a + b + c,
   });
-  const fillWidths = () =>
-    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="progress-fill"]')).map(
-      (el) => el.style.width,
+  /** The cards' bars only: the category heading carries its own pool meter (#576). */
+  const cardBars = (testid: string) =>
+    Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)).filter(
+      (el) => !el.closest('[data-testid="category-heading"]'),
     );
+  const fillWidths = () => cardBars('progress-fill').map((el) => el.style.width);
   const previewWidths = () =>
-    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="progress-track"]')).map(
+    cardBars('progress-track').map(
       (track) =>
         track.querySelector<HTMLElement>('[data-testid="progress-preview"]')?.style.width ?? null,
     );
@@ -572,7 +574,7 @@ describe('PollList', () => {
     );
     await screen.findByText('Best Runner');
     expect(fillWidths()).toEqual(['0%', '0%', '0%']);
-    const tracks = document.querySelectorAll<HTMLElement>('[data-testid="progress-track"]');
+    const tracks = cardBars('progress-track');
     expect(tracks).toHaveLength(3);
     tracks.forEach((t) => expect(t.style.boxShadow).toBe('var(--trough-shadow)'));
   });
@@ -872,7 +874,8 @@ describe('TargetList', () => {
       ),
     ).toEqual(['REWARD']);
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
-    expect(clear).toBeDisabled();
+    // With nothing to clear the heading button is gone, not disabled (#576 d).
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).toBeNull();
   });
 
   it('does not let a pending amount sync bring a cleared target back (#518)', async () => {
@@ -902,8 +905,8 @@ describe('TargetList', () => {
 
     expect(JSON.parse(localStorage.getItem('donation_draft_v1')!).selections).toEqual([]);
     expect((screen.getByPlaceholderText('0.00') as HTMLInputElement).value).toBe('');
-    // With neither picks nor typed amounts the control is disabled.
-    expect(screen.getByRole('button', { name: 'Clear targets' })).toBeDisabled();
+    // With neither picks nor typed amounts the control is gone (#576 d).
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).toBeNull();
   });
 
   it('reports a refused cart edit so local state can follow (#529)', async () => {
@@ -1281,7 +1284,8 @@ describe('RewardList', () => {
       ),
     ).toEqual(['TARGET']);
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
-    expect(clear).toBeDisabled();
+    // With nothing to clear the heading button is gone, not disabled (#576 d).
+    expect(screen.queryByRole('button', { name: 'Clear rewards' })).toBeNull();
   });
 
   it('clears a variant reward pick in one click (#529)', async () => {
