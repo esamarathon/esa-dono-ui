@@ -201,7 +201,7 @@ describe('NavbarTotal', () => {
     expect(await screen.findByText('Marathon')).toBeVisible();
     expect(screen.getByText('Winter Blast')).toBeVisible();
     // each total its own figure — never added together
-    expect(visibleTotals().sort()).toEqual(['$1000.00', '$2500.00']);
+    await waitFor(() => expect(visibleTotals().sort()).toEqual(['$1000.00', '$2500.00']));
     expect(screen.queryByText('$7500.00')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'All 3 events' }));
@@ -302,7 +302,7 @@ describe('NavbarTotal', () => {
     // The figure is the money total of the Event from the campaign read —
     // never the draft amount or an incentive sum ($999.00 here).
     expect(await screen.findByText('Marathon')).toBeVisible();
-    expect(visibleTotals()).toEqual(['$1000.00']);
+    await waitFor(() => expect(visibleTotals()).toEqual(['$1000.00']));
     expect(screen.queryByText('$999.00')).not.toBeInTheDocument();
   });
 });

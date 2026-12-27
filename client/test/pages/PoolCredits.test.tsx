@@ -372,7 +372,14 @@ it('routed real provider: visible set/max and whole units, one review/apply, his
   renderPage();
   expect(await screen.findByText('Use your credits')).toBeInTheDocument();
   await screen.findByLabelText('Glitch amount');
-  expect(screen.getByLabelText('Mobile credit balances')).toHaveClass('sticky');
+  expect(screen.getByLabelText('Mobile credit balances')).toHaveClass(
+    'sticky',
+    'top-[var(--nav-bottom)]',
+  );
+  expect(screen.getByLabelText('Credit balances')).toHaveClass(
+    'lg:sticky',
+    'lg:top-[calc(var(--nav-bottom)+16px)]',
+  );
   fireEvent.change(screen.getByLabelText('Glitch amount'), { target: { value: '0.01' } });
   fireEvent.click(screen.getByRole('button', { name: 'Set Glitch' }));
   fireEvent.click(screen.getByRole('button', { name: 'Max Bonus run' }));

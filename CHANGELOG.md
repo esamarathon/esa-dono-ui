@@ -131,6 +131,23 @@ breaking changes.
   replaces the plus and minus and never moves, and a closed reward shows a small picture, or a
   gift icon without one. Typed target amounts and open cards survive the review and back.
 
+- **The warehouse export lists only what must ship.** `npm run export:warehouse` now also reads
+  the application database (`DATABASE_URL`) and leaves out refunded, reversed and sold-out
+  rewards, refunded donations and payments kept as Wallet credit; it prints each of them with the
+  reason. Won physical auctions get a row. A new `check` column marks a payment the app does not
+  know. Donor text can no longer run as a spreadsheet formula, the file opens as UTF-8 in Excel,
+  and only its owner can read it. A reward already marked `FULFILLED` is not
+  listed again on a later export, and a payment partly refunded in the Stripe Dashboard keeps
+  its row with a warning in the `check` column.
+
+- **Staging: a failed overlay restart is tried again.** `staging/reconcile.py` recorded the new
+  overlay configuration before the restart, so a failed restart was never repeated. It now keeps
+  the restart pending until it succeeds, and fails instead of printing `PASS` when
+  `docker compose ps` fails.
+
+- **The wallet's credit balances stay below the navbar while scrolling.** The sticky navbar (#581)
+  covered the balance bar on phones and the top of the balance panel on desktop.
+
 - **The category headings and tabs stay below the navbar while scrolling.** The navbar became
   sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
   total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
