@@ -372,6 +372,7 @@
   --panel: #0d0428;
   --field-bg: rgb(7 2 26 / 0.5);
   --well: rgb(7 2 26 / 0.5);
+  --bar-edge: rgb(201 160 255 / 0.4);
   --shadow: 0 18px 48px rgb(7 2 26 / 0.36);
   --inverse-bg: #f6efff;
   --inverse-text: #07021a;
