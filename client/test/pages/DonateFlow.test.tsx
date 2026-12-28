@@ -1111,6 +1111,29 @@ describe('amount-first donate through the routed flow', () => {
     );
   });
 
+  it('shows only the checkout when the review has nothing to list, and the incentives column when it has rows', async () => {
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
+    save(saved({ amountCents: 1000 }));
+    renderAt();
+    await screen.findByRole('heading', { name: 'Review' });
+    await waitFor(() => expect(payButton()).toBeEnabled());
+    // No picks and no automatic rows: the empty left column is not rendered.
+    expect(screen.queryByRole('region', { name: 'Your incentives' })).not.toBeInTheDocument();
+    expect(payButton()).toBeInTheDocument();
+  });
+
+  it('keeps the incentives column when the review has rows', async () => {
+    vi.mocked(getDefaultTargetPreview).mockResolvedValue({
+      target: { id: 'g1', title: 'Glitch run' },
+      chain: [{ id: 'g1', title: 'Glitch run', remaining_cents: 5000 }],
+    });
+    save(saved({ amountCents: 1000 }));
+    renderAt();
+    await screen.findByRole('heading', { name: 'Review' });
+    expect(await screen.findByTestId('review-target-line')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Your incentives' })).toBeInTheDocument();
+  });
+
   it('shows no target line when no target is eligible (#575)', async () => {
     vi.mocked(getDefaultTargetPreview).mockResolvedValue({ target: null, chain: [] });
     save(saved({ amountCents: 1000 }));
@@ -1596,6 +1619,27 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByText('Donation amount').parentElement).toHaveTextContent('$10.00');
     expect(screen.getByText('Wallet credit applied').parentElement).toHaveTextContent('$5.00');
     expect(screen.getByText('You pay').parentElement).toHaveTextContent('$5.00');
+  });
+
+  it('shows a spinner, not the read-only review, until the browser is away for payment; the review shows on the way back', async () => {
+    const openPayment = {
+      payment_state: 'OPEN',
+      can_continue: true,
+      donate_url: 'https://pay.example/session',
+    } as const;
+    save(saved({ amountCents: 1000 }));
+    vi.mocked(createPledge).mockResolvedValue(payment(openPayment));
+    // The page checks the just-created pending pledge before it is gone; its
+    // answer is the same open payment.
+    vi.mocked(reconcilePledge).mockResolvedValue(payment(openPayment));
+    renderAt();
+    fireEvent.click(await findPayButton());
+    // The read-only review never renders before the navigation away.
+    await waitFor(() => expect(document.querySelector('.animate-spin')).not.toBeNull());
+    expect(screen.queryByRole('heading', { name: /Pending donation/ })).not.toBeInTheDocument();
+    // Moving back shows it.
+    fireEvent(window, new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(await screen.findByRole('heading', { name: /Pending donation/ })).toBeInTheDocument();
   });
 
   it('shows blocked-word validation without deleting the draft, and accepts Anonymous', async () => {

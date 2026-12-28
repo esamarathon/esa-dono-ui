@@ -9,6 +9,13 @@ breaking changes.
 
 ### Changed
 
+- **The review shows a progress spinner, not the read-only review, on the way to payment.**
+  "Confirm & donate" opens Stripe's payment page; until the browser is away the page shows a
+  spinner, and the read-only pending review appears only when the donor comes back.
+
+- **The review step shows only the checkout when there is nothing to review.** No picks and no
+  automatic rows mean an empty incentives column, so the checkout card stands alone instead.
+
 - **Every incentive is one closed row on the donate page; pressing it opens a dialog.** The rows
   are for scanning: a reward shows its picture and price, a poll its top options, a
   target its progress, and a picked one a gold edge and "✓ You: $10.00". Add on a

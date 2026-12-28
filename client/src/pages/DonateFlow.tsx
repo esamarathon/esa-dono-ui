@@ -26,12 +26,13 @@ import RewardDialog from '../components/incentives/RewardDialog';
 import PollDialog from '../components/incentives/PollDialog';
 import TargetDialog from '../components/incentives/TargetDialog';
 import { CategorySwitcher, useCategoryUsage } from '../components/incentives/CategorySwitcher';
-import PledgeReview, { PledgeTotals } from '../components/PledgeReview';
+import PledgeReview, { PledgeTotals, reviewBlocks } from '../components/PledgeReview';
 import { DEFAULT_DONATION_CENTS } from '../config';
 import { sanitizeMoneyInput } from '../utils/money';
 import { CATEGORY_DISPLAY, CATEGORY_NOUN, CATEGORY_TABS } from '../lib/categoryWords';
 import { emblemSrcFor, readBoundEventId, writeBoundEventId } from '../lib/theme';
 import { useTheme } from '../context/ThemeContext';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import type { PoolCategory } from '@dono/shared';
 import type { LookupResult, PublicEvent } from '../types';
 
@@ -255,6 +256,7 @@ export default function DonateFlow() {
     acknowledgeSuccess,
   } = flow;
   const { resolved, season } = useTheme();
+  const { flags } = useFeatureFlags();
   const [confirmation, setConfirmation] = useState<NonNullable<typeof success>['receipt'] | null>(
     null,
   );
@@ -1007,6 +1009,9 @@ export default function DonateFlow() {
       ))}
     </div>
   );
+  // The payment redirect is in flight: a spinner until the browser is away for
+  // the payment page. The read-only review shows only on the way back.
+  if (flow.redirecting) return <LoadingSpinner />;
   // Pending FIRST: no picker, draft fields, links, prices or repairs can edit this review.
   if (draft?.pendingToken)
     return (
@@ -1234,6 +1239,24 @@ export default function DonateFlow() {
     </button>
   );
 
+  /** The review's rows (#576 decision 8). Nothing to show — no picks and no
+   *  automatic rows — leaves no review column: the checkout card stands alone. */
+  const reviewRows =
+    plan && draft
+      ? reviewBlocks(plan, {
+          selections: draft.selections,
+          totals: false,
+          commentPresent: !!draft.comment.trim(),
+          defaultTarget: flow.defaultTarget,
+          defaultTargetChain: flow.defaultTargetChain,
+          targetRemaining,
+          previewError: flow.previewError,
+          onAutoOptOutChange: flow.setAutoOptOut,
+          flags,
+        })
+      : [];
+  const reviewing = reviewRows.length > 0;
+
   return (
     <>
       <div className="max-w-[1304px] mx-auto px-4 lg:px-8 pb-10">
@@ -1420,12 +1443,21 @@ export default function DonateFlow() {
             </h1>
             {/* Two columns on desktop: incentives left, amount, donor fields and
                 the pay button right (#576 decision 8); below 1024px one column
-                with payment first (#576 decision 9). */}
-            <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-5 lg:gap-6 items-start">
+                with payment first (#576 decision 9). With nothing to review the
+                checkout card stands alone, centred, with no empty left column. */}
+            <div
+              className={
+                reviewing
+                  ? 'grid lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] gap-5 lg:gap-6 items-start'
+                  : 'max-w-[420px] mx-auto w-full'
+              }
+            >
               <form
                 id="donate-review"
                 aria-label="Your donation"
-                className="btrl-panel p-4 lg:p-6 lg:order-2 lg:sticky lg:top-[calc(var(--nav-bottom)+16px)]"
+                className={`btrl-panel p-4 lg:p-6${
+                  reviewing ? ' lg:order-2 lg:sticky lg:top-[calc(var(--nav-bottom)+16px)]' : ''
+                }`}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void submitReview();
@@ -1508,21 +1540,11 @@ export default function DonateFlow() {
                   {paySlot}
                 </div>
               </form>
-              <section aria-label="Your incentives" className="min-w-0">
-                {plan && (
-                  <PledgeReview
-                    plan={plan}
-                    selections={draft!.selections}
-                    totals={false}
-                    commentPresent={!!draft!.comment.trim()}
-                    defaultTarget={flow.defaultTarget}
-                    defaultTargetChain={flow.defaultTargetChain}
-                    targetRemaining={targetRemaining}
-                    previewError={flow.previewError}
-                    onAutoOptOutChange={flow.setAutoOptOut}
-                  />
-                )}
-              </section>
+              {reviewing && (
+                <section aria-label="Your incentives" className="min-w-0">
+                  {reviewRows}
+                </section>
+              )}
             </div>
           </>
         )}
