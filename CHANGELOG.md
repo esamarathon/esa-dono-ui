@@ -42,9 +42,9 @@ breaking changes.
 
 - **Fix: the tooltips of the category headings are no longer cut off on phones.**
 
-- **Fix: progress bars are readable in the seasonal themes.** In light winter, the gradient ends
-  almost white on an almost white card; in dark winter and dark summer, the empty part had the
-  colour of the card. The bars now have a solid outline and a line where the fill ends.
+- **Progress bars have a solid outline and a line where the fill ends**, in every theme. In light
+  winter, the gradient ended almost white on an almost white card; in dark winter and dark summer,
+  the empty part had the colour of the card.
 
 - **On desktop a line and more space separate the donation header from the incentives.**
 

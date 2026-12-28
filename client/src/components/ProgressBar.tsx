@@ -95,8 +95,8 @@ export default function ProgressBar({
       {/* Progress Track */}
       <div
         className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible ${
-          // A status colour stands out by itself.
-          fillColor ? '' : 'outline outline-1 outline-[var(--bar-edge)]'
+          // A status colour and the empty glow stand out by themselves.
+          fillColor || emptyGlow ? '' : 'outline outline-1 outline-[var(--bar-edge)]'
         }`}
         style={
           shadowedTrack
