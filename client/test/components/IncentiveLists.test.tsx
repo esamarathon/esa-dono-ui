@@ -309,7 +309,7 @@ describe('polls', () => {
       'Runner D$40.00 so far',
       'Runner A$30.00 so far',
     ]);
-    expect(el).toHaveTextContent('+1');
+    expect(el).toHaveTextContent('+1 more');
     expect(
       within(el)
         .getAllByTestId('progress-fill')
@@ -377,7 +377,7 @@ describe('polls', () => {
       '✓ You:Runner B$2.00$20.00 so far',
       '✓ You:2 more$8.00',
     ]);
-    expect(el).toHaveTextContent('+1');
+    expect(el).toHaveTextContent('+1 more');
   });
 
   it('saves votes as they are typed: add, change and clear', async () => {

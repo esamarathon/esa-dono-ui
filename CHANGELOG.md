@@ -32,7 +32,7 @@ breaking changes.
 - **A closed poll row shows its three options with the most votes** beside its title: each name
   above a bar relative to the leader. The donor's picks always show in gold, with their amount, and
   count in the bars, also when they are not among the three or are their own option. Under the
-  title: how many more options there are, and "add your own" when the poll allows it.
+  bars: how many more options there are, and "add your own" when the poll allows it.
 
 - **On desktop a line and more space separate the donation header from the incentives.**
 

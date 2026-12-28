@@ -9,6 +9,7 @@ import type { DraftSelection, Poll } from '../../types';
 /** How many options a closed row shows. */
 const SHOWN_OPTIONS = 3;
 const OWN_OPTION = 'own-option';
+const NOTE = 'font-data text-sm leading-5 text-off-white/70';
 
 export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   const { polls, loading, selections } = useDraftPledge();
@@ -27,11 +28,11 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
             );
             const open = isPollOpen({ is_active: poll.is_active !== false, ends_at: poll.ends_at });
             const { shown, leader, more } = rowOptions(poll, picks);
-            const note = open
-              ? [more > 0 && `+${more}`, poll.allow_custom_entries && 'add your own']
-                  .filter(Boolean)
-                  .join(' · ')
-              : 'Closed';
+            const note =
+              open &&
+              [more > 0 && `+${more} more`, poll.allow_custom_entries && 'add your own']
+                .filter(Boolean)
+                .join(' · ');
             return (
               <IncentiveRow
                 key={poll.id}
@@ -39,12 +40,15 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
                 title={poll.title}
                 picked={picks.length > 0}
                 muted={!open}
-                chart={<OptionBars options={shown} leader={leader} />}
+                chart={
+                  <div className="w-[48%] shrink-0">
+                    <OptionBars options={shown} leader={leader} />
+                    {note && <p className={`${NOTE} mt-1.5`}>{note}</p>}
+                  </div>
+                }
                 onOpen={() => onOpen(poll.id)}
               >
-                {note && (
-                  <p className="truncate font-data text-sm leading-5 text-off-white/70">{note}</p>
-                )}
+                {!open && <p className={NOTE}>Closed</p>}
               </IncentiveRow>
             );
           })}
@@ -119,7 +123,7 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
 function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
   const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
   return (
-    <ul className="w-[48%] shrink-0 grid grid-cols-1 gap-2 font-data text-base leading-5">
+    <ul className="grid grid-cols-1 gap-2 font-data text-base leading-5">
       {options.map((o) => (
         <li key={o.id}>
           <div
