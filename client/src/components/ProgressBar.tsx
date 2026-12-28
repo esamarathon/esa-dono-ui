@@ -37,6 +37,8 @@ export interface ProgressBarProps {
    * the other gauges' animations.
    */
   emptyGlow?: boolean;
+  /** The thin bar of an incentive row and its dialog. */
+  slim?: boolean;
   /** Extra classes for the root element, for spacing at the call site. */
   className?: string;
 }
@@ -50,6 +52,7 @@ export default function ProgressBar({
   shadowedTrack = false,
   fillColor,
   emptyGlow = false,
+  slim = false,
   className,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -91,7 +94,7 @@ export default function ProgressBar({
 
       {/* Progress Track */}
       <div
-        className="relative h-4 rounded-sm overflow-visible"
+        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible`}
         style={
           shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }

@@ -15,13 +15,6 @@ export const DEFAULT_VOTE_AMOUNT = '1.00';
 export const DEFAULT_TARGET_AMOUNT = '5.00';
 
 /**
- * Delay before an edited amount for an already-in-cart item (poll option or
- * target) is synced to the cart, so the cart doesn't re-render on every
- * keystroke. See DonateFlow.tsx's PollsStep/TargetsStep.
- */
-export const CART_SYNC_DEBOUNCE_MS = 400;
-
-/**
  * How often the "Live / Up next" schedule strip re-fetches GET /api/schedule.
  * #250 D8: the combined strip (schedule + donation acknowledgements) polls
  * ~15 s — faster than the server's ~60 s schedule timetable cache — so an

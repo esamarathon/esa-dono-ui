@@ -12,7 +12,16 @@ import { ShareIcon } from './icons';
  * ("window is not defined" in the test run, #540), so it is cleared on unmount
  * and on every repeat copy.
  */
-export default function ShareLinkButton({ path, label }: { path: string; label: string }) {
+export default function ShareLinkButton({
+  path,
+  label,
+  text = false,
+}: {
+  path: string;
+  label: string;
+  /** Written out as "Copy link", in place of the icon. */
+  text?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -38,6 +47,18 @@ export default function ShareLinkButton({ path, label }: { path: string; label: 
     }
   };
 
+  if (text)
+    return (
+      <button
+        type="button"
+        onClick={handleCopy}
+        className="font-data font-bold text-sm uppercase underline underline-offset-2"
+        style={{ color: 'var(--link)' }}
+        title={label}
+      >
+        {copied ? 'Copied!' : 'Copy link'}
+      </button>
+    );
   return (
     <button
       onClick={handleCopy}

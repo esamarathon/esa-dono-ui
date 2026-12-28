@@ -13,7 +13,6 @@ export interface AddRemoveButtonProps {
   onAdd: () => void;
   onRemove: () => void;
   disabled?: boolean;
-  flash?: boolean;
 }
 
 const FIXED_SIZE = 'w-[88px] px-1 text-center text-sm shrink-0';
@@ -23,14 +22,10 @@ export default function AddRemoveButton({
   onAdd,
   onRemove,
   disabled,
-  flash,
 }: AddRemoveButtonProps) {
   if (added) {
     return (
-      <button
-        onClick={onRemove}
-        className={`btrl-button btrl-button-purple ${FIXED_SIZE} ${flash ? 'animate-add-flash' : ''}`}
-      >
+      <button onClick={onRemove} className={`btrl-button btrl-button-purple ${FIXED_SIZE}`}>
         Remove
       </button>
     );

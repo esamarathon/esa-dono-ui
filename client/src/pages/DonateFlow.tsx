@@ -22,6 +22,9 @@ import EventRaisedTotal from '../components/EventRaisedTotal';
 import RewardList from '../components/incentives/RewardList';
 import PollList from '../components/incentives/PollList';
 import TargetList from '../components/incentives/TargetList';
+import RewardDialog from '../components/incentives/RewardDialog';
+import PollDialog from '../components/incentives/PollDialog';
+import TargetDialog from '../components/incentives/TargetDialog';
 import { CategorySwitcher, useCategoryUsage } from '../components/incentives/CategorySwitcher';
 import PledgeReview, { PledgeTotals } from '../components/PledgeReview';
 import { DEFAULT_DONATION_CENTS } from '../config';
@@ -93,6 +96,21 @@ function stepOfHistoryState(state: unknown): DraftStep | null {
   const value = (state as { donateStep?: unknown } | null)?.donateStep;
   if (value === 'review') return 'review';
   return value === 'donate' || value === 'amount' || value === 'browse' ? 'donate' : null;
+}
+
+/** One incentive whose dialog is open. It lives in the history entry, so browser
+ *  Back closes the dialog. */
+interface OpenIncentive {
+  category: PoolCategory;
+  id: string;
+}
+function openIncentiveOf(state: unknown): OpenIncentive | null {
+  return (state as { incentive?: OpenIncentive } | null)?.incentive ?? null;
+}
+/** The incentive a donate link names (#400). */
+function linkedIncentive(params: URLSearchParams): OpenIncentive | null {
+  const target = legacyTarget(params);
+  return target && target.kind !== 'channel' ? { category: target.kind, id: target.id } : null;
 }
 
 /**
@@ -240,16 +258,6 @@ export default function DonateFlow() {
   const [confirmation, setConfirmation] = useState<NonNullable<typeof success>['receipt'] | null>(
     null,
   );
-  /** Typed but unconfirmed poll amounts (#76). The flow warns before Review and
-   *  keeps them across step history (#576 decisions 10–11); only "Discard
-   *  changes", "Reset poll" and sign-out clear them. */
-  const [pollEditsStaged, setPollEditsStaged] = useState(false);
-  const stagedRef = useRef(false);
-  stagedRef.current = pollEditsStaged;
-  /** The decision-10 warning, held in front of the review step. */
-  const [confirmReview, setConfirmReview] = useState(false);
-  /** The warning holds off a browser pop that lands on the review entry. */
-  const reviewPopWarned = useRef(false);
   /** The Event a confirmed switch moves to (#576 decision 7). */
   const [pendingEventSwitch, setPendingEventSwitch] = useState<PublicEvent | null>(null);
   const location = useLocation();
@@ -290,6 +298,8 @@ export default function DonateFlow() {
   /** The Channel the donor asked for in the picker; it moves into the URL once
    *  it is the flow's Channel — at once, or after a confirmed switch. */
   const pickIntent = useRef<string | null>(null);
+  /** The entry that URL replaces: the new location renders a moment later. */
+  const pinnedEntry = useRef('');
   /** "Choose a stream" focuses the picker (#576 decision 14). */
   const reviewHeading = useRef<HTMLHeadingElement | null>(null);
   const amountCents = draft?.amountCents;
@@ -664,6 +674,7 @@ export default function DonateFlow() {
     pickIntent.current = null;
     const picked = event.channels.find((c) => c.id === wanted);
     if (!picked || picked.slug === channelSlug) return;
+    pinnedEntry.current = location.key;
     navigate(
       pinnedDonateUrl(event.slug, picked.slug, new URLSearchParams(location.search), location.hash),
       // The entry keeps its step stamp, but never one the page has just left: its
@@ -682,6 +693,7 @@ export default function DonateFlow() {
     eventSlug,
     flow.pendingChannelId,
     location.hash,
+    location.key,
     location.search,
     location.state,
     navigate,
@@ -689,6 +701,61 @@ export default function DonateFlow() {
     slugEvent,
     step,
   ]);
+  /** Opens an incentive's dialog as its own history entry. It is stamped here: a
+   *  row pressed before this entry has its stamp would lose the dialog to it. */
+  const openIncentive = (incentive: OpenIncentive) =>
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { state: { ...location.state, donateStep: 'donate', incentive } },
+    );
+  const incentive = step === 'donate' ? openIncentiveOf(location.state) : null;
+  /** Closing takes the dialog's history entry back, once per opened dialog. */
+  const closing = useRef('');
+  const closeIncentive = useCallback(() => {
+    if (closing.current === location.key) return;
+    closing.current = location.key;
+    navigate(-1);
+  }, [location.key, navigate]);
+  useEffect(() => {
+    closing.current = '';
+  }, [location.key]);
+  // A link opens the dialog of the incentive it names, once the donor is on that
+  // incentive's Stream. It stands before the URL pin below: while a pick still
+  // waits for its URL, the dialog waits too.
+  const openedLink = useRef('');
+  useEffect(() => {
+    const linked = linkedIncentive(new URLSearchParams(location.search));
+    const key = linked ? `${linked.category}:${linked.id}` : '';
+    if (openIncentiveOf(location.state)) {
+      // Reloaded with the dialog open: it opens by itself.
+      openedLink.current = key;
+      return;
+    }
+    if (
+      !linked ||
+      openedLink.current === key ||
+      !draft ||
+      step !== 'donate' ||
+      stepOfHistoryState(location.state) !== 'donate' ||
+      awaitingStream ||
+      stalePop ||
+      loading ||
+      busy ||
+      flow.pendingChannelId ||
+      pickIntent.current ||
+      pinnedEntry.current === location.key
+    )
+      return;
+    const { rewards, polls, targets } = flow;
+    if (
+      !{ reward: rewards, poll: polls, target: targets }[linked.category].some(
+        (i) => i.id === linked.id,
+      )
+    )
+      return;
+    openedLink.current = key;
+    openIncentive(linked);
+  });
   useEffect(pinPickedChannel, [pinPickedChannel]);
   // A saved draft opened on / or /donate already has its Stream: the URL becomes
   // that Stream's link, as after a pick (#576 decision 17).
@@ -749,46 +816,17 @@ export default function DonateFlow() {
     }, 0);
   };
 
-  /** Enter the review step from the donate step: warn first when poll amounts
-   *  are typed but unconfirmed (#576 decision 10). Nothing is ever discarded —
-   *  the warning says they are not part of the donation yet. */
-  const openReview = () => {
+  const reviewFromDonate = () => {
+    donateScroll.current = window.scrollY || 0;
     if (draft) void flow.review();
     // The draft expired or was deleted while the page stayed open: this press
     // confirms the amount on screen again.
     else flow.confirmAmount(cents, 'review');
   };
-  const reviewFromDonate = () => {
-    if (stagedRef.current) {
-      reviewPopWarned.current = false;
-      setConfirmReview(true);
-      return;
-    }
-    donateScroll.current = window.scrollY || 0;
-    openReview();
-  };
   /** The raise action sets the input with the draft, so no echo races it. */
   const raise = (to: DraftStep) => {
     setAmount({ text: (raiseCents / 100).toFixed(2), touched: false });
     flow.confirmAmount(raiseCents, to);
-  };
-  const reviewWarningGoBack = () => {
-    setConfirmReview(false);
-    if (reviewPopWarned.current) {
-      // Undo the pop that wanted review: back to the entry the donor came from.
-      reviewPopWarned.current = false;
-      navigate(-1);
-    }
-  };
-  const reviewWarningProceed = () => {
-    setConfirmReview(false);
-    if (reviewPopWarned.current) {
-      // The pop already landed on the review entry: show the review there.
-      reviewPopWarned.current = false;
-      flow.setStep('review');
-      restoreScroll(0);
-    }
-    openReview();
   };
 
   /** Step history (#576, the #582 approach): each step is a history entry and
@@ -810,6 +848,7 @@ export default function DonateFlow() {
     };
     const stamped = {
       ...(location.state && typeof location.state === 'object' ? location.state : {}),
+      incentive: undefined,
       donateStep: step,
     };
     if (layingDonate.current) {
@@ -839,22 +878,10 @@ export default function DonateFlow() {
     if (popped) {
       if (entryStep === 'review') {
         // Back/Forward into review refreshes it like "Review" does, so the pay
-        // button is never left waiting for a "Refresh review" click — after
-        // the decision-10 warning when poll amounts are typed but unconfirmed.
-        if (stagedRef.current) {
-          reviewPopWarned.current = true;
-          setConfirmReview(true);
-          return;
-        }
-        // A typed target amount is on its debounce; blur hands it over first.
-        (document.activeElement as HTMLElement | null)?.blur?.();
+        // button is never left waiting for a "Refresh review" click.
         flow.setStep('review');
         void flow.review();
-      } else {
-        setConfirmReview(false);
-        reviewPopWarned.current = false;
-        flow.setStep('donate');
-      }
+      } else flow.setStep('donate');
       const y = scrollByEntry.current.get(location.key);
       if (y !== undefined) restoreScroll(y);
       else if (entryStep === 'donate') restoreScroll(donateScroll.current);
@@ -1216,7 +1243,12 @@ export default function DonateFlow() {
             here (#581 decision 7). The review has no such row: an amount picked
             there would not change what is charged. */}
         {step === 'donate' && (
-          <header className="grid grid-cols-[1fr_auto] lg:flex lg:items-center gap-x-4 lg:gap-x-8 gap-y-3 py-3 lg:py-4 items-center">
+          <header
+            className={`grid grid-cols-[1fr_auto] lg:flex lg:items-center gap-x-4 lg:gap-x-8 gap-y-3 py-3 lg:py-4 items-center ${
+              // On desktop a line and some space set the incentives apart.
+              awaitingStream ? '' : 'lg:pb-6 lg:mb-3 lg:border-b border-[var(--border-strong)]'
+            }`}
+          >
             <div className="min-w-0 lg:mr-auto flex flex-wrap items-baseline gap-3">
               <h1 className="font-display text-2xl lg:text-4xl leading-none">{boundEvent!.name}</h1>
               {(entryEvents?.length ?? 0) > 1 && (
@@ -1310,25 +1342,6 @@ export default function DonateFlow() {
             </button>
           </Modal>
         )}
-        {confirmReview && (
-          <Modal
-            title="Unconfirmed poll amounts"
-            onClose={reviewPopWarned.current ? reviewWarningGoBack : () => setConfirmReview(false)}
-          >
-            <p className="font-body text-sm mb-4">
-              You typed amounts on a poll but did not confirm them. They are not part of your
-              donation yet.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button className="btrl-button" onClick={reviewWarningGoBack}>
-                Go back
-              </button>
-              <button className="btrl-button btrl-button-outline" onClick={reviewWarningProceed}>
-                Review without them
-              </button>
-            </div>
-          </Modal>
-        )}
         {step === 'donate' ? (
           <>
             {choosingStream && (
@@ -1366,19 +1379,23 @@ export default function DonateFlow() {
                       className={`min-w-0 ${tab === tabKey ? 'block' : 'hidden lg:block'}`}
                     >
                       {category === 'poll' ? (
-                        <PollList
-                          eventSlug={boundEvent?.slug ?? ''}
-                          linkedPollId={new URLSearchParams(location.search).get('poll')}
-                          onStagedChange={setPollEditsStaged}
-                        />
+                        <PollList onOpen={(id) => openIncentive({ category, id })} />
                       ) : category === 'target' ? (
-                        <TargetList eventSlug={boundEvent?.slug ?? ''} />
+                        <TargetList onOpen={(id) => openIncentive({ category, id })} />
                       ) : (
-                        <RewardList eventSlug={boundEvent?.slug ?? ''} />
+                        <RewardList onOpen={(id) => openIncentive({ category, id })} />
                       )}
                     </section>
                   ))}
                 </div>
+                {incentive && (
+                  <OpenIncentiveDialog
+                    key={`${incentive.category}:${incentive.id}`}
+                    incentive={incentive}
+                    eventSlug={boundEvent?.slug ?? ''}
+                    onClose={closeIncentive}
+                  />
+                )}
               </div>
             )}
           </>
@@ -1625,6 +1642,25 @@ export default function DonateFlow() {
       )}
     </>
   );
+}
+
+/** The dialog of the open incentive; none when the catalog no longer has it. */
+function OpenIncentiveDialog({
+  incentive: { category, id },
+  ...rest
+}: {
+  incentive: OpenIncentive;
+  eventSlug: string;
+  onClose: () => void;
+}) {
+  const { rewards, polls, targets } = useDraftPledge();
+  const reward = category === 'reward' && rewards.find((r) => r.id === id);
+  if (reward) return <RewardDialog reward={reward} {...rest} />;
+  const poll = category === 'poll' && polls.find((p) => p.id === id);
+  if (poll) return <PollDialog poll={poll} {...rest} />;
+  const target = category === 'target' && targets.find((g) => g.id === id);
+  if (target) return <TargetDialog target={target} {...rest} />;
+  return null;
 }
 
 function useDesktop() {
