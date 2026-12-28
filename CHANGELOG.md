@@ -189,6 +189,10 @@ breaking changes.
   Donations, Polls, Rewards, Events, Channels, Auctions, Milestones, Blocked words) no longer run
   off the card or the screen, and neither do long code words in Help.
 
+- **The staff dialogs fit on a phone.** Service token scopes no longer overlap, a reward variant can
+  be removed again, and the auction image, Destination secret and channel target fields stay inside
+  the dialog.
+
 - **The unselected tabs on "Donations & claims" are readable.** In light winter their text was
   almost the colour of the page.
 

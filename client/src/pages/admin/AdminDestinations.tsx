@@ -631,7 +631,7 @@ export default function AdminWebhooks() {
                   <div className="flex gap-2">
                     <input
                       type={secretVisible ? 'text' : 'password'}
-                      className="flex-1 px-3 py-2 text-sm font-mono"
+                      className="flex-1 min-w-0 px-3 py-2 text-sm font-mono"
                       placeholder="(auto-generated if blank)"
                       value={form.secret}
                       onChange={(e) => setForm((f) => ({ ...f, secret: e.target.value }))}
@@ -665,7 +665,7 @@ export default function AdminWebhooks() {
                 channel.
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid min-[400px]:grid-cols-2 gap-2">
                 {WEBHOOK_MESSAGE_TYPES.map((t) => (
                   <label
                     key={t}
