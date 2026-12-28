@@ -285,6 +285,11 @@ describe('polls', () => {
     within(el)
       .getAllByRole('listitem')
       .map((o) => o.textContent);
+  const custom = {
+    ...vote('p1', 500, 'ZELDA', 1),
+    kind: 'POLL_CUSTOM',
+    data: { label: 'ZELDA' },
+  };
 
   it('the row shows the three options with the most votes, and no quick add', async () => {
     const four = abc(3000, 2000, 5000);
@@ -294,13 +299,17 @@ describe('polls', () => {
     );
     mocks.getPolls.mockResolvedValue([
       four,
-      { ...abc(0, 0, 0), id: 'p2', title: 'Quiet poll', allow_custom_entries: true },
+      { ...abc(0, 0, 0), id: 'p2', title: 'Quiet poll' },
       { ...poll, id: 'p3', title: 'Closed poll', is_active: false },
     ]);
     show();
     const el = await row('Best Runner');
-    expect(el).toHaveTextContent('4 options');
-    expect(shown(el)).toEqual(['Runner C$50.00', 'Runner D$40.00', 'Runner A$30.00']);
+    expect(shown(el)).toEqual([
+      'Runner C$50.00 so far',
+      'Runner D$40.00 so far',
+      'Runner A$30.00 so far',
+    ]);
+    expect(el).toHaveTextContent('+1');
     expect(
       within(el)
         .getAllByTestId('progress-fill')
@@ -308,36 +317,67 @@ describe('polls', () => {
     ).toEqual(['100%', '80%', '60%']);
     expect(within(el).getAllByRole('button')).toHaveLength(1);
     // Without votes: the poll's own order and empty bars.
-    expect(await row('Quiet poll')).toHaveTextContent('3 optionsor add your own');
-    expect(shown(await row('Quiet poll'))[0]).toBe('Runner A$0.00');
-    expect(await row('Closed poll')).toHaveTextContent('1 optionNo longer available');
-  });
-
-  it('keeps the order of the row when the donor’s vote would change it', async () => {
-    show({ selections: [vote('o2', 9000, 'Runner B')] });
-    expect(shown(await row('Best Runner'))[0]).toBe('Runner C$50.00');
+    expect(shown(await row('Quiet poll'))[0]).toBe('Runner A$0.00 so far');
+    expect(await row('Quiet poll')).not.toHaveTextContent('+');
+    expect(await row('Closed poll')).toHaveTextContent('Closed');
   });
 
   it.each([
-    ['one vote', [vote('o1', 500, 'Runner A')], 'You:Runner A$5.00'],
+    [
+      'a vote, in its place',
+      [vote('o1', 9000, 'Runner A')],
+      ['Runner C', '✓ You:Runner A$90.00', 'Runner B'],
+    ],
     [
       'several votes',
       [vote('o1', 500, 'Runner A'), vote('o2', 300, 'Runner B', 1)],
-      'You:2 options ·$8.00',
+      ['Runner C', '✓ You:Runner A$5.00', '✓ You:Runner B$3.00'],
     ],
-    [
-      'an own option',
-      [{ ...vote('p1', 500, 'ZELDA'), kind: 'POLL_CUSTOM', data: { label: 'ZELDA' } }],
-      'You:“ZELDA” (your option)$5.00',
-    ],
-  ])('the row shows %s of the donor', async (_name, picks, text) => {
-    mocks.getPolls.mockResolvedValue([{ ...abc(1, 2, 3), allow_custom_entries: true }]);
+    // Not among the three: it takes the last one's place.
+    ['the donor’s own option', [custom], ['Runner C', 'Runner A', '✓ You:“ZELDA”$5.00']],
+  ])('the row shows %s', async (_name, picks, options) => {
+    mocks.getPolls.mockResolvedValue([{ ...abc(3000, 2000, 5000), allow_custom_entries: true }]);
     show({ selections: picks });
     const el = await row('Best Runner');
-    expect(el).toHaveTextContent(text);
-    // The option count stays, and the edge marks the pick.
-    expect(el).toHaveTextContent('3 options');
+    expect(el).toHaveTextContent('add your own');
+    expect(shown(el).map((t) => t!.replace(/\$[\d.]+ so far$/, ''))).toEqual(options);
     expect(el.style.borderColor).toBe('var(--accent)');
+  });
+
+  it('the row’s bars include the donor’s money, also on their own option', async () => {
+    const widths = (el: HTMLElement, id: string) =>
+      within(el)
+        .getAllByTestId(id)
+        .map((f) => parseFloat(f.style.width));
+    mocks.getPolls.mockResolvedValue([
+      { ...abc(3000, 2000, 5000), allow_custom_entries: true, auto_approve: false },
+    ]);
+    show({ selections: [vote('o1', 7000, 'Runner A'), custom] });
+    // Runner A leads with $100: C is at half, and the own option at 5%.
+    const el = await row('Best Runner');
+    expect(widths(el, 'progress-fill')).toEqual([50, 30, 0]);
+    expect(widths(el, 'progress-preview')).toEqual([70, 5]);
+  });
+
+  it('the row shows every pick: more than three share the last bar', async () => {
+    const four = abc(3000, 2000, 5000);
+    four.options.push({ id: 'o4', label: 'Runner D', votes_cents: 0, status: 'ACTIVE' });
+    mocks.getPolls.mockResolvedValue([{ ...four, allow_custom_entries: true }]);
+    show({
+      selections: [
+        vote('o1', 100, 'Runner A'),
+        vote('o2', 200, 'Runner B', 1),
+        vote('o4', 300, 'Runner D', 2),
+        custom,
+      ],
+    });
+    const el = await row('Best Runner');
+    expect(shown(el)).toEqual([
+      '✓ You:Runner A$1.00$30.00 so far',
+      '✓ You:Runner B$2.00$20.00 so far',
+      '✓ You:2 more$8.00',
+    ]);
+    expect(el).toHaveTextContent('+1');
   });
 
   it('saves votes as they are typed: add, change and clear', async () => {
