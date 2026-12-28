@@ -1520,7 +1520,7 @@ describe('amount-first donate through the routed flow', () => {
     await choose();
     expect(await screen.findByRole('button', { name: /^Rewards\s*\$/ })).toBeInTheDocument();
     fireEvent.click(mainButton());
-    await screen.findByRole('heading', { name: 'Review' });
+    await reviewEntered();
 
     // The browser Back button returns to the donate step (#576).
     fireEvent.click(screen.getByRole('button', { name: 'history back' }));
