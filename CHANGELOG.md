@@ -37,10 +37,15 @@ breaking changes.
 - **Fix: the donor's own poll option can take the lead.** The other options' bars now shrink to
   match, in the row and the dialog, also when a moderator still has to approve the option.
 
+- **Poll rows move again:** the bars slide to new votes and show the coin with the gain, and the
+  options glide to their new places when the order changes.
+
 - **The note about moderator review of an own poll option is a tooltip** beside "Your own option"
   in the poll dialog.
 
 - **The poll dialog no longer shows "$1 = 1 vote" and "Amounts save as you type."**
+
+- **A share icon beside the title replaces "Copy link"** in the poll, target and reward dialogs.
 
 - **"Choose a stream" stands without the sentence under it** ("Pick a stream to see its polls,
   targets and rewards.").

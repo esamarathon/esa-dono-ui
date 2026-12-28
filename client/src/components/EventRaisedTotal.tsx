@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEventTotal } from '../api/campaign';
 import { EVENT_TOTAL_COIN_MS, EVENT_TOTAL_COUNT_UP_MS, EVENT_TOTAL_POLL_MS } from '../config';
+import { prefersReducedMotion } from '../lib/motion';
 import { fmt } from '../utils/money';
-
-/** prefers-reduced-motion: the total then changes in place, with no count-up or coin. */
-function prefersReducedMotion(): boolean {
-  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-}
 
 /**
  * One Event's money raised so far (#581): the same money total the stream

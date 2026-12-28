@@ -1,7 +1,9 @@
 import LoadingSpinner from '../LoadingSpinner';
+import { BarGain, useBarGain } from '../BarGain';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { CategoryHeading } from './CategorySwitcher';
 import IncentiveRow from './IncentiveRow';
+import { useShuffle } from './useShuffle';
 import { fmt } from '../../utils/money';
 import { isPollOpen } from '@dono/shared';
 import type { DraftSelection, Poll } from '../../types';
@@ -112,13 +114,14 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
 }
 
 /** The options as a stack: each one's name above its bar, which is relative to the leader.
- *  The donor's picks are gold, with their amount and a gold end on the bar. */
+ *  The donor's picks are gold, with their amount and a gold end on the bar. When live votes
+ *  change the order, the options glide to their new places. */
 function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
-  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
+  const list = useShuffle<HTMLUListElement>();
   return (
-    <ul className="grid grid-cols-1 gap-2 font-data text-base leading-5">
+    <ul ref={list} className="grid grid-cols-1 gap-2 font-data text-base leading-5">
       {options.map((o) => (
-        <li key={o.id}>
+        <li key={o.id} data-shuffle={o.id}>
           <div
             className={`flex justify-between gap-1.5 whitespace-nowrap ${
               o.pick ? 'font-bold text-d-yellow' : 'text-off-white'
@@ -132,34 +135,48 @@ function OptionBars({ options, leader }: { options: RowOption[]; leader: number 
             {o.pick && <span className="tabular-nums">{fmt(o.pick)}</span>}
             {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
           </div>
-          <div
-            className="relative h-1.5 mt-0.5 rounded-sm overflow-hidden outline outline-1 outline-[var(--bar-edge)]"
-            style={{ background: 'var(--well)' }}
-          >
-            <span
-              data-testid="progress-fill"
-              className="absolute inset-y-0 left-0"
-              style={{
-                background: 'var(--grad)',
-                boxShadow: 'inset -1px 0 var(--bar-edge)',
-                width: `${pct(o.votes)}%`,
-              }}
-            />
-            {!!o.pick && (
-              // Never too thin to see: a small vote on a big poll still shows.
-              <span
-                data-testid="progress-preview"
-                className="absolute inset-y-0 min-w-[3px]"
-                style={{
-                  background: 'var(--accent)',
-                  left: `min(${pct(o.votes)}%, 100% - 3px)`,
-                  width: `${Math.min(pct(o.pick), 100 - pct(o.votes))}%`,
-                }}
-              />
-            )}
-          </div>
+          <OptionBar votes={o.votes} pick={o.pick} leader={leader} />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** It slides to a new width and shows a live gain like `ProgressBar` does. */
+function OptionBar({ votes, pick, leader }: { votes: number; pick?: number; leader: number }) {
+  const gain = useBarGain(votes);
+  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
+  return (
+    <div className="relative mt-0.5">
+      <div
+        className="relative h-1.5 rounded-sm overflow-hidden outline outline-1 outline-[var(--bar-edge)]"
+        style={{ background: 'var(--well)' }}
+      >
+        <span
+          data-testid="progress-fill"
+          data-shuffle-bar
+          className="absolute inset-y-0 left-0 transition-all duration-700 ease-out"
+          style={{
+            background: 'var(--grad)',
+            boxShadow: 'inset -1px 0 var(--bar-edge)',
+            width: `${pct(votes)}%`,
+          }}
+        />
+        {!!pick && (
+          // Never too thin to see: a small vote on a big poll still shows.
+          <span
+            data-testid="progress-preview"
+            data-shuffle-bar
+            className="absolute inset-y-0 min-w-[3px] transition-all duration-700 ease-out animate-preview-pulse-strong"
+            style={{
+              background: 'var(--accent)',
+              left: `min(${pct(votes)}%, 100% - 3px)`,
+              width: `${Math.min(pct(pick), 100 - pct(votes))}%`,
+            }}
+          />
+        )}
+      </div>
+      {gain && <BarGain gain={gain} pct={pct(votes)} />}
+    </div>
   );
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import ProgressBar from '../ProgressBar';
-import ShareLinkButton from '../ShareLinkButton';
 import InfoTip from '../InfoTip';
 import StagedTotal from './StagedTotal';
 import AmountInput from './AmountInput';
@@ -50,21 +49,19 @@ export default function PollDialog({
   };
 
   return (
-    <IncentiveDialog category="poll" title={poll.title} onClose={onClose}>
+    <IncentiveDialog
+      category="poll"
+      title={poll.title}
+      share={{ path: `/donate/${eventSlug}?poll=${poll.id}`, label: 'Copy a link to this poll' }}
+      onClose={onClose}
+    >
       {poll.description && (
         <p className="font-body text-sm text-off-white/70 mb-1 whitespace-pre-line">
           {poll.description}
         </p>
       )}
       {!open && <UnavailableChip />}
-      <div className="mb-3">
-        <ShareLinkButton
-          path={`/donate/${eventSlug}?poll=${poll.id}`}
-          label="Copy a link to this poll"
-          text
-        />
-      </div>
-      <ul className="space-y-4">
+      <ul className="space-y-4 mt-3">
         {poll.options.map((opt, index) => {
           const vote = voteOf(opt.id);
           const total = projected[index]!;

@@ -251,7 +251,7 @@ describe('the dialog', () => {
     fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
     expect(button('Done')).toHaveFocus();
     fireEvent.keyDown(button('Done'), { key: 'Tab' });
-    expect(button('Close')).toHaveFocus();
+    expect(button('Copy a link that starts a donation with this target selected')).toHaveFocus();
     fireEvent.click(button('Done'));
     expect(title).toHaveFocus();
   });
@@ -543,15 +543,79 @@ describe('polls', () => {
     },
   );
 
+  describe('live votes in a row', () => {
+    const animate = vi.fn();
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      animate.mockClear();
+      Object.defineProperty(Element.prototype, 'animate', { value: animate, configurable: true });
+      // jsdom has no layout: 40px per option.
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.dataset.shuffle ? [...this.parentElement!.children].indexOf(this) * 40 : 0;
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, 'animate');
+      Reflect.deleteProperty(window, 'matchMedia');
+    });
+    const refresh = async (fresh: unknown) => {
+      mocks.getPolls.mockResolvedValue([fresh]);
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+    };
+    const moves = () =>
+      animate.mock.calls.flatMap(([frames], i) =>
+        frames[0].transform
+          ? [[(animate.mock.contexts[i] as HTMLElement).dataset.shuffle, frames[0].transform]]
+          : [],
+      );
+
+    it('shows the coin on the option that gained, and moves nothing in the same order', async () => {
+      show();
+      const el = await row('Best Runner');
+      await refresh(abc(4000, 2000, 5000));
+      expect(within(el).getByTestId('progress-animation')).toHaveTextContent('+$10');
+      expect(animate).not.toHaveBeenCalled();
+    });
+
+    it('lets the options glide to their new places', async () => {
+      show();
+      const el = await row('Best Runner');
+      await refresh(abc(9000, 2000, 5000));
+      expect(shown(el)[0]).toContain('Runner A$90.00 so far');
+      expect(moves()).toEqual([
+        ['o1', 'translateY(40px)'],
+        ['o3', 'translateY(-40px)'],
+      ]);
+    });
+
+    it('changes the order in place under prefers-reduced-motion', async () => {
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('reduced-motion'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      show();
+      const el = await row('Best Runner');
+      await refresh(abc(9000, 2000, 5000));
+      expect(shown(el)[0]).toContain('Runner A$90.00 so far');
+      expect(animate).not.toHaveBeenCalled();
+    });
+  });
+
   it('copies a pinned donate link (#400)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     show();
     await openRow('Best Runner');
-    expect(button('Copy link')).toHaveAttribute('title', 'Copy a link to this poll');
-    fireEvent.click(button('Copy link'));
+    fireEvent.click(button('Copy a link to this poll'));
     expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?poll=p1');
-    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    expect(await screen.findByText('Copied!')).toBeInTheDocument();
+    // Only the title names the dialog, not the icon beside it.
+    expect(screen.getByRole('dialog', { name: 'Best Runner' })).toBeInTheDocument();
   });
 
   it('saves an amount typed during a catalog refresh when the refresh ends (#403)', async () => {
@@ -653,9 +717,9 @@ describe('targets', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     show();
     await openRow('Race entry');
-    fireEvent.click(button('Copy link'));
+    fireEvent.click(button('Copy a link that starts a donation with this target selected'));
     expect(writeText).toHaveBeenCalledWith('http://localhost:3000/donate/marathon?target=g1');
-    await screen.findByRole('button', { name: 'Copied!' });
+    await screen.findByText('Copied!');
   });
 
   it('clears every target pick in one click, other categories kept (#518)', async () => {
@@ -833,11 +897,11 @@ describe('rewards', () => {
     show();
     await openRow('T-shirt');
     type(screen.getByLabelText('Choose an option'), 'v-small');
-    fireEvent.click(button('Copy link'));
+    fireEvent.click(button('Copy a link that starts a donation with this reward selected'));
     expect(writeText).toHaveBeenCalledWith(
       'http://localhost:3000/donate/marathon?reward=r1&variant=size%3DSmall',
     );
-    await screen.findByRole('button', { name: 'Copied!' });
+    await screen.findByText('Copied!');
   });
 
   it('clears every reward pick in one click, options included, other categories kept (#518, #529)', async () => {

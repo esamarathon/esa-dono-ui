@@ -15,12 +15,12 @@ import { ShareIcon } from './icons';
 export default function ShareLinkButton({
   path,
   label,
-  text = false,
+  beside = false,
 }: {
   path: string;
   label: string;
-  /** Written out as "Copy link", in place of the icon. */
-  text?: boolean;
+  /** Beside a title: a larger icon, with "Copied!" under it so the title does not move. */
+  beside?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,17 +47,30 @@ export default function ShareLinkButton({
     }
   };
 
-  if (text)
+  if (beside)
     return (
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="font-data font-bold text-sm uppercase underline underline-offset-2"
-        style={{ color: 'var(--link)' }}
-        title={label}
-      >
-        {copied ? 'Copied!' : 'Copy link'}
-      </button>
+      <span className="relative shrink-0">
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex h-11 w-11 items-center justify-center"
+          style={{ color: 'var(--link)' }}
+          title={label}
+          aria-label={label}
+        >
+          <ShareIcon className="h-5 w-5" />
+        </button>
+        <span aria-live="polite">
+          {copied && (
+            <span
+              className="pointer-events-none absolute left-1/2 top-full z-20 -mt-1 -translate-x-1/2 rounded-sm border px-2 py-0.5 font-data text-sm shadow-lg"
+              style={{ background: 'var(--surface-raised)', borderColor: 'var(--border-strong)' }}
+            >
+              Copied!
+            </span>
+          )}
+        </span>
+      </span>
     );
   return (
     <button
