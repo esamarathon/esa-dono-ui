@@ -187,7 +187,7 @@ export default function AdminDonors() {
   };
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="lg:h-full flex flex-col">
       <h1 className="font-display text-4xl uppercase mb-6">donors</h1>
 
       {error && (
@@ -196,9 +196,9 @@ export default function AdminDonors() {
         </p>
       )}
 
-      <div className="flex gap-3 mb-6">
+      <div className="flex max-lg:flex-wrap gap-3 mb-6">
         <input
-          className="px-3 py-2 text-sm flex-1"
+          className="px-3 py-2 text-sm flex-1 max-lg:basis-full"
           placeholder="Search by email..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -234,10 +234,10 @@ export default function AdminDonors() {
         // space (flex-1 min-h-0 on the grid, h-full min-h-0 overflow-y-auto
         // on each column) — previously this grid had no height/overflow
         // constraints, so both columns just grew together and shared the
-        // page-level scroll.
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1 min-h-0">
+        // page-level scroll. Below lg only one column shows, so the page scrolls.
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1 lg:min-h-0">
           <div
-            className={`${selected ? 'hidden lg:block' : ''} lg:col-span-1 h-full min-h-0 overflow-y-auto`}
+            className={`${selected ? 'hidden lg:block' : ''} lg:col-span-1 lg:h-full lg:min-h-0 lg:overflow-y-auto`}
           >
             <div className="space-y-2">
               {donors.length === 0 && (
@@ -273,9 +273,11 @@ export default function AdminDonors() {
           </div>
 
           {selected && (
-            <div className="lg:col-span-2 h-full min-h-0 overflow-y-auto">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display text-3xl uppercase">{wallet?.email || 'Loading...'}</h2>
+            <div className="lg:col-span-2 min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <h2 className="min-w-0 break-words font-display text-3xl uppercase">
+                  {wallet?.email || 'Loading...'}
+                </h2>
                 <button
                   onClick={closeWallet}
                   className="font-data text-sm text-off-white/55 hover:text-off-white lg:hidden"
@@ -370,7 +372,7 @@ export default function AdminDonors() {
                         {wallet.donations!.map((d) => (
                           <div
                             key={d.id}
-                            className="btrl-panel p-3 flex justify-between items-center text-sm"
+                            className="btrl-panel p-3 flex max-md:flex-wrap max-md:gap-x-3 justify-between items-center text-sm"
                           >
                             <div>
                               <span className="font-data font-bold text-off-white">
@@ -405,7 +407,7 @@ export default function AdminDonors() {
                           {wallet.reward_claims!.map((c) => (
                             <div
                               key={c.id}
-                              className="btrl-panel p-3 flex justify-between items-center text-sm"
+                              className="btrl-panel p-3 flex max-md:flex-wrap max-md:gap-x-3 justify-between items-center text-sm"
                             >
                               <div>
                                 <span className="font-data font-bold text-off-white">
@@ -462,7 +464,7 @@ export default function AdminDonors() {
                           {wallet.poll_votes!.map((v) => (
                             <div
                               key={v.id}
-                              className="btrl-panel p-3 flex justify-between items-center text-sm"
+                              className="btrl-panel p-3 flex max-md:flex-wrap max-md:gap-x-3 justify-between items-center text-sm"
                             >
                               <div>
                                 <span className="font-data text-off-white">
@@ -502,7 +504,7 @@ export default function AdminDonors() {
                           {wallet.fund_contributions!.map((c) => (
                             <div
                               key={c.id}
-                              className="btrl-panel p-3 flex justify-between items-center text-sm"
+                              className="btrl-panel p-3 flex max-md:flex-wrap max-md:gap-x-3 justify-between items-center text-sm"
                             >
                               <div>
                                 <span className="font-data text-off-white">
@@ -550,7 +552,7 @@ export default function AdminDonors() {
                         {wallet.balance_adjustments!.map((a) => (
                           <div
                             key={a.id}
-                            className="btrl-panel p-3 flex justify-between items-center text-sm"
+                            className="btrl-panel p-3 flex max-md:flex-wrap max-md:gap-x-3 justify-between items-center text-sm"
                           >
                             <div>
                               <span className="font-data font-bold text-off-white">

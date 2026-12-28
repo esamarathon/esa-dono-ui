@@ -92,7 +92,7 @@ export default function AdminDonations() {
   return (
     <div>
       <h1 className="font-display text-4xl uppercase mb-4">donations & claims</h1>
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         {['donations', 'claims', 'payment refunds'].map((t) => (
           <button
             key={t}
@@ -102,6 +102,7 @@ export default function AdminDonations() {
               tab !== t
                 ? {
                     background: 'transparent',
+                    color: 'var(--text)',
                     border: '2px solid var(--border-strong)',
                     textShadow: 'none',
                   }

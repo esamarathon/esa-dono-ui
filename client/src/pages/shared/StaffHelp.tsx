@@ -17,7 +17,9 @@ function Term({ children }: { children: React.ReactNode }) {
 
 function Code({ children }: { children: React.ReactNode }) {
   return (
-    <code className="font-mono text-xs bg-off-white/10 px-1.5 py-0.5 rounded">{children}</code>
+    <code className="break-words font-mono text-xs bg-off-white/10 px-1.5 py-0.5 rounded">
+      {children}
+    </code>
   );
 }
 
@@ -57,7 +59,7 @@ export default function StaffHelp({ role }: { role: Role }) {
   const isAdmin = role === 'admin';
 
   return (
-    <div className="max-w-3xl mx-auto p-8">
+    <div className="max-w-3xl mx-auto sm:p-8">
       <h1 className="font-display text-4xl uppercase mb-2">
         {isAdmin ? 'admin' : 'moderator'} manual
       </h1>

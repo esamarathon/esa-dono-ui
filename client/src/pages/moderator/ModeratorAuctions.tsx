@@ -207,7 +207,7 @@ export default function ModeratorAuctions() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">auctions</h1>
         <button onClick={openCreate} className="btrl-button">
           + new auction
@@ -219,7 +219,7 @@ export default function ModeratorAuctions() {
       <div className="space-y-4">
         {filteredAuctions.map((a) => (
           <Card key={a.id}>
-            <div className="flex justify-between items-start mb-2">
+            <div className="flex max-md:flex-col justify-between items-start gap-y-3 mb-2">
               <div>
                 <h2 className="font-data font-bold text-lg text-off-white">{a.title}</h2>
                 <p className="font-data text-xs text-off-white/40">
@@ -236,8 +236,8 @@ export default function ModeratorAuctions() {
                   {a.current_bid_cents !== null ? fmt(a.current_bid_cents) : 'none yet'}
                 </p>
               </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="flex gap-2">
+              <div className="flex flex-col items-start md:items-end gap-2">
+                <div className="flex max-md:flex-wrap gap-2 max-md:gap-x-4">
                   <button
                     onClick={() => openEdit(a)}
                     className="font-mono text-sm uppercase text-d-yellow hover:text-off-white"
@@ -259,7 +259,7 @@ export default function ModeratorAuctions() {
                     bids
                   </button>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex max-md:flex-wrap gap-2 max-md:gap-x-4">
                   {a.status === 'OPEN' && (
                     <button
                       onClick={() => runAction(a.id, 'close')}

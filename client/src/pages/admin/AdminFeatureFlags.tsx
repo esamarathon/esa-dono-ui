@@ -64,7 +64,7 @@ export default function AdminFeatureFlags() {
         {flags.map((flag) => (
           <Card key={flag.id}>
             <div className="flex justify-between items-start gap-4">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0 break-words">
                 <h3 className="font-data font-bold text-base mb-1">{flag.name}</h3>
                 {flag.description && (
                   <p className="font-body text-sm text-off-white/55 mb-2">{flag.description}</p>

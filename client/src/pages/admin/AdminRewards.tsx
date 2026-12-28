@@ -48,7 +48,7 @@ export default function AdminRewards() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">rewards</h1>
         <button onClick={() => setModal('create')} className="btrl-button">
           + new reward

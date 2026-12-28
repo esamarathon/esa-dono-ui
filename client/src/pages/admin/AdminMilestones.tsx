@@ -109,7 +109,7 @@ export default function AdminMilestones() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">milestones</h1>
         <button onClick={openCreate} className="btrl-button">
           + new milestone
@@ -126,7 +126,7 @@ export default function AdminMilestones() {
           const ended = !!eventOf(m)?.ended_at;
           return (
             <Card key={m.id}>
-              <div className="flex justify-between items-start">
+              <div className="flex max-md:flex-col justify-between items-start gap-y-3">
                 <div>
                   <h2 className="font-data font-bold text-lg text-off-white">{m.title}</h2>
                   <p className="font-data text-sm text-off-white">{fmt(m.amount_cents)}</p>
@@ -140,7 +140,7 @@ export default function AdminMilestones() {
                     event ended · read-only
                   </span>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 max-md:gap-x-4">
                     <button
                       onClick={() => openEdit(m)}
                       className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
