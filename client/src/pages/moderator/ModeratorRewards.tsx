@@ -61,7 +61,7 @@ export default function ModeratorRewards() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">rewards</h1>
         <button onClick={() => setModal('create')} className="btrl-button">
           + new reward
@@ -71,7 +71,7 @@ export default function ModeratorRewards() {
       <div className="space-y-4">
         {filteredRewards.map((r) => (
           <Card key={r.id}>
-            <div className="flex justify-between">
+            <div className="flex max-md:flex-col justify-between gap-y-3">
               <div className="flex gap-3">
                 {r.image_url && (
                   <img
@@ -80,8 +80,8 @@ export default function ModeratorRewards() {
                     className="w-16 h-16 object-cover rounded-sm shrink-0"
                   />
                 )}
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex max-md:flex-wrap items-center gap-2">
                     <h2 className="font-data font-bold text-lg text-off-white">{r.title}</h2>
                     <ChannelPill label={ownerLabel(r, channels, events)} />
                   </div>
@@ -102,7 +102,7 @@ export default function ModeratorRewards() {
                   </div>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-md:gap-x-4">
                 <button
                   onClick={() => setModal(r)}
                   className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"

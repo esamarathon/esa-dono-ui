@@ -260,7 +260,7 @@ export default function AdminWebhooks() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">webhooks</h1>
         <button onClick={openCreate} className="btrl-button">
           + new destination

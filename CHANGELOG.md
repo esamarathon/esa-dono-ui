@@ -185,6 +185,13 @@ breaking changes.
   target instead of running off the card, and the moderator pages' event and channel filters no
   longer cover the top bar.
 
+- **The other staff pages fit on a phone too.** Buttons on the admin and moderator lists (Donors,
+  Donations, Polls, Rewards, Events, Channels, Auctions, Milestones, Blocked words) no longer run
+  off the card or the screen, and neither do long code words in Help.
+
+- **The unselected tabs on "Donations & claims" are readable.** In light winter their text was
+  almost the colour of the page.
+
 - **The donate page matches its approved design (#576).** Rewards, polls and targets come in that
   order in the columns, tabs, bottom bar and review, under headings of just those words, and a
   new donation opens on Rewards. Until a
