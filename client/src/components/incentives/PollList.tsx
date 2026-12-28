@@ -1,14 +1,14 @@
 import LoadingSpinner from '../LoadingSpinner';
-import ProgressBar from '../ProgressBar';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { CategoryHeading } from './CategorySwitcher';
-import IncentiveRow, { YouLine } from './IncentiveRow';
+import IncentiveRow from './IncentiveRow';
 import { fmt } from '../../utils/money';
 import { isPollOpen } from '@dono/shared';
 import type { DraftSelection, Poll } from '../../types';
 
 /** How many options a closed row shows. */
-const TOP_OPTIONS = 3;
+const SHOWN_OPTIONS = 3;
+const OWN_OPTION = 'own-option';
 
 export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   const { polls, loading, selections } = useDraftPledge();
@@ -26,7 +26,12 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
               (i) => i.poll_id === poll.id && (i.kind === 'POLL_VOTE' || i.kind === 'POLL_CUSTOM'),
             );
             const open = isPollOpen({ is_active: poll.is_active !== false, ends_at: poll.ends_at });
-            const options = poll.options.filter((o) => o.status !== 'REJECTED');
+            const { shown, leader, more } = rowOptions(poll, picks);
+            const note = open
+              ? [more > 0 && `+${more}`, poll.allow_custom_entries && 'add your own']
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'Closed';
             return (
               <IncentiveRow
                 key={poll.id}
@@ -34,27 +39,12 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
                 title={poll.title}
                 picked={picks.length > 0}
                 muted={!open}
-                chevron="top"
+                chart={<OptionBars options={shown} leader={leader} />}
                 onOpen={() => onOpen(poll.id)}
               >
-                <div className="flex items-center gap-2.5 mt-1.5 min-w-0">
-                  <span
-                    className="shrink-0 px-2.5 rounded-sm font-data text-sm"
-                    style={{ background: 'var(--info-tint-strong)' }}
-                  >
-                    {options.length} {options.length === 1 ? 'option' : 'options'}
-                  </span>
-                  {picks.length > 0 ? (
-                    <PollPick picks={picks} />
-                  ) : (
-                    <span className="truncate font-data text-sm text-off-white/70">
-                      {!open
-                        ? 'No longer available'
-                        : poll.allow_custom_entries && 'or add your own'}
-                    </span>
-                  )}
-                </div>
-                <TopOptions options={options} />
+                {note && (
+                  <p className="truncate font-data text-sm leading-5 text-off-white/70">{note}</p>
+                )}
               </IncentiveRow>
             );
           })}
@@ -67,34 +57,109 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-/** The options with the most votes, each bar relative to the leader. The donor's
- *  own votes are not in it, so the order holds while they pick. */
-function TopOptions({ options }: { options: Poll['options'] }) {
-  const top = [...options].sort((a, b) => b.votes_cents - a.votes_cents).slice(0, TOP_OPTIONS);
+interface RowOption {
+  id: string;
+  label: string;
+  votes: number;
+  /** What the donor put on it. */
+  pick?: number;
+}
+
+/**
+ * The options a closed row shows: the three with the most votes. The donor's
+ * picks always show: they take the place of the last ones when they are not among
+ * the three, and more than three picks share the last bar. The order is by live
+ * votes, so it holds while the donor picks; the bars include the picks, as in the
+ * dialog.
+ */
+function rowOptions(poll: Poll, picks: DraftSelection[]) {
+  const byVotes = (a: RowOption, b: RowOption) => b.votes - a.votes;
+  const writeIn = picks.find((i) => i.kind === 'POLL_CUSTOM');
+  const all: RowOption[] = poll.options
+    .filter((o) => o.status !== 'REJECTED')
+    .map((o) => ({
+      id: o.id,
+      label: o.label,
+      votes: o.votes_cents,
+      pick: picks.find((i) => i.kind === 'POLL_VOTE' && i.target_id === o.id)?.amount_cents,
+    }));
+  if (writeIn)
+    all.push({
+      id: OWN_OPTION,
+      label: `“${writeIn.label ?? ''}”`,
+      votes: 0,
+      pick: writeIn.amount_cents,
+    });
+  all.sort(byVotes);
+  const leader = Math.max(
+    0,
+    ...all.map((o) =>
+      // An own option that waits for a moderator cannot lead yet.
+      o.id === OWN_OPTION && poll.auto_approve === false ? 0 : o.votes + (o.pick ?? 0),
+    ),
+  );
+  const picked = all.filter((o) => o.pick);
+  if (picked.length > SHOWN_OPTIONS) {
+    const shown = picked.slice(0, SHOWN_OPTIONS - 1);
+    const rest = picked.slice(SHOWN_OPTIONS - 1);
+    shown.push({
+      id: 'more-picks',
+      label: `${rest.length} more`,
+      votes: 0,
+      pick: rest.reduce((sum, o) => sum + o.pick!, 0),
+    });
+    return { shown, leader, more: all.length - picked.length };
+  }
+  const shown = [...picked, ...all.filter((o) => !o.pick)].slice(0, SHOWN_OPTIONS).sort(byVotes);
+  return { shown, leader, more: all.length - shown.length };
+}
+
+/** One stack of bars, each relative to the leader, with the option's name on it.
+ *  The donor's picks have a gold edge, their amount and a gold end; gold text would not read
+ *  on the bars in the light theme. */
+function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
+  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
   return (
-    <ul className="grid gap-1.5 mt-2">
-      {top.map((o) => (
-        <li key={o.id}>
-          <div className="flex justify-between gap-2 font-data text-sm">
-            <span className="truncate">{o.label}</span>
-            <span className="shrink-0 tabular-nums text-off-white/70">{fmt(o.votes_cents)}</span>
-          </div>
-          <ProgressBar slim shadowedTrack value={o.votes_cents} max={top[0]!.votes_cents} />
+    <ul className="w-[44%] shrink-0 grid grid-cols-1 gap-px rounded-sm overflow-hidden font-data text-sm">
+      {options.map((o) => (
+        <li
+          key={o.id}
+          className={`relative flex justify-between gap-1 px-1.5 leading-[18px] whitespace-nowrap ${
+            o.pick
+              ? 'font-bold outline outline-1 -outline-offset-1 outline-[var(--accent)] rounded-sm'
+              : ''
+          }`}
+          style={{ background: 'var(--well)' }}
+        >
+          {!!o.pick && (
+            // Never too thin to see: a small vote on a big poll still shows.
+            <span
+              data-testid="progress-preview"
+              className="absolute inset-y-0 min-w-[3px] border-l border-[var(--accent)]"
+              style={{
+                background: 'rgb(var(--accent-rgb) / 0.5)',
+                left: `min(${pct(o.votes)}%, 100% - 3px)`,
+                width: `${Math.min(pct(o.pick), 100 - pct(o.votes))}%`,
+              }}
+            />
+          )}
+          <span
+            data-testid="progress-fill"
+            className="absolute inset-y-0 left-0 opacity-45"
+            style={{
+              background: 'var(--grad)',
+              width: `${pct(o.votes)}%`,
+            }}
+          />
+          <span className="relative truncate">
+            {o.pick && <span aria-hidden="true">✓ </span>}
+            {o.pick && <span className="sr-only">You:</span>}
+            {o.label}
+          </span>
+          {o.pick && <span className="relative tabular-nums">{fmt(o.pick)}</span>}
+          {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
         </li>
       ))}
     </ul>
-  );
-}
-
-/** The donor's own votes in one poll: the option, their own option, or how many. */
-function PollPick({ picks }: { picks: DraftSelection[] }) {
-  const total = fmt(picks.reduce((sum, i) => sum + i.amount_cents, 0));
-  if (picks.length > 1) return <YouLine name={`${picks.length} options ·`} amount={total} />;
-  const pick = picks[0]!;
-  return (
-    <YouLine
-      name={pick.kind === 'POLL_CUSTOM' ? `“${pick.label ?? ''}” (your option)` : pick.label}
-      amount={total}
-    />
   );
 }

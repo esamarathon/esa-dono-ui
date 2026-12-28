@@ -14,6 +14,7 @@ export default function IncentiveRow({
   muted,
   thumbnail,
   children,
+  chart,
   aside,
   chevron = 'middle',
   onOpen,
@@ -25,9 +26,11 @@ export default function IncentiveRow({
   muted?: boolean;
   thumbnail?: ReactNode;
   /** What stands under the title. */
-  children: ReactNode;
+  children?: ReactNode;
+  /** Beside the title and part of the pressable area (a poll's options). */
+  chart?: ReactNode;
   aside?: ReactNode;
-  /** `top` leaves the row's lower part to the children (targets, polls). */
+  /** `top` leaves the row's lower part to the children (targets). */
   chevron?: 'middle' | 'top';
   onOpen: () => void;
 }) {
@@ -57,13 +60,14 @@ export default function IncentiveRow({
         </h3>
         {children}
       </div>
+      {chart}
       {aside && <div className="relative z-[1] shrink-0">{aside}</div>}
       <ChevronRightIcon
         aria-hidden="true"
         strokeWidth={2.5}
         className={`w-5 h-5 shrink-0 ${chevron === 'top' ? 'absolute top-3.5 right-3' : '-mr-1'} ${
-          // Three narrow columns: the title needs the room beside a button.
-          aside ? 'lg:max-xl:hidden' : ''
+          // Three narrow columns: the title needs the room.
+          aside || chart ? 'lg:max-xl:hidden' : ''
         }`}
         style={{ color: 'var(--link)' }}
       />
@@ -71,24 +75,14 @@ export default function IncentiveRow({
   );
 }
 
-/** "✓ You: …": what the donor put into this incentive. The amount always shows;
- *  a long name is cut short. */
-export function YouLine({
-  name,
-  amount,
-  className = '',
-}: {
-  name?: string;
-  amount: string;
-  className?: string;
-}) {
+/** "✓ You: $10.00": what the donor put into this incentive. */
+export function YouLine({ amount, className = '' }: { amount: string; className?: string }) {
   return (
     <span
       className={`flex min-w-0 gap-1 font-data font-bold text-sm tabular-nums whitespace-nowrap text-d-yellow ${className}`}
     >
       <span aria-hidden="true">✓</span>
       <span>You:</span>
-      {name && <span className="truncate">{name}</span>}
       <span>{amount}</span>
     </span>
   );
