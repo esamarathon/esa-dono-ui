@@ -172,6 +172,10 @@ breaking changes.
 
 ### Fixed
 
+- **The staff target pages fit on a phone.** Edit, Reverse contributions and Delete stand under the
+  target instead of running off the card, and the moderator pages' event and channel filters no
+  longer cover the top bar.
+
 - **The donate page matches its approved design (#576).** Rewards, polls and targets come in that
   order in the columns, tabs, bottom bar and review, under headings of just those words, and a
   new donation opens on Rewards. Until a
