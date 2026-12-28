@@ -521,12 +521,9 @@ describe('polls', () => {
     expect(bars('progress-fill')).toEqual([30, 20, 50]);
   });
 
-  it.each([
-    [true, 37.5],
-    [false, 50],
-  ])(
-    'counts the own option as a leader only when it goes live at once (%s)',
-    async (auto, width) => {
+  it.each([true, false])(
+    'the own option can lead: the other bars shrink, in the row and the dialog (auto-approved: %s)',
+    async (auto) => {
       mocks.getPolls.mockResolvedValue([
         { ...abc(100, 600, 0), allow_custom_entries: true, auto_approve: auto },
       ]);
@@ -536,8 +533,14 @@ describe('polls', () => {
           { ...vote('p1', 800, 'ZELDA', 1), kind: 'POLL_CUSTOM', data: { label: 'ZELDA' } },
         ],
       });
+      // ZELDA leads with $8: A has $1 + $2, B $6.
+      const inRow = within(await row('Best Runner'))
+        .getAllByTestId('progress-fill')
+        .map((f) => f.style.width);
+      expect(inRow).toEqual(['75%', '12.5%', '0%']);
       await openRow('Best Runner');
-      expect(bars('progress-preview')[0]).toBe(width);
+      expect(bars('progress-fill')).toEqual([12.5, 75, 0]);
+      expect(bars('progress-preview')[0]).toBe(37.5);
     },
   );
 

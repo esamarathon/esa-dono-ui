@@ -42,7 +42,7 @@ export default function InfoTip({ text, link, below = false, children }: InfoTip
           link ? 'group-hover:pointer-events-auto group-focus-within:pointer-events-auto ' : ''
         }${
           // In a phone's heading row the centred box would reach past the screen edge.
-          below ? 'top-full pt-1.5 max-lg:-translate-x-[60%]' : 'bottom-full pb-1.5'
+          below ? 'top-full pt-1.5 max-lg:-translate-x-[40%]' : 'bottom-full pb-1.5'
         } ${
           // Narrower on phones: the Feedback button floats at the same height.
           children ? 'left-0 w-48 lg:w-56' : 'left-1/2 w-56 -translate-x-1/2'

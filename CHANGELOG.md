@@ -34,6 +34,14 @@ breaking changes.
   count in the bars, also when they are not among the three or are their own option. Under the
   bars: how many more options there are, and "add your own" when the poll allows it.
 
+- **Fix: the donor's own poll option can take the lead.** The other options' bars now shrink to
+  match, in the row and the dialog, also when a moderator still has to approve the option.
+
+- **The note about moderator review of an own poll option is a tooltip** beside "Your own option"
+  in the poll dialog.
+
+- **Fix: the tooltips of the category headings are no longer cut off on phones.**
+
 - **On desktop a line and more space separate the donation header from the incentives.**
 
 - **Picks over the donation show as an error.** On the donate page the category's progress bar

@@ -8,7 +8,6 @@ import type { DraftSelection, Poll } from '../../types';
 
 /** How many options a closed row shows. */
 const SHOWN_OPTIONS = 3;
-const OWN_OPTION = 'own-option';
 const NOTE = 'font-data text-sm leading-5 text-off-white/70';
 
 export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
@@ -89,19 +88,13 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
     }));
   if (writeIn)
     all.push({
-      id: OWN_OPTION,
+      id: 'own-option',
       label: `“${writeIn.label ?? ''}”`,
       votes: 0,
       pick: writeIn.amount_cents,
     });
   all.sort(byVotes);
-  const leader = Math.max(
-    0,
-    ...all.map((o) =>
-      // An own option that waits for a moderator cannot lead yet.
-      o.id === OWN_OPTION && poll.auto_approve === false ? 0 : o.votes + (o.pick ?? 0),
-    ),
-  );
+  const leader = Math.max(0, ...all.map((o) => o.votes + (o.pick ?? 0)));
   const picked = all.filter((o) => o.pick);
   if (picked.length > SHOWN_OPTIONS) {
     const shown = picked.slice(0, SHOWN_OPTIONS - 1);
