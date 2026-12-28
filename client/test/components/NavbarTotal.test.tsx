@@ -165,7 +165,7 @@ describe('NavbarTotal', () => {
     renderTotal('/donate/marathon/main');
     expect(await screen.findByText('Marathon')).toBeVisible();
     expect(screen.queryByText('Winter Blast')).not.toBeInTheDocument();
-    expect(getEventTotal).toHaveBeenCalledWith('marathon');
+    await waitFor(() => expect(getEventTotal).toHaveBeenCalledWith('marathon'));
   });
 
   it('names the Event chosen in this tab before the donation in progress (decision 2)', async () => {
@@ -175,7 +175,7 @@ describe('NavbarTotal', () => {
     renderTotal('/help');
     expect(await screen.findByText('Winter Blast')).toBeVisible();
     expect(screen.queryByText('Marathon')).not.toBeInTheDocument();
-    expect(getEventTotal).toHaveBeenCalledWith('winter');
+    await waitFor(() => expect(getEventTotal).toHaveBeenCalledWith('winter'));
   });
 
   it('names the Event of the donation in progress when none is chosen (decision 2)', async () => {
@@ -183,7 +183,7 @@ describe('NavbarTotal', () => {
     seedDraft();
     renderTotal('/help');
     expect(await screen.findByText('Marathon')).toBeVisible();
-    expect(getEventTotal).toHaveBeenCalledWith('marathon');
+    await waitFor(() => expect(getEventTotal).toHaveBeenCalledWith('marathon'));
   });
 
   it('shows no total with no active Event (decision 6)', async () => {
@@ -229,7 +229,7 @@ describe('NavbarTotal', () => {
 
     act(() => setReceiptEvent({ name: 'Old Event', slug: 'old-event' }));
     expect(await screen.findByText('Old Event')).toBeVisible();
-    expect(getEventTotal).toHaveBeenCalledWith('old-event');
+    await waitFor(() => expect(getEventTotal).toHaveBeenCalledWith('old-event'));
     // a receipt's own Event is never switchable
     expect(screen.queryByRole('button', { name: /Change event/ })).not.toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe('NavbarTotal', () => {
     act(() => setReceiptEvent({ name: 'Old Event', slug: 'old-event' }));
     expect(await screen.findByText('Old Event')).toBeVisible();
     expect(screen.queryByText('Marathon')).not.toBeInTheDocument();
-    expect(getEventTotal).toHaveBeenCalledWith('old-event');
+    await waitFor(() => expect(getEventTotal).toHaveBeenCalledWith('old-event'));
   });
 
   it('offers the navbar switch only outside the donate flow (decision 9)', async () => {
