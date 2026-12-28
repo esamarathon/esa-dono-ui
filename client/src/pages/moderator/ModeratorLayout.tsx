@@ -98,7 +98,7 @@ function ChannelFilterBar() {
     ? channels.filter((c) => c.event_id === selectedEventId)
     : channels;
   return (
-    <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-1">
+    <div className="flex min-w-0 max-sm:w-full flex-wrap items-center gap-3 max-sm:gap-y-1">
       <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
         <label
           htmlFor="moderator-event-filter"

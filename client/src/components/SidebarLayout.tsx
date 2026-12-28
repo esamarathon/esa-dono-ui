@@ -160,7 +160,9 @@ export default function SidebarLayout({
             <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">
               {activeItem?.label}
             </span>
-            {header && <div className="flex items-center gap-3">{header}</div>}
+            {header && (
+              <div className="flex min-w-0 max-sm:w-full items-center gap-3">{header}</div>
+            )}
           </div>
           <main className="flex-1 overflow-y-auto p-8">
             <Outlet />
