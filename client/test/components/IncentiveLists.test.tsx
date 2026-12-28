@@ -383,7 +383,6 @@ describe('polls', () => {
   it('saves votes as they are typed: add, change and clear', async () => {
     show({ selections: [vote('o1', 200, 'Runner A')] });
     await openRow('Best Runner');
-    expect(screen.getByText('$1 = 1 vote')).toBeInTheDocument();
     const a = screen.getByLabelText('Amount for Runner A');
     expect(a).toHaveValue('2.00');
     type(a, '4');

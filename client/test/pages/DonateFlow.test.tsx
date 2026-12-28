@@ -108,8 +108,8 @@ function viewport(desktop: boolean) {
     removeEventListener: vi.fn(),
   }));
 }
-/** The "Choose a stream" text, with "above" where the picker is in the header. */
-const PICK_A_STREAM = /^Pick a stream (above )?to see its polls, targets and rewards\.$/;
+/** The heading that stands in for the incentives until a Stream is picked. */
+const CHOOSE_A_STREAM = { name: 'Choose a stream' };
 const stored = () => JSON.parse(localStorage.getItem('donation_draft_v1')!) as DraftPledge;
 
 const reward: Reward = {
@@ -366,7 +366,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Incentive categories' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Stream \d+$/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
   });
 
   it('enters the flow bound to the only active Event, naming it in the header (#399)', async () => {
@@ -383,7 +383,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(
       await screen.findByRole('button', { name: /^(Skip incentives|Review)/ }),
     ).toBeInTheDocument();
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
     await waitFor(() => {
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.channelId).toBe('c1');
@@ -395,7 +395,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getChannels).mockResolvedValue(twoChannels);
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     renderAt('/donate');
-    expect(await screen.findByText(PICK_A_STREAM)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', CHOOSE_A_STREAM)).toBeInTheDocument();
     // No Stream chosen: no review action (#576 decision 14).
     expect(
       screen.queryByRole('button', { name: /^(Skip incentives|Review)/ }),
@@ -408,7 +408,7 @@ describe('amount-first donate through the routed flow', () => {
     vi.mocked(getPublicEvents).mockResolvedValue([{ ...publicEvent, channels: twoChannels }]);
     vi.mocked(getPublicEvent).mockResolvedValue({ ...publicEvent, channels: twoChannels });
     renderAt('/donate');
-    await screen.findByText(PICK_A_STREAM);
+    await screen.findByRole('heading', CHOOSE_A_STREAM);
     // The amount row stays, inactive; the incentives wait for the Stream pick.
     expect(screen.getByRole('spinbutton', { name: 'Other amount ($)' })).toBeDisabled();
     expect(screen.queryByRole('group', { name: 'Incentive categories' })).not.toBeInTheDocument();
@@ -434,9 +434,7 @@ describe('amount-first donate through the routed flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Choose a stream' })).toBeInTheDocument();
     const amounts = screen.getByRole('group', { name: 'Donation amount' });
-    expect(amounts).toHaveAccessibleDescription(
-      'Pick a stream above to see its polls, targets and rewards.',
-    );
+    expect(amounts).toHaveAccessibleDescription('Choose a stream');
     for (const name of ['$5', '$10', '$25', '$50'])
       expect(within(amounts).getByRole('button', { name })).toBeDisabled();
     expect(within(amounts).getByRole('spinbutton')).toBeDisabled();
@@ -2654,7 +2652,7 @@ describe('amount-first donate through the routed flow', () => {
     );
     // The pinned URL preselects the Channel: no Channel choice is asked.
     await waitFor(() => expect(mainButton()).toBeEnabled());
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
   });
 
   it('redirects a legacy reward link to its pinned Event URL with its selection (#400)', async () => {
@@ -2751,7 +2749,7 @@ describe('amount-first donate through the routed flow', () => {
     renderAt('/donate/winter-blast');
     expect(await screen.findByRole('button', { name: 'Stream 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stream 2' })).toBeInTheDocument();
-    expect(screen.getByText(PICK_A_STREAM)).toBeInTheDocument();
+    expect(screen.getByRole('heading', CHOOSE_A_STREAM)).toBeInTheDocument();
     // With no Channel chosen there is no review action (#576 decision 14).
     expect(
       screen.queryByRole('button', { name: /^(Skip incentives|Review)/ }),
@@ -2763,7 +2761,7 @@ describe('amount-first donate through the routed flow', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /^(Skip incentives|Review)/ })).toBeEnabled(),
     );
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
   });
 
   it('preselects the channel on a pinned channel URL (#400)', async () => {
@@ -2860,7 +2858,7 @@ describe('amount-first donate through the routed flow', () => {
       // is preselected (#400); the old Event's Channel is still dropped. One
       // Stream is no choice, so its picker is hidden (#576 decision 2).
       expect(screen.queryByRole('button', { name: 'Stream 1' })).not.toBeInTheDocument();
-      expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
       const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
       expect(draft.selections).toEqual([]);
       expect(draft.channelId).toBe('c3');
@@ -2994,7 +2992,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/donate/winter-blast');
     // One Stream is preselected, so its picker is hidden (#576 decision 2).
     expect(screen.queryByRole('button', { name: 'Stream 1' })).not.toBeInTheDocument();
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
     expect(screen.queryByText(/isn't open for donations/)).not.toBeInTheDocument();
     expect(sessionStorage.getItem('donation_event_v1')).toBe('e2');
   });
@@ -3039,7 +3037,7 @@ describe('amount-first donate through the routed flow', () => {
     // The pinned URL preselects the new Event's only stream (#400), so its
     // picker is hidden (#576 decision 2).
     expect(screen.queryByRole('button', { name: 'Stream 1' })).not.toBeInTheDocument();
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
   });
 
   it('treats re-picking the bound Event as no switch: the draft stays intact (#403)', async () => {
@@ -3078,7 +3076,7 @@ describe('amount-first donate through the routed flow', () => {
     expect(await screen.findByRole('heading', { name: 'Marathon' })).toBeInTheDocument();
     expect(screen.queryByText(/were removed/)).not.toBeInTheDocument();
     expect(poolTab('Rewards')).toHaveAccessibleName(poolName('Rewards $5.00'));
-    expect(screen.queryByText(PICK_A_STREAM)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', CHOOSE_A_STREAM)).not.toBeInTheDocument();
   });
 
   it('never touches a pending pledge when the donor switches Events (#403)', async () => {
@@ -3781,9 +3779,6 @@ describe('amount-first donate through the routed flow', () => {
         // One picker, and outside the header row.
         const picker = screen.getByRole('group', { name: 'Stream' });
         expect(header()).not.toContainElement(picker);
-        expect(
-          screen.getByText('Pick a stream to see its polls, targets and rewards.'),
-        ).toBeInTheDocument();
         const main = screen.getByRole('button', { name: 'Choose a stream' });
         fireEvent.click(main);
         expect(within(picker).getByRole('button', { name: 'Stream 1' })).toHaveFocus();
@@ -3808,9 +3803,6 @@ describe('amount-first donate through the routed flow', () => {
       await screen.findByRole('heading', { name: 'Choose a stream' });
       const picker = screen.getByRole('group', { name: 'Stream' });
       expect(picker.closest('header')).not.toBeNull();
-      expect(
-        screen.getByText('Pick a stream above to see its polls, targets and rewards.'),
-      ).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Choose a stream' }));
       expect(within(picker).getByRole('button', { name: 'Stream 1' })).toHaveFocus();
     });

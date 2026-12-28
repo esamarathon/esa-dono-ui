@@ -40,6 +40,11 @@ breaking changes.
 - **The note about moderator review of an own poll option is a tooltip** beside "Your own option"
   in the poll dialog.
 
+- **The poll dialog no longer shows "$1 = 1 vote" and "Amounts save as you type."**
+
+- **"Choose a stream" stands without the sentence under it** ("Pick a stream to see its polls,
+  targets and rewards.").
+
 - **Fix: the tooltips of the category headings are no longer cut off on phones.**
 
 - **Progress bars have a solid outline and a line where the fill ends**, in every theme. In light

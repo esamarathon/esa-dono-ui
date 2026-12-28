@@ -57,13 +57,12 @@ export default function PollDialog({
         </p>
       )}
       {!open && <UnavailableChip />}
-      <div className="flex items-center justify-between gap-3 mb-3">
+      <div className="mb-3">
         <ShareLinkButton
           path={`/donate/${eventSlug}?poll=${poll.id}`}
           label="Copy a link to this poll"
           text
         />
-        <span className="font-data text-sm text-off-white/70">$1 = 1 vote</span>
       </div>
       <ul className="space-y-4">
         {poll.options.map((opt, index) => {
@@ -121,9 +120,8 @@ export default function PollDialog({
         })}
       </ul>
       {poll.allow_custom_entries && open && <OwnOption key={resets} poll={poll} saved={writeIn} />}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 mt-5 min-h-6 font-data text-sm">
+      <div className="mt-5 min-h-6 font-data text-sm">
         {picks.length > 0 && <ClearControl onClick={removeVotes}>Remove my votes</ClearControl>}
-        {open && <span className="ml-auto text-off-white/70">Amounts save as you type.</span>}
       </div>
     </IncentiveDialog>
   );

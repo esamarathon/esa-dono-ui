@@ -1369,14 +1369,9 @@ export default function DonateFlow() {
           <>
             {choosingStream && (
               <div className="py-12 lg:py-32 text-center">
-                <h2 className="font-display text-4xl lg:text-5xl leading-none mb-4">
+                <h2 id="choose-stream" className="font-display text-4xl lg:text-5xl leading-none">
                   Choose a stream
                 </h2>
-                <p id="choose-stream" className="font-body">
-                  {centredPicker
-                    ? 'Pick a stream to see its polls, targets and rewards.'
-                    : 'Pick a stream above to see its polls, targets and rewards.'}
-                </p>
                 {centredPicker && <div className="mt-8">{streamPicker}</div>}
               </div>
             )}
