@@ -29,10 +29,10 @@ breaking changes.
   answer asks for it there instead of adding it. This replaces the folding cards of #576 and the
   per-poll confirm of #76.
 
-- **A closed poll row shows its three options with the most votes** beside its title, as a
-  stack of bars relative to the leader. The donor's picks always show, with a gold edge and their
-  amount, and count in the bars, also when they are not among the three or are their own option. Under the title: how many more options there are, and
-  "add your own" when the poll allows it.
+- **A closed poll row shows its three options with the most votes** beside its title: each name
+  above a bar relative to the leader. The donor's picks always show in gold, with their amount, and
+  count in the bars, also when they are not among the three or are their own option. Under the
+  title: how many more options there are, and "add your own" when the poll allows it.
 
 - **On desktop a line and more space separate the donation header from the incentives.**
 

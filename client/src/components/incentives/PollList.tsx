@@ -114,50 +114,49 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
   return { shown, leader, more: all.length - shown.length };
 }
 
-/** One stack of bars, each relative to the leader, with the option's name on it.
- *  The donor's picks have a gold edge, their amount and a gold end; gold text would not read
- *  on the bars in the light theme. */
+/** The options as a stack: each one's name above its bar, which is relative to the leader.
+ *  The donor's picks are gold, with their amount and a gold end on the bar. */
 function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
   const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
   return (
-    <ul className="w-[44%] shrink-0 grid grid-cols-1 gap-px rounded-sm overflow-hidden font-data text-sm">
+    <ul className="w-[48%] shrink-0 grid grid-cols-1 gap-2 font-data text-base leading-5">
       {options.map((o) => (
-        <li
-          key={o.id}
-          className={`relative flex justify-between gap-1 px-1.5 leading-[18px] whitespace-nowrap ${
-            o.pick
-              ? 'font-bold outline outline-1 -outline-offset-1 outline-[var(--accent)] rounded-sm'
-              : ''
-          }`}
-          style={{ background: 'var(--well)' }}
-        >
-          {!!o.pick && (
-            // Never too thin to see: a small vote on a big poll still shows.
+        <li key={o.id}>
+          <div
+            className={`flex justify-between gap-1.5 whitespace-nowrap ${
+              o.pick ? 'font-bold text-d-yellow' : 'text-off-white'
+            }`}
+          >
+            <span className="truncate">
+              {o.pick && <span aria-hidden="true">✓ </span>}
+              {o.pick && <span className="sr-only">You:</span>}
+              {o.label}
+            </span>
+            {o.pick && <span className="tabular-nums">{fmt(o.pick)}</span>}
+            {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
+          </div>
+          <div
+            className="relative h-1.5 mt-0.5 rounded-sm overflow-hidden"
+            style={{ background: 'var(--well)' }}
+          >
             <span
-              data-testid="progress-preview"
-              className="absolute inset-y-0 min-w-[3px] border-l border-[var(--accent)]"
-              style={{
-                background: 'rgb(var(--accent-rgb) / 0.5)',
-                left: `min(${pct(o.votes)}%, 100% - 3px)`,
-                width: `${Math.min(pct(o.pick), 100 - pct(o.votes))}%`,
-              }}
+              data-testid="progress-fill"
+              className="absolute inset-y-0 left-0"
+              style={{ background: 'var(--grad)', width: `${pct(o.votes)}%` }}
             />
-          )}
-          <span
-            data-testid="progress-fill"
-            className="absolute inset-y-0 left-0 opacity-45"
-            style={{
-              background: 'var(--grad)',
-              width: `${pct(o.votes)}%`,
-            }}
-          />
-          <span className="relative truncate">
-            {o.pick && <span aria-hidden="true">✓ </span>}
-            {o.pick && <span className="sr-only">You:</span>}
-            {o.label}
-          </span>
-          {o.pick && <span className="relative tabular-nums">{fmt(o.pick)}</span>}
-          {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
+            {!!o.pick && (
+              // Never too thin to see: a small vote on a big poll still shows.
+              <span
+                data-testid="progress-preview"
+                className="absolute inset-y-0 min-w-[3px]"
+                style={{
+                  background: 'var(--accent)',
+                  left: `min(${pct(o.votes)}%, 100% - 3px)`,
+                  width: `${Math.min(pct(o.pick), 100 - pct(o.votes))}%`,
+                }}
+              />
+            )}
+          </div>
         </li>
       ))}
     </ul>
