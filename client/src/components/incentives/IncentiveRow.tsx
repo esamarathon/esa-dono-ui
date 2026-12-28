@@ -27,7 +27,7 @@ export default function IncentiveRow({
   /** What stands under the title. */
   children: ReactNode;
   aside?: ReactNode;
-  /** `top` leaves the row's lower part to the children (targets). */
+  /** `top` leaves the row's lower part to the children (targets, polls). */
   chevron?: 'middle' | 'top';
   onOpen: () => void;
 }) {
@@ -48,8 +48,9 @@ export default function IncentiveRow({
             aria-haspopup="dialog"
             onClick={onOpen}
             // Every button lifts on hover: a transform here would make the
-            // title the box its row-wide pressable area is placed in.
-            className="block w-full text-left font-data font-bold text-lg leading-tight text-off-white tracking-normal hover:!transform-none after:absolute after:inset-0 after:rounded-md focus-visible:!outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-[var(--link)]"
+            // title the box its row-wide pressable area is placed in. That area
+            // lies above the progress bars, which would take the press.
+            className="block w-full text-left font-data font-bold text-lg leading-tight text-off-white tracking-normal hover:!transform-none after:absolute after:inset-0 after:z-[1] after:rounded-md focus-visible:!outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-[var(--link)]"
           >
             {title}
           </button>

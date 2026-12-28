@@ -281,17 +281,41 @@ describe('polls', () => {
   });
   beforeEach(() => mocks.getPolls.mockResolvedValue([abc(3000, 2000, 5000)]));
 
-  it('the row counts the options and names the leader, with no quick add', async () => {
+  const shown = (el: HTMLElement) =>
+    within(el)
+      .getAllByRole('listitem')
+      .map((o) => o.textContent);
+
+  it('the row shows the three options with the most votes, and no quick add', async () => {
+    const four = abc(3000, 2000, 5000);
+    four.options.push(
+      { id: 'o4', label: 'Runner D', votes_cents: 4000, status: 'ACTIVE' },
+      { id: 'o5', label: 'Refused', votes_cents: 9000, status: 'REJECTED' },
+    );
     mocks.getPolls.mockResolvedValue([
-      abc(3000, 2000, 5000),
+      four,
       { ...abc(0, 0, 0), id: 'p2', title: 'Quiet poll', allow_custom_entries: true },
       { ...poll, id: 'p3', title: 'Closed poll', is_active: false },
     ]);
     show();
-    expect(await row('Best Runner')).toHaveTextContent('3 optionsRunner C leading');
+    const el = await row('Best Runner');
+    expect(el).toHaveTextContent('4 options');
+    expect(shown(el)).toEqual(['Runner C$50.00', 'Runner D$40.00', 'Runner A$30.00']);
+    expect(
+      within(el)
+        .getAllByTestId('progress-fill')
+        .map((f) => f.style.width),
+    ).toEqual(['100%', '80%', '60%']);
+    expect(within(el).getAllByRole('button')).toHaveLength(1);
+    // Without votes: the poll's own order and empty bars.
     expect(await row('Quiet poll')).toHaveTextContent('3 optionsor add your own');
+    expect(shown(await row('Quiet poll'))[0]).toBe('Runner A$0.00');
     expect(await row('Closed poll')).toHaveTextContent('1 optionNo longer available');
-    expect(within(await row('Best Runner')).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('keeps the order of the row when the donor’s vote would change it', async () => {
+    show({ selections: [vote('o2', 9000, 'Runner B')] });
+    expect(shown(await row('Best Runner'))[0]).toBe('Runner C$50.00');
   });
 
   it.each([
@@ -431,7 +455,7 @@ describe('polls', () => {
   });
 
   const bars = (testid: string) =>
-    within(screen.getByRole('list'))
+    within(within(screen.getByRole('dialog')).getByRole('list'))
       .getAllByTestId('progress-track')
       .map(
         (t) =>
