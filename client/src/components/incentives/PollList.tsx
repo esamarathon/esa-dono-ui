@@ -1,677 +1,182 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import Card from '../Card';
-import Modal from '../Modal';
-import ProgressBar from '../ProgressBar';
-import StagedTotal from './StagedTotal';
 import LoadingSpinner from '../LoadingSpinner';
-import ShareLinkButton from '../ShareLinkButton';
+import { BarGain, useBarGain } from '../BarGain';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
-import { sanitizeMoneyInput } from '../../utils/money';
-import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '../../config';
-import {
-  DEFAULT_MAX_ENTRY_CHARS,
-  isPollOpen,
-  planPledge,
-  type PledgeSelection,
-} from '@dono/shared';
-import type { Poll, PollOption } from '../../types';
+import { CategoryHeading } from './CategorySwitcher';
+import IncentiveRow from './IncentiveRow';
+import { useShuffle } from './useShuffle';
+import { fmt } from '../../utils/money';
+import { isPollOpen } from '@dono/shared';
+import type { DraftSelection, Poll } from '../../types';
 
-function fmt(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
+/** How many options a closed row shows. */
+const SHOWN_OPTIONS = 3;
+const NOTE = 'font-data text-sm leading-5 text-off-white/70';
+
+export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
+  const { polls, loading, selections } = useDraftPledge();
+  return (
+    // Full column height, so the sticky heading stays to the end of the page
+    // beside a longer column.
+    <div className="lg:h-full">
+      <CategoryHeading category="poll" />
+      {loading ? (
+        <LoadingSpinner />
+      ) : (
+        <div className="grid grid-cols-1 gap-3">
+          {polls.map((poll) => {
+            const picks = selections.filter(
+              (i) => i.poll_id === poll.id && (i.kind === 'POLL_VOTE' || i.kind === 'POLL_CUSTOM'),
+            );
+            const open = isPollOpen({ is_active: poll.is_active !== false, ends_at: poll.ends_at });
+            const { shown, leader, more } = rowOptions(poll, picks);
+            const note =
+              open &&
+              [more > 0 && `+${more} more`, poll.allow_custom_entries && 'add your own']
+                .filter(Boolean)
+                .join(' · ');
+            return (
+              <IncentiveRow
+                key={poll.id}
+                id={`poll-${poll.id}`}
+                title={poll.title}
+                picked={picks.length > 0}
+                muted={!open}
+                chart={
+                  <div className="w-[48%] shrink-0">
+                    <OptionBars options={shown} leader={leader} />
+                    {note && <p className={`${NOTE} mt-1.5`}>{note}</p>}
+                  </div>
+                }
+                onOpen={() => onOpen(poll.id)}
+              >
+                {!open && <p className={NOTE}>Closed</p>}
+              </IncentiveRow>
+            );
+          })}
+          {polls.length === 0 && (
+            <p className="font-body text-sm text-off-white/55">No active polls.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface RowOption {
+  id: string;
+  label: string;
+  votes: number;
+  /** What the donor put on it. */
+  pick?: number;
 }
 
 /**
- * One poll's staged (uncommitted) edits (#76). Staged amounts are ephemeral
- * component state: they are never part of the resumable browser draft, and
- * leaving the polls tab (unmount) discards them. Only "Confirm this poll"
- * writes them to the draft pledge (the cart).
+ * The options a closed row shows: the three with the most votes. The donor's
+ * picks always show: they take the place of the last ones when they are not among
+ * the three, and more than three picks share the last bar. The order is by live
+ * votes, so it holds while the donor picks; the bars include the picks, as in the
+ * dialog.
  */
-interface PollStaging {
-  /** Typed money strings per option id; '' stages a removal of a committed option. */
-  amounts: Record<string, string>;
-  /** A staged write-in (validated when staged in the modal). */
-  writeIn?: { label: string; amount: string };
-  /** A staged removal of the committed write-in. */
-  writeInRemoval?: boolean;
-}
-
-/** Parsed staged cents, or null for empty/unstaged/below-minimum input. */
-function stagedCents(raw: string): number | null {
-  if (!raw.trim()) return null;
-  const cents = Math.round(parseFloat(raw) * 100);
-  return isNaN(cents) || cents < MIN_SPEND_CENTS ? null : cents;
-}
-
-function amountErrorFor(raw: string): string | null {
-  return raw.trim() && stagedCents(raw) === null
-    ? `Poll votes start at $${MIN_SPEND_DOLLARS.toFixed(2)}.`
-    : null;
-}
-
-export default function PollList({
-  onStagedChange,
-  eventSlug,
-}: {
-  onStagedChange?: (staged: boolean) => void;
-  eventSlug: string;
-}) {
-  const {
-    polls,
-    loading,
-    selections: cart,
-    addSelection: addToCart,
-    removeSelection: removeFromCart,
-    plan,
-    draft,
-  } = useDraftPledge();
-
-  const [staging, setStaging] = useState<Record<string, PollStaging>>({});
-  const [writingIn, setWritingIn] = useState<Poll | null>(null);
-  const [writeInEditing, setWriteInEditing] = useState(false);
-  const [writeInLabel, setWriteInLabel] = useState('');
-  const [writeInAmount, setWriteInAmount] = useState('');
-  const [writeInError, setWriteInError] = useState('');
-  const [flashPollId, setFlashPollId] = useState<string | null>(null);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-    };
-  }, []);
-
-  const committedVote = (pollId: string, optionId: string) =>
-    cart.find((i) => i.kind === 'POLL_VOTE' && i.target_id === optionId && i.poll_id === pollId);
-
-  const committedWriteIn = (pollId: string) =>
-    cart.find((i) => i.kind === 'POLL_CUSTOM' && i.poll_id === pollId);
-
-  /** The poll's committed draft-cart rows: its option votes and its write-in (#518). */
-  const committedItems = (pollId: string) =>
-    cart.filter(
-      (i) => i.poll_id === pollId && (i.kind === 'POLL_VOTE' || i.kind === 'POLL_CUSTOM'),
-    );
-
-  /**
-   * Clear a poll in one action (#518). Staged edits drop back to the committed
-   * state (they are local state only), then the poll's committed rows leave the
-   * draft cart. The pledge is still a draft: nothing has been charged, so this
-   * needs no confirm and no modal. The freed money becomes Unused pool money —
-   * polls have no default, so it does not move to targets (see the helper text).
-   */
-  const resetPoll = (poll: Poll) => {
-    // The cart edit is refused during a catalog refresh or a pending pledge
-    // (DraftPledgeContext.edit). Keep the staged edits in that case, so the
-    // card never says "cleared" while its rows are still there (#529).
-    let cleared = true;
-    for (const item of committedItems(poll.id)) {
-      cleared = removeFromCart(item.kind, item.target_id) && cleared;
-    }
-    if (!cleared) return;
-    if (staging[poll.id]) {
-      setStaging((prev) => {
-        const next = { ...prev };
-        delete next[poll.id];
-        return next;
-      });
-      if (writingIn?.id === poll.id) setWritingIn(null);
-    }
-    for (const item of committedItems(poll.id)) removeFromCart(item.kind, item.target_id);
-  };
-
-  /** The row's shown amount: the staged text, else the committed amount, else empty. */
-  const displayAmount = (pollId: string, optionId: string) => {
-    const raw = staging[pollId]?.amounts[optionId];
-    if (raw !== undefined) return raw;
-    const item = committedVote(pollId, optionId);
-    return item ? (item.amount_cents / 100).toFixed(2) : '';
-  };
-
-  /** Staged (or, unstaged, committed) cents for a row; null when none/removal. */
-  const effectiveCents = (pollId: string, optionId: string) => {
-    const raw = staging[pollId]?.amounts[optionId];
-    if (raw !== undefined) return stagedCents(raw);
-    return committedVote(pollId, optionId)?.amount_cents ?? null;
-  };
-
-  /** Per-poll staging summary: any unsaved edit, and any invalid typed row. */
-  const pollChanges = (poll: Poll) => {
-    const s = staging[poll.id];
-    if (!s) return { dirty: false, hasErrors: false };
-    let dirty = false;
-    let hasErrors = false;
-    for (const [optionId, raw] of Object.entries(s.amounts)) {
-      if (amountErrorFor(raw)) {
-        hasErrors = true;
-        dirty = true;
-        continue;
-      }
-      const committedCents = committedVote(poll.id, optionId)?.amount_cents ?? null;
-      if (stagedCents(raw) !== committedCents) dirty = true;
-    }
-    if (s.writeIn || s.writeInRemoval) dirty = true;
-    return { dirty, hasErrors };
-  };
-
-  // Donation-impact preview (#52/#157): show what an option's bar would look
-  // like once its staged-or-committed amount lands, against the projected
-  // leader (see projectionFor). The preview models post-confirm reality, so it uses a
-  // hypothetical plan built from the staged amounts; with nothing staged it is
-  // exactly the live plan as before. Only entered amounts count: auto top-ups
-  // are shown at review (PledgeReview), not here (#507).
-  const previewPlan = useMemo(() => {
-    const stagedPollIds = Object.entries(staging).filter(
-      ([, s]) => Object.keys(s.amounts).length > 0 || s.writeIn || s.writeInRemoval,
-    );
-    if (!stagedPollIds.length || !draft) return plan;
-    try {
-      const rows: PledgeSelection[] = [];
-      for (const item of cart) {
-        const base: PledgeSelection = {
-          kind: item.kind,
-          target_id: item.target_id,
-          poll_id: item.poll_id ?? null,
-          amount_cents: item.amount_cents,
-          insertion_order: item.insertion_order ?? rows.length,
-          quantity: item.quantity,
-          unit_price_cents: item.unit_price_cents ?? null,
-          reward_type: item.reward_type ?? null,
-          data: item.data,
-        };
-        const s = item.poll_id ? staging[item.poll_id] : undefined;
-        if (item.kind === 'POLL_VOTE' && s && s.amounts[item.target_id] !== undefined) {
-          const cents = stagedCents(s.amounts[item.target_id]!);
-          if (cents !== null) rows.push({ ...base, amount_cents: cents });
-          continue;
-        }
-        if (item.kind === 'POLL_CUSTOM' && s) {
-          if (s.writeInRemoval) continue;
-          if (s.writeIn) {
-            const cents = stagedCents(s.writeIn.amount);
-            if (cents !== null)
-              rows.push({ ...base, amount_cents: cents, data: { label: s.writeIn.label } });
-            continue;
-          }
-        }
-        rows.push(base);
-      }
-      let order = rows.reduce((max, r) => Math.max(max, r.insertion_order), -1) + 1;
-      for (const [pollId, s] of stagedPollIds) {
-        for (const [optionId, raw] of Object.entries(s.amounts)) {
-          if (rows.some((r) => r.kind === 'POLL_VOTE' && r.target_id === optionId)) continue;
-          const cents = stagedCents(raw);
-          if (cents === null) continue;
-          rows.push({
-            kind: 'POLL_VOTE',
-            target_id: optionId,
-            poll_id: pollId,
-            amount_cents: cents,
-            insertion_order: order++,
-          });
-        }
-        if (s.writeIn && !rows.some((r) => r.kind === 'POLL_CUSTOM' && r.poll_id === pollId)) {
-          const cents = stagedCents(s.writeIn.amount);
-          if (cents !== null)
-            rows.push({
-              kind: 'POLL_CUSTOM',
-              target_id: pollId,
-              poll_id: pollId,
-              amount_cents: cents,
-              insertion_order: order++,
-              data: { label: s.writeIn.label },
-            });
-        }
-      }
-      return planPledge({
-        pledge_amount_cents: draft.amountCents,
-        available_wallet_cents: null,
-        selections: rows,
-      });
-    } catch {
-      return plan;
-    }
-  }, [staging, cart, draft, plan]);
-
-  /**
-   * Bars fill relative to the leading option (#507). While the donor has
-   * staged or committed votes, the leader is projected: each option's votes
-   * plus the amount this donor entered for it (auto top-ups excluded; review
-   * shows them). Every bar in the poll scales to that projected leader, so a
-   * staged vote that overtakes the leader becomes the new 100% and the other
-   * bars shrink to match. An
-   * auto-approved write-in goes live with the donation, so it can lead too.
-   */
-  const projectionFor = (poll: Poll) => {
-    const p = previewPlan;
-    const allocation = (opt: PollOption) => {
-      if (!p || effectiveCents(poll.id, opt.id) === null) return 0;
-      const index = p.selections.findIndex(
-        (i) => i.kind === 'POLL_VOTE' && i.target_id === opt.id && i.poll_id === poll.id,
-      );
-      return index < 0 ? 0 : p.selections[index]!.amount_cents;
-    };
-    const writeIn =
-      !p || poll.auto_approve === false
-        ? 0
-        : p.selections.reduce(
-            (sum, s) =>
-              s.kind === 'POLL_CUSTOM' && s.poll_id === poll.id ? sum + s.amount_cents : sum,
-            0,
-          );
-    const projected = new Map(poll.options.map((o) => [o.id, o.votes_cents + allocation(o)]));
-    const leader = Math.max(0, writeIn, ...projected.values());
-    return {
-      leader,
-      /** Projected total for an option with a pending allocation, else undefined. */
-      projectedCents: (opt: PollOption) => {
-        const cents = projected.get(opt.id) ?? opt.votes_cents;
-        return cents > opt.votes_cents ? cents : undefined;
-      },
-      /** Preview percentage for an option with a pending allocation, else undefined. */
-      previewPct: (opt: PollOption) => {
-        const cents = projected.get(opt.id) ?? opt.votes_cents;
-        return leader > 0 && cents > opt.votes_cents ? (cents / leader) * 100 : undefined;
-      },
-    };
-  };
-
-  const handleAmountChange = (poll: Poll, option: PollOption, value: string) => {
-    // Staging is local state only: typing never touches the cart, so there is
-    // no cart-sync debounce (the old addToCart-on-keystroke re-render problem
-    // cannot happen). The poll card re-renders per keystroke, nothing else.
-    const sanitized = sanitizeMoneyInput(value);
-    setStaging((prev) => ({
-      ...prev,
-      [poll.id]: {
-        ...(prev[poll.id] ?? { amounts: {} }),
-        amounts: { ...(prev[poll.id]?.amounts ?? {}), [option.id]: sanitized },
-      },
+function rowOptions(poll: Poll, picks: DraftSelection[]) {
+  const byVotes = (a: RowOption, b: RowOption) => b.votes - a.votes;
+  const writeIn = picks.find((i) => i.kind === 'POLL_CUSTOM');
+  const all: RowOption[] = poll.options
+    .filter((o) => o.status !== 'REJECTED')
+    .map((o) => ({
+      id: o.id,
+      label: o.label,
+      votes: o.votes_cents,
+      pick: picks.find((i) => i.kind === 'POLL_VOTE' && i.target_id === o.id)?.amount_cents,
     }));
-  };
-
-  /**
-   * One commit point per poll (#76): staged adds, edits and removals all land
-   * in the draft pledge together, then staging is cleared.
-   */
-  const confirmPoll = (poll: Poll) => {
-    const s = staging[poll.id];
-    if (!s) return;
-    const changes = pollChanges(poll);
-    if (!changes.dirty || changes.hasErrors) return;
-    for (const [optionId, raw] of Object.entries(s.amounts)) {
-      const committed = committedVote(poll.id, optionId);
-      const cents = stagedCents(raw);
-      if (cents === null) {
-        if (committed && !raw.trim()) removeFromCart('POLL_VOTE', optionId);
-        continue;
-      }
-      if (committed?.amount_cents === cents) continue;
-      const option = poll.options.find((o) => o.id === optionId);
-      addToCart({
-        kind: 'POLL_VOTE',
-        target_id: optionId,
-        poll_id: poll.id,
-        variant_id: null,
-        amount_cents: cents,
-        label: option?.label,
-      });
-    }
-    const writeIn = s.writeIn;
-    if (writeIn) {
-      const cents = stagedCents(writeIn.amount);
-      if (cents !== null) {
-        addToCart({
-          kind: 'POLL_CUSTOM',
-          target_id: poll.id,
-          poll_id: poll.id,
-          variant_id: null,
-          amount_cents: cents,
-          label: writeIn.label,
-          data: { label: writeIn.label },
-        });
-      }
-    } else if (s.writeInRemoval && committedWriteIn(poll.id)) {
-      removeFromCart('POLL_CUSTOM', poll.id);
-    }
-    setStaging((prev) => {
-      const next = { ...prev };
-      delete next[poll.id];
-      return next;
+  if (writeIn)
+    all.push({
+      id: 'own-option',
+      label: `“${writeIn.label ?? ''}”`,
+      votes: 0,
+      pick: writeIn.amount_cents,
     });
-    setFlashPollId(poll.id);
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlashPollId((k) => (k === poll.id ? null : k)), 300);
-  };
-
-  const openWriteIn = (poll: Poll) => {
-    setWritingIn(poll);
-    setWriteInEditing(false);
-    setWriteInLabel('');
-    setWriteInAmount('');
-    setWriteInError('');
-  };
-
-  // Re-hydrates the modal from the staged-or-committed write-in so an existing
-  // entry can be edited instead of forcing remove-then-add (#44). The stage
-  // action below only updates local staging; the commit is the per-poll confirm.
-  const openWriteInEdit = (poll: Poll, entry: { label: string; cents: number }) => {
-    setWritingIn(poll);
-    setWriteInEditing(true);
-    setWriteInLabel(entry.label);
-    setWriteInAmount((entry.cents / 100).toFixed(2));
-    setWriteInError('');
-  };
-
-  const stageWriteIn = () => {
-    setWriteInError('');
-    if (!writeInLabel.trim()) {
-      setWriteInError('Please enter your option');
-      return;
-    }
-    const maxEntryChars = writingIn!.max_entry_chars ?? DEFAULT_MAX_ENTRY_CHARS;
-    if (writeInLabel.length > maxEntryChars) {
-      setWriteInError(`Entry exceeds maximum of ${maxEntryChars} characters`);
-      return;
-    }
-    const cents = Math.round(parseFloat(writeInAmount) * 100);
-    if (isNaN(cents) || cents < MIN_SPEND_CENTS) {
-      setWriteInError(`Poll votes start at $${MIN_SPEND_DOLLARS.toFixed(2)}.`);
-      return;
-    }
-    setStaging((prev) => ({
-      ...prev,
-      [writingIn!.id]: {
-        ...(prev[writingIn!.id] ?? { amounts: {} }),
-        writeIn: { label: writeInLabel.trim(), amount: writeInAmount },
-        writeInRemoval: false,
-      },
-    }));
-    setWritingIn(null);
-  };
-
-  const stageWriteInRemoval = (poll: Poll) => {
-    setStaging((prev) => {
-      const s = prev[poll.id] ?? { amounts: {} };
-      if (!committedWriteIn(poll.id)) {
-        // Only a staged write-in exists: removing it just clears the staging.
-        const next = { ...prev };
-        const rest: PollStaging = { amounts: s.amounts };
-        if (Object.keys(rest.amounts).length > 0 || rest.writeInRemoval) next[poll.id] = rest;
-        else delete next[poll.id];
-        return next;
-      }
-      return {
-        ...prev,
-        [poll.id]: { amounts: s.amounts, writeInRemoval: true },
-      };
+  all.sort(byVotes);
+  const leader = Math.max(0, ...all.map((o) => o.votes + (o.pick ?? 0)));
+  const picked = all.filter((o) => o.pick);
+  if (picked.length > SHOWN_OPTIONS) {
+    const shown = picked.slice(0, SHOWN_OPTIONS - 1);
+    const rest = picked.slice(SHOWN_OPTIONS - 1);
+    shown.push({
+      id: 'more-picks',
+      label: `${rest.length} more`,
+      votes: 0,
+      pick: rest.reduce((sum, o) => sum + o.pick!, 0),
     });
-    if (writingIn?.id === poll.id) setWritingIn(null);
-  };
+    return { shown, leader, more: all.length - picked.length };
+  }
+  const shown = [...picked, ...all.filter((o) => !o.pick)].slice(0, SHOWN_OPTIONS).sort(byVotes);
+  return { shown, leader, more: all.length - shown.length };
+}
 
-  // Report staged-edit presence upward (DonateFlow warns at "Review →") and
-  // clear it on unmount: leaving the polls tab discards staged edits.
-  const anyStaged = polls.some((poll) => pollChanges(poll).dirty);
-  useEffect(() => {
-    onStagedChange?.(anyStaged);
-    return () => onStagedChange?.(false);
-  }, [anyStaged, onStagedChange]);
-
-  if (loading) return <LoadingSpinner />;
-
+/** The options as a stack: each one's name above its bar, which is relative to the leader.
+ *  The donor's picks are gold, with their amount and a gold end on the bar. When live votes
+ *  change the order, the options glide to their new places. */
+function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
+  const list = useShuffle<HTMLUListElement>();
   return (
-    <div>
-      <h2 className="font-display text-3xl uppercase text-off-white mb-2">Vote in polls</h2>
-      <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose votes from your poll Pool. $1 = 1 vote. Unused amounts top up your selections in
-        proportion. Clearing a poll keeps its money in the poll Pool: it tops up your other poll
-        votes, never your targets or rewards — polls have no default. With no votes left it becomes
-        Unused pool money, for a moderator to assign.
-      </p>
-      {polls.map((poll) => {
-        const s = staging[poll.id];
-        const projection = projectionFor(poll);
-        const changes = pollChanges(poll);
-        const pollUnavailable = !isPollOpen({
-          is_active: poll.is_active !== false,
-          ends_at: poll.ends_at,
-        });
-        const committed = committedWriteIn(poll.id);
-        const hasCommittedVotes = committedItems(poll.id).length > 0;
-        const stagedWriteIn = s?.writeIn;
-        const shownWriteIn = stagedWriteIn
-          ? {
-              label: stagedWriteIn.label,
-              cents: Math.round(parseFloat(stagedWriteIn.amount) * 100),
-            }
-          : committed && !s?.writeInRemoval
-            ? {
-                label:
-                  committed.label ?? (committed.data as { label?: string } | null)?.label ?? '',
-                cents: committed.amount_cents,
-              }
-            : null;
-        return (
-          <Card
-            key={poll.id}
-            id={`poll-${poll.id}`}
-            className={`mb-4 ${pollUnavailable ? 'opacity-50' : ''}`}
+    <ul ref={list} className="grid grid-cols-1 gap-2 font-data text-base leading-5">
+      {options.map((o) => (
+        <li key={o.id} data-shuffle={o.id}>
+          <div
+            className={`flex justify-between gap-1.5 whitespace-nowrap ${
+              o.pick ? 'font-bold text-d-yellow' : 'text-off-white'
+            }`}
           >
-            <div className="flex justify-between items-start mb-1">
-              <h3 className="font-data font-bold text-lg text-off-white">{poll.title}</h3>
-              <ShareLinkButton
-                path={`/donate/${eventSlug}?poll=${poll.id}`}
-                label="Copy a link to this poll"
-              />
-            </div>
-            {poll.description && (
-              <p className="font-body text-sm text-off-white/55 mb-3">{poll.description}</p>
-            )}
-            {pollUnavailable && (
-              <span
-                className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mb-3"
-                style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
-              >
-                No longer available
-              </span>
-            )}
-            <div className="space-y-3">
-              {poll.options.map((opt) => {
-                const optionUnavailable = pollUnavailable || opt.status === 'REJECTED';
-                const raw = s?.amounts[opt.id];
-                const error = raw !== undefined ? amountErrorFor(raw) : null;
-                return (
-                  <div key={opt.id} className="flex items-center gap-3">
-                    {opt.image_url && (
-                      <img
-                        src={opt.image_url}
-                        alt={opt.label}
-                        loading="lazy"
-                        className="h-16 w-16 shrink-0 object-cover rounded-sm"
-                      />
-                    )}
-                    <div className="flex-1">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="font-data font-bold text-sm text-off-white">
-                          {opt.label}
-                        </span>
-                        <StagedTotal
-                          current={opt.votes_cents}
-                          projected={projection.projectedCents(opt)}
-                          className="font-data text-sm text-off-white/55"
-                        />
-                      </div>
-                      <ProgressBar
-                        value={opt.votes_cents}
-                        max={projection.leader}
-                        previewPct={projection.previewPct(opt)}
-                        shadowedTrack
-                      />
-                    </div>
-                    <div className="shrink-0">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        aria-label={`Amount for ${opt.label}`}
-                        className={`w-20 px-2 py-1 text-sm ${flashPollId === poll.id ? 'animate-add-flash' : ''}`}
-                        value={displayAmount(poll.id, opt.id)}
-                        onChange={(e) => handleAmountChange(poll, opt, e.target.value)}
-                        disabled={optionUnavailable}
-                      />
-                      {error && (
-                        <p
-                          className="font-mono text-sm mt-1 text-right"
-                          style={{ color: 'var(--danger-text)' }}
-                        >
-                          {error}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {poll.allow_custom_entries && !pollUnavailable && (
-              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
-                {shownWriteIn ? (
-                  <div className="flex justify-between items-center text-sm">
-                    <div>
-                      <span className="font-data font-bold text-off-white">
-                        Your option: "{shownWriteIn.label}"
-                      </span>
-                      <span className="font-data text-off-white/55 ml-2">
-                        {fmt(shownWriteIn.cents)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => openWriteInEdit(poll, shownWriteIn)}
-                        className="btrl-button btrl-button-ghost text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => stageWriteInRemoval(poll)}
-                        className="btrl-button btrl-button-outline text-sm"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => openWriteIn(poll)}
-                    className="btrl-button btrl-button-ghost text-sm"
-                  >
-                    Add your own option
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div
-              className="mt-3 pt-3 flex items-center justify-end gap-3"
-              style={{ borderTop: '1px solid var(--border)' }}
-            >
-              {changes.dirty && (
-                <span
-                  className="font-mono text-sm uppercase tracking-wider"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  Unsaved changes
-                </span>
-              )}
-              {/* One control for both layers of poll selection (#518): "Discard
-                  changes" drops staged edits, "Reset poll" also clears the
-                  committed draft-cart rows, and with both it covers both — the
-                  donor means "clear this poll", not two operations. */}
-              <button
-                type="button"
-                onClick={() => resetPoll(poll)}
-                disabled={!hasCommittedVotes && !changes.dirty}
-                aria-label={
-                  changes.dirty && !hasCommittedVotes
-                    ? `Discard changes in ${poll.title}`
-                    : `Reset votes in ${poll.title}`
-                }
-                className="btrl-button btrl-button-outline text-sm"
-              >
-                {changes.dirty && !hasCommittedVotes ? 'Discard changes' : 'Reset poll'}
-              </button>
-              <button
-                onClick={() => confirmPoll(poll)}
-                disabled={!changes.dirty || changes.hasErrors}
-                className="btrl-button"
-              >
-                Confirm this poll
-              </button>
-            </div>
-          </Card>
-        );
-      })}
-      {polls.length === 0 && (
-        <p className="font-body text-sm text-off-white/55">No active polls.</p>
-      )}
-
-      {writingIn && (
-        <Modal
-          title={writeInEditing ? 'Edit your option' : 'Add your own option'}
-          onClose={() => setWritingIn(null)}
-        >
-          <p className="font-body text-sm text-off-white/55 mb-3">
-            Poll: <strong className="text-off-white">{writingIn.title}</strong>
-          </p>
-          <p className="font-body text-sm text-off-white/55 mb-3">
-            This option will use your poll Pool and be submitted with your donation.{' '}
-            {writingIn.auto_approve === false
-              ? 'A moderator reviews new options before they go live; if rejected, the amount becomes poll Pool credit.'
-              : 'It goes live immediately once your donation completes (subject to moderator review afterward).'}
-          </p>
-          <div className="mb-3">
-            <label className="block font-data font-bold text-sm mb-1 text-off-white">
-              Your option
-            </label>
-            <input
-              className="w-full px-3 py-2 text-sm"
-              value={writeInLabel}
-              onChange={(e) => setWriteInLabel(e.target.value)}
-              maxLength={writingIn.max_entry_chars ?? DEFAULT_MAX_ENTRY_CHARS}
-            />
-            <p className="font-mono text-sm text-off-white/55 mt-1">
-              {writeInLabel.length}/{writingIn.max_entry_chars ?? DEFAULT_MAX_ENTRY_CHARS}{' '}
-              characters
-            </p>
+            <span className="truncate">
+              {o.pick && <span aria-hidden="true">✓ </span>}
+              {o.pick && <span className="sr-only">You:</span>}
+              {o.label}
+            </span>
+            {o.pick && <span className="tabular-nums">{fmt(o.pick)}</span>}
+            {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
           </div>
-          <div className="mb-3">
-            <label className="block font-data font-bold text-sm mb-1 text-off-white">
-              Amount ($1 minimum)
-            </label>
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="0.00"
-              className="w-full px-3 py-2 text-sm"
-              value={writeInAmount}
-              onChange={(e) => setWriteInAmount(sanitizeMoneyInput(e.target.value))}
-              onKeyDown={(e) => e.key === 'Enter' && stageWriteIn()}
-            />
-          </div>
-          {writeInError && (
-            <p className="text-sm mb-2" style={{ color: 'var(--danger-text)' }}>
-              {writeInError}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button onClick={() => setWritingIn(null)} className="btrl-button btrl-button-outline">
-              Cancel
-            </button>
-            <button onClick={stageWriteIn} className="btrl-button">
-              {writeInEditing ? 'Save changes' : 'Add write-in'}
-            </button>
-          </div>
-        </Modal>
-      )}
+          <OptionBar votes={o.votes} pick={o.pick} leader={leader} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** It slides to a new width and shows a live gain like `ProgressBar` does. */
+function OptionBar({ votes, pick, leader }: { votes: number; pick?: number; leader: number }) {
+  const gain = useBarGain(votes);
+  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
+  return (
+    <div className="relative mt-0.5">
+      <div
+        className="relative h-1.5 rounded-sm overflow-hidden outline outline-1 outline-[var(--bar-edge)]"
+        style={{ background: 'var(--well)' }}
+      >
+        <span
+          data-testid="progress-fill"
+          data-shuffle-bar
+          className="absolute inset-y-0 left-0 transition-all duration-700 ease-out"
+          style={{
+            background: 'var(--grad)',
+            boxShadow: 'inset -1px 0 var(--bar-edge)',
+            width: `${pct(votes)}%`,
+          }}
+        />
+        {!!pick && (
+          // Never too thin to see: a small vote on a big poll still shows.
+          <span
+            data-testid="progress-preview"
+            data-shuffle-bar
+            className="absolute inset-y-0 min-w-[3px] transition-all duration-700 ease-out animate-preview-pulse-strong"
+            style={{
+              background: 'var(--accent)',
+              left: `min(${pct(votes)}%, 100% - 3px)`,
+              width: `${Math.min(pct(pick), 100 - pct(votes))}%`,
+            }}
+          />
+        )}
+      </div>
+      {gain && <BarGain gain={gain} pct={pct(votes)} />}
     </div>
   );
 }

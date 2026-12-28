@@ -6,14 +6,18 @@ import {
   MIN_SPEND_CENTS,
   claimAnswerError,
   effectiveStock,
+  parsePledgePlan,
+  planAutoPollPick,
   planPledge,
   rewardLineLabel,
   sameVariant,
   sellableUnits,
   unitKey,
+  type AutoPollPick,
   type PledgePlan,
   type PledgeItemKind,
   type PledgeSelection,
+  type AutoOptOut,
   targetEligibility,
   pollEligibility,
   pollOptionEligibility,
@@ -22,6 +26,7 @@ import {
 import prisma from '../lib/prisma.js';
 import { withSpan } from '../lib/tracing.js';
 import { httpError } from '../lib/httpError.js';
+import { isFeatureFlagEnabledTx } from './featureFlags.js';
 import { isStripeConfigured, createCheckoutSession, pledgeCheckoutRequest } from './stripe.js';
 import { pledgeShippingItems, shippingListDescription } from './paymentDescription.js';
 import type Stripe from 'stripe';
@@ -52,14 +57,31 @@ export interface CreatePledgeInput {
   draft_id: string;
   plan: PledgePlan;
   channel_id: string;
+  /**
+   * The donor removed the automatic money of these categories at review (#516).
+   * Must match the shown plan; it is stored in the confirmed plan and read back
+   * from it at fulfillment and by moderators.
+   */
+  auto_opt_out?: unknown;
   /** Trusted session identity, resolved BEFORE planning. Never looked up by email. */
   walletDonorId?: string | null;
   /** Rejected even when an amount is supplied, to fail closed for old clients. */
   top_up_cents?: unknown;
 }
 
+/** The read shape every pledge path loads: its items and, through its Channel,
+ *  the Event its money goes to (#581 — the receipt shows its own Event).
+ *  `services/checkout.ts` reads pledges with the same shape. */
+export const PLEDGE_INCLUDE = {
+  items: true,
+  channel: { select: { name: true, event: { select: { name: true, slug: true } } } },
+};
+
 type StoredPledge = Prisma.PendingPledgeGetPayload<{
-  include: { items: true; channel: { select: { name: true } } };
+  include: {
+    items: true;
+    channel: { select: { name: true; event: { select: { name: true; slug: true } } } };
+  };
 }>;
 
 export function pledgePaymentState(
@@ -111,6 +133,10 @@ export function pledgeResponse(pledge: StoredPledge) {
     channel_id: pledge.channel_id,
     /** Display name for read-only reviews; null when unassigned or the Channel is gone. */
     channel_name: pledge.channel?.name ?? null,
+    /** The Event this donation's money goes to (#581), for the receipt's own
+     *  Event; null when unassigned or the Channel is gone. */
+    event_name: pledge.channel?.event?.name ?? null,
+    event_slug: pledge.channel?.event?.slug ?? null,
     payment_state: paymentState,
     can_edit: pledge.format === 'POOLED' && paymentState === 'NON_PAYMENT',
     can_continue: canContinue,
@@ -147,7 +173,8 @@ export function pledgeResponse(pledge: StoredPledge) {
     format: 'POOLED' as const,
     draft_id: pledge.draft_id!,
     pledge_amount_cents: pledge.pledge_amount_cents!,
-    plan: JSON.parse(pledge.confirmed_plan!) as PledgePlan,
+    // Older stored plans lack later fields; parse fills their defaults (#516).
+    plan: parsePledgePlan(pledge.confirmed_plan!),
     new_money_cents: pledge.new_money_cents!,
     wallet_applied_cents: pledge.held_wallet_cents,
     requires_shipping: pledge.requires_shipping,
@@ -171,6 +198,48 @@ async function cleanText(tx: Prisma.TransactionClient, value: unknown, label: st
 /** Same normalization intake applies before looking up or creating the Donor. */
 function normalizedEmail(email: string | null | undefined): string | null {
   return typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : null;
+}
+
+/**
+ * Strict shape for the donor's per-category auto-allocation opt-out (#516).
+ * Absent means today's behaviour (both false); anything else must be exactly
+ * `{ poll: boolean, target: boolean }`.
+ */
+function normalizeAutoOptOut(value: unknown): AutoOptOut {
+  if (value === undefined || value === null) return { poll: false, target: false };
+  if (typeof value !== 'object') throw httpError(400, 'auto_opt_out must be an object');
+  const flags = value as Record<string, unknown>;
+  if (typeof flags.poll !== 'boolean' || typeof flags.target !== 'boolean')
+    throw httpError(400, 'auto_opt_out requires boolean poll and target');
+  return { poll: flags.poll, target: flags.target };
+}
+
+/**
+ * Display metadata never fails the comparison (#67, #585): `label` rides in the
+ * stored plan so read-only reviews never need the live catalog, but the exact
+ * comparison covers money and structure only. Applied to both sides, so a
+ * corrected 409 plan can be resubmitted unchanged.
+ */
+function planForComparison(plan: PledgePlan): PledgePlan {
+  const compared = { ...plan };
+  delete compared.comment_stops_target;
+  return {
+    ...compared,
+    selections: plan.selections.map((selection) => {
+      const rest = { ...selection };
+      delete rest.label;
+      return rest;
+    }),
+    auto_poll_pick: plan.auto_poll_pick
+      ? {
+          poll_id: plan.auto_poll_pick.poll_id,
+          option_id: plan.auto_poll_pick.option_id,
+          amount_cents: plan.auto_poll_pick.amount_cents,
+          label: '',
+          poll_title: '',
+        }
+      : null,
+  };
 }
 
 /**
@@ -238,7 +307,7 @@ export async function createPledge(input: CreatePledgeInput) {
           ],
         },
         orderBy: { created_at: 'desc' },
-        include: { items: true, channel: { select: { name: true } } },
+        include: PLEDGE_INCLUDE,
       });
       if (existing) {
         if (existing.wallet_donor_id && existing.wallet_donor_id !== input.walletDonorId) {
@@ -272,6 +341,7 @@ export async function createPledge(input: CreatePledgeInput) {
         donor ?? (capEmail ? await tx.donor.findUnique({ where: { email: capEmail } }) : null);
       const comment = await cleanText(tx, input.comment, 'Comment', 500);
       const displayName = await cleanText(tx, input.display_name, 'Display name', 60);
+      const autoOptOut = normalizeAutoOptOut(input.auto_opt_out);
       const selections: PledgeSelection[] = [];
       const displayLabels: Array<string | null> = [];
       const correctedItems: PledgeItemInput[] = [];
@@ -401,11 +471,41 @@ export async function createPledge(input: CreatePledgeInput) {
         correctedItems.push({ ...corrected, insertion_order: selection.insertion_order });
       }
       let plan: PledgePlan;
+      let autoPick: AutoPollPick | null = null;
       try {
+        // The automatic poll pick (#585): computed here from live votes and
+        // flags with the same shared rule the client used at review, so a
+        // changed pick surfaces as the corrected review below. It is never an
+        // ordinary selection (it must not be topped up past the tie limit).
+        autoPick = planAutoPollPick({
+          pledge_amount_cents: input.pledge_amount_cents,
+          has_poll_selection: selections.some(
+            (selection) => selection.kind === 'POLL_VOTE' || selection.kind === 'POLL_CUSTOM',
+          ),
+          comment_present: comment !== null,
+          flags: {
+            'auto-poll-pick': await isFeatureFlagEnabledTx(tx, 'auto-poll-pick'),
+            'auto-poll-pick-with-comment': await isFeatureFlagEnabledTx(
+              tx,
+              'auto-poll-pick-with-comment',
+            ),
+          },
+          polls: await tx.poll.findMany({
+            where: {
+              is_active: true,
+              event_id: channel.event_id,
+              OR: [{ channel_id: channel.id }, { channel_id: null }],
+            },
+            include: { options: { where: { status: 'ACTIVE' } } },
+          }),
+          channel,
+        });
         plan = planPledge({
           pledge_amount_cents: input.pledge_amount_cents,
           selections,
           available_wallet_cents: donor?.balance_remaining ?? null,
+          auto_opt_out: autoOptOut,
+          auto_poll_pick: autoPick,
         });
       } catch (error) {
         throw httpError(400, (error as Error).message);
@@ -420,6 +520,12 @@ export async function createPledge(input: CreatePledgeInput) {
           ...s,
           label: displayLabels[index] ?? null,
         })),
+        // Decided here, once, like the automatic poll pick (#585): a flag change
+        // before payment must not make the receipt and the money disagree.
+        comment_stops_target:
+          comment !== null &&
+          !selections.some((selection) => selection.kind === 'TARGET') &&
+          !(await isFeatureFlagEnabledTx(tx, 'auto-target-pick-with-comment')),
       };
       if (Object.values(plan.overage_cents).some((cents) => cents > 0)) {
         throw Object.assign(httpError(400, 'Selections exceed the pledge amount in a Pool'), {
@@ -429,20 +535,15 @@ export async function createPledge(input: CreatePledgeInput) {
       }
       if (!input.plan) throw httpError(400, 'The client-shown plan is required');
       // A resubmitted corrected plan carries labels back (#67); compare money
-      // and structure only. A malformed client plan (a missing selections
-      // array, as the seed demo's `plan: {}`) must fail the comparison like any
-      // mismatch, never throw.
-      const shown: PledgePlan = {
-        ...input.plan,
-        selections: Array.isArray(input.plan.selections)
-          ? input.plan.selections.map((s) => {
-              const rest = { ...s };
-              delete rest.label;
-              return rest;
-            })
-          : input.plan.selections,
-      };
-      if (!isDeepStrictEqual(shown, plan)) {
+      // and structure only (planForComparison strips display metadata on both
+      // sides, #585). A malformed client plan (a missing selections array, as
+      // the seed demo's `plan: {}`) must fail the comparison like any mismatch,
+      // never throw.
+      const shownReady = Array.isArray(input.plan.selections);
+      if (
+        !shownReady ||
+        !isDeepStrictEqual(planForComparison(input.plan as PledgePlan), planForComparison(plan))
+      ) {
         throw Object.assign(
           httpError(409, 'The pledge plan changed. Confirm the corrected review.'),
           { plan: labeledPlan, items: correctedItems },
@@ -494,10 +595,29 @@ export async function createPledge(input: CreatePledgeInput) {
                 source: 'auto',
                 amount_cents: topUp.amount_cents,
               })),
+              // The automatic poll pick (#585): option and amount fixed here.
+              // The donor's ✕ opt-out removes the money — like #516's top-ups,
+              // no automatic item exists for an opted-out category.
+              ...(plan.auto_poll_pick && !autoOptOut.poll
+                ? [
+                    {
+                      kind: 'POLL_VOTE',
+                      target_id: plan.auto_poll_pick.option_id,
+                      poll_id: plan.auto_poll_pick.poll_id,
+                      variant_id: null,
+                      amount_cents: plan.auto_poll_pick.amount_cents,
+                      quantity: 1,
+                      unit_price_cents: null,
+                      confirmed_reward_type: null,
+                      source: 'auto',
+                      data: null,
+                    },
+                  ]
+                : []),
             ],
           },
         },
-        include: { items: true, channel: { select: { name: true } } },
+        include: PLEDGE_INCLUDE,
       });
     });
     return pledgeResponse(pledge);
@@ -543,7 +663,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   const pledge = await prisma.$transaction(async (tx) => {
     const stored = await tx.pendingPledge.findUniqueOrThrow({
       where: { pledge_token: pledgeToken },
-      include: { items: true, channel: { select: { name: true } } },
+      include: PLEDGE_INCLUDE,
     });
     if (stored.format !== 'POOLED') throw httpError(409, 'Legacy pledges are read-only');
     if (
@@ -589,7 +709,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
         checkout_requested_at: new Date(),
         checkout_request: JSON.stringify(request),
       },
-      include: { items: true, channel: { select: { name: true } } },
+      include: PLEDGE_INCLUDE,
     });
   });
   if (pledge.checkout_session_id || (pledge.status !== 'OPEN' && !pledge.checkout_requested_at)) {
@@ -642,7 +762,7 @@ async function checkoutForPledge(pledgeToken: string, donor?: WalletDonor | null
   }
   const latest = await prisma.pendingPledge.findUniqueOrThrow({
     where: { id: pledge.id },
-    include: { items: true, channel: { select: { name: true } } },
+    include: PLEDGE_INCLUDE,
   });
   if (latest.checkout_session_id !== session.id)
     throw httpError(409, 'Checkout Session identity changed');

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { BarGain, useBarGain } from './BarGain';
 
 export interface ProgressBarProps {
   value: number;
@@ -23,19 +24,22 @@ export interface ProgressBarProps {
    */
   shadowedTrack?: boolean;
   /**
-   * Override the fill colour. The donate page's pool tabs use `--danger` for a
-   * pool whose selections exceed the donation (#517); the default is the
-   * accent gradient.
+   * Override the fill colour. The donate page's meters use `--danger-text` for
+   * a pool whose selections exceed the donation; the default is the accent
+   * gradient.
    */
   fillColor?: string;
   /**
    * Glow the inside of an empty gauge (#517), so a pool with nothing allocated
-   * reads as a deficit instead of as a plain empty track: the light comes from
-   * the trough's interior, not from a halo around the bar. It pulses slowly
-   * (`animate-pool-glow`, 2.4s, small delta) and stays static under
-   * `prefers-reduced-motion`, like the other gauges' animations.
+   * reads as an opportunity instead of as a plain empty track: the light is
+   * only at the trough's edge, never a halo around the bar or a wash across
+   * its middle (#529). It pulses twice and then holds steady
+   * (`animate-pool-glow`) and stays static under `prefers-reduced-motion`, like
+   * the other gauges' animations.
    */
   emptyGlow?: boolean;
+  /** The thin bar of an incentive row and its dialog. */
+  slim?: boolean;
   /** Extra classes for the root element, for spacing at the call site. */
   className?: string;
 }
@@ -49,6 +53,7 @@ export default function ProgressBar({
   shadowedTrack = false,
   fillColor,
   emptyGlow = false,
+  slim = false,
   className,
 }: ProgressBarProps) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -56,31 +61,7 @@ export default function ProgressBar({
     previewPct !== undefined ? Math.min(100, Math.max(0, previewPct)) : undefined;
   const showPreview = clampedPreviewPct !== undefined && clampedPreviewPct > pct;
 
-  const [animating, setAnimating] = useState(false);
-  const [gainText, setGainText] = useState<string | null>(null);
-  const prevValueRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (prevValueRef.current === null) {
-      prevValueRef.current = value;
-      return;
-    }
-
-    if (animateOnChange && value > prevValueRef.current) {
-      const diff = value - prevValueRef.current;
-      setGainText(`+$${(diff / 100).toFixed(0)}`);
-      setAnimating(true);
-
-      const timer = setTimeout(() => {
-        setAnimating(false);
-      }, 1200);
-
-      prevValueRef.current = value;
-      return () => clearTimeout(timer);
-    }
-
-    prevValueRef.current = value;
-  }, [value, animateOnChange]);
+  const gain = useBarGain(value, animateOnChange);
 
   return (
     <div className={`relative${className ? ` ${className}` : ''}`}>
@@ -90,7 +71,10 @@ export default function ProgressBar({
 
       {/* Progress Track */}
       <div
-        className="relative h-4 rounded-sm overflow-visible"
+        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible ${
+          // A status colour and the empty glow stand out by themselves.
+          fillColor || emptyGlow ? '' : 'outline outline-1 outline-[var(--bar-edge)]'
+        }`}
         style={
           shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
@@ -98,16 +82,17 @@ export default function ProgressBar({
         }
         data-testid="progress-track"
       >
-        {/* Empty-pool glow (#517): light inside the trough's interior, pulsing
-            slowly. Rendered first/underneath so a fill covers it up to the
-            current pct — the glow is the empty remainder. */}
+        {/* Empty-pool glow (#517): a lit edge inside the trough with a faint
+            fill and the middle kept dark, so an empty bar can never read as a
+            filled one (#529). Rendered first/underneath so a fill covers it up
+            to the current pct — the glow is the empty remainder. */}
         {emptyGlow && (
           <div
             className="absolute inset-0 rounded-sm animate-pool-glow"
             style={{
-              background:
-                'radial-gradient(120% 100% at 50% 50%, rgb(var(--glow-empty) / 0.3), transparent 75%)',
-              boxShadow: 'inset 0 0 10px rgb(var(--glow-empty) / 0.6)',
+              background: 'rgb(var(--glow-empty) / 0.06)',
+              boxShadow:
+                'inset 0 0 0 1.5px rgb(var(--glow-empty) / 0.8), inset 0 0 6px rgb(var(--glow-empty) / 0.45)',
             }}
             data-testid="progress-glow"
           />
@@ -140,35 +125,17 @@ export default function ProgressBar({
           style={{
             width: `${pct}%`,
             background: fillColor ?? 'var(--grad)',
-            boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
+            boxShadow: gain
+              ? '0 0 12px rgb(var(--accent-rgb) / 0.6)'
+              : fillColor
+                ? undefined
+                : 'inset -1px 0 var(--bar-edge)',
           }}
           data-testid="progress-fill"
         />
 
         {/* Coin & Plus Animation popup on fill head */}
-        {animating && (
-          <div
-            className="absolute top-0 flex items-center gap-1 pointer-events-none z-10"
-            style={{
-              left: `${Math.max(2, Math.min(96, pct))}%`,
-              transform: 'translateX(-50%)',
-            }}
-            data-testid="progress-animation"
-          >
-            {/* Spinning Coin */}
-            <span
-              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow text-dark-gray font-mono font-bold text-sm shadow-md animate-coin-bounce select-none border border-d-yellow"
-              title="Coin"
-            >
-              🪙
-            </span>
-
-            {/* Plus Gain Label */}
-            <span className="font-data font-bold text-sm text-yellow text-shadow animate-plus-float select-none whitespace-nowrap">
-              {gainText || '+'}
-            </span>
-          </div>
-        )}
+        {gain && <BarGain gain={gain} pct={pct} />}
       </div>
     </div>
   );

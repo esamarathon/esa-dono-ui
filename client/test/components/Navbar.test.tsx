@@ -33,9 +33,9 @@ import { getChannels } from '../../src/api/channels';
 import { getFeatureFlags } from '../../src/api/featureFlags';
 import { getPublicEvents } from '../../src/api/events';
 
-function renderNavbar() {
+function renderNavbar(initialEntry = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <FeatureFlagsProvider>
         <CartProvider>
           <Navbar />
@@ -66,6 +66,29 @@ function donor(overrides: Partial<DonorWallet> = {}): DonorWallet {
   };
 }
 
+/** A saved draft pledge in the shell's draft store (#467): $25.00 on the
+ *  marathon Main Channel. The legacy step spelling (#576 decision 11) reads as
+ *  the donate step. */
+function seedDraft() {
+  localStorage.setItem(
+    'donation_draft_v1',
+    JSON.stringify({
+      id: 'nav-draft',
+      updatedAt: Date.now(),
+      amountCents: 2500,
+      selections: [],
+      channelId: 'c1',
+      eventSlug: 'marathon',
+      path: '/donate/marathon/main',
+      comment: '',
+      displayName: '',
+      lastStep: 'browse',
+      tab: 'polls',
+      pendingToken: null,
+    }),
+  );
+}
+
 describe('Navbar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -77,7 +100,9 @@ describe('Navbar', () => {
     vi.mocked(getChannels).mockResolvedValue([]);
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -95,6 +120,25 @@ describe('Navbar', () => {
       '/brand/emblem-dark.svg',
     );
     expect(screen.queryByText('esa dono')).not.toBeInTheDocument();
+  });
+
+  it('shows the total raised only when the shell passes the slot (#581)', async () => {
+    render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <CartProvider>
+            <Navbar total={<span data-testid="nav-total-slot">total</span>} />
+          </CartProvider>
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId('nav-total-slot')).toBeVisible();
+    // jsdom does no layout: pin what index.css reads for --nav-bottom, and the
+    // height of the links row that scrolls away on phones.
+    expect(screen.getByRole('navigation')).toHaveClass('donor-nav', 'top-[-56px]', 'lg:top-0');
+    // Staff shells render the plain Navbar: no slot, no total on staff pages.
+    renderNavbar();
+    expect(screen.getAllByTestId('nav-total-slot')).toHaveLength(1);
   });
 
   it('shows the light-background ESA emblem in light mode, still linked home (#198)', async () => {
@@ -126,7 +170,9 @@ describe('Navbar', () => {
     // follows the calendar while the seasonal-themes flag is on (#402).
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': true,
     });
@@ -153,6 +199,14 @@ describe('Navbar', () => {
       '/brand/cube-winter-dark.svg',
     );
     month.mockRestore();
+  });
+
+  it('drops the home nav item while the logo keeps the homepage link (#576)', async () => {
+    renderNavbar();
+    expect(await screen.findByRole('link', { name: 'ESA home' })).toHaveAttribute('href', '/');
+    // Accessible names match whole strings, so this catches only the text nav
+    // item, never the logo's "ESA home".
+    expect(screen.queryByRole('link', { name: 'home' })).not.toBeInTheDocument();
   });
 
   it('hides the login entry under the account menu when no donor token is present', async () => {
@@ -241,33 +295,48 @@ describe('Navbar', () => {
     expect(screen.queryByText('Logged in as')).toBeNull();
   });
 
-  it('offers resume to the saved Channel and step outside donate, with no cart button', async () => {
-    localStorage.setItem(
-      'donation_draft_v1',
-      JSON.stringify({
-        id: 'nav-draft',
-        updatedAt: Date.now(),
-        amountCents: 2500,
-        selections: [],
-        channelId: 'c1',
-        eventSlug: 'marathon',
-        path: '/donate/marathon/main',
-        comment: '',
-        displayName: '',
-        lastStep: 'browse',
-        tab: 'polls',
-        pendingToken: null,
-      }),
-    );
+  it('labels the donation link donate with no draft outside the flow too (#576)', async () => {
+    renderNavbar('/help');
+    expect(await screen.findByRole('link', { name: 'donate' })).toHaveAttribute('href', '/donate');
+  });
+
+  it('offers resume to the saved Channel and step outside the flow, with no cart button (#576)', async () => {
+    seedDraft();
     vi.mocked(getChannels).mockResolvedValue([
       { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
     ]);
-    renderNavbar();
+    renderNavbar('/help');
     expect(await screen.findByRole('link', { name: 'resume $25.00 donation' })).toHaveAttribute(
       'href',
-      '/donate/marathon/main?step=browse&tab=polls&channel=c1',
+      '/donate/marathon/main?step=donate&tab=polls&channel=c1',
     );
     expect(screen.queryByRole('button', { name: /cart/i })).not.toBeInTheDocument();
+    // Phones hear the whole label but show a short one, so the links stay on the
+    // one row the sticky navbar scrolls away (#581).
+    expect(screen.getByText('donation')).toHaveClass('max-sm:sr-only');
+  });
+
+  it('does not offer to resume the untouched draft the donate page saves on opening', async () => {
+    seedDraft();
+    const draft = JSON.parse(localStorage.getItem('donation_draft_v1')!);
+    localStorage.setItem('donation_draft_v1', JSON.stringify({ ...draft, amountCents: 1000 }));
+    renderNavbar('/help');
+    expect(await screen.findByRole('link', { name: 'donate' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^resume/ })).not.toBeInTheDocument();
+  });
+
+  it('reads donate at / with a draft, since / counts as inside the flow (#576)', async () => {
+    seedDraft();
+    vi.mocked(getChannels).mockResolvedValue([
+      { id: 'c1', name: 'Main', slug: 'main', event_id: 'e1', is_active: true },
+    ]);
+    renderNavbar('/');
+    // The label is plain here, but the link still returns to the draft.
+    expect(await screen.findByRole('link', { name: 'donate' })).toHaveAttribute(
+      'href',
+      '/donate/marathon/main?step=donate&tab=polls&channel=c1',
+    );
+    expect(screen.queryByRole('link', { name: 'resume $25.00 donation' })).not.toBeInTheDocument();
   });
 
   it('hides the auctions nav link when the auctions feature flag is disabled', async () => {
@@ -279,11 +348,22 @@ describe('Navbar', () => {
   it('shows the auctions nav link when the auctions feature flag is enabled', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': false,
     });
     renderNavbar();
     expect(await screen.findByText('auctions')).toBeDefined();
+  });
+
+  it('keeps the top bar inside a 320px viewport (#574)', async () => {
+    renderNavbar();
+    // jsdom does not lay out: pin the responsive spacing that keeps the row
+    // (mark, links, donate, account) inside 320px — the real fit is measured
+    // in a browser at 320px, 375px and 1920px.
+    const nav = screen.getByRole('navigation');
+    expect(nav).toHaveClass('max-sm:gap-3', 'max-sm:px-4');
   });
 });

@@ -12,6 +12,7 @@ import {
   effectiveStock,
   targetEligibility,
   isAvailableOn,
+  planAutoPollPick,
   planPledge,
   pollEligibility,
   pollOptionEligibility,
@@ -19,10 +20,15 @@ import {
   sameVariant,
   sellableUnits,
   unitKey,
+  type AutoOptOut,
+  type AutoOptOutCategory,
+  type AutoPickPoll,
   type PledgePlan,
   type PledgeSelection,
 } from '@dono/shared';
 import { getRewards } from '../api/rewards';
+import { CATEGORY_TABS } from '../lib/categoryWords';
+import { claimFieldsFor } from '../lib/rewardClaimFields';
 import { rewardLineLabel, siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getTargets } from '../api/targets';
@@ -37,6 +43,7 @@ import {
   type DefaultTargetPreview,
 } from '../api/pledge';
 import { isSessionActive } from '../utils/authToken';
+import { useFeatureFlags } from './FeatureFlagsContext';
 import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_TARGET_AMOUNT } from '../config';
 import {
   apiErrorMessage,
@@ -68,8 +75,12 @@ const asPoll = (p: Poll) => ({
   allow_custom_entries: !!p.allow_custom_entries,
 });
 
-export type DraftStep = 'amount' | 'browse' | 'review';
+/** The donate flow has two steps: donate and review (#576 decision 11). Drafts
+ *  saved before the D2 page carry `amount` or `browse`; parseDraft reads both as
+ *  `donate`. */
+export type DraftStep = 'donate' | 'review';
 export type IncentiveCategory = 'rewards' | 'polls' | 'targets';
+
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -83,6 +94,12 @@ export interface DraftPledge {
   lastStep: DraftStep;
   tab: IncentiveCategory;
   pendingToken: string | null;
+  /**
+   * Categories whose automatic money the donor removed at review (#516). It
+   * lasts until the donor undoes it — also across amount and pick changes and
+   * back-navigation, because it lives in the draft, not in the review render.
+   */
+  autoOptOut: AutoOptOut;
 }
 const STORAGE_KEY = 'donation_draft_v1';
 const TTL = 24 * 60 * 60 * 1000;
@@ -96,6 +113,11 @@ function parseDraft(raw: string | null): DraftPledge | null {
     // A draft saved before the goal -> target rename (#510) keeps its old
     // names; read them as the new ones instead of dropping the cart.
     if (d && (d.tab as string) === 'goals') d.tab = 'targets';
+    // A draft saved before the two-step D2 page (#576) opened at `amount` or
+    // `browse`; both open at the donate step now. Read raw JSON, not the type:
+    // the old values are exactly what this maps.
+    if (d && ((d.lastStep as string) === 'amount' || (d.lastStep as string) === 'browse'))
+      d.lastStep = 'donate';
     if (d && Array.isArray(d.selections))
       for (const i of d.selections) if (i && (i.kind as string) === 'GOAL') i.kind = 'TARGET';
     if (
@@ -107,7 +129,7 @@ function parseDraft(raw: string | null): DraftPledge | null {
       d.amountCents < 100 ||
       d.amountCents > 2147483647 ||
       !Array.isArray(d.selections) ||
-      !['amount', 'browse', 'review'].includes(d.lastStep) ||
+      !['donate', 'review'].includes(d.lastStep) ||
       !['rewards', 'polls', 'targets'].includes(d.tab) ||
       typeof d.path !== 'string' ||
       !/^\/donate(?:\/[a-z0-9-]+){0,2}$/.test(d.path) ||
@@ -118,6 +140,13 @@ function parseDraft(raw: string | null): DraftPledge | null {
       (d.pendingToken !== null && typeof d.pendingToken !== 'string')
     )
       return null;
+    // Drafts saved before #516 have no opt-out; anything malformed reads as
+    // today's behaviour (both false), never as a dropped cart.
+    const opt = d.autoOptOut as Partial<AutoOptOut> | undefined;
+    d.autoOptOut = {
+      poll: opt?.poll === true,
+      target: opt?.target === true,
+    };
     if (
       d.selections.some(
         (i) =>
@@ -188,7 +217,8 @@ interface DraftContextValue {
   confirmAmount: (amount: number, step: DraftStep) => void;
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
-  addSelection: (item: DraftSelection) => void;
+  /** False when the draft refused the edit, as for removeSelection. */
+  addSelection: (item: DraftSelection) => boolean;
   removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => boolean;
   incrementRewardQuantity: (id: string, variantId?: string | null) => void;
   decrementRewardQuantity: (id: string, variantId?: string | null) => void;
@@ -196,10 +226,14 @@ interface DraftContextValue {
   setEmail: (email: string) => void;
   setComment: (comment: string) => void;
   setDisplayName: (name: string) => void;
+  /** Remove or restore one category's automatic money at review (#516). */
+  setAutoOptOut: (category: AutoOptOutCategory, optedOut: boolean) => void;
   plan: PledgePlan | null;
   notices: string[];
   error: string;
   busy: boolean;
+  /** A payment redirect is in flight: the browser is leaving for the payment page. */
+  redirecting: boolean;
   reviewReady: boolean;
   pending: Pledge | null;
   paymentChecking: boolean;
@@ -217,6 +251,8 @@ interface DraftContextValue {
   editPending: () => Promise<void>;
   continuePayment: () => Promise<void>;
   prefillFromLink: (params: URLSearchParams) => string | null;
+  /** The Channel of the incentive a link names; null for a shared or unknown one. */
+  linkedChannelId: (params: URLSearchParams) => string | null;
   paymentObserver: (token: string) => (pledge: Pledge) => void;
 }
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -251,6 +287,10 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   /** The newest catalog refresh, so a superseded one never applies or releases its UI. */
   const catalogRequest = useRef(0);
   const [busy, setBusy] = useState(false);
+  /** The browser is leaving for the payment page after a confirmed pledge. The
+   *  read-only review must not render before that navigation; it shows when the
+   *  donor comes back. */
+  const [redirecting, setRedirecting] = useState(false);
   const [reviewReady, setReviewReady] = useState(false);
   const [externalRevision, setExternalRevision] = useState(0);
   const [pending, setPending] = useState<Pledge | null>(null);
@@ -325,9 +365,14 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       const structural = 'selections' in patch || 'amountCents' in patch || 'channelId' in patch;
       if (structural && catalogLock.current) return false;
       setError('');
-      if (structural) {
+      // Removing/restoring automatic money (#516) changes the plan like a
+      // structural edit, but it never needs a catalog refresh, so the review
+      // stays ready and only an outstanding server correction is dropped.
+      if (structural || 'autoOptOut' in patch) {
         setCorrectedPlan(null);
         setCorrected(false);
+      }
+      if (structural) {
         setReviewReady(false);
       }
       store({ ...d, ...patch, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
@@ -529,6 +574,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const editPending = useCallback(() => paymentAction(cancelPledge), [paymentAction]);
   const continuePayment = useCallback(() => paymentAction(continuePledge, true), [paymentAction]);
 
+  // A Back from the payment page can restore this page from bfcache with the
+  // redirect still marked: the read-only review shows on the way back.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setRedirecting(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
+
   useEffect(() => {
     if (!draft?.pendingToken) return;
     const unchanged = guard();
@@ -606,7 +661,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     const availableChannel = !!channel;
     if (d.channelId && !availableChannel)
       changes.push(
-        'Channel is no longer available. Choose a Channel; shared selections and your amount are kept.',
+        'Stream is no longer available. Choose a stream; shared selections and your amount are kept.',
       );
     // ADR-0012: the Channel's own items, or shared items of its Event (null: shared only).
     const scope = channel ?? null;
@@ -615,7 +670,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     for (const item of d.selections) {
       let next = { ...item };
       let reason = '';
-      if (item.channel_id && item.channel_id !== channel?.id) reason = 'Channel item removed';
+      if (item.channel_id && item.channel_id !== channel?.id) reason = 'Stream item removed';
       else if (item.kind === 'REWARD') {
         const r = fresh.r.find((r) => r.id === item.target_id);
         const v = item.variant_id ? r?.variants?.find((v) => v.id === item.variant_id) : null;
@@ -824,14 +879,44 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [catalogRow, availableOn],
   );
   const selections = draft?.selections ?? [];
+  const { flags } = useFeatureFlags();
   const plan = useMemo(() => {
     if (pending?.format === 'POOLED') return pending.plan;
     if (correctedPlan) return correctedPlan;
     if (!draft) return null;
     try {
+      // The automatic poll pick (#585) is computed with the shared rule from
+      // this catalog's live votes and the public flags — the server recomputes
+      // it at createPledge and the exact comparison ties the two together.
+      const pickPolls: AutoPickPoll[] = allPolls.map((poll) => ({
+        id: poll.id,
+        title: poll.title,
+        is_active: poll.is_active !== false,
+        ends_at: poll.ends_at ?? null,
+        channel_id: poll.channel_id ?? null,
+        event_id: poll.event_id,
+        allow_custom_entries: !!poll.allow_custom_entries,
+        options: (poll.options ?? []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          votes_cents: option.votes_cents,
+          status: option.status ?? 'ACTIVE',
+        })),
+      }));
       return planPledge({
         pledge_amount_cents: draft.amountCents,
         available_wallet_cents: wallet,
+        auto_opt_out: draft.autoOptOut,
+        auto_poll_pick: planAutoPollPick({
+          pledge_amount_cents: draft.amountCents,
+          has_poll_selection: draft.selections.some(
+            (item) => item.kind === 'POLL_VOTE' || item.kind === 'POLL_CUSTOM',
+          ),
+          comment_present: draft.comment.trim().length > 0,
+          flags,
+          polls: pickPolls,
+          channel: channels.find((channel) => channel.id === draft.channelId) ?? null,
+        }),
         selections: draft.selections.map((i, index): PledgeSelection => ({
           ...i,
           insertion_order: i.insertion_order ?? index,
@@ -840,7 +925,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     } catch {
       return null;
     }
-  }, [pending, correctedPlan, draft, wallet]);
+  }, [pending, correctedPlan, draft, wallet, flags, allPolls, channels]);
 
   const selectChannel = useCallback(
     (id: string, path = '/donate', eventSlug: string | null = null) => {
@@ -906,7 +991,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         return;
       if (current.current) edit({ amountCents: amount, lastStep: step });
       else {
-        setSuccess(null);
         store({
           id: crypto.randomUUID(),
           updatedAt: Date.now(),
@@ -917,8 +1001,10 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           comment: '',
           displayName: localStorage.getItem(NAME_KEY) ?? '',
           lastStep: step,
-          tab: 'rewards',
+          // The donate page opens on its first category.
+          tab: CATEGORY_TABS[0]!.tab,
           pendingToken: null,
+          autoOptOut: { poll: false, target: false },
         });
       }
       if (step === 'review') void loadEditable(true);
@@ -926,12 +1012,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [edit, store, loadEditable],
   );
   const addSelection = useCallback(
-    (item: DraftSelection) => {
+    (item: DraftSelection): boolean => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current || catalogLock.current) return;
+      if (!d || d.pendingToken || flight.current || catalogLock.current) return false;
       const reward = allRewards.find((r) => r.id === item.target_id);
       const row = catalogRow(item);
-      if (!availableOn(row, d.channelId)) return;
+      if (!availableOn(row, d.channelId)) return false;
       const scope = row?.channel_id;
       const old = d.selections.find(
         (i) =>
@@ -955,7 +1041,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             }
           : {}),
       };
-      edit({
+      return edit({
         selections: old ? d.selections.map((i) => (i === old ? next : i)) : [...d.selections, next],
       });
     },
@@ -999,6 +1085,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [allRewards, removeSelection, addSelection],
   );
 
+  // The whole catalog, not the selected Stream's part of it: a link to another
+  // Stream's incentive must find it.
+  const linkedChannelId = useCallback(
+    (params: URLSearchParams) =>
+      allRewards.find((r) => r.id === params.get('reward'))?.channel_id ??
+      allPolls.find((p) => p.id === params.get('poll'))?.channel_id ??
+      allTargets.find((g) => g.id === (params.get('target') ?? params.get('goal')))?.channel_id ??
+      null,
+    [allRewards, allPolls, allTargets],
+  );
   const prefillFromLink = useCallback(
     (params: URLSearchParams): string | null => {
       const d = current.current;
@@ -1012,14 +1108,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           return 'That reward is no longer available.';
         // Unit identity (#67): a share link names the variant by its options_key.
         // A variant reward without a matching variant never creates a
-        // variant-less line — the donor picks the option on the reward card.
+        // variant-less line — the donor picks the option in the reward's dialog.
         const variant = params.get('variant')
           ? (r.variants?.find(
               (v) => v.options_key === params.get('variant') && v.is_active !== false,
             ) ?? null)
           : null;
-        if (sellableUnits(r).some((u) => u.variant) && !variant)
-          return 'Choose an option for that reward, then add it.';
+        // The link opens that reward's dialog, which asks for the option, or for
+        // the answer the server requires.
+        if (sellableUnits(r).some((u) => u.variant) && !variant) return null;
+        if (claimFieldsFor(r).some((f) => f.required)) return null;
         // Cap check (#67): stock, per-donation cap and per-account quota.
         if (effectiveStock(r, variant) <= 0) return 'That reward is no longer available.';
         if (stepperMax(r, variant) < 1) return 'You have reached the limit for that reward.';
@@ -1072,7 +1170,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (consumedLinks.current.has(key)) return null;
       if (item.channel_id && item.channel_id !== d.channelId) {
         selectChannel(item.channel_id);
-        return 'Confirm the Channel switch, then apply this link.';
+        return 'Confirm the stream switch, then apply this link.';
       }
       consumedLinks.current.add(key);
       addSelection(item);
@@ -1108,6 +1206,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
         pledge_amount_cents: d.amountCents,
         draft_id: d.id,
         plan,
+        auto_opt_out: d.autoOptOut,
         channel_id: d.channelId,
         email: email.trim() || undefined,
         comment: d.comment.trim() || undefined,
@@ -1126,6 +1225,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (!valid()) return;
       localStorage.setItem(EMAIL_KEY, email.trim());
       localStorage.setItem(NAME_KEY, d.displayName.trim());
+      // Mark the redirect in the SAME update as the pending token: the read-only
+      // review must never render before the navigation away, only on the way
+      // back. Without a payment page to open, the review is the outcome.
+      const toPayment =
+        result.payment_state === 'OPEN' && result.can_continue ? result.donate_url : null;
+      if (toPayment) setRedirecting(true);
       store({
         ...d,
         pendingToken: result.pledge_token,
@@ -1135,8 +1240,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       applyPayment(result);
       if (result.checkout_error) setError(result.checkout_error);
       // Persist the token BEFORE leaving this page. Never clear on checkout.
-      if (result.payment_state === 'OPEN' && result.can_continue && result.donate_url)
-        window.location.assign(result.donate_url);
+      if (toPayment) window.location.assign(toPayment);
     } catch (e) {
       if (!valid()) return;
       const data = (e as { response?: { status?: number; data?: { plan?: PledgePlan } } }).response;
@@ -1178,6 +1282,17 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           }
         }
         setNotices((old) => [...old, ...changes]);
+        // A changed automatic pick (#585) is silent in the per-row notices; name
+        // it so the donor knows why the corrected review differs. The comment
+        // rules still update the shown rows live (PledgeReview), so a typed
+        // comment never waives the correction itself.
+        const shownPick = plan.auto_poll_pick;
+        const correctedPick = nextPlan.auto_poll_pick;
+        if (
+          (shownPick?.option_id ?? null) !== (correctedPick?.option_id ?? null) ||
+          (shownPick?.amount_cents ?? null) !== (correctedPick?.amount_cents ?? null)
+        )
+          setNotices((old) => [...old, 'The automatic pick was updated in the corrected review']);
         store({ ...d, selections: repaired, updatedAt: Math.max(Date.now(), d.updatedAt + 1) });
         setCorrectedPlan(nextPlan);
         setCorrected(true);
@@ -1216,10 +1331,15 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setEmail,
     setComment: (comment) => edit({ comment }),
     setDisplayName: (displayName) => edit({ displayName }),
+    setAutoOptOut: (category, optedOut) => {
+      const d = current.current;
+      if (d) edit({ autoOptOut: { ...d.autoOptOut, [category]: optedOut } });
+    },
     plan,
     notices,
     error,
     busy,
+    redirecting,
     reviewReady,
     pending,
     paymentChecking,
@@ -1240,6 +1360,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     editPending,
     continuePayment,
     prefillFromLink,
+    linkedChannelId,
     paymentObserver,
   };
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;

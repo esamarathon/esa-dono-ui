@@ -4,8 +4,14 @@ import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import yaml from 'js-yaml';
 import prisma from '../../lib/prisma.js';
-import { DEFAULT_MAX_ENTRY_CHARS, planPledge, type PledgePlan } from '@dono/shared';
+import {
+  DEFAULT_MAX_ENTRY_CHARS,
+  planAutoPollPick,
+  planPledge,
+  type PledgePlan,
+} from '@dono/shared';
 import { createPledge, type PledgeItemInput } from '../../services/pledge.js';
+import { invalidateFlagCache } from '../../services/featureFlags.js';
 import { createTestChannel, DEFAULT_EVENT_ID, ensureDefaultEvent } from '../helpers/fixtures.js';
 
 beforeAll(async () => {
@@ -226,7 +232,7 @@ describe('pooled pledge creation on SQLite', () => {
     expect(result.plan.selections[0]!.label).toBe('Shirt');
   });
 
-  it('names every stored line at plan time and returns the Channel name (#FB-33150ba2)', async () => {
+  it('names every stored line at plan time and returns the Channel name and its Event (#581)', async () => {
     const channel = await createTestChannel(prisma);
     channels.push(channel.id);
     const reward = await prisma.reward.create({
@@ -283,6 +289,10 @@ describe('pooled pledge creation on SQLite', () => {
       'Runner Pizza Fund',
     ]);
     expect(result.channel_name).toBe(channel.name);
+    // The receipt's own Event (#581): name and slug in every read shape.
+    const event = await prisma.event.findUniqueOrThrow({ where: { id: DEFAULT_EVENT_ID } });
+    expect(result.event_name).toBe(event.name);
+    expect(result.event_slug).toBe(event.slug);
   });
 
   it('allows corrected surviving selections to be resubmitted without losing their insertion order', async () => {
@@ -650,5 +660,259 @@ describe('pooled pledge creation on SQLite', () => {
       source: 'donor',
       data: JSON.stringify({ label: exact }),
     });
+  });
+});
+
+describe('automatic poll pick at createPledge (#585)', () => {
+  const FLAG_NAMES = [
+    'auto-poll-pick',
+    'auto-poll-pick-with-comment',
+    'auto-target-pick-with-comment',
+  ];
+
+  async function setFlags(states: Record<string, boolean>) {
+    for (const name of FLAG_NAMES)
+      await prisma.featureFlag.upsert({
+        where: { name },
+        update: { is_enabled: states[name] ?? false },
+        create: { name, description: `test ${name}`, is_enabled: states[name] ?? false },
+      });
+    invalidateFlagCache();
+  }
+
+  afterEach(async () => {
+    await prisma.featureFlag.deleteMany({ where: { name: { in: FLAG_NAMES } } });
+    invalidateFlagCache();
+  });
+
+  async function makePoll(channelId: string) {
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Any%',
+        ends_at: new Date(Date.now() + 3_600_000),
+        channel_id: channelId,
+        options: {
+          create: [
+            { label: 'A', votes_cents: 500 },
+            { label: 'B', votes_cents: 0 },
+          ],
+        },
+      },
+      include: { options: true },
+    });
+    polls.push(poll.id);
+    return poll;
+  }
+
+  /** The plan as the donor client computes it: the same shared rule, live votes. */
+  function clientPlan(input: {
+    channel: { id: string; event_id: string };
+    poll: Awaited<ReturnType<typeof makePoll>>;
+    comment_present: boolean;
+    flags: { 'auto-poll-pick': boolean; 'auto-poll-pick-with-comment': boolean };
+  }) {
+    return planPledge({
+      pledge_amount_cents: 1000,
+      selections: [],
+      available_wallet_cents: null,
+      auto_poll_pick: planAutoPollPick({
+        pledge_amount_cents: 1000,
+        has_poll_selection: false,
+        comment_present: input.comment_present,
+        flags: input.flags,
+        polls: [input.poll],
+        channel: input.channel,
+      }),
+    });
+  }
+
+  it('accepts the client-computed plan unchanged and fixes the pick in an auto item', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const plan = clientPlan({
+      channel,
+      poll,
+      comment_present: false,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+    });
+    // The tie limit only: $5 ties the leader, the rest of the $10 Pool is not planned.
+    expect(plan.auto_poll_pick).toMatchObject({
+      poll_id: poll.id,
+      option_id: poll.options[1]!.id,
+      amount_cents: 500,
+    });
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    const result = await createPledge({
+      draft_id,
+      pledge_amount_cents: 1000,
+      items: [],
+      channel_id: channel.id,
+      plan,
+    });
+    expect(result).toMatchObject({
+      format: 'POOLED',
+      plan: {
+        auto_poll_pick: {
+          poll_id: poll.id,
+          option_id: poll.options[1]!.id,
+          amount_cents: 500,
+          label: 'B',
+          poll_title: 'Any%',
+        },
+      },
+    });
+    expect(result.items).toMatchObject([
+      {
+        kind: 'POLL_VOTE',
+        target_id: poll.options[1]!.id,
+        poll_id: poll.id,
+        amount_cents: 500,
+        source: 'auto',
+      },
+    ]);
+  });
+
+  it('rejects a stale shown pick with the corrected review and stores nothing', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const plan = clientPlan({
+      channel,
+      poll,
+      comment_present: false,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+    });
+    const stale = {
+      ...plan,
+      auto_poll_pick: { ...plan.auto_poll_pick!, amount_cents: 38 },
+    };
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    await expect(
+      createPledge({
+        draft_id,
+        pledge_amount_cents: 1000,
+        items: [],
+        channel_id: channel.id,
+        plan: stale,
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      plan: { auto_poll_pick: { option_id: poll.options[1]!.id, amount_cents: 500 } },
+    });
+    expect(await prisma.pendingPledge.count({ where: { draft_id } })).toBe(0);
+  });
+
+  it('plans no pick while the flags are off', async () => {
+    await setFlags({});
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const plan = clientPlan({
+      channel,
+      poll,
+      comment_present: false,
+      flags: { 'auto-poll-pick': false, 'auto-poll-pick-with-comment': true },
+    });
+    expect(plan.auto_poll_pick).toBeNull();
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    const result = await createPledge({
+      draft_id,
+      pledge_amount_cents: 1000,
+      items: [],
+      channel_id: channel.id,
+      plan,
+    });
+    expect(result).toMatchObject({ plan: { auto_poll_pick: null } });
+    expect(result.items).toEqual([]);
+  });
+
+  it('a comment turns the pick off unless auto-poll-pick-with-comment is on', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const commented = clientPlan({
+      channel,
+      poll,
+      comment_present: true,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+    });
+    expect(commented.auto_poll_pick).toBeNull();
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    const off = await createPledge({
+      draft_id,
+      pledge_amount_cents: 1000,
+      items: [],
+      channel_id: channel.id,
+      comment: "runner's choice",
+      plan: commented,
+    });
+    expect(off).toMatchObject({ plan: { auto_poll_pick: null } });
+    expect(off.items).toEqual([]);
+
+    await setFlags({ 'auto-poll-pick': true, 'auto-poll-pick-with-comment': true });
+    const withComment = clientPlan({
+      channel,
+      poll,
+      comment_present: true,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': true },
+    });
+    expect(withComment.auto_poll_pick).toMatchObject({ amount_cents: 500 });
+    const secondDraft = crypto.randomUUID();
+    drafts.push(secondDraft);
+    const on = await createPledge({
+      draft_id: secondDraft,
+      pledge_amount_cents: 1000,
+      items: [],
+      channel_id: channel.id,
+      comment: "runner's choice",
+      plan: withComment,
+    });
+    expect(on).toMatchObject({ plan: { auto_poll_pick: { amount_cents: 500 } } });
+    expect(on.items).toMatchObject([{ source: 'auto', amount_cents: 500 }]);
+  });
+
+  it('keeps the removed pick in the plan but creates no item (#516 ✕)', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const auto_opt_out = { poll: true, target: false };
+    const plan = planPledge({
+      pledge_amount_cents: 1000,
+      selections: [],
+      available_wallet_cents: null,
+      auto_opt_out,
+      auto_poll_pick: planAutoPollPick({
+        pledge_amount_cents: 1000,
+        has_poll_selection: false,
+        comment_present: false,
+        flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+        polls: [poll],
+        channel,
+      }),
+    });
+    const draft_id = crypto.randomUUID();
+    drafts.push(draft_id);
+    const result = await createPledge({
+      draft_id,
+      pledge_amount_cents: 1000,
+      items: [],
+      channel_id: channel.id,
+      auto_opt_out,
+      plan,
+    });
+    // The plan still names what the ✕ removed (the review's undo needs the
+    // amount), but the removed money records nothing.
+    expect(result).toMatchObject({ plan: { auto_poll_pick: { amount_cents: 500 } } });
+    expect(result.items).toEqual([]);
   });
 });

@@ -47,7 +47,9 @@ describe('FeedbackButton', () => {
   it('does not render when the feedback flag is off', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -59,7 +61,9 @@ describe('FeedbackButton', () => {
   it('renders the floating button when the flag is on', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -70,7 +74,9 @@ describe('FeedbackButton', () => {
   it('captures the whole page from its top, laid out at the real window height', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -93,7 +99,9 @@ describe('FeedbackButton', () => {
   it('excludes the widget and the modal overlay from the capture', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -110,7 +118,9 @@ describe('FeedbackButton', () => {
   it('retains the text and shows a retry button when submission fails', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -134,7 +144,9 @@ describe('FeedbackButton', () => {
   it('never shows the captured screenshot to the sender — text box and submit only', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -151,7 +163,9 @@ describe('FeedbackButton', () => {
   it('sends text, metadata, the scroll position, the snapshot and the diagnostics payload', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });
@@ -189,7 +203,9 @@ describe('FeedbackButton', () => {
     vi.mocked(getSession).mockResolvedValue({ authenticated: false });
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: true,
       'seasonal-themes': false,
     });

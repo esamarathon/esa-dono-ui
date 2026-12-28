@@ -7,12 +7,22 @@
 //  - imported incentives start INACTIVE and are stamped
 //    "crew-corner:incentive:<id>"; re-runs update only stamped rows and never
 //    touch hand-made incentives;
+//  - a conflict is found before the first write, and a proposal that changed
+//    type is never imported twice;
+//  - the CLI only queues webhook messages — the server delivers them;
 //  - every proposal in an imported status is accounted for; skips carry a
 //    reason the operator must resolve.
 //
 // Crew Corner proposal ids are globally unique, so every test imports its own
 // id base — one proposal must never land on two Events.
 
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, it, expect, afterAll } from 'vitest';
 import { createDatabaseClient } from '../../lib/databaseClient.js';
 import {
@@ -312,5 +322,111 @@ describe('runImport', () => {
       target_cents: 10_000,
       is_active: false,
     });
+  });
+
+  it('ignores stray spaces and repeats in titles and option labels on re-import', async () => {
+    const id = 601;
+    const slug = 'cc-spaces';
+    const input = exportWith(
+      [
+        proposal({
+          id,
+          type: 'bidwar',
+          name: ' Pick a name ',
+          options: ['Madeline ', 'Madeline', ' ', 'Theo'],
+        }),
+      ],
+      slug,
+    );
+    await runImport(input, { slug }, { apply: true });
+    const again = await runImport(input, { slug }, { apply: true });
+    expect(again.counts).toMatchObject({ create: 0, update: 0, unchanged: 1 });
+
+    const poll = await prisma.poll.findUniqueOrThrow({
+      where: { external_id: incentiveExternalId(id) },
+      include: { options: true },
+    });
+    expect(poll.title).toBe('Pick a name');
+    expect(poll.options.map((o) => o.label).sort()).toEqual(['Madeline', 'Theo']);
+  });
+
+  it('skips a proposal that changed type instead of importing it twice', async () => {
+    const id = 701;
+    const external_id = incentiveExternalId(id);
+    const slug = 'cc-type-change';
+    const goal = proposal({ id, type: 'goal', name: 'Was a goal', suggestedAmount: 50 });
+    await runImport(exportWith([goal], slug), { slug }, { apply: true });
+
+    const bidwar = { ...goal, type: 'bidwar', options: ['A', 'B'] };
+    const report = await runImport(exportWith([bidwar], slug), { slug }, { apply: true });
+    expect(report.counts).toMatchObject({ create: 0, update: 0, unchanged: 0, skip: 1 });
+    expect(report.lines.at(-1)).toMatchObject({ action: 'SKIP', kind: 'PROPOSAL' });
+    expect(report.lines.at(-1)!.detail).toContain('already imported as TARGET');
+    expect(await prisma.poll.findUnique({ where: { external_id } })).toBeNull();
+    expect(await prisma.fundTarget.findUnique({ where: { external_id } })).not.toBeNull();
+  });
+
+  it('reports conflicts before writing, in the dry run and with --apply', async () => {
+    const slug = 'cc-conflict-source';
+    const input = exportWith(fixture(800), slug);
+    await runImport(input, { slug }, { apply: true });
+
+    for (const apply of [false, true]) {
+      // Same Channel name on a new Event.
+      await expect(
+        runImport(exportWith(fixture(900), slug), { slug: 'cc-conflict-new' }, { apply }),
+      ).rejects.toThrow(/Channel name .* is already used on Event cc-conflict-source/);
+      // Incentives already stamped on the other Event.
+      await expect(
+        runImport(input, { slug: 'cc-conflict-new', channelName: 'cc conflict new' }, { apply }),
+      ).rejects.toThrow(/exists on another Event/);
+      expect(await prisma.event.findUnique({ where: { slug: 'cc-conflict-new' } })).toBeNull();
+    }
+  });
+});
+
+describe('import:crew-corner CLI', () => {
+  it('queues webhook messages without delivering them', async () => {
+    const slug = 'cc-cli-webhooks';
+    const input = exportWith(fixture(1000), slug);
+    const server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(input));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'cc-import-cli-'));
+    const tokenFile = path.join(dir, 'token.txt');
+    writeFileSync(tokenFile, 'test-token');
+    const destination = await prisma.webhookDestination.create({
+      data: {
+        url: `${baseUrl}/hook`,
+        secret: 'cc-cli-secret',
+        event_types: JSON.stringify(['incentive.created']),
+      },
+    });
+    try {
+      const serverDir = path.resolve(import.meta.dirname, '../..');
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        [
+          ...['--import', 'tsx', 'scripts/crew-corner-import-cli.ts', '--event', slug],
+          ...['--token-file', tokenFile, '--base-url', baseUrl, '--apply'],
+        ],
+        { cwd: serverDir, env: { ...process.env, NODE_ENV: 'development' } },
+      );
+      expect(stdout).toContain('Incentives: 4 create');
+
+      const deliveries = await prisma.webhookDelivery.findMany({
+        where: { destination_id: destination.id },
+      });
+      expect(deliveries).toHaveLength(4);
+      expect(deliveries.map((d) => [d.status, d.attempts])).toEqual(Array(4).fill(['PENDING', 0]));
+    } finally {
+      await prisma.webhookDelivery.deleteMany({ where: { destination_id: destination.id } });
+      await prisma.webhookDestination.delete({ where: { id: destination.id } });
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

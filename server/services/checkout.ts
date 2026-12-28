@@ -1,7 +1,12 @@
 import prisma from '../lib/prisma.js';
 import { httpError } from '../lib/httpError.js';
 import { intakeDonation } from './donation.js';
-import { createCheckoutForPledge, pledgeResponse, type WalletDonor } from './pledge.js';
+import {
+  createCheckoutForPledge,
+  pledgeResponse,
+  PLEDGE_INCLUDE,
+  type WalletDonor,
+} from './pledge.js';
 import {
   expireCheckoutSession,
   retrieveCheckoutSession,
@@ -13,7 +18,7 @@ import {
 export async function getPledge(token: string) {
   const pledge = await prisma.pendingPledge.findUnique({
     where: { pledge_token: token },
-    include: { items: true, channel: { select: { name: true } } },
+    include: PLEDGE_INCLUDE,
   });
   if (!pledge) throw httpError(404, 'Pledge not found');
   return pledge;

@@ -45,7 +45,7 @@ export default function AdminBlockedWords() {
 
       <div className="flex gap-2 mb-4">
         <input
-          className="flex-1 px-3 py-2 text-sm"
+          className="flex-1 min-w-0 px-3 py-2 text-sm"
           placeholder="Add a word..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -69,10 +69,13 @@ export default function AdminBlockedWords() {
             {words.map((w) => (
               <div
                 key={w.id}
-                className="flex justify-between items-center text-sm py-1 px-2 rounded-sm"
+                className="flex justify-between items-center gap-x-3 text-sm py-1 px-2 rounded-sm"
                 style={{ background: 'var(--row-alt)' }}
               >
-                <span className="font-mono text-sm" style={{ color: 'var(--danger-text)' }}>
+                <span
+                  className="min-w-0 break-words font-mono text-sm"
+                  style={{ color: 'var(--danger-text)' }}
+                >
                   {w.word}
                 </span>
                 <button

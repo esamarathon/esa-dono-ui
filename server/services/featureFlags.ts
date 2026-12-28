@@ -39,9 +39,19 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
       'Automatic target fallback past the Default target lists: target-Pool money continues to the eligible target closest to completion, own Channel targets first, then shared targets. Off leaves that money Unused pool money for a moderator to assign.',
   },
   {
-    name: 'event-total',
+    name: 'auto-poll-pick',
     description:
-      "The Event's money raised so far on its donation page. Off keeps the donor site free of totals; the stream overlay remains the public fundraising display.",
+      'Automatic poll pick for donations without a comment and without a poll selection: enough poll money to tie the leading option goes to the ACTIVE option with the fewest votes on the open poll ending soonest (own Stream or shared; polls without an end time are never picked). Off leaves that money Unused pool money for a moderator to assign.',
+  },
+  {
+    name: 'auto-poll-pick-with-comment',
+    description:
+      'The automatic poll pick also runs when the donation has a comment. Does nothing unless auto-poll-pick is on. While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment turns the poll pick off.',
+  },
+  {
+    name: 'auto-target-pick-with-comment',
+    description:
+      'Default target money is assigned even when the donation has a comment. While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment leaves the target money Unused pool money for a moderator to assign (the live behaviour change introduced with #585).',
   },
 ];
 

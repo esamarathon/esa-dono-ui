@@ -125,14 +125,19 @@
    * a dark well vanishes on a dark card. --text-rgb and --border-strong follow the season. */
   --trough-bg: rgb(var(--text-rgb) / 0.14);
   --trough-shadow: inset 0 1px 3px rgb(0 0 0 / 0.7), inset 0 0 0 1px var(--border-strong);
+  /* Line around a progress bar and at the end of its fill: a gradient or an empty
+   * track can be close to the colour of the card. */
+  --bar-edge: rgb(166 138 197 / 0.5);
   --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
   --glow-1: rgb(253 187 28 / 0.25);
   --glow-2: rgb(115 78 158 / 0.22);
   /* Empty-state signal for a pool gauge the donor has not allocated to (#517).
-   * Kept as bare rgb and read through var() so it resolves to the active theme's
-   * own deficit colour: --danger-text-rgb overrides in light mode reach here.
-   * A seasonal block that wants a colder or warmer glow overrides this line. */
-  --glow-empty: var(--danger-text-rgb);
+   * An unallocated category is an opportunity, not an error, so the glow takes
+   * the theme's accent, not the danger red (#529). Kept as bare rgb and read
+   * through var(): --accent-rgb is defined in every theme block, so this one
+   * definition follows each mode and season and needs no override of its own.
+   * A seasonal block that wants its own glow still overrides this line. */
+  --glow-empty: var(--accent-rgb);
   --inverse-bg: var(--off-white);
   --inverse-text: var(--dark-gray);
 
@@ -230,6 +235,7 @@
   --well: rgb(25 25 25 / 0.12);
   --trough-bg: var(--well);
   --trough-shadow: inset 0 1px 3px rgb(0 0 0 / 0.22), inset 0 0 0 1px var(--border-strong);
+  --bar-edge: rgb(114 77 156 / 0.6);
   --shadow: 0 18px 48px rgb(25 25 25 / 0.18);
   --glow-1: rgb(253 187 28 / 0.18);
   --glow-2: rgb(115 78 158 / 0.15);
@@ -316,6 +322,7 @@
   --panel: #060c2e;
   --field-bg: rgb(6 12 46 / 0.5);
   --well: rgb(6 12 46 / 0.5);
+  --bar-edge: rgb(143 216 242 / 0.4);
   --shadow: 0 18px 48px rgb(6 12 46 / 0.36);
   --inverse-bg: #e4eef8;
   --inverse-text: #060c2e;
@@ -366,6 +373,7 @@
   --panel: #0d0428;
   --field-bg: rgb(7 2 26 / 0.5);
   --well: rgb(7 2 26 / 0.5);
+  --bar-edge: rgb(201 160 255 / 0.4);
   --shadow: 0 18px 48px rgb(7 2 26 / 0.36);
   --inverse-bg: #f6efff;
   --inverse-text: #07021a;
@@ -421,6 +429,7 @@
   --panel: #e4eef8;
   --field-bg: #e4eef8;
   --well: rgb(6 12 46 / 0.12);
+  --bar-edge: var(--accent);
   --shadow: 0 18px 48px rgb(6 12 46 / 0.18);
   --inverse-bg: #060c2e;
   --inverse-text: #e4eef8;
@@ -473,6 +482,7 @@
   --panel: #fff8ec;
   --field-bg: #fff8ec;
   --well: rgb(6 54 74 / 0.12);
+  --bar-edge: rgb(10 117 147 / 0.6);
   --shadow: 0 18px 48px rgb(6 54 74 / 0.18);
   --inverse-bg: #06364a;
   --inverse-text: #fff8ec;
@@ -615,6 +625,37 @@
   html {
     min-height: 100%;
     background: var(--bg);
+    /* What the sticky donor navbar (#581) covers at the top of the window:
+     * everything else that sticks there starts below it. */
+    --nav-bottom: 0px;
+  }
+
+  /* Phones: the total's row (52px) and the navbar's border. */
+  html:has(.nav-total) {
+    --nav-bottom: 53px;
+  }
+
+  @media (min-width: 1024px) {
+    html:has(.donor-nav) {
+      --nav-bottom: 73px;
+    }
+  }
+
+  /* The donate step's fixed bottom bar and its sticky headings cover the edges
+   * of the page: a field reached by keyboard, or a card a link names, scrolls
+   * clear of both and of the Feedback button that floats above the bar. The bar's own
+   * height is this value too, so the two never drift. */
+  html:has(.donate-bottom-bar) {
+    --bottom-bar: calc(72px + env(safe-area-inset-bottom, 0px));
+    /* A wrapped heading is 120px; Feedback is 44px high, 16px above the bar. */
+    scroll-padding: calc(var(--nav-bottom) + 128px) 0 calc(var(--bottom-bar) + 68px);
+  }
+
+  /* An open incentive covers the whole phone screen: the page under it stays put. */
+  @media (max-width: 639px) {
+    html:has(.incentive-dialog) {
+      overflow: hidden;
+    }
   }
 
   body {
@@ -1095,24 +1136,6 @@ tr.border-t:hover {
     animation: cart-pop 0.4s steps(4, end);
   }
 
-  @keyframes add-flash {
-    0% {
-      filter: brightness(1);
-    }
-    40% {
-      filter: brightness(1.6);
-      box-shadow: 0 0 0 2px var(--accent);
-    }
-    100% {
-      filter: brightness(1);
-      box-shadow: none;
-    }
-  }
-
-  .animate-add-flash {
-    animation: add-flash 0.3s steps(3, end);
-  }
-
   @keyframes total-pulse {
     0% {
       transform: scale(1);
@@ -1213,18 +1236,22 @@ tr.border-t:hover {
 
   /* The empty-pool glow (#517): a slow, shallow pulse on the inside of an
    * unallocated pool's trough, so it catches the eye without competing with the
-   * list the bar sticks above. Cycle kept at 2.4s with a small opacity delta. */
+   * list the bar sticks above. The swing (0.55-1) and the 2.4s cycle are kept,
+   * but it runs twice and then holds at full opacity (#529): WCAG 2.2.2 asks
+   * for a way to stop content that blinks for more than 5s. Under reduced
+   * motion the class applies no animation at all (media query above), so the
+   * glow sits at its steady opacity from the start. */
   @keyframes pool-glow-pulse {
     0%,
     100% {
-      opacity: 0.55;
+      opacity: 1;
     }
     50% {
-      opacity: 1;
+      opacity: 0.55;
     }
   }
 
   .animate-pool-glow {
-    animation: pool-glow-pulse 2.4s ease-in-out infinite;
+    animation: pool-glow-pulse 2.4s ease-in-out 2;
   }
 }

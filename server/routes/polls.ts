@@ -10,7 +10,11 @@ const router = Router();
 router.get('/', async (req: Request, res: Response) => {
   const polls = await prisma.poll.findMany({
     where: { is_active: true, event: { is_active: true } },
-    include: { options: { where: { status: 'ACTIVE' }, orderBy: { votes_cents: 'desc' } } },
+    // The donor listing order (#585): votes descending, ties first listed (id
+    // ascending) — the order the automatic poll pick's tie rule mirrors.
+    include: {
+      options: { where: { status: 'ACTIVE' }, orderBy: [{ votes_cents: 'desc' }, { id: 'asc' }] },
+    },
     orderBy: { created_at: 'desc' },
   });
   res.json(polls);

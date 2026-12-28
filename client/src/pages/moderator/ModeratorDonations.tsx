@@ -78,8 +78,8 @@ export default function ModeratorDonations() {
           <Card key={d.id}>
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-data font-bold text-sm text-off-white break-words">
+                <div className="flex max-sm:flex-wrap items-center gap-2">
+                  <h3 className="min-w-0 font-data font-bold text-sm text-off-white break-words">
                     {d.donor_name ?? '-'}
                   </h3>
                   <ChannelPill label={channelName(d)} />
@@ -140,7 +140,7 @@ export default function ModeratorDonations() {
                   </p>
                 )}
               </div>
-              <div className="flex items-center gap-2 sm:shrink-0">
+              <div className="flex max-sm:flex-wrap items-center gap-2 sm:shrink-0">
                 {d.hidden_from_overlay && (
                   <span
                     className="font-mono text-sm px-2 py-0.5 rounded-sm font-bold"

@@ -111,6 +111,12 @@ COPY --chown=dono:dono packages ./packages
 COPY --chown=dono:dono tsconfig.base.json ./
 COPY --chown=dono:dono package.json package-lock.json ./
 COPY --chown=dono:dono docker-entrypoint.backend.sh /usr/local/bin/docker-entrypoint.sh
+# Staging ops-file manifest: the staging host's drift check
+# (scripts/check-staging-drift.sh) reads the expected checksums from the
+# running container, so the manifest must ride in the image — a host-side copy
+# would be exactly as stale as the files it checks. Keep the target path in
+# sync with MANIFEST_IN_IMAGE there.
+COPY --chown=dono:dono scripts/staging-files.sha256 ./scripts/
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
  && mkdir -p /data/uploads && chown dono:dono /data /data/uploads

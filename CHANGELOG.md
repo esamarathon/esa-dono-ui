@@ -7,9 +7,332 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-28
+
+### Changed
+
+- **On a phone the navbar's total row shrinks once the page is scrolled.** While the row is
+  pinned at the top of the screen (the links row has scrolled off above it) the figure and
+  "raised at NAME" show much smaller than at the top of the page. The row keeps its height and
+  its event switch.
+
+- **The "+$X" gain after an increase starts drawn over the total, then floats away.** It used
+  to pop up from above the figure — and above the figure is off the screen when the sticky
+  total row is pinned at the top of a phone screen, so the gain was never seen there.
+
+- **The review shows a progress spinner, not the read-only review, on the way to payment.**
+  "Confirm & donate" opens Stripe's payment page; until the browser is away the page shows a
+  spinner, and the read-only pending review appears only when the donor comes back.
+
+- **The review step shows only the checkout when there is nothing to review.** No picks and no
+  automatic rows mean an empty incentives column, so the checkout card stands alone instead.
+
+- **Every incentive is one closed row on the donate page; pressing it opens a dialog.** The rows
+  are for scanning: a reward shows its picture and price, a poll its top options, a
+  target its progress, and a picked one a gold edge and "✓ You: $10.00". Add on a
+  reward puts in one, then becomes a stepper; Add on a target puts in all that is left of the
+  donation for targets, or what the target still needs. The dialog (a full-screen sheet on
+  phones) holds the rest — description, share link, options, questions, custom amounts and the
+  donor's own poll option — with the budget left always in view. Amounts save as they are typed,
+  so "Confirm this poll", "Unsaved changes" and the warning before the review are gone; an
+  amount under $1.00 is an error and is not saved. Browser Back closes the dialog, and a share
+  link opens the dialog of its incentive. A share link to a reward that needs an option or an
+  answer asks for it there instead of adding it. This replaces the folding cards of #576 and the
+  per-poll confirm of #76.
+
+- **A closed poll row shows its three options with the most votes** beside its title: each name
+  above a bar relative to the leader. The donor's picks always show in gold, with their amount, and
+  count in the bars, also when they are not among the three or are their own option. Under the
+  bars: how many more options there are, and "add your own" when the poll allows it.
+
+- **Fix: the donor's own poll option can take the lead.** The other options' bars now shrink to
+  match, in the row and the dialog, also when a moderator still has to approve the option.
+
+- **Poll rows move again:** the bars slide to new votes and show the coin with the gain, and the
+  options glide to their new places when the order changes.
+
+- **The note about moderator review of an own poll option is a tooltip** beside "Your own option"
+  in the poll dialog.
+
+- **The poll dialog no longer shows "$1 = 1 vote" and "Amounts save as you type."**
+
+- **A share icon beside the title replaces "Copy link"** in the poll, target and reward dialogs.
+
+- **"Choose a stream" stands without the sentence under it** ("Pick a stream to see its polls,
+  targets and rewards.").
+
+- **Fix: the tooltips of the category headings are no longer cut off on phones.**
+
+- **Progress bars have a solid outline and a line where the fill ends**, in every theme. In light
+  winter, the gradient ended almost white on an almost white card; in dark winter and dark summer,
+  the empty part had the colour of the card.
+
+- **On desktop a line and more space separate the donation header from the incentives.**
+
+- **Picks over the donation show as an error.** On the donate page the category's progress bar
+  and figures turn red instead of the warn tone of #574, and the donation amount in the bottom
+  bar turns red with an exclamation mark. Its tooltip says what was picked, what the donation
+  is, and to raise it or remove some picks.
+
+- **The total raised shows in the navbar of every donor page, for the right Event (#581).**
+  Bold, always named with its Event and never added across Events: the Event in the donate
+  URL, then the Event chosen in this tab, then the Event of a donation in progress, then the
+  only active Event. With several active Events and none chosen the navbar shows the first
+  two with their own totals and a "+N" menu with the rest; pressing one chooses that Event.
+  Outside the donate flow the navbar switches Event — the donor is warned first when picks
+  would be dropped, the amount stays, and switching is locked while a payment is pending;
+  inside the flow the existing "Change event" does it. The receipt page shows its own
+  donation's Event even when another Event is active or none is (public pledge reads gain
+  `event_name`/`event_slug`). The donate page header no longer repeats the total; the Event
+  choice cards keep theirs. The figure refreshes every 15 seconds with the count-up and
+  coin, pauses while the tab is hidden and reads fresh when it returns. The `event-total`
+  feature flag is gone from the API, the admin page and the database (migrations on SQLite
+  and PostgreSQL; `GET /api/feature-flags` loses the key). This reverses #148's display
+  decision in part and keeps its safeguards: one Event's total, always named, the same
+  figure as the stream overlay (`GET /api/campaign?event=<slug>`).
+
+- **The donate page is the D2 rebuild, opened at `/` (#576).** `/` is the donate flow itself (no
+  landing page) and rewrites its URL to `/donate/<event>/<stream>` once the Event and Stream are
+  known; every existing `/donate/...` link keeps working. One slim header row carries the Event,
+  the Stream picker (hidden for one Stream) and the amounts (default $10). Rewards, polls and
+  targets sit in three columns with sticky headings and progress bars, or in three sticky tabs
+  below 1024px. An
+  always-visible bottom bar shows the totals, the picks and the one main button — "Skip
+  incentives" until something is picked, then "Review", and "Raise my donation to $X" over
+  budget. An unused category with something to pick glows in every column heading (every
+  unselected tab below 1024px), never when nothing is pickable. The review is two columns on
+  desktop (incentives left; amount, donor fields and the pay button right) and one column with
+  payment first below 1024px, where the pay button is fixed at the bottom; over budget the pay
+  button becomes "Raise my donation to $X". Back and Forward between the
+  two steps lose nothing the donor entered. With several Streams and none chosen the incentives wait
+  for the pick and the main button reads "Choose a stream" and
+  leads to the Stream buttons; changing Event drops the picks after
+  a warning and keeps the amount; with no active Event both `/` and `/donate` show the closed
+  page with the emblem and links to the wallet and help.
+
+- **Simplified donation review and incentive copy (#575).** The review and receipt show a
+  category section only when the donor picked something in it; rows lead with the total and a
+  topped-up row shows a split bar of the donor's pick and the rest of the donation; the pay
+  button reads "Confirm & donate"; a capped target is one line that mentions the
+  remainder only when another target takes it; totals show only the rows that apply. With no
+  target picked, the review names the stream's current target from the live preview (the
+  pending-payment view and the receipt always use the generic line), and the receipt never says
+  "live preview unavailable". The browse intros are now info tooltips beside each
+  heading, and `/help` now matches ADR-0011 (full amount counts in each category, wallet credit is rare, Pool
+  credit on reversals, one `mailto:` organizer link). Donor copy says "Stream", never "Channel",
+  and "Pool" is gone from the donate flow and its accessible names. The hidden info
+  tooltip no longer captures clicks on the controls behind it.
+
+- **The wallet access page leads with "Email me a link" (#575).** The page now shows any error
+  first, then "Enter your email and we'll send you a link that opens your wallet. No password
+  needed." with the email field, then Discord sign-in when enabled, then "Have a link already?"
+  with a field for the link from a donation email. Field errors stay beside their field, and
+  sign-in works as before.
+
+- **The receipt's "fulfilled" message is plain text with a check icon (#575).** It no longer sits
+  in a tinted box; the other receipt states keep theirs, and every state is announced to screen
+  readers.
+
+- **The staging host runs the tracked `docker-compose.yml`.** Its compose file was a
+  108-line fork of an old generation (hard-coded `:dev` pins, inline pollers network,
+  `CAMPAIGN_GOAL_CENTS`, no `TRUST_PROXY`/`RATE_LIMIT_*`/OTEL). Host-specific settings now
+  live in a gitignored `docker-compose.override.yml`; `docker-compose.override.example.yml`
+  is a worked example of that layer (pinned consumers network with static IP + alias,
+  `TRUST_PROXY`, loopback-only published port), and `docker-compose.yml` joins the staging
+  ops manifest so `scripts/deploy-staging.sh` keeps it in sync.
+
+### Added
+
+- **Automatic poll pick, and comments keep automatic money off (#585).** Three new feature flags,
+  all off: `auto-poll-pick` puts a donation's poll money on the open poll ending soonest (own
+  Stream or shared) when the donor picked no poll — one ACTIVE option with the fewest votes,
+  only enough to tie the leading option, fixed at pledge time, shown "(auto-assigned)" with the
+  #516 ✕ and undo, and recorded as one `source = auto` vote unless the poll or option closed
+  first; polls without an end time are never picked and money past the tie stays Unused pool
+  money. `auto-poll-pick-with-comment` and `auto-target-pick-with-comment` let the automatic money
+  of that category also run on donations with a comment (moderators cannot move it there; an admin
+  reversal gives the donor Pool credit, not Unused pool money). **Live behaviour change on
+  upgrade:** `auto-target-pick-with-comment` starts off, so a donation with a comment and no
+  target pick no longer sends its target money to the Default target list — the money stays Unused
+  pool money until a moderator assigns it (`docs/admin-event-setup.md` § Feature flags).
+
+- **Donors can remove automatically added poll and target money at review (#516).** One ✕ per
+  category (polls, targets) removes all automatic money of that category — the proportional
+  top-ups on the donor's own picks, or the "(auto-assigned)" target row when no target is picked —
+  and leaves exactly the typed amounts. Undo restores it, and the removal survives changing the
+  amount or the picks. After ✕ only typed amounts count: money freed later (a closed pick, a
+  capped target) stays Unused pool money, never moves to other picks or targets, and creates no
+  Wallet credit. Moderators can still assign it, with an information-only "donor removed this"
+  label on that category in the Unused pool money list. `/help` explains it; the review does not.
+
+- **Admin tooling: export the packing list from Stripe.**
+  `npm run export:warehouse --workspace server -- --from=… --to=… --out=…` writes one CSV
+  row per paid pledge Checkout Session that bought something to ship: the goods (the
+  zero-amount line items with `reward_id` product metadata, ADR-0015) and the shipping
+  address Stripe collected, which this app never stores (ADR-0002).
+  `docs/admin-packing-list.md` gives staff the Dashboard route, the export and its caveats.
+
+- **Staging ops-file sync and drift check.** The staging host's ops files (demo reset
+  chain, simulator chain, seed helper, systemd units) are copies that went stale one
+  file at a time. `scripts/staging-files.sha256` is now the bill of lading for that set:
+  `scripts/deploy-staging.sh` syncs it to the host as one unit (backup +
+  checksum-verified replace, `--check` reports drift), `server/test/scripts/staging-manifest.test.ts`
+  keeps the manifest honest in CI, and `demo-reset.service` warns in the journal before
+  every reset when a host copy lags the manifest baked into the running image
+  (`scripts/check-staging-drift.sh`, warn-only).
+
+### Fixed
+
+- **The staff target pages fit on a phone.** Edit, Reverse contributions and Delete stand under the
+  target instead of running off the card, and the moderator pages' event and channel filters no
+  longer cover the top bar.
+
+- **The other staff pages fit on a phone too.** Buttons on the admin and moderator lists (Donors,
+  Donations, Polls, Rewards, Events, Channels, Auctions, Milestones, Blocked words) no longer run
+  off the card or the screen, and neither do long code words in Help.
+
+- **The staff dialogs fit on a phone.** Service token scopes no longer overlap, a reward variant can
+  be removed again, and the auction image, Destination secret and channel target fields stay inside
+  the dialog.
+
+- **The unselected tabs on "Donations & claims" are readable.** In light winter their text was
+  almost the colour of the page.
+
+- **The donate page matches its approved design (#576).** Rewards, polls and targets come in that
+  order in the columns, tabs, bottom bar and review, under headings of just those words, and a
+  new donation opens on Rewards. Until a
+  Stream is chosen the amounts are dimmed and the Stream buttons stand out, in the middle of the
+  page on desktop. The bottom bar keeps one height at the bottom of the window, so the amount
+  never moves as incentives are added or removed. Only the main button is gold; Add and Confirm
+  are outlined and Remove is purple. The schedule strip shows at `/` too.
+
+- **Folded cards open and close from one place.** A chevron in the card's top right corner
+  replaces the plus and minus and never moves, and a closed reward shows a small picture, or a
+  gift icon without one. Typed target amounts and open cards survive the review and back.
+
+- **The warehouse export lists only what must ship.** `npm run export:warehouse` now also reads
+  the application database (`DATABASE_URL`) and leaves out refunded, reversed and sold-out
+  rewards, refunded donations and payments kept as Wallet credit; it prints each of them with the
+  reason. Won physical auctions get a row. A new `check` column marks a payment the app does not
+  know. Donor text can no longer run as a spreadsheet formula, the file opens as UTF-8 in Excel,
+  and only its owner can read it. A reward already marked `FULFILLED` is not
+  listed again on a later export, and a payment partly refunded in the Stripe Dashboard keeps
+  its row with a warning in the `check` column.
+
+- **Staging: the consumer files match the host again.** `staging/reconcile.py` compares the AMQP
+  address without its masked password, so it no longer rewrites the Destination on every run; it
+  also keeps a paused NATIVE Destination and sets the overlay's fundraising source.
+  `staging/compose.yml` pins the overlay image that staging runs.
+
+- **Staging: a failed overlay restart is tried again.** `staging/reconcile.py` recorded the new
+  overlay configuration before the restart, so a failed restart was never repeated. It now keeps
+  the restart pending until it succeeds, and fails instead of printing `PASS` when
+  `docker compose ps` fails.
+
+- **The wallet's credit balances stay below the navbar while scrolling.** The sticky navbar (#581)
+  covered the balance bar on phones and the top of the balance panel on desktop.
+
+- **The category headings and tabs stay below the navbar while scrolling.** The navbar became
+  sticky with the total raised (#581) and covered them, and on phones it cut off the top of the
+  total itself. "Resume" beside the total stays on one row on phones: it shows the amount and
+  leaves out the word "donation".
+
+- **A link to a Stream opens it at once.** `/donate/<event>/<stream>` never shows the "Choose a
+  stream" state on the way, and `/donate/<event>?poll=…` opens the Stream that has the poll
+  instead of asking for one. A saved draft opened at `/` puts its Stream's link in the address bar.
+
+- **Review step: one confirm button on phones, and a page heading.** "Confirm corrected review"
+  showed twice below 1024px, and the review had no top-level heading for screen readers.
+
+- **The donate flow never pays into another Event or Stream than the one on screen.** A saved
+  draft from another Event asks for a Stream before the incentives, the review or payment;
+  browser Back after a Stream or Event change keeps the current one; and a Stream that closes
+  mid-donation is no longer selected again. The amount buttons are gone from the review, where
+  they did not change the charge.
+
+- **Donate flow fixes found in the pre-release review.** Picks and "Skip incentives" work again
+  after a draft expired or was deleted with the page open; the review opens at its top; a payment
+  that does not start scrolls to its message, and "Confirm corrected review" also sits in the
+  phone's fixed bar; links in info tooltips can be reached with the
+  mouse and keyboard; and the navbar offers "resume" only for a donation the donor worked on.
+
+- **The review and receipt say where automatic target money really goes.** A capped target names
+  only the part of the remainder other targets can take, and never counts the donor's own target.
+  Whether a comment keeps the automatic target money off is decided when the pledge is created
+  (`plan.comment_stops_target`), so changing `auto-target-pick-with-comment` later changes neither
+  the payment nor old receipts.
+
+- **The navbar drops "home" and reads "resume $X donation" only outside the donation flow (#576).**
+  This finishes decision 16 of the D2 donate page, which shipped incomplete: the logo keeps its
+  `/` link and accessible name, and `/` counts as inside the flow, so with a draft the donation
+  link reads "donate" there and "resume $X donation" on pages like `/help`.
+
+- **The staging incentive test no longer makes Kollekt log a duplicate-tag error (#533).** It
+  now reads the `staging-incentive-list-demo` tag first and creates it only when it is missing
+  (a create that loses the race to an overlapping run is still accepted), so the second run in a
+  row adds no `PK_Tags` duplicate-key line to the Kollekt API log. Both staging tests now note
+  that the overlay warning "Could not find alert and/or asset for amount of …" is expected on
+  staging, where no alert sounds are set up.
+
+- **Crew Corner import is safe to re-run and to apply against a live server.** The CLI only
+  queues webhook messages and leaves delivery to the running server, so a message is no
+  longer sent twice. A proposal whose type changed is reported as a SKIP instead of becoming
+  a second incentive, stray spaces or repeats in option labels no longer add options on every
+  run, and a taken Channel name or an incentive imported into another Event stops the run,
+  dry run included, before anything is written.
+
+- **The unused-category glow marks only a category the donor can pick from (#529).** It takes
+  the theme's accent instead of the danger red, and it lights only the trough's edge over a
+  faint fill — the middle stays dark, so an empty bar can never read as a full one. It pulses
+  twice on its 2.4s cycle and then holds steady (static under reduced motion), and it stays
+  off for an empty list, for one where everything is sold out or closed, and while the
+  catalog loads. The poll's committed-picks control is now named `Reset poll: <poll title>`
+  for assistive technology; its visible text is unchanged.
+
+- **The browser Back button walks the donate steps.** Back and Forward now move between the
+  amount, incentive selection and review steps instead of leaving the flow: every step change
+  is a history entry stamped with its step, so Back from review returns to the incentive
+  selection, and Forward returns to review (#576). Entering review with Back re-reads the
+  review, so the pay button is ready as after "Review →".
+- **Service tokens survive the demo reset.** `scripts/reset-demo.sh` snapshots and restores
+  them with the other operator state, so a staging script or timer that holds one no longer
+  gets 401 after the nightly wipe.
+- **The Stream picked on bare `/donate` moves into the URL.** The address bar now pins
+  `/donate/<event>/<channel>` (`replace`) as soon as a Stream is picked — or the only
+  Stream of a one-Stream Event is selected — so it holds a link the donor can copy, and
+  the flow no longer remounts or blanks on that URL change: an amount typed but not yet
+  confirmed survives it. The share icons beside the Stream buttons are gone — the URL is
+  the share link now — while the per-incentive ones stay.
+- **The donate amount step waits for a Stream.** With no Stream chosen, the amount
+  panel no longer shows with both actions disabled; it appears the moment a Stream
+  is chosen, at once on a one-Stream Event.
+- **The sticky pool bar shrinks while pinned.** Full size at its normal position, one
+  row of about the Review button's height when pinned: the three pool switches keep
+  their meters and Pool states, and one action stays — Review, or "Raise my
+  donation" while over budget. Nothing below jumps at the shrink.
+- **The over-budget state takes the warn tone.** The clashing error red becomes the
+  per-theme warn tone (WCAG AA text contrast in every theme and season variant), the
+  state is marked "!" so it never relies on colour alone, and the ink on the accent
+  fill — the category switch and the Stream buttons — is the CTA ink: the #529
+  contrast finding cannot come back (black is only 3.6:1 on the winter light accent).
+- **The top bar fits a 320px viewport.** The navbar row (mark, links, donate, account)
+  overflowed ~33px sideways at 320px on every page; its spacing tightens below `sm`.
+- **The pinned bar's raise action keeps its object.** The compact over-budget action read
+  "Raise" below `sm` — a bare verb with nothing to act on. It now wraps as "Raise my
+  donation" (the amount stays in the screen-reader name and in the banner); from `sm` up
+  it keeps the full "Raise my donation to $X".
+
 ## [0.31.0] — 2026-12-24
 
 ### Added
+
+- **E2E harness and staging probes are tracked in the repo.** `tests/e2e-harness/` holds the
+  sandbox Compose stack, its runner scripts and the incentive matrix, and `staging/` holds the
+  staging-host deployment and probes. Both were an untracked folder beside the checkout (now
+  gone), so clones, worktrees and agents could not find them. The captured callers run against
+  the current target contract (`/targets`, `FundTarget`, `kind: 'TARGET'`).
+  `scripts/check-e2e-callers.py` replaces the patch-based caller check, whose patch had already
+  drifted from the callers it validated.
 
 - **Feature: the webhook queue gauges carry the Destination's `payload_format`**. The five
   `dono_webhook_*` series are labelled `NATIVE` or `TILTIFY` alongside `destination_type`,
@@ -20,7 +343,7 @@ breaking changes.
 - **Crew Corner import**: `npm run import:crew-corner --workspace server` creates
   a dono Event, its Crew Corner schedule Channel and the incentive proposals of
   a Crew Corner event (approved and shortlisted by default, `--statuses` widens
-  it; goals → FundGoals, bid wars → Polls, naming/chain/other → Rewards).
+  it; goals → Targets, bid wars → Polls, naming/chain/other → Rewards).
   Imported incentives start inactive and are stamped with their Crew Corner id,
   so re-runs update only imported rows. Operating procedure:
   `.agents/skills/crew-corner-import/SKILL.md`.

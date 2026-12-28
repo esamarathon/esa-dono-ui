@@ -52,7 +52,9 @@ it('returns only the fixed public shape and never other flag rows', async () => 
   expect(res.status).toBe(200);
   expect(res.body).toEqual({
     auctions: true,
-    'event-total': false,
+    'auto-poll-pick': false,
+    'auto-poll-pick-with-comment': false,
+    'auto-target-pick-with-comment': false,
     feedback: false,
     'seasonal-themes': true,
   });
@@ -62,7 +64,18 @@ it('returns only the fixed public shape and never other flag rows', async () => 
 
 it('always answers with every public key as a boolean, false when the rows are missing', async () => {
   await prisma.featureFlag.deleteMany({
-    where: { name: { in: ['auctions', 'event-total', 'feedback', 'seasonal-themes'] } },
+    where: {
+      name: {
+        in: [
+          'auctions',
+          'auto-poll-pick',
+          'auto-poll-pick-with-comment',
+          'auto-target-pick-with-comment',
+          'feedback',
+          'seasonal-themes',
+        ],
+      },
+    },
   });
   invalidateFlagCache();
 
@@ -70,7 +83,9 @@ it('always answers with every public key as a boolean, false when the rows are m
   expect(res.status).toBe(200);
   expect(res.body).toEqual({
     auctions: false,
-    'event-total': false,
+    'auto-poll-pick': false,
+    'auto-poll-pick-with-comment': false,
+    'auto-target-pick-with-comment': false,
     feedback: false,
     'seasonal-themes': false,
   });

@@ -5,18 +5,14 @@ import { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS } from '@dono/shared';
 
 export { MIN_SPEND_CENTS, MIN_SPEND_DOLLARS };
 
+/** The amount the donate page opens with (#576). */
+export const DEFAULT_DONATION_CENTS = 1000;
+
 /** Default amount when a poll share link prefills a vote without ?amount= (#76). */
 export const DEFAULT_VOTE_AMOUNT = '1.00';
 
 /** Default amount when a target share link stages a contribution without ?amount= (#521). */
 export const DEFAULT_TARGET_AMOUNT = '5.00';
-
-/**
- * Delay before an edited amount for an already-in-cart item (poll option or
- * target) is synced to the cart, so the cart doesn't re-render on every
- * keystroke. See DonateFlow.tsx's PollsStep/TargetsStep.
- */
-export const CART_SYNC_DEBOUNCE_MS = 400;
 
 /**
  * How often the "Live / Up next" schedule strip re-fetches GET /api/schedule.
@@ -51,9 +47,9 @@ export const BANNER_POLL_MS = 15000;
 export const INCENTIVES_POLL_MS = 15000;
 
 /**
- * How often the donation page's "Raised so far" Event total (the `event-total`
- * flag) re-reads GET /api/campaign. The incentive cadence: fresh enough during
- * a stream without hammering the totals query.
+ * How often the navbar's "raised at" Event total (#581) re-reads
+ * GET /api/campaign. The incentive cadence: fresh enough during a stream
+ * without hammering the totals query.
  */
 export const EVENT_TOTAL_POLL_MS = 15000;
 

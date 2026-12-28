@@ -2,7 +2,9 @@
 
 A local stack to run [`docs/integration-testing.md`](../../docs/integration-testing.md)
 against the real consumers: esa-dono-ui (backend + frontend), RabbitMQ, Kollekt (API +
-PostgreSQL) and the esa-layouts-v2 overlay. It is a manual stack, not an assertion suite.
+PostgreSQL) and the esa-layouts-v2 overlay. It is a manual stack, not an assertion suite. For
+the scripted stack and the incentive matrix, use
+[`tests/e2e-harness/`](../e2e-harness/README.md).
 
 Verified on 2026-12-18 with esa-dono-ui `dev` `1131e28`, Kollekt `master` `b69dcd8` and
 esa-layouts-v2 `689d1c5`. That run used the settings below on plain containers with host

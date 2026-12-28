@@ -1,6 +1,6 @@
 import type { UnusedCategory } from '@dono/shared';
 import type { Prisma } from '@prisma/client';
-import { isTargetOpen, isPollOpen } from '@dono/shared';
+import { isTargetOpen, isPollOpen, parsePledgePlan, type AutoOptOut } from '@dono/shared';
 import { httpError } from '../lib/httpError.js';
 import {
   assertPaymentRefundFreeze,
@@ -48,10 +48,16 @@ export async function listUnusedTx(
       created_at: true,
       channel_id: true,
       event: { select: { id: true, name: true, ended_at: true } },
+      // The opt-out the donor confirmed at review (#516), readable from the
+      // stored plan; older pledges without one read as today's behaviour.
+      pledge: { select: { format: true, confirmed_plan: true } },
     },
   });
   const result = [];
   for (const donation of donations) {
+    // The relation join is internal; the safe projection below never leaks the
+    // stored plan (it can carry private claim data).
+    const { pledge, ...safe } = donation;
     if (filters.comments_only !== false && !donation.comment?.trim()) continue;
     const state = await readDonationAccountingTx(tx, donation.id);
     const poll = await tx.pollVote.findMany({
@@ -100,8 +106,15 @@ export async function listUnusedTx(
       poll: state.pools.poll.unused_cents,
       target: state.pools.target.unused_cents,
     };
+    // Information only (#516): the donor removed this category's automatic
+    // money at review. Never a block or an extra confirm step.
+    const optOut: AutoOptOut =
+      pledge?.format === 'POOLED' && pledge.confirmed_plan
+        ? parsePledgePlan(pledge.confirmed_plan).auto_opt_out
+        : { poll: false, target: false };
+    const donor_removed = { poll: optOut.poll, target: optOut.target };
     if (unused_cents.poll || unused_cents.target || assignments.length)
-      result.push({ ...donation, unused_cents, assignments });
+      result.push({ ...safe, unused_cents, donor_removed, assignments });
   }
   return result;
 }

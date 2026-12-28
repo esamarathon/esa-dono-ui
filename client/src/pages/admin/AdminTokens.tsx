@@ -113,7 +113,7 @@ export default function AdminTokens() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">service tokens</h1>
         <button onClick={openCreate} className="btrl-button">
           + new service token
@@ -264,7 +264,7 @@ export default function AdminTokens() {
                 <p className="font-mono text-sm tracking-wider uppercase text-off-white/55 mb-1">
                   {prefix}
                 </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid sm:grid-cols-2 gap-2">
                   {scopes.map((scope) => (
                     <label
                       key={scope}

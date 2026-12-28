@@ -322,7 +322,7 @@ function CreditPlanner({
         <div>
           <div
             aria-label="Mobile credit balances"
-            className="lg:hidden sticky top-0 z-30 btrl-panel-dark p-3 mb-4 flex flex-wrap gap-3"
+            className="lg:hidden sticky top-[var(--nav-bottom)] z-30 btrl-panel-dark p-3 mb-4 flex flex-wrap gap-3"
           >
             {categories.map((c) => (
               <span key={c}>
@@ -525,7 +525,7 @@ function CreditPlanner({
         <aside
           id="credit-panel"
           aria-label="Credit balances"
-          className="btrl-panel-dark p-5 lg:sticky lg:top-4"
+          className="btrl-panel-dark p-5 scroll-mt-[calc(var(--nav-bottom)+16px)] lg:sticky lg:top-[calc(var(--nav-bottom)+16px)]"
         >
           {categories.map((c) => (
             <div key={c} className="mb-4">

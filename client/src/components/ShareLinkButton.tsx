@@ -12,7 +12,16 @@ import { ShareIcon } from './icons';
  * ("window is not defined" in the test run, #540), so it is cleared on unmount
  * and on every repeat copy.
  */
-export default function ShareLinkButton({ path, label }: { path: string; label: string }) {
+export default function ShareLinkButton({
+  path,
+  label,
+  beside = false,
+}: {
+  path: string;
+  label: string;
+  /** Beside a title: a larger icon, with "Copied!" under it so the title does not move. */
+  beside?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -38,6 +47,31 @@ export default function ShareLinkButton({ path, label }: { path: string; label: 
     }
   };
 
+  if (beside)
+    return (
+      <span className="relative shrink-0">
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex h-11 w-11 items-center justify-center"
+          style={{ color: 'var(--link)' }}
+          title={label}
+          aria-label={label}
+        >
+          <ShareIcon className="h-5 w-5" />
+        </button>
+        <span aria-live="polite">
+          {copied && (
+            <span
+              className="pointer-events-none absolute left-1/2 top-full z-20 -mt-1 -translate-x-1/2 rounded-sm border px-2 py-0.5 font-data text-sm shadow-lg"
+              style={{ background: 'var(--surface-raised)', borderColor: 'var(--border-strong)' }}
+            >
+              Copied!
+            </span>
+          )}
+        </span>
+      </span>
+    );
   return (
     <button
       onClick={handleCopy}

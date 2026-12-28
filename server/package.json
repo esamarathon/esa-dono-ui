@@ -1,6 +1,6 @@
 {
   "name": "server",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "type": "module",
   "scripts": {
     "db:generate": "tsx scripts/database.ts generate",
@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:ci": "vitest run --reporter=junit --coverage",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "export:warehouse": "tsx scripts/export-warehouse.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

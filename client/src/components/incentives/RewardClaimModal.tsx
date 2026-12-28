@@ -4,7 +4,7 @@ import { CLAIM_ANSWER_MAX_CHARS } from '@dono/shared';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
 
 /**
- * Shared claim-answer modal for the reward card and the Pool-credit spend UI.
+ * Claim-answer modal of the Pool-credit spend UI.
  * A blank required answer shows an inline "{label} is required." error (#80)
  * and stages nothing: the modal stays open. Every answer is capped at 200
  * characters with a `0 / 200` counter visible from the start (#78/#80).

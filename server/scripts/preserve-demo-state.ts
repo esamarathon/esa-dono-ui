@@ -1,6 +1,6 @@
 // CLI over services/demoState.ts for scripts/reset-demo.sh: carry the
 // operator state (feature-flag toggles, non-demo donor accounts, feedback
-// rows) across the nightly demo reset's volume drop.
+// rows, Service tokens) across the nightly demo reset's volume drop.
 //
 // Run in the backend container (like prisma/seed.ts — the runtime image ships
 // tsx but no npm):
@@ -32,7 +32,7 @@ try {
     const raw = await readStdin();
     const summary = await importDemoState(JSON.parse(raw));
     console.log(
-      `restored ${summary.flags} feature flags, ${summary.donors_restored} donors (${summary.donors_skipped} already present), ${summary.feedback_restored} feedback reports`,
+      `restored ${summary.flags} feature flags, ${summary.donors_restored} donors (${summary.donors_skipped} already present), ${summary.feedback_restored} feedback reports, ${summary.service_tokens_restored} Service tokens (${summary.service_tokens_skipped} already present)`,
     );
   } else if (mode === 'pin-agent-donor') {
     await pinAgentDonor(process.env.DONO_FEEDBACK_AGENT_TOKEN);

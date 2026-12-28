@@ -20,8 +20,33 @@ describe('InfoTip', () => {
     const link = screen.getByRole('link', { name: 'More in Help' });
     expect(link).toHaveAttribute('href', '/help#your-data-gdpr');
     expect(screen.getByLabelText(`${TEXT} More in Help`)).toBeInTheDocument();
-    // A hosted link must be reachable with the pointer.
-    expect(screen.getByRole('tooltip').className).not.toContain('pointer-events-none');
-    expect(screen.getByRole('tooltip')).toHaveTextContent('More in Help');
+    // A hosted link must be reachable with the pointer once the tooltip is
+    // shown — but while hidden the tooltip never traps a click on what sits
+    // behind it (#575 review: the invisible box overlapped the Edit buttons).
+    const tooltip = screen.getByRole('tooltip');
+    expect(tooltip.className).toContain('pointer-events-none');
+    expect(tooltip.className).toContain('group-hover:pointer-events-auto');
+    expect(tooltip).toHaveTextContent('More in Help');
+    // The pointer crosses the gap to the icon inside the tooltip's own box: a
+    // margin there would end the hover before it reaches the link.
+    expect(tooltip.className).toMatch(/\bpb-1\.5\b/);
+    expect(tooltip.className).not.toMatch(/\bm[bt]-/);
+    // Tabbing from the icon to the link keeps the tooltip open.
+    expect(tooltip.className).toContain('group-focus-within:opacity-100');
+  });
+
+  it('opens below the icon when asked, so a bar above cannot cover it (#575)', () => {
+    render(<InfoTip text={TEXT} below />);
+    expect(screen.getByRole('tooltip')).toHaveClass('top-full');
+    expect(screen.getByRole('tooltip')).not.toHaveClass('bottom-full');
+  });
+
+  it('explains its own content instead of an icon, which stays readable', () => {
+    render(<InfoTip text={TEXT}>Donation $5.00</InfoTip>);
+    const trigger = screen.getByRole('group');
+    expect(trigger).toHaveTextContent('Donation $5.00');
+    expect(trigger).toHaveAccessibleDescription(TEXT);
+    expect(trigger).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('tooltip')).toHaveClass('left-0');
   });
 });

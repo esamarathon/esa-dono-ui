@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { setDispatchEnabled } from '../services/webhooks/dispatcher.js';
 import { fetchExport, formatReport, runImport, type ImportOptions } from './crew-corner-import.js';
 
 const usage = `Usage: tsx server/scripts/crew-corner-import-cli.ts --event SLUG --token-file /absolute/token.txt [options]
@@ -86,11 +87,12 @@ async function main() {
     token,
     v.event,
   );
+  // Only queue webhook messages. The running server delivers them on its next
+  // safety tick; a second dispatcher here would send them twice.
+  setDispatchEnabled(false);
   const report = await runImport(input, opts, { apply: Boolean(v.apply) });
   console.log(formatReport(report));
-  // Committed webhook messages wake the dispatcher, whose background sockets
-  // keep this one-shot process alive long after the work is done. Flush stdout
-  // and exit; the server delivers the queued messages.
+  // Flush stdout and exit without waiting for idle connections to close.
   process.stdout.write('', () => process.exit(0));
 }
 

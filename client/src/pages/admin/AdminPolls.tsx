@@ -183,7 +183,7 @@ export default function AdminPolls() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">polls</h1>
         <button onClick={openCreate} className="btrl-button">
           + new poll
@@ -194,7 +194,7 @@ export default function AdminPolls() {
       <div className="space-y-4">
         {polls.map((poll) => (
           <Card key={poll.id}>
-            <div className="flex justify-between">
+            <div className="flex max-md:flex-col justify-between gap-y-3">
               <div>
                 <h2 className="font-data font-bold text-lg text-off-white">{poll.title}</h2>
                 {poll.description && (
@@ -211,7 +211,7 @@ export default function AdminPolls() {
                   <StatusBadge active={poll.is_active} />
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-md:gap-x-4">
                 <button
                   onClick={() => openEdit(poll)}
                   className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
@@ -231,16 +231,16 @@ export default function AdminPolls() {
               {poll.options.map((opt) => (
                 <div
                   key={opt.id}
-                  className="flex justify-between items-center text-sm px-2 py-1 rounded-sm"
+                  className="flex max-md:flex-wrap justify-between items-center gap-x-3 text-sm px-2 py-1 rounded-sm"
                   style={{ background: 'var(--row-alt)' }}
                 >
                   {editingOptionId === opt.id ? (
-                    <div className="flex-1 space-y-2">
+                    <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-center">
                         <input
                           autoFocus
                           aria-label="Option label"
-                          className="flex-1 px-2 py-1 text-sm"
+                          className="flex-1 min-w-0 px-2 py-1 text-sm"
                           value={optionDraft}
                           onChange={(e) => setOptionDraft(e.target.value)}
                           onKeyDown={(e) => {
@@ -263,7 +263,7 @@ export default function AdminPolls() {
                           cancel
                         </button>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex max-md:flex-wrap items-center gap-2">
                         {optionImage && (
                           <img
                             src={optionImage}
@@ -275,6 +275,7 @@ export default function AdminPolls() {
                           type="file"
                           accept="image/*"
                           aria-label="Option image"
+                          className="min-w-0"
                           onChange={handleOptionImageUpload}
                           disabled={optionUploading}
                         />
@@ -307,7 +308,7 @@ export default function AdminPolls() {
                           {opt.label} ({fmt(opt.votes_cents)})
                         </span>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex max-md:flex-wrap gap-2">
                         <button
                           onClick={() => startEditOption(opt)}
                           className="font-mono text-sm hover:underline"
@@ -336,7 +337,7 @@ export default function AdminPolls() {
               ))}
               <div className="flex gap-2 mt-2">
                 <input
-                  className="flex-1 px-2 py-1 text-sm"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm"
                   placeholder="New option..."
                   value={newOptions[poll.id] ?? ''}
                   onChange={(e) =>

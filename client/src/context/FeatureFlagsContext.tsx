@@ -8,7 +8,9 @@ import { getFeatureFlags, type PublicFeatureFlags } from '../api/featureFlags';
  */
 const DEFAULT_FLAGS: PublicFeatureFlags = {
   auctions: false,
-  'event-total': false,
+  'auto-poll-pick': false,
+  'auto-poll-pick-with-comment': false,
+  'auto-target-pick-with-comment': false,
   feedback: false,
   'seasonal-themes': false,
 };

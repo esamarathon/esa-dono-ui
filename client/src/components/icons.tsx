@@ -138,6 +138,11 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+/** Fulfilled receipt — a plain check mark (#575). */
+export function CheckIcon(props: IconProps) {
+  return base(<path d="M4 10.5l4 4 8-8" />, props);
+}
+
 export function CheckBadgeIcon(props: IconProps) {
   return base(
     <>
@@ -190,11 +195,25 @@ export function ChevronDownIcon(props: IconProps) {
   return base(<path d="M5 7.5 10 12.5 15 7.5" />, props);
 }
 
+export function ChevronRightIcon(props: IconProps) {
+  return base(<path d="M7.5 4.5 13 10l-5.5 5.5" />, props);
+}
+
 export function InfoIcon(props: IconProps) {
   return base(
     <>
       <circle cx="10" cy="10" r="7" />
       <path d="M10 9v4M10 6.5v.01" />
+    </>,
+    props,
+  );
+}
+
+export function AlertIcon(props: IconProps) {
+  return base(
+    <>
+      <circle cx="10" cy="10" r="7" />
+      <path d="M10 6v5M10 13.5v.01" />
     </>,
     props,
   );

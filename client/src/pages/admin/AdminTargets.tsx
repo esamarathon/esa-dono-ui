@@ -131,7 +131,7 @@ export default function AdminTargets() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">targets</h1>
         <button onClick={openCreate} className="btrl-button">
           + new target
@@ -142,7 +142,7 @@ export default function AdminTargets() {
       <div className="space-y-4">
         {targets.map((g) => (
           <Card key={g.id}>
-            <div className="flex justify-between items-start mb-2">
+            <div className="flex max-md:flex-col justify-between items-start gap-y-2 mb-2">
               <div>
                 <h2 className="font-data font-bold text-lg text-off-white">{g.title}</h2>
                 {g.description && (
@@ -163,7 +163,7 @@ export default function AdminTargets() {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex max-md:flex-wrap items-center gap-2 max-md:gap-x-4">
                 <button
                   onClick={() => openEdit(g)}
                   className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
@@ -172,7 +172,7 @@ export default function AdminTargets() {
                 </button>
                 <button
                   onClick={() => handleRefund(g.id, g.title)}
-                  className="font-mono text-sm tracking-wider uppercase hover:text-off-white"
+                  className="max-md:text-left font-mono text-sm tracking-wider uppercase hover:text-off-white"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   reverse contributions

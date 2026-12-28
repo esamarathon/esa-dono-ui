@@ -1,327 +1,165 @@
-import { useEffect, useRef, useState } from 'react';
-import Card from '../Card';
+import { useState } from 'react';
 import LoadingSpinner from '../LoadingSpinner';
-import ShareLinkButton from '../ShareLinkButton';
-import InfoTip from '../InfoTip';
+import { GiftIcon } from '../icons';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
-import { rewardTypeDefinition } from '../../lib/rewardTypeDefinitions';
+import { CategoryHeading, ClearControl } from './CategorySwitcher';
+import IncentiveRow, { YouLine } from './IncentiveRow';
+import QuantityStepper from './QuantityStepper';
 import { claimFieldsFor } from '../../lib/rewardClaimFields';
-import {
-  rewardLineLabel,
-  siblingQuantity,
-  stepperMax,
-  variantOptionsText,
-} from '../../lib/rewardVariants';
-import { effectiveStock, sameVariant, sellableUnits, unitKey } from '@dono/shared';
-import RewardClaimModal from './RewardClaimModal';
-import type { Reward, RewardVariant } from '../../types';
+import { rewardLineLabel, siblingQuantity, stepperMax } from '../../lib/rewardVariants';
+import { effectiveStock, sellableUnits } from '@dono/shared';
+import { fmt } from '../../utils/money';
 
-function fmt(cents: number) {
-  return `$${(cents / 100).toFixed(2)}`;
-}
+const ACTION = 'btrl-button w-[92px] h-11 px-1 text-sm';
 
-// Field-carrying rewards stay quantity-1 from this donor UI: they show a plain
-// "remove" button in the cart, never the quantity stepper (#50/#78).
-const fieldsFor = claimFieldsFor;
-
-type LineKey = string;
-
-export default function RewardList({ eventSlug }: { eventSlug: string }) {
+export default function RewardList({ onOpen }: { onOpen: (id: string) => void }) {
   const {
     rewards,
     loading,
-    selections: cart,
-    addSelection: addToCart,
-    removeSelection: removeFromCart,
+    selections,
+    addSelection,
+    removeSelection,
     incrementRewardQuantity,
     decrementRewardQuantity,
   } = useDraftPledge();
-  const [claiming, setClaiming] = useState<{
-    reward: Reward;
-    variant: RewardVariant | null;
-  } | null>(null);
-  const [flashKey, setFlashKey] = useState<LineKey | null>(null);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Clear a pending flash highlight on unmount: it would otherwise set state
-  // after the component is gone.
-  useEffect(
-    () => () => {
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-    },
-    [],
-  );
-
-  if (loading) return <LoadingSpinner />;
-
   // Draft pledge lines are keyed by (reward, variant): distinct variants are
   // distinct lines and quantities never merge across them (#67).
-  const inCart = (rewardId: string, variantId: string | null) =>
-    cart.some(
-      (i) =>
-        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
-    );
-  const cartQuantity = (rewardId: string, variantId: string | null) =>
-    cart.find(
-      (i) =>
-        i.kind === 'REWARD' && i.target_id === rewardId && sameVariant(i.variant_id, variantId),
-    )?.quantity ?? 1;
+  const picks = selections.filter((i) => i.kind === 'REWARD');
 
-  const commitAdd = (
-    reward: Reward,
-    data: Record<string, string>,
-    variant: RewardVariant | null,
-  ) => {
-    // Never stage past the ceiling: stock, per-donation cap, per-account quota.
-    if (stepperMax(reward, variant, siblingQuantity(cart, reward.id, variant?.id)) < 1) return;
-    const key = unitKey(reward.id, variant?.id ?? null);
-    addToCart({
-      kind: 'REWARD',
-      target_id: reward.id,
-      variant_id: variant?.id ?? null,
-      amount_cents: reward.cost_cents,
-      label: rewardLineLabel(reward, variant),
-      data,
-    });
-    setFlashKey(key);
-    if (flashTimer.current) clearTimeout(flashTimer.current);
-    flashTimer.current = setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 300);
-  };
-
-  const handleAddClick = (reward: Reward, variant: RewardVariant | null) => {
-    const fields = fieldsFor(reward);
-    if (fields.length === 0) {
-      commitAdd(reward, {}, variant);
-      return;
-    }
-    setClaiming({ reward, variant });
-  };
-
-  /**
-   * Clear every reward pick in one action (#518 parity). Each reward line is a
-   * fixed price with its own Remove, so this is the one-action form of N
-   * removes. The pledge is still a draft: nothing has been charged.
-   */
+  /** Clear every reward pick in one action (#518). The pledge is still a draft. */
   const clearRewards = () => {
-    for (const item of cart.filter((i) => i.kind === 'REWARD')) {
-      removeFromCart('REWARD', item.target_id, item.variant_id);
-    }
+    for (const item of picks) removeSelection('REWARD', item.target_id, item.variant_id);
   };
 
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-        <h2 className="font-display text-3xl uppercase text-off-white">Rewards</h2>
-        <button
-          type="button"
-          onClick={clearRewards}
-          disabled={!cart.some((i) => i.kind === 'REWARD')}
-          className="btrl-button btrl-button-outline text-sm"
-        >
-          Clear rewards
-        </button>
-      </div>
-      <p className="font-body text-sm text-off-white/55 mb-6">
-        Choose rewards from your reward Pool. Each reward costs a fixed amount. Clearing your picks
-        leaves that money in the reward Pool: it is not returned as Wallet credit.
-      </p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {rewards.map((r) => (
-          <RewardCard
-            key={r.id}
-            eventSlug={eventSlug}
-            reward={r}
-            inCart={(variantId) => inCart(r.id, variantId)}
-            cartQuantity={(variantId) => cartQuantity(r.id, variantId)}
-            siblings={(variantId) => siblingQuantity(cart, r.id, variantId)}
-            flashKey={flashKey}
-            onAdd={handleAddClick}
-            onRemove={(variant) => removeFromCart('REWARD', r.id, variant?.id ?? null)}
-            onIncrement={(variant) => incrementRewardQuantity(r.id, variant?.id ?? null)}
-            onDecrement={(variant) => decrementRewardQuantity(r.id, variant?.id ?? null)}
-          />
-        ))}
-        {rewards.length === 0 && (
-          <p className="font-body text-sm text-off-white/55 col-span-2">No rewards available.</p>
-        )}
-      </div>
-
-      {claiming && (
-        <RewardClaimModal
-          reward={claiming.reward}
-          intro={
-            <p className="font-body text-sm text-off-white/55 mb-3">
-              {claiming.variant ? `${rewardLineLabel(claiming.reward, claiming.variant)} — ` : null}
-              This will use your reward Pool for{' '}
-              <strong className="text-d-yellow">{fmt(claiming.reward.cost_cents)}</strong>.
-            </p>
-          }
-          submitLabel="Add reward"
-          onSubmit={(data) => {
-            commitAdd(claiming.reward, data, claiming.variant);
-            setClaiming(null);
-          }}
-          onClose={() => setClaiming(null)}
-        />
+    // Full column height, so the sticky heading stays to the end of the page
+    // beside a longer column.
+    <div className="lg:h-full">
+      {/* The heading button shows only when there is something to clear (#576 d). */}
+      <CategoryHeading
+        category="reward"
+        actions={
+          picks.length > 0 ? (
+            <ClearControl onClick={clearRewards}>Clear rewards</ClearControl>
+          ) : undefined
+        }
+      />
+      {loading ? (
+        <LoadingSpinner />
+      ) : (
+        <div className="grid grid-cols-1 gap-3">
+          {rewards.map((r) => {
+            const lines = picks.filter((i) => i.target_id === r.id);
+            const units = sellableUnits(r);
+            const open = units.filter((u) => u.variant?.is_active !== false);
+            const unavailable = r.is_active === false || open.length === 0;
+            const soldOut = open.every(
+              (u) =>
+                stepperMax(r, u.variant, siblingQuantity(selections, r.id, u.variant?.id)) <= 0,
+            );
+            const left = effectiveStock(r, null);
+            // An option or a question is answered in the dialog.
+            const asks = units.some((u) => u.variant) || claimFieldsFor(r).length > 0;
+            return (
+              <IncentiveRow
+                key={r.id}
+                title={r.title}
+                picked={lines.length > 0}
+                muted={unavailable || (soldOut && lines.length === 0)}
+                thumbnail={<RewardThumbnail key={r.image_url} src={r.image_url} />}
+                onOpen={() => onOpen(r.id)}
+                aside={
+                  lines.length > 0 ? (
+                    asks ? (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${r.title}`}
+                        className={`${ACTION} btrl-button-outline`}
+                        onClick={() => onOpen(r.id)}
+                      >
+                        Edit
+                      </button>
+                    ) : (
+                      <QuantityStepper
+                        title={r.title}
+                        quantity={lines[0]!.quantity ?? 1}
+                        max={stepperMax(r, null)}
+                        onDecrease={() => decrementRewardQuantity(r.id, null)}
+                        onIncrease={() => incrementRewardQuantity(r.id, null)}
+                      />
+                    )
+                  ) : unavailable || soldOut ? (
+                    <span className="block w-[92px] text-center font-data text-sm">
+                      {unavailable ? 'Unavailable' : 'Sold out'}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Add ${r.title}`}
+                      className={`${ACTION} btrl-button-outline`}
+                      onClick={() =>
+                        asks
+                          ? onOpen(r.id)
+                          : addSelection({
+                              kind: 'REWARD',
+                              target_id: r.id,
+                              variant_id: null,
+                              amount_cents: r.cost_cents,
+                              label: rewardLineLabel(r, null),
+                              data: {},
+                            })
+                      }
+                    >
+                      Add
+                    </button>
+                  )
+                }
+              >
+                {lines.length > 0 ? (
+                  <YouLine amount={fmt(lines.reduce((sum, i) => sum + i.amount_cents, 0))} />
+                ) : (
+                  <p className="truncate font-data text-sm tabular-nums text-off-white/70">
+                    {fmt(r.cost_cents)}
+                    {left !== Infinity && left > 0 ? ` · ${left} left` : ''}
+                  </p>
+                )}
+              </IncentiveRow>
+            );
+          })}
+          {rewards.length === 0 && (
+            <p className="font-body text-sm text-off-white/55">No rewards available.</p>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
-/** One reward card: variant picker when the reward has variant rows (#67). */
-function RewardCard({
-  eventSlug,
-  reward: r,
-  inCart,
-  cartQuantity,
-  siblings,
-  flashKey,
-  onAdd,
-  onRemove,
-  onIncrement,
-  onDecrement,
-}: {
-  eventSlug: string;
-  reward: Reward;
-  inCart: (variantId: string | null) => boolean;
-  cartQuantity: (variantId: string | null) => number;
-  /** Units the reward's other variant lines already take from the shared pool. */
-  siblings: (variantId: string | null) => number;
-  flashKey: LineKey | null;
-  onAdd: (reward: Reward, variant: RewardVariant | null) => void;
-  onRemove: (variant: RewardVariant | null) => void;
-  onIncrement: (variant: RewardVariant | null) => void;
-  onDecrement: (variant: RewardVariant | null) => void;
-}) {
-  // One sellable unit per variant row, or the base unit; the picker selects the
-  // unit this card acts on (#67).
-  const allUnits = sellableUnits(r);
-  const units = allUnits.filter((u) => u.variant?.is_active !== false);
-  const variants = units.flatMap((u) => (u.variant ? [u.variant] : []));
-  const hasVariants = allUnits.some((u) => u.variant);
-  const [selectedId, setSelectedId] = useState<string | null>(variants[0]?.id ?? null);
-  const unit = units.find((u) => sameVariant(u.variant?.id, selectedId)) ?? units[0] ?? null;
-  // A variant-less reward behaves exactly as before (#67).
-  const variant = unit?.variant ?? null;
-  const taken = siblings(variant?.id ?? null);
-  const soldOut = stepperMax(r, variant, taken) <= 0;
-  const unavailable = r.is_active === false || (hasVariants && !variant);
-  const left = effectiveStock(r, variant);
-  const quantity = cartQuantity(variant?.id ?? null);
-  const inCartHere = inCart(variant?.id ?? null);
-  const key = unitKey(r.id, variant?.id ?? null);
-  const flash = flashKey === key;
-
+/** A row's picture, beside the title that names it. A reward without a picture,
+ *  or with one that does not load, gets a neutral gift instead, so all titles
+ *  line up. */
+function RewardThumbnail({ src }: { src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (src && !failed)
+    return (
+      <img
+        src={src}
+        alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-10 h-10 shrink-0 object-cover rounded"
+      />
+    );
   return (
-    <Card className={soldOut || unavailable ? 'opacity-50' : ''}>
-      {r.image_url && (
-        <img
-          src={r.image_url}
-          alt={r.title}
-          loading="lazy"
-          className="w-full h-40 object-cover rounded-sm mb-3"
-        />
-      )}
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
-          <h3 className="font-data font-bold text-lg text-off-white">{r.title}</h3>
-          {r.description && (
-            <p className="font-body text-sm text-off-white/55 mt-1">{r.description}</p>
-          )}
-          {r.is_active === false && (
-            <span
-              className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-              style={{ background: 'var(--danger-tint)', color: 'var(--danger-text)' }}
-            >
-              No longer available
-            </span>
-          )}
-          <span
-            className="inline-block font-mono text-sm tracking-wider uppercase px-2 py-0.5 rounded-sm mt-2"
-            style={{ background: 'var(--info-tint-strong)', color: 'var(--text)' }}
-          >
-            {r.type}
-          </span>
-          {rewardTypeDefinition(r.type) && (
-            <span className="inline-flex align-middle ml-1">
-              <InfoTip
-                text={rewardTypeDefinition(r.type)!}
-                link={{ href: '/help#reward-types', label: 'More in Help' }}
-              />
-            </span>
-          )}
-          {left !== Infinity && (
-            <span className="font-mono text-sm text-off-white/55 ml-2">{left} left</span>
-          )}
-          {hasVariants && (
-            <div className="mt-2">
-              <label className="font-body text-sm text-off-white/55 block mb-1">
-                Choose an option
-                <select
-                  aria-label={`${r.title} option`}
-                  className="w-full px-3 py-2 text-sm mt-1"
-                  value={variant?.id ?? ''}
-                  onChange={(e) => setSelectedId(e.target.value)}
-                >
-                  {variants.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {variantOptionsText(v.options)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-        </div>
-        <div className="text-right ml-4">
-          <p className="font-display text-2xl text-d-yellow">{fmt(r.cost_cents)}</p>
-          <div className="flex items-center justify-end gap-2 mt-2">
-            <ShareLinkButton
-              path={`/donate/${eventSlug}?reward=${r.id}${
-                variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
-              }`}
-              label="Copy a link that starts a donation with this reward selected"
-            />
-            {inCartHere ? (
-              fieldsFor(r).length === 0 ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => onDecrement(variant)}
-                    aria-label="Decrease quantity"
-                    className="btrl-button btrl-button-outline text-sm w-8"
-                  >
-                    -
-                  </button>
-                  <span className="font-data text-off-white w-4 text-center">{quantity}</span>
-                  <button
-                    onClick={() => onIncrement(variant)}
-                    disabled={quantity >= stepperMax(r, variant, taken)}
-                    aria-label="Increase quantity"
-                    className={`btrl-button text-sm w-8 ${flash ? 'animate-add-flash' : ''}`}
-                  >
-                    +
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => onRemove(variant)}
-                  className={`btrl-button btrl-button-outline text-sm ${flash ? 'animate-add-flash' : ''}`}
-                >
-                  Remove
-                </button>
-              )
-            ) : (
-              <button
-                onClick={() => onAdd(r, variant)}
-                disabled={soldOut || unavailable}
-                className={`btrl-button text-sm ${flash ? 'animate-add-flash' : ''}`}
-              >
-                {soldOut ? 'Sold out' : 'Add'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </Card>
+    <span
+      aria-hidden="true"
+      data-testid="reward-placeholder"
+      className="w-10 h-10 shrink-0 flex items-center justify-center rounded"
+      style={{ background: 'rgb(var(--text-rgb) / 0.08)', color: 'var(--link)' }}
+    >
+      <GiftIcon strokeWidth={1.7} className="w-6 h-6" />
+    </span>
   );
 }

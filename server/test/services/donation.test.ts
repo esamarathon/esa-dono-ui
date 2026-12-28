@@ -16,7 +16,8 @@ import { execFileSync } from 'node:child_process';
 import prisma from '../../lib/prisma.js';
 import { intakeDonation } from '../../services/donation.js';
 import { createPledge as createPooledPledge } from '../../services/pledge.js';
-import { planPledge } from '@dono/shared';
+import { planAutoPollPick, planPledge, type PledgePlan } from '@dono/shared';
+import { invalidateFlagCache } from '../../services/featureFlags.js';
 import { getPledge, reconcileCheckoutNotification } from '../../services/checkout.js';
 import { createDonationPublisher } from '../../services/webhooks/donationPublisher.js';
 import type { TiltifyMessage } from '../../services/webhooks/tiltifyPayload.js';
@@ -1724,4 +1725,624 @@ describe('Donation intake on SQLite', () => {
       expect(sendMagicLink).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('auto-allocation opt-out at fulfillment (#516)', () => {
+  it('does not move a closed pick\u2019s money to the other picks; freed money stays Unused', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Which run',
+        options: { create: [{ label: 'A' }, { label: 'B' }] },
+      },
+      include: { options: true },
+    });
+    polls.push(poll.id);
+    const selections = [
+      {
+        kind: 'POLL_VOTE' as const,
+        variant_id: null,
+        target_id: poll.options[0]!.id,
+        poll_id: poll.id,
+        amount_cents: 100,
+        insertion_order: 0,
+      },
+      {
+        kind: 'POLL_VOTE' as const,
+        variant_id: null,
+        target_id: poll.options[1]!.id,
+        poll_id: poll.id,
+        amount_cents: 200,
+        insertion_order: 1,
+      },
+    ];
+    const auto_opt_out = { poll: true, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: selections,
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections,
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    // A pick closes before payment: pick A is no longer eligible.
+    await prisma.pollOption.update({
+      where: { id: poll.options[0]!.id },
+      data: { status: 'REJECTED' },
+    });
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // Only typed amounts count: B keeps its $2 with no top-up, and neither the
+    // closed pick\u2019s $1 nor the removed $7 is reallocated (today\u2019s repair would
+    // give B an $8 auto row).
+    expect(result.pledge).toMatchObject({ totalSpent: 200, skipped: 1 });
+    expect(
+      await prisma.pollVote.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([{ poll_id: poll.id, amount_cents: 200, source: 'donor' }]);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.poll.unused_cents).toBe(800);
+    // Removed money is Unused pool money: reserved, and no Wallet credit.
+    expect(result.donation).toMatchObject({
+      amount_cents: 1000,
+      pledge_amount_cents: 1000,
+      wallet_credit_granted_cents: 0,
+    });
+    expect(await prisma.donor.findUnique({ where: { id: result.donor.id } })).toMatchObject({
+      balance_remaining: 0,
+      balance_held_cents: 0,
+    });
+  });
+
+  it('with no target picked, no target receives money from the donation', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const auto_opt_out = { poll: false, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // The automatic target row (the whole target Pool) is gone: the Default
+    // target list and the auto-target-fallback step take nothing.
+    expect(
+      await prisma.fundContribution.findMany({ where: { donation_id: result.donation.id } }),
+    ).toEqual([]);
+    expect(await prisma.fundTarget.findUnique({ where: { id: listed.id } })).toMatchObject({
+      current_cents: 0,
+    });
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(1000);
+  });
+
+  it('a target that needs less than the donor typed keeps the excess Unused', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const reviewed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Reviewed',
+        channel_id: channel.id,
+        target_cents: 1000,
+      },
+    });
+    targets.push(reviewed.id);
+    const next = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Next',
+        channel_id: channel.id,
+        target_cents: 500,
+      },
+    });
+    targets.push(next.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: next.id, position: 0 },
+    });
+    const selections = [
+      {
+        kind: 'TARGET' as const,
+        variant_id: null,
+        target_id: reviewed.id,
+        amount_cents: 1000,
+        insertion_order: 0,
+      },
+    ];
+    const auto_opt_out = { poll: true, target: true };
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: selections,
+      auto_opt_out,
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections,
+        available_wallet_cents: null,
+        auto_opt_out,
+      }),
+    });
+    pledges.push(pledge_token);
+    // A concurrent donation leaves only $10 of the reviewed target\u2019s need.
+    await prisma.fundTarget.update({ where: { id: reviewed.id }, data: { current_cents: 900 } });
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    // The typed $10 lands; the $9 excess goes to no other target and no default
+    // list entry — it stays Unused pool money.
+    expect(
+      await prisma.fundContribution.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([{ target_id: reviewed.id, amount_cents: 100, source: 'donor' }]);
+    expect(await prisma.fundTarget.findUnique({ where: { id: next.id } })).toMatchObject({
+      current_cents: 0,
+    });
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(900);
+  });
+});
+
+describe('automatic poll pick and comment rules at fulfillment (#585)', () => {
+  const FLAG_NAMES = [
+    'auto-poll-pick',
+    'auto-poll-pick-with-comment',
+    'auto-target-pick-with-comment',
+  ];
+
+  async function setFlags(states: Record<string, boolean>) {
+    for (const name of FLAG_NAMES)
+      await prisma.featureFlag.upsert({
+        where: { name },
+        update: { is_enabled: states[name] ?? false },
+        create: { name, description: `test ${name}`, is_enabled: states[name] ?? false },
+      });
+    invalidateFlagCache();
+  }
+
+  afterEach(async () => {
+    await prisma.featureFlag.deleteMany({ where: { name: { in: FLAG_NAMES } } });
+    invalidateFlagCache();
+  });
+
+  async function makePoll(channelId: string) {
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Any%',
+        ends_at: new Date(Date.now() + 3_600_000),
+        channel_id: channelId,
+        options: {
+          create: [
+            { label: 'A', votes_cents: 500 },
+            { label: 'B', votes_cents: 0 },
+          ],
+        },
+      },
+      include: { options: true },
+    });
+    polls.push(poll.id);
+    return poll;
+  }
+
+  async function pay(pledge_token: string, email: string) {
+    const externalId = crypto.randomUUID();
+    await prisma.pendingPledge.update({
+      where: { pledge_token },
+      data: { checkout_session_id: externalId },
+    });
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId,
+      email,
+      donorName: 'Reader',
+      amountCents: 1000,
+      pledgeToken: pledge_token,
+    });
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    return result;
+  }
+
+  it('records the pick as one auto vote at the fixed amount; money past the tie stays Unused', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const auto_poll_pick = planAutoPollPick({
+      pledge_amount_cents: 1000,
+      has_poll_selection: false,
+      comment_present: false,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+      polls: [poll],
+      channel,
+    });
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+        auto_poll_pick,
+      }),
+    });
+    pledges.push(pledge_token);
+    // Votes move before payment: the tie limit held at checkout, not here.
+    await prisma.pollOption.update({
+      where: { id: poll.options[1]!.id },
+      data: { votes_cents: 300 },
+    });
+    const result = await pay(pledge_token, email);
+    expect(result.pledge).toMatchObject({ totalSpent: 500, skipped: 0 });
+    expect(
+      await prisma.pollVote.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([
+      {
+        poll_id: poll.id,
+        poll_option_id: poll.options[1]!.id,
+        amount_cents: 500,
+        source: 'auto',
+      },
+    ]);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.poll.unused_cents).toBe(500);
+  });
+
+  it('a poll that closes before payment leaves the money Unused pool money', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const auto_poll_pick = planAutoPollPick({
+      pledge_amount_cents: 1000,
+      has_poll_selection: false,
+      comment_present: false,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+      polls: [poll],
+      channel,
+    });
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+        auto_poll_pick,
+      }),
+    });
+    pledges.push(pledge_token);
+    await prisma.poll.update({
+      where: { id: poll.id },
+      data: { ends_at: new Date('2000-01-01') },
+    });
+    const result = await pay(pledge_token, email);
+    expect(result.pledge).toMatchObject({ totalSpent: 0, skipped: 1 });
+    expect(await prisma.pollVote.count({ where: { donation_id: result.donation.id } })).toBe(0);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.poll.unused_cents).toBe(1000);
+    // Unused money is reserved: no Wallet credit, and a moderator can assign it.
+    expect(result.donation).toMatchObject({ wallet_credit_granted_cents: 0 });
+  });
+
+  it('an option that closes before payment leaves the money Unused pool money', async () => {
+    await setFlags({ 'auto-poll-pick': true });
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const poll = await makePoll(channel.id);
+    const auto_poll_pick = planAutoPollPick({
+      pledge_amount_cents: 1000,
+      has_poll_selection: false,
+      comment_present: false,
+      flags: { 'auto-poll-pick': true, 'auto-poll-pick-with-comment': false },
+      polls: [poll],
+      channel,
+    });
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+        auto_poll_pick,
+      }),
+    });
+    pledges.push(pledge_token);
+    await prisma.pollOption.update({
+      where: { id: poll.options[1]!.id },
+      data: { status: 'REJECTED' },
+    });
+    const result = await pay(pledge_token, email);
+    expect(result.pledge).toMatchObject({ totalSpent: 0, skipped: 1 });
+    expect(await prisma.pollVote.count({ where: { donation_id: result.donation.id } })).toBe(0);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.poll.unused_cents).toBe(1000);
+  });
+
+  it('a comment keeps the target money Unused: no Default target list, no fallback', async () => {
+    await setFlags({});
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      comment: "runner's choice",
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+      }),
+    });
+    pledges.push(pledge_token);
+    const result = await pay(pledge_token, email);
+    expect(
+      await prisma.fundContribution.count({ where: { donation_id: result.donation.id } }),
+    ).toBe(0);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(1000);
+    expect(result.donation).toMatchObject({ wallet_credit_granted_cents: 0 });
+  });
+
+  it('pays and reads back the target decision made at createPledge, not the flag at payment', async () => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const pledgeWithComment = async () => {
+      const { pledge_token } = await createPooledPledge({
+        draft_id: crypto.randomUUID(),
+        pledge_amount_cents: 1000,
+        channel_id: channel.id,
+        items: [],
+        comment: "runner's choice",
+        plan: planPledge({
+          pledge_amount_cents: 1000,
+          selections: [],
+          available_wallet_cents: null,
+        }),
+      });
+      pledges.push(pledge_token);
+      return pledge_token;
+    };
+    await setFlags({ 'auto-target-pick-with-comment': true });
+    const assigned = await pledgeWithComment();
+    await setFlags({});
+    const held = await pledgeWithComment();
+    const storedPlan = async (pledge_token: string) =>
+      JSON.parse((await getPledge(pledge_token))!.confirmed_plan!) as PledgePlan;
+    expect(await storedPlan(assigned)).toMatchObject({ comment_stops_target: false });
+    expect(await storedPlan(held)).toMatchObject({ comment_stops_target: true });
+
+    // Each flag state is the opposite of the one its pledge was made under.
+    const paid = await pay(assigned, email);
+    expect(await prisma.fundContribution.count({ where: { donation_id: paid.donation.id } })).toBe(
+      1,
+    );
+    await setFlags({ 'auto-target-pick-with-comment': true });
+    const paidHeld = await pay(held, email);
+    expect(
+      await prisma.fundContribution.count({ where: { donation_id: paidHeld.donation.id } }),
+    ).toBe(0);
+  });
+
+  it('auto-target-pick-with-comment restores the Default target money on a commented donation', async () => {
+    await setFlags({ 'auto-target-pick-with-comment': true });
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: [],
+      comment: "runner's choice",
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections: [],
+        available_wallet_cents: null,
+      }),
+    });
+    pledges.push(pledge_token);
+    const result = await pay(pledge_token, email);
+    expect(
+      await prisma.fundContribution.findMany({ where: { donation_id: result.donation.id } }),
+    ).toMatchObject([{ target_id: listed.id, amount_cents: 1000, source: 'auto' }]);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(0);
+  });
+
+  it('a comment changes nothing where the donor picked a target: top-ups work as in #516', async () => {
+    await setFlags({});
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const channel = await createTestChannel(prisma);
+    channels.push(channel.id);
+    const listed = await prisma.fundTarget.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Listed',
+        channel_id: channel.id,
+        target_cents: 5000,
+      },
+    });
+    targets.push(listed.id);
+    await prisma.channelDefaultTarget.create({
+      data: { channel_id: channel.id, target_id: listed.id, position: 0 },
+    });
+    const selections = [
+      {
+        kind: 'TARGET' as const,
+        variant_id: null,
+        target_id: listed.id,
+        amount_cents: 400,
+        insertion_order: 0,
+      },
+    ];
+    const { pledge_token } = await createPooledPledge({
+      draft_id: crypto.randomUUID(),
+      pledge_amount_cents: 1000,
+      channel_id: channel.id,
+      items: selections,
+      comment: "runner's choice",
+      plan: planPledge({
+        pledge_amount_cents: 1000,
+        selections,
+        available_wallet_cents: null,
+      }),
+    });
+    pledges.push(pledge_token);
+    const result = await pay(pledge_token, email);
+    expect(
+      await prisma.fundContribution.findMany({
+        where: { donation_id: result.donation.id },
+        orderBy: { amount_cents: 'asc' },
+      }),
+    ).toMatchObject([
+      { target_id: listed.id, amount_cents: 400, source: 'donor' },
+      { target_id: listed.id, amount_cents: 600, source: 'auto' },
+    ]);
+    const accounting = await prisma.$transaction((tx) =>
+      readDonationAccountingTx(tx, result.donation.id),
+    );
+    expect(accounting.pools.target.unused_cents).toBe(0);
+  });
 });

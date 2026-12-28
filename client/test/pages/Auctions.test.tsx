@@ -46,7 +46,9 @@ describe('Auctions page', () => {
     vi.clearAllMocks();
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: true,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': false,
     });
@@ -136,7 +138,9 @@ describe('Auctions page', () => {
   it('redirects to / and fetches nothing when the flag is off', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
-      'event-total': false,
+      'auto-poll-pick': false,
+      'auto-poll-pick-with-comment': false,
+      'auto-target-pick-with-comment': false,
       feedback: false,
       'seasonal-themes': false,
     });

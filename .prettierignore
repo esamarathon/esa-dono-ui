@@ -7,3 +7,8 @@ coverage
 package-lock.json
 nginx.conf
 *.sh
+
+# Operational E2E and staging tooling; scripts/check-e2e-callers.py extracts
+# exact source spans from it, so prettier must not reformat these files.
+tests/e2e-harness/scripts/
+staging/

@@ -5,8 +5,10 @@ import { isSessionActive } from '../utils/authToken';
 import { track } from '../lib/tracing';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Card from '../components/Card';
+import { CheckIcon } from '../components/icons';
 import PledgeReview from '../components/PledgeReview';
 import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
+import { setReceiptEvent } from '../lib/navbarEvent';
 import type { Pledge } from '../types';
 
 function fmt(cents: number) {
@@ -27,6 +29,18 @@ export default function PledgeReturn() {
   const [error, setError] = useState<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const attempts = useRef(0);
+
+  // The navbar shows this donation's own Event on the receipt (#581 decisions
+  // 4 and 6) — even when another Event is active or none is — pinned while
+  // this page is mounted.
+  useEffect(() => {
+    const event =
+      pledge?.event_slug && pledge.event_name
+        ? { name: pledge.event_name, slug: pledge.event_slug }
+        : null;
+    setReceiptEvent(event);
+    return () => setReceiptEvent(null);
+  }, [pledge?.event_name, pledge?.event_slug]);
 
   useEffect(() => {
     if (!token) {
@@ -137,42 +151,50 @@ export default function PledgeReturn() {
       <Card>
         <h2 className="font-display text-3xl uppercase text-off-white mb-4">Donation status</h2>
 
-        {isFulfilled ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--ok-tint)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--ok-text)' }}>
-              Your donation has been fulfilled! Check your email — the link in it unlocks your
-              wallet.
+        {/* Every state is announced to screen readers; only "fulfilled" drops
+            the tinted box for plain text and a check icon (#575 decision 9). */}
+        <div className="mb-4" role="status">
+          {isFulfilled ? (
+            <p
+              className="font-data text-sm flex items-start gap-2"
+              style={{ color: 'var(--ok-text)' }}
+            >
+              <CheckIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span>
+                Your donation has been fulfilled! Check your email — the link in it unlocks your
+                wallet.
+              </span>
             </p>
-          </div>
-        ) : creditOnly ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
-              Payment received as wallet credit. The original incentives were not fulfilled.
-              {pledge.payment_state === 'PAYMENT_REVIEW'
-                ? ' This payment needs admin review.'
-                : ' This was an old-shape donation paid after the transition.'}
-            </p>
-          </div>
-        ) : isExpired ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
-              {pledge.status === 'EXPIRED' ? 'This donation has expired. ' : ''}
-              Non-payment confirmed. Any held wallet credit has been released.
-            </p>
-          </div>
-        ) : timedOut ? (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
-            <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
-              Payment status is not confirmed. This review stays read-only. Check again later.
-            </p>
-          </div>
-        ) : (
-          <div className="mb-4 p-3 rounded-sm" style={{ background: 'var(--info-tint-strong)' }}>
-            <p className="font-data text-sm text-off-white">
-              Processing your donation... this review stays read-only until payment is confirmed.
-            </p>
-          </div>
-        )}
+          ) : creditOnly ? (
+            <div className="p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+              <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
+                Payment received as wallet credit. The original incentives were not fulfilled.
+                {pledge.payment_state === 'PAYMENT_REVIEW'
+                  ? ' This payment needs admin review.'
+                  : ' This was an old-shape donation paid after the transition.'}
+              </p>
+            </div>
+          ) : isExpired ? (
+            <div className="p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+              <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
+                {pledge.status === 'EXPIRED' ? 'This donation has expired. ' : ''}
+                Non-payment confirmed. Any held wallet credit has been released.
+              </p>
+            </div>
+          ) : timedOut ? (
+            <div className="p-3 rounded-sm" style={{ background: 'var(--accent-tint)' }}>
+              <p className="font-data text-sm" style={{ color: 'var(--accent-text)' }}>
+                Payment status is not confirmed. This review stays read-only. Check again later.
+              </p>
+            </div>
+          ) : (
+            <div className="p-3 rounded-sm" style={{ background: 'var(--info-tint-strong)' }}>
+              <p className="font-data text-sm text-off-white">
+                Processing your donation... this review stays read-only until payment is confirmed.
+              </p>
+            </div>
+          )}
+        </div>
 
         <div className="btrl-panel p-4 mb-4">
           <p className="font-data text-sm text-off-white/55 mb-1">Donation total</p>
@@ -183,7 +205,9 @@ export default function PledgeReturn() {
 
         {pledge.format === 'POOLED' && (
           <>
-            <PledgeReview plan={pledge.plan} previewError />
+            {/* readOnly: the API returns the plan confirmed at checkout, not
+                where the money went, so the target line stays generic (#575). */}
+            <PledgeReview plan={pledge.plan} readOnly commentPresent={!!pledge.comment?.trim()} />
             <p className="font-data text-sm mb-2">
               Display name: {pledge.display_name || 'Anonymous'}
             </p>

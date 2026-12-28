@@ -126,7 +126,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">channels</h1>
         <button onClick={openCreate} className="btrl-button">
           + new channel
@@ -144,7 +144,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
           const eventSlug = events.find((e) => e.id === s.event_id)?.slug;
           return (
             <Card key={s.id}>
-              <div className="flex justify-between items-center">
+              <div className="flex max-md:flex-col justify-between items-center max-md:items-start gap-y-3">
                 <div>
                   <h2 className="font-data font-bold text-lg text-off-white">{s.name}</h2>
                   <p className="font-mono text-xs text-off-white/55 mt-1">
@@ -160,7 +160,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex max-md:flex-wrap items-center gap-2 max-md:gap-x-4">
                   {eventSlug && (
                     <ShareLinkButton
                       path={`/donate/${eventSlug}/${s.slug}`}
@@ -315,6 +315,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                 })}
               </ol>
               <select
+                className="max-w-full"
                 aria-label="Add target"
                 value=""
                 onChange={(e) => {

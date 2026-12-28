@@ -167,6 +167,10 @@ export default function ModeratorUnusedPoolMoney() {
                         {CATEGORY_NOUN[category]}: {money(donation.unused_cents[category])} unused
                         pool money{' '}
                       </span>
+                      {/* Information only (#516): no block, no extra confirm. */}
+                      {donation.donor_removed?.[category] && (
+                        <span data-testid="donor-removed-label">· donor removed this · </span>
+                      )}
                       <button
                         disabled={busy || !donation.channel_id}
                         onClick={() => openPicker(donation, category)}

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, screen, act } from '@testing-library/react';
 import ProgressBar from '../../src/components/ProgressBar';
 
@@ -100,6 +101,19 @@ describe('ProgressBar', () => {
     expect(track.style.boxShadow).toBe('');
   });
 
+  it('outlines the bar and the end of its fill, but not in a status colour or an empty glow', () => {
+    const { rerender } = render(<ProgressBar value={50} max={100} />);
+    expect(screen.getByTestId('progress-track')).toHaveClass('outline-[var(--bar-edge)]');
+    expect(screen.getByTestId('progress-fill').style.boxShadow).toBe(
+      'inset -1px 0 var(--bar-edge)',
+    );
+    rerender(<ProgressBar value={50} max={100} fillColor="var(--danger-text)" />);
+    expect(screen.getByTestId('progress-track')).not.toHaveClass('outline-[var(--bar-edge)]');
+    expect(screen.getByTestId('progress-fill').style.boxShadow).toBe('');
+    rerender(<ProgressBar value={0} max={100} emptyGlow />);
+    expect(screen.getByTestId('progress-track')).not.toHaveClass('outline-[var(--bar-edge)]');
+  });
+
   it('draws a shadowed trough when shadowedTrack is set (#507)', () => {
     const { container } = render(<ProgressBar value={0} max={0} shadowedTrack />);
     const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;
@@ -142,8 +156,12 @@ describe('ProgressBar', () => {
   it('glows the inside of an empty trough on request, and only then (#517)', () => {
     const glowing = render(<ProgressBar value={0} max={10000} emptyGlow />);
     const glow = glowing.container.querySelector('[data-testid="progress-glow"]') as HTMLElement;
-    // Light comes from the trough's interior and pulses; no halo on the bar.
-    expect(glow.style.boxShadow).toBe('inset 0 0 10px rgb(var(--glow-empty) / 0.6)');
+    // Light only at the trough's edge over a faint fill, the middle kept dark,
+    // so an empty bar can never read as a filled one (#529); no halo on the bar.
+    expect(glow.style.boxShadow).toBe(
+      'inset 0 0 0 1.5px rgb(var(--glow-empty) / 0.8), inset 0 0 6px rgb(var(--glow-empty) / 0.45)',
+    );
+    expect(glow.style.background).toBe('rgb(var(--glow-empty) / 0.06)');
     expect(glow.className).toContain('animate-pool-glow');
     const glowingTrack = glowing.container.querySelector(
       '[data-testid="progress-track"]',
@@ -154,5 +172,19 @@ describe('ProgressBar', () => {
 
     const plain = render(<ProgressBar value={0} max={10000} />);
     expect(plain.container.querySelector('[data-testid="progress-glow"]')).toBeNull();
+  });
+
+  it('keeps the glow static under prefers-reduced-motion (#529, #576 b)', () => {
+    // Under reduced motion the pulse class applies no animation at all: the
+    // keyframes and the class live inside the no-preference media query in the
+    // token layer (checked here the way the token guard checks colours), so the
+    // glow sits at its steady opacity from the start.
+    const css = readFileSync('src/index.css', 'utf8');
+    const guardAt = css.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const keyframesAt = css.indexOf('@keyframes pool-glow-pulse');
+    const classAt = css.indexOf('.animate-pool-glow');
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(keyframesAt).toBeGreaterThan(guardAt);
+    expect(classAt).toBeGreaterThan(keyframesAt);
   });
 });

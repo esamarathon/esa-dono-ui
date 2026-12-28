@@ -302,6 +302,8 @@ export interface UnusedDonation {
   channel_id: string | null;
   event: { id: string; name: string; ended_at: string | null } | null;
   unused_cents: Record<UnusedCategory, number>;
+  /** Information only (#516): the donor removed this category's automatic money. */
+  donor_removed: Record<UnusedCategory, boolean>;
   assignments: UnusedAssignment[];
 }
 export interface UnusedPicker {
@@ -499,6 +501,10 @@ interface PledgeBase {
   channel_id: string | null;
   /** Display name for read-only reviews; null when unassigned or the Channel is gone. */
   channel_name: string | null;
+  /** The Event this donation's money goes to (#581), for the receipt's own
+   *  Event; null when unassigned or the Channel is gone. */
+  event_name: string | null;
+  event_slug: string | null;
   payment_state: PledgePaymentState;
   can_edit: boolean;
   can_continue: boolean;
