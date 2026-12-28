@@ -125,6 +125,9 @@
    * a dark well vanishes on a dark card. --text-rgb and --border-strong follow the season. */
   --trough-bg: rgb(var(--text-rgb) / 0.14);
   --trough-shadow: inset 0 1px 3px rgb(0 0 0 / 0.7), inset 0 0 0 1px var(--border-strong);
+  /* Line around a progress bar and at the end of its fill, for a palette whose
+   * gradient or empty track is close to the colour of the card. */
+  --bar-edge: transparent;
   --shadow: 0 18px 48px rgb(0 0 0 / 0.36);
   --glow-1: rgb(253 187 28 / 0.25);
   --glow-2: rgb(115 78 158 / 0.22);
@@ -318,6 +321,7 @@
   --panel: #060c2e;
   --field-bg: rgb(6 12 46 / 0.5);
   --well: rgb(6 12 46 / 0.5);
+  --bar-edge: rgb(143 216 242 / 0.4);
   --shadow: 0 18px 48px rgb(6 12 46 / 0.36);
   --inverse-bg: #e4eef8;
   --inverse-text: #060c2e;
@@ -423,6 +427,7 @@
   --panel: #e4eef8;
   --field-bg: #e4eef8;
   --well: rgb(6 12 46 / 0.12);
+  --bar-edge: var(--accent);
   --shadow: 0 18px 48px rgb(6 12 46 / 0.18);
   --inverse-bg: #060c2e;
   --inverse-text: #e4eef8;

@@ -94,7 +94,10 @@ export default function ProgressBar({
 
       {/* Progress Track */}
       <div
-        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible`}
+        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible ${
+          // A status colour stands out by itself.
+          fillColor ? '' : 'outline outline-1 outline-[var(--bar-edge)]'
+        }`}
         style={
           shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
@@ -145,7 +148,11 @@ export default function ProgressBar({
           style={{
             width: `${pct}%`,
             background: fillColor ?? 'var(--grad)',
-            boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
+            boxShadow: animating
+              ? '0 0 12px rgb(var(--accent-rgb) / 0.6)'
+              : fillColor
+                ? undefined
+                : 'inset -1px 0 var(--bar-edge)',
           }}
           data-testid="progress-fill"
         />

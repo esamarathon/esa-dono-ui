@@ -42,6 +42,10 @@ breaking changes.
 
 - **Fix: the tooltips of the category headings are no longer cut off on phones.**
 
+- **Fix: progress bars are readable in the winter themes.** In light, the gradient ends almost white
+  on an almost white card; in dark, the empty part had the colour of the card. The bars now have a
+  solid outline and a line where the fill ends.
+
 - **On desktop a line and more space separate the donation header from the incentives.**
 
 - **Picks over the donation show as an error.** On the donate page the category's progress bar

@@ -133,13 +133,17 @@ function OptionBars({ options, leader }: { options: RowOption[]; leader: number 
             {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
           </div>
           <div
-            className="relative h-1.5 mt-0.5 rounded-sm overflow-hidden"
+            className="relative h-1.5 mt-0.5 rounded-sm overflow-hidden outline outline-1 outline-[var(--bar-edge)]"
             style={{ background: 'var(--well)' }}
           >
             <span
               data-testid="progress-fill"
               className="absolute inset-y-0 left-0"
-              style={{ background: 'var(--grad)', width: `${pct(o.votes)}%` }}
+              style={{
+                background: 'var(--grad)',
+                boxShadow: 'inset -1px 0 var(--bar-edge)',
+                width: `${pct(o.votes)}%`,
+              }}
             />
             {!!o.pick && (
               // Never too thin to see: a small vote on a big poll still shows.
