@@ -643,6 +643,13 @@
     scroll-padding: calc(var(--nav-bottom) + 128px) 0 calc(var(--bottom-bar) + 68px);
   }
 
+  /* An open incentive covers the whole phone screen: the page under it stays put. */
+  @media (max-width: 639px) {
+    html:has(.incentive-dialog) {
+      overflow: hidden;
+    }
+  }
+
   body {
     min-height: 100%;
     color: var(--text);
@@ -1119,24 +1126,6 @@ tr.border-t:hover {
 
   .animate-cart-pop {
     animation: cart-pop 0.4s steps(4, end);
-  }
-
-  @keyframes add-flash {
-    0% {
-      filter: brightness(1);
-    }
-    40% {
-      filter: brightness(1.6);
-      box-shadow: 0 0 0 2px var(--accent);
-    }
-    100% {
-      filter: brightness(1);
-      box-shadow: none;
-    }
-  }
-
-  .animate-add-flash {
-    animation: add-flash 0.3s steps(3, end);
   }
 
   @keyframes total-pulse {

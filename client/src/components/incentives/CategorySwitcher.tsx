@@ -53,8 +53,8 @@ export function useCategoryUsage(category: PoolCategory) {
   return { used, amount, over, loading, planned: !!plan };
 }
 
-/** "Clear targets" / "Clear rewards" in a category heading (#518): a text
- *  control, so the heading keeps its height when it appears. */
+/** "Clear targets" / "Clear rewards" in a category heading and "Remove my votes"
+ *  in a poll (#518): a text control, so the heading keeps its height when it appears. */
 export function ClearControl({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -119,6 +119,8 @@ export function CategoryHeading({
   actions?: ReactNode;
 }) {
   const { used, amount, over } = useCategoryUsage(category);
+  /** Why every other target's Add is off. */
+  const usedUp = category === 'target' && !over && amount > 0 && used === amount;
   return (
     <div
       className="max-lg:mt-2 lg:sticky lg:top-[var(--nav-bottom)] lg:z-10 lg:-mx-2.5 lg:px-2.5 lg:py-3 lg:bg-[var(--bg)]"
@@ -137,7 +139,7 @@ export function CategoryHeading({
             className="font-data font-bold text-sm tabular-nums"
             style={{ color: over ? 'var(--danger-text)' : undefined }}
           >
-            {fmt(used)} of {fmt(amount)}
+            {usedUp ? `Budget used · ${fmt(used)}` : `${fmt(used)} of ${fmt(amount)}`}
             {/* Over budget is marked in the label, never signalled by colour
                 alone (#574). */}
             {over && (

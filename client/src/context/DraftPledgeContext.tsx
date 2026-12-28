@@ -6,9 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from 'react';
 import {
   effectiveStock,
@@ -27,10 +25,10 @@ import {
   type AutoPickPoll,
   type PledgePlan,
   type PledgeSelection,
-  type PoolCategory,
 } from '@dono/shared';
 import { getRewards } from '../api/rewards';
 import { CATEGORY_TABS } from '../lib/categoryWords';
+import { claimFieldsFor } from '../lib/rewardClaimFields';
 import { rewardLineLabel, siblingQuantity, stepperMax } from '../lib/rewardVariants';
 import { getPolls } from '../api/polls';
 import { getTargets } from '../api/targets';
@@ -83,18 +81,6 @@ const asPoll = (p: Poll) => ({
 export type DraftStep = 'donate' | 'review';
 export type IncentiveCategory = 'rewards' | 'polls' | 'targets';
 
-/** One poll's staged (uncommitted) edits (#76). Staged amounts never enter the
- *  resumable browser draft; they live on the provider so back and forward
- *  between the donate and review steps keeps them (#576 decision 11). */
-export interface PollStaging {
-  /** Typed money strings per option id; '' stages a removal of a committed option. */
-  amounts: Record<string, string>;
-  /** A staged write-in (validated when staged in the modal). */
-  writeIn?: { label: string; amount: string };
-  /** A staged removal of the committed write-in. */
-  writeInRemoval?: boolean;
-}
-export type OpenCards = Partial<Record<PoolCategory, string[]>>;
 export interface DraftPledge {
   id: string;
   updatedAt: number;
@@ -231,7 +217,8 @@ interface DraftContextValue {
   confirmAmount: (amount: number, step: DraftStep) => void;
   setStep: (step: DraftStep) => void;
   setTab: (tab: IncentiveCategory) => void;
-  addSelection: (item: DraftSelection) => void;
+  /** False when the draft refused the edit, as for removeSelection. */
+  addSelection: (item: DraftSelection) => boolean;
   removeSelection: (kind: DraftSelection['kind'], id: string, variantId?: string | null) => boolean;
   incrementRewardQuantity: (id: string, variantId?: string | null) => void;
   decrementRewardQuantity: (id: string, variantId?: string | null) => void;
@@ -241,15 +228,6 @@ interface DraftContextValue {
   setDisplayName: (name: string) => void;
   /** Remove or restore one category's automatic money at review (#516). */
   setAutoOptOut: (category: AutoOptOutCategory, optedOut: boolean) => void;
-  /** Typed but unconfirmed poll amounts, kept across step history (#576 decision 11). */
-  pollStaging: Record<string, PollStaging>;
-  setPollStaging: Dispatch<SetStateAction<Record<string, PollStaging>>>;
-  /** Typed target amounts per target id, kept across step history like pollStaging. */
-  targetAmounts: Record<string, string>;
-  setTargetAmounts: Dispatch<SetStateAction<Record<string, string>>>;
-  /** The unfolded cards of a long category; unset until the donor touches one. */
-  openCards: OpenCards;
-  setOpenCards: Dispatch<SetStateAction<OpenCards>>;
   plan: PledgePlan | null;
   notices: string[];
   error: string;
@@ -312,9 +290,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pledge | null>(null);
   const [paymentChecking, setPaymentChecking] = useState(!!draft?.pendingToken);
   const [success, setSuccess] = useState<PaymentSuccess | null>(null);
-  const [pollStaging, setPollStaging] = useState<Record<string, PollStaging>>({});
-  const [targetAmounts, setTargetAmounts] = useState<Record<string, string>>({});
-  const [openCards, setOpenCards] = useState<OpenCards>({});
   const acknowledgeSuccess = useCallback((receipt: SuccessReceipt) => {
     // Receipt identity binds acknowledgement to the matched draft/token outcome.
     setSuccess((latest) =>
@@ -415,9 +390,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     setSuccess(null);
     setError('');
     setNotices([]);
-    setPollStaging({});
-    setTargetAmounts({});
-    setOpenCards({});
     consumedLinks.current.clear();
     store(null);
   }, [store]);
@@ -524,8 +496,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           acknowledged: false,
         });
         store(null);
-        // They belong to the donation that just went through.
-        setTargetAmounts({});
         setPending(null);
       } else if (
         pledge.payment_state === 'NON_PAYMENT' &&
@@ -985,11 +955,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (!d) return true;
       const hadSelections = d.selections.length > 0;
       edit({ channelId: null, selections: [], eventSlug: null, path: '/donate' });
-      // The new Event has its own polls: the old Event's typed amounts go with
-      // its picks (#576 decision 7).
-      setPollStaging({});
-      setTargetAmounts({});
-      setOpenCards({});
       if (hadSelections)
         setNotices((old) => [...old, `Selections from ${fromEventName} were removed.`]);
       return true;
@@ -1031,12 +996,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     [edit, store, loadEditable],
   );
   const addSelection = useCallback(
-    (item: DraftSelection) => {
+    (item: DraftSelection): boolean => {
       const d = current.current;
-      if (!d || d.pendingToken || flight.current || catalogLock.current) return;
+      if (!d || d.pendingToken || flight.current || catalogLock.current) return false;
       const reward = allRewards.find((r) => r.id === item.target_id);
       const row = catalogRow(item);
-      if (!availableOn(row, d.channelId)) return;
+      if (!availableOn(row, d.channelId)) return false;
       const scope = row?.channel_id;
       const old = d.selections.find(
         (i) =>
@@ -1060,7 +1025,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
             }
           : {}),
       };
-      edit({
+      return edit({
         selections: old ? d.selections.map((i) => (i === old ? next : i)) : [...d.selections, next],
       });
     },
@@ -1127,14 +1092,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
           return 'That reward is no longer available.';
         // Unit identity (#67): a share link names the variant by its options_key.
         // A variant reward without a matching variant never creates a
-        // variant-less line — the donor picks the option on the reward card.
+        // variant-less line — the donor picks the option in the reward's dialog.
         const variant = params.get('variant')
           ? (r.variants?.find(
               (v) => v.options_key === params.get('variant') && v.is_active !== false,
             ) ?? null)
           : null;
-        if (sellableUnits(r).some((u) => u.variant) && !variant)
-          return 'Choose an option for that reward, then add it.';
+        // The link opens that reward's dialog, which asks for the option, or for
+        // the answer the server requires.
+        if (sellableUnits(r).some((u) => u.variant) && !variant) return null;
+        if (claimFieldsFor(r).some((f) => f.required)) return null;
         // Cap check (#67): stock, per-donation cap and per-account quota.
         if (effectiveStock(r, variant) <= 0) return 'That reward is no longer available.';
         if (stepperMax(r, variant) < 1) return 'You have reached the limit for that reward.';
@@ -1347,12 +1314,6 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       const d = current.current;
       if (d) edit({ autoOptOut: { ...d.autoOptOut, [category]: optedOut } });
     },
-    pollStaging,
-    setPollStaging,
-    targetAmounts,
-    setTargetAmounts,
-    openCards,
-    setOpenCards,
     plan,
     notices,
     error,

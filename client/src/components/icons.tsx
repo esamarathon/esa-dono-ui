@@ -195,6 +195,10 @@ export function ChevronDownIcon(props: IconProps) {
   return base(<path d="M5 7.5 10 12.5 15 7.5" />, props);
 }
 
+export function ChevronRightIcon(props: IconProps) {
+  return base(<path d="M7.5 4.5 13 10l-5.5 5.5" />, props);
+}
+
 export function InfoIcon(props: IconProps) {
   return base(
     <>

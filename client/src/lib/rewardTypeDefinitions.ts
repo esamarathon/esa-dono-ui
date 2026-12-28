@@ -1,6 +1,6 @@
 /**
  * The one shared copy set for reward keyword definitions (#78). Imported by the
- * reward card and the Help page so the two copies cannot drift. The strings are
+ * reward's dialog and the Help page so the two copies cannot drift. The strings are
  * FINAL and verbatim; final badge styling belongs to #80.
  */
 export const REWARD_TYPE_DEFINITIONS = {

@@ -99,7 +99,7 @@ reward keywords"):
   the last minute"). It never shows the donor's comment and does not announce
   itself to screen readers.
 - Reward type words (digital, physical, shoutout, custom) carry an in-place definition
-  on the reward card, sourced from one shared copy set the Help page also renders.
+  in the reward's dialog, sourced from one shared copy set the Help page also renders.
 - A CUSTOM reward's answer is **required** when staff set a Custom Label (its answer
   field label); the fallback "Additional info" answer and the shoutout message are
   optional. A required answer is rejected blank on the client and with a 400 at every

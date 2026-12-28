@@ -9,6 +9,21 @@ breaking changes.
 
 ### Changed
 
+- **Every incentive is one closed row on the donate page; pressing it opens a dialog.** The rows
+  are for scanning: a reward shows its picture and price, a poll its number of options and the
+  leader, a target its progress, and a picked one a gold edge and "✓ You: $10.00". Add on a
+  reward puts in one, then becomes a stepper; Add on a target puts in all that is left of the
+  donation for targets, or what the target still needs. The dialog (a full-screen sheet on
+  phones) holds the rest — description, share link, options, questions, custom amounts and the
+  donor's own poll option — with the budget left always in view. Amounts save as they are typed,
+  so "Confirm this poll", "Unsaved changes" and the warning before the review are gone; an
+  amount under $1.00 is an error and is not saved. Browser Back closes the dialog, and a share
+  link opens the dialog of its incentive. A share link to a reward that needs an option or an
+  answer asks for it there instead of adding it. This replaces the folding cards of #576 and the
+  per-poll confirm of #76.
+
+- **On desktop a line and more space separate the donation header from the incentives.**
+
 - **Picks over the donation show as an error.** On the donate page the category's progress bar
   and figures turn red instead of the warn tone of #574, and the donation amount in the bottom
   bar turns red with an exclamation mark. Its tooltip says what was picked, what the donation
@@ -36,16 +51,15 @@ breaking changes.
   known; every existing `/donate/...` link keeps working. One slim header row carries the Event,
   the Stream picker (hidden for one Stream) and the amounts (default $10). Rewards, polls and
   targets sit in three columns with sticky headings and progress bars, or in three sticky tabs
-  below 1024px; a category with more than 5 items folds its cards, the first one open. An
+  below 1024px. An
   always-visible bottom bar shows the totals, the picks and the one main button — "Skip
   incentives" until something is picked, then "Review", and "Raise my donation to $X" over
   budget. An unused category with something to pick glows in every column heading (every
   unselected tab below 1024px), never when nothing is pickable. The review is two columns on
   desktop (incentives left; amount, donor fields and the pay button right) and one column with
   payment first below 1024px, where the pay button is fixed at the bottom; over budget the pay
-  button becomes "Raise my donation to $X". Typed but unconfirmed poll amounts warn before the
-  review — including when browser Forward leads to it — and Back and Forward between the two
-  steps lose nothing the donor entered. With several Streams and none chosen the incentives wait
+  button becomes "Raise my donation to $X". Back and Forward between the
+  two steps lose nothing the donor entered. With several Streams and none chosen the incentives wait
   for the pick and the main button reads "Choose a stream" and
   leads to the Stream buttons; changing Event drops the picks after
   a warning and keeps the amount; with no active Event both `/` and `/donate` show the closed
@@ -179,8 +193,7 @@ breaking changes.
 - **Donate flow fixes found in the pre-release review.** Picks and "Skip incentives" work again
   after a draft expired or was deleted with the page open; the review opens at its top; a payment
   that does not start scrolls to its message, and "Confirm corrected review" also sits in the
-  phone's fixed bar; a poll link opens its folded card clear of the sticky headings; the last
-  open card of a long category can be folded; links in info tooltips can be reached with the
+  phone's fixed bar; links in info tooltips can be reached with the
   mouse and keyboard; and the navbar offers "resume" only for a donation the donor worked on.
 
 - **The review and receipt say where automatic target money really goes.** A capped target names
