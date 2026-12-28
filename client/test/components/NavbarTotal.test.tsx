@@ -305,4 +305,24 @@ describe('NavbarTotal', () => {
     await waitFor(() => expect(visibleTotals()).toEqual(['$1000.00']));
     expect(screen.queryByText('$999.00')).not.toBeInTheDocument();
   });
+
+  it('shrinks the total while the sticky row is pinned at the top of a phone screen', async () => {
+    vi.mocked(getPublicEvents).mockResolvedValue([marathon]);
+    renderTotal('/help');
+    const amount = await screen.findByText('$1000.00', { selector: '[aria-hidden="true"]' });
+    const figure = amount.closest('.font-display')!;
+    // jsdom lays nothing out: the row's window top reads 0 — the pinned state.
+    expect(figure).toHaveClass('text-base');
+    expect(screen.getByText('raised at').parentElement).toHaveClass('text-xs');
+
+    // Scrolled back under the links row: the top-of-page sizes return.
+    vi.spyOn(screen.getByTestId('nav-total'), 'getBoundingClientRect').mockReturnValue({
+      top: 56,
+    } as DOMRect);
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(figure).toHaveClass('text-2xl');
+    expect(screen.getByText('raised at').parentElement).toHaveClass('text-sm');
+  });
 });
