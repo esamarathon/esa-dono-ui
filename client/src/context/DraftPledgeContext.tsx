@@ -232,6 +232,8 @@ interface DraftContextValue {
   notices: string[];
   error: string;
   busy: boolean;
+  /** A payment redirect is in flight: the browser is leaving for the payment page. */
+  redirecting: boolean;
   reviewReady: boolean;
   pending: Pledge | null;
   paymentChecking: boolean;
@@ -285,6 +287,10 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   /** The newest catalog refresh, so a superseded one never applies or releases its UI. */
   const catalogRequest = useRef(0);
   const [busy, setBusy] = useState(false);
+  /** The browser is leaving for the payment page after a confirmed pledge. The
+   *  read-only review must not render before that navigation; it shows when the
+   *  donor comes back. */
+  const [redirecting, setRedirecting] = useState(false);
   const [reviewReady, setReviewReady] = useState(false);
   const [externalRevision, setExternalRevision] = useState(0);
   const [pending, setPending] = useState<Pledge | null>(null);
@@ -567,6 +573,16 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
   const checkPayment = useCallback(() => paymentAction(reconcilePledge), [paymentAction]);
   const editPending = useCallback(() => paymentAction(cancelPledge), [paymentAction]);
   const continuePayment = useCallback(() => paymentAction(continuePledge, true), [paymentAction]);
+
+  // A Back from the payment page can restore this page from bfcache with the
+  // redirect still marked: the read-only review shows on the way back.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setRedirecting(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   useEffect(() => {
     if (!draft?.pendingToken) return;
@@ -1209,6 +1225,12 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       if (!valid()) return;
       localStorage.setItem(EMAIL_KEY, email.trim());
       localStorage.setItem(NAME_KEY, d.displayName.trim());
+      // Mark the redirect in the SAME update as the pending token: the read-only
+      // review must never render before the navigation away, only on the way
+      // back. Without a payment page to open, the review is the outcome.
+      const toPayment =
+        result.payment_state === 'OPEN' && result.can_continue ? result.donate_url : null;
+      if (toPayment) setRedirecting(true);
       store({
         ...d,
         pendingToken: result.pledge_token,
@@ -1218,8 +1240,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
       applyPayment(result);
       if (result.checkout_error) setError(result.checkout_error);
       // Persist the token BEFORE leaving this page. Never clear on checkout.
-      if (result.payment_state === 'OPEN' && result.can_continue && result.donate_url)
-        window.location.assign(result.donate_url);
+      if (toPayment) window.location.assign(toPayment);
     } catch (e) {
       if (!valid()) return;
       const data = (e as { response?: { status?: number; data?: { plan?: PledgePlan } } }).response;
@@ -1318,6 +1339,7 @@ export function DraftPledgeProvider({ children }: { children: ReactNode }) {
     notices,
     error,
     busy,
+    redirecting,
     reviewReady,
     pending,
     paymentChecking,
