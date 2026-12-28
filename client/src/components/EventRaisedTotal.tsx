@@ -18,14 +18,19 @@ function prefersReducedMotion(): boolean {
  * again re-reads at once (decision 11).
  *
  * An increase counts up to the new total and pops a coin and "+$X" gain
- * (`animate-coin-bounce` / `animate-plus-float`). The first figure and any
- * decrease (a refund or chargeback) show at once, without the coin. Screen
- * readers hear only the settled total, never the in-between figures.
+ * (`animate-coin-bounce` / `animate-plus-float`), drawn over the figure and
+ * floating away from it. Over it, not above it: the navbar pins this figure at
+ * the top of a phone screen when scrolled (#581), and a gain popping up from
+ * above would float off the screen at once and never be seen. The first figure
+ * and any decrease (a refund or chargeback) show at once, without the coin.
+ * Screen readers hear only the settled total, never the in-between figures.
  *
  * `variant="card"` (the Event picker's cards) is an inline "Raised so far:
  * $X". `variant="nav"` (the navbar total, #581) is the bold display figure
  * alone, so the caller can pair it with the Event name ("raised at NAME");
- * `announce={false}` (picker cards and the navbar's multi-Event buttons)
+ * `compact` (nav only) shrinks that figure while a phone shows the navbar's
+ * sticky row alone. `announce={false}` (picker cards and the navbar's
+ * multi-Event buttons)
  * drops the live region: the settled total stays in the accessible name, but
  * several figures never announce over each other.
  */
@@ -33,10 +38,13 @@ export default function EventRaisedTotal({
   eventSlug,
   announce = true,
   variant = 'card',
+  compact = false,
 }: {
   eventSlug: string;
   announce?: boolean;
   variant?: 'card' | 'nav';
+  /** Nav only: the figure shrinks while a phone shows the sticky row alone. */
+  compact?: boolean;
 }) {
   const [cents, setCents] = useState<number | null>(null);
   /** The figure on screen; trails `cents` while counting up. */
@@ -114,7 +122,7 @@ export default function EventRaisedTotal({
       {gain && (
         <span
           key={gain.key}
-          className="absolute right-0 bottom-full flex items-center gap-1 pointer-events-none"
+          className="absolute inset-0 flex items-center justify-center gap-1 pointer-events-none"
           aria-hidden="true"
           data-testid="event-total-gain"
         >
@@ -133,7 +141,11 @@ export default function EventRaisedTotal({
   );
   if (variant === 'nav')
     return (
-      <span className="block font-display font-bold text-2xl lg:text-3xl leading-none">
+      <span
+        className={`block font-display font-bold leading-none ${
+          compact ? 'text-base lg:text-3xl' : 'text-2xl lg:text-3xl'
+        }`}
+      >
         {figure}
       </span>
     );

@@ -32,6 +32,8 @@ function isDonateFlow(pathname: string): boolean {
 export default function NavbarTotal() {
   const [events, setEvents] = useState<PublicEvent[] | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** A phone's scrolled-to sticky row: the total shows much smaller. */
+  const [compact, setCompact] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<PublicEvent | null>(null);
   const menuBox = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -73,6 +75,25 @@ export default function NavbarTotal() {
       window.removeEventListener('keydown', escape);
     };
   }, [menuOpen]);
+
+  // On a phone the navbar keeps only the total's row once the links row (56px,
+  // `top-[-56px]` in Navbar) has scrolled off above it. While that row is
+  // pinned at the window top the total goes much smaller — the row's own
+  // window top says which it is (0 pinned, positive still under the links
+  // row). Measured after every render too: the row appears only when the
+  // Events load, and a restored scroll position must not wait for a scroll
+  // event. The row keeps its 52px: it is the tap target, and --nav-bottom
+  // (index.css) counts on it.
+  useEffect(() => {
+    const sync = () => setCompact((menuBox.current?.getBoundingClientRect().top ?? 1) <= 0);
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    return () => {
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  });
 
   // A receipt shows its own Event once the pledge resolves; until then (and on
   // a receipt whose pledge has no Event) the navbar shows no total there.
@@ -120,7 +141,17 @@ export default function NavbarTotal() {
   };
 
   const figure = (event: NavbarEvent, announce: boolean) => (
-    <EventRaisedTotal eventSlug={event.slug} variant="nav" announce={announce} />
+    <EventRaisedTotal eventSlug={event.slug} variant="nav" announce={announce} compact={compact} />
+  );
+
+  // "raised at NAME" beside the figure; both shrink together when compact.
+  const raisedAt = current && (
+    <span
+      className={`min-w-0 font-body ${compact ? 'text-xs' : 'text-sm'} leading-tight text-left`}
+    >
+      <span className="block">raised at</span>
+      <span className="block font-bold truncate">{current.name}</span>
+    </span>
   );
 
   // Nothing chosen and several active: the first two Events with their own
@@ -143,10 +174,7 @@ export default function NavbarTotal() {
             onClick={() => setMenuOpen((v) => !v)}
           >
             {figure(current, true)}
-            <span className="min-w-0 font-body text-sm leading-tight text-left">
-              <span className="block">raised at</span>
-              <span className="block font-bold truncate">{current.name}</span>
-            </span>
+            {raisedAt}
             <span aria-hidden="true" className="text-sm shrink-0" style={{ color: 'var(--link)' }}>
               ▾
             </span>
@@ -155,10 +183,7 @@ export default function NavbarTotal() {
         ) : (
           <p className="flex items-center gap-2.5 min-w-0">
             {figure(current, true)}
-            <span className="min-w-0 font-body text-sm leading-tight text-left">
-              <span className="block">raised at</span>
-              <span className="block font-bold truncate">{current.name}</span>
-            </span>
+            {raisedAt}
           </p>
         )
       ) : events.length > 1 ? (
@@ -172,7 +197,9 @@ export default function NavbarTotal() {
               onClick={() => requestChoose(e)}
             >
               {figure(e, false)}
-              <span className="block font-body text-sm truncate">{e.name}</span>
+              <span className={`block font-body ${compact ? 'text-xs' : 'text-sm'} truncate`}>
+                {e.name}
+              </span>
               <span className="sr-only">Choose this event</span>
             </button>
           ))}

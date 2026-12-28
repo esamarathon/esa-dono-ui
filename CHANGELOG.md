@@ -9,6 +9,15 @@ breaking changes.
 
 ### Changed
 
+- **On a phone the navbar's total row shrinks once the page is scrolled.** While the row is
+  pinned at the top of the screen (the links row has scrolled off above it) the figure and
+  "raised at NAME" show much smaller than at the top of the page. The row keeps its height and
+  its event switch.
+
+- **The "+$X" gain after an increase starts drawn over the total, then floats away.** It used
+  to pop up from above the figure — and above the figure is off the screen when the sticky
+  total row is pinned at the top of a phone screen, so the gain was never seen there.
+
 - **The review shows a progress spinner, not the read-only review, on the way to payment.**
   "Confirm & donate" opens Stripe's payment page; until the browser is away the page shows a
   spinner, and the read-only pending review appears only when the donor comes back.

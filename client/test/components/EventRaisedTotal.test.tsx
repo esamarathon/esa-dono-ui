@@ -87,6 +87,21 @@ describe('EventRaisedTotal', () => {
     expect(screen.queryByText(/Raised so far/)).not.toBeInTheDocument();
   });
 
+  it('shrinks the nav figure when compact, and draws the gain over the figure', async () => {
+    fakeTime();
+    vi.mocked(getEventTotal).mockResolvedValueOnce(100000).mockResolvedValue(150000);
+    const { container } = renderTotal({ variant: 'nav', compact: true });
+    await advance(0);
+    // Much smaller than the top-of-page figure: the scrolled-to phone navbar.
+    expect(container.querySelector('.font-display')).toHaveClass('text-base');
+
+    await advance(EVENT_TOTAL_POLL_MS);
+    // Drawn over the total amount, then it floats away from there — never
+    // popped up from above the figure, which the sticky row pins at the top
+    // of a phone screen where the gain would leave the screen at once.
+    expect(screen.getByTestId('event-total-gain').className).toContain('inset-0');
+  });
+
   it('stays hidden when the total cannot be read', async () => {
     vi.mocked(getEventTotal).mockRejectedValue(new Error('down'));
     renderTotal();
