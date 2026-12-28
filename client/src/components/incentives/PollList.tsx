@@ -1,14 +1,16 @@
 import LoadingSpinner from '../LoadingSpinner';
+import { BarGain, useBarGain } from '../BarGain';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { CategoryHeading } from './CategorySwitcher';
 import IncentiveRow from './IncentiveRow';
+import { useShuffle } from './useShuffle';
 import { fmt } from '../../utils/money';
 import { isPollOpen } from '@dono/shared';
 import type { DraftSelection, Poll } from '../../types';
 
 /** How many options a closed row shows. */
 const SHOWN_OPTIONS = 3;
-const OWN_OPTION = 'own-option';
+const NOTE = 'font-data text-sm leading-5 text-off-white/70';
 
 export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   const { polls, loading, selections } = useDraftPledge();
@@ -27,11 +29,11 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
             );
             const open = isPollOpen({ is_active: poll.is_active !== false, ends_at: poll.ends_at });
             const { shown, leader, more } = rowOptions(poll, picks);
-            const note = open
-              ? [more > 0 && `+${more}`, poll.allow_custom_entries && 'add your own']
-                  .filter(Boolean)
-                  .join(' · ')
-              : 'Closed';
+            const note =
+              open &&
+              [more > 0 && `+${more} more`, poll.allow_custom_entries && 'add your own']
+                .filter(Boolean)
+                .join(' · ');
             return (
               <IncentiveRow
                 key={poll.id}
@@ -39,12 +41,15 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
                 title={poll.title}
                 picked={picks.length > 0}
                 muted={!open}
-                chart={<OptionBars options={shown} leader={leader} />}
+                chart={
+                  <div className="w-[48%] shrink-0">
+                    <OptionBars options={shown} leader={leader} />
+                    {note && <p className={`${NOTE} mt-1.5`}>{note}</p>}
+                  </div>
+                }
                 onOpen={() => onOpen(poll.id)}
               >
-                {note && (
-                  <p className="truncate font-data text-sm leading-5 text-off-white/70">{note}</p>
-                )}
+                {!open && <p className={NOTE}>Closed</p>}
               </IncentiveRow>
             );
           })}
@@ -85,19 +90,13 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
     }));
   if (writeIn)
     all.push({
-      id: OWN_OPTION,
+      id: 'own-option',
       label: `“${writeIn.label ?? ''}”`,
       votes: 0,
       pick: writeIn.amount_cents,
     });
   all.sort(byVotes);
-  const leader = Math.max(
-    0,
-    ...all.map((o) =>
-      // An own option that waits for a moderator cannot lead yet.
-      o.id === OWN_OPTION && poll.auto_approve === false ? 0 : o.votes + (o.pick ?? 0),
-    ),
-  );
+  const leader = Math.max(0, ...all.map((o) => o.votes + (o.pick ?? 0)));
   const picked = all.filter((o) => o.pick);
   if (picked.length > SHOWN_OPTIONS) {
     const shown = picked.slice(0, SHOWN_OPTIONS - 1);
@@ -114,52 +113,70 @@ function rowOptions(poll: Poll, picks: DraftSelection[]) {
   return { shown, leader, more: all.length - shown.length };
 }
 
-/** One stack of bars, each relative to the leader, with the option's name on it.
- *  The donor's picks have a gold edge, their amount and a gold end; gold text would not read
- *  on the bars in the light theme. */
+/** The options as a stack: each one's name above its bar, which is relative to the leader.
+ *  The donor's picks are gold, with their amount and a gold end on the bar. When live votes
+ *  change the order, the options glide to their new places. */
 function OptionBars({ options, leader }: { options: RowOption[]; leader: number }) {
-  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
+  const list = useShuffle<HTMLUListElement>();
   return (
-    <ul className="w-[44%] shrink-0 grid grid-cols-1 gap-px rounded-sm overflow-hidden font-data text-sm">
+    <ul ref={list} className="grid grid-cols-1 gap-2 font-data text-base leading-5">
       {options.map((o) => (
-        <li
-          key={o.id}
-          className={`relative flex justify-between gap-1 px-1.5 leading-[18px] whitespace-nowrap ${
-            o.pick
-              ? 'font-bold outline outline-1 -outline-offset-1 outline-[var(--accent)] rounded-sm'
-              : ''
-          }`}
-          style={{ background: 'var(--well)' }}
-        >
-          {!!o.pick && (
-            // Never too thin to see: a small vote on a big poll still shows.
-            <span
-              data-testid="progress-preview"
-              className="absolute inset-y-0 min-w-[3px] border-l border-[var(--accent)]"
-              style={{
-                background: 'rgb(var(--accent-rgb) / 0.5)',
-                left: `min(${pct(o.votes)}%, 100% - 3px)`,
-                width: `${Math.min(pct(o.pick), 100 - pct(o.votes))}%`,
-              }}
-            />
-          )}
-          <span
-            data-testid="progress-fill"
-            className="absolute inset-y-0 left-0 opacity-45"
-            style={{
-              background: 'var(--grad)',
-              width: `${pct(o.votes)}%`,
-            }}
-          />
-          <span className="relative truncate">
-            {o.pick && <span aria-hidden="true">✓ </span>}
-            {o.pick && <span className="sr-only">You:</span>}
-            {o.label}
-          </span>
-          {o.pick && <span className="relative tabular-nums">{fmt(o.pick)}</span>}
-          {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
+        <li key={o.id} data-shuffle={o.id}>
+          <div
+            className={`flex justify-between gap-1.5 whitespace-nowrap ${
+              o.pick ? 'font-bold text-d-yellow' : 'text-off-white'
+            }`}
+          >
+            <span className="truncate">
+              {o.pick && <span aria-hidden="true">✓ </span>}
+              {o.pick && <span className="sr-only">You:</span>}
+              {o.label}
+            </span>
+            {o.pick && <span className="tabular-nums">{fmt(o.pick)}</span>}
+            {o.id !== 'more-picks' && <span className="sr-only">{fmt(o.votes)} so far</span>}
+          </div>
+          <OptionBar votes={o.votes} pick={o.pick} leader={leader} />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** It slides to a new width and shows a live gain like `ProgressBar` does. */
+function OptionBar({ votes, pick, leader }: { votes: number; pick?: number; leader: number }) {
+  const gain = useBarGain(votes);
+  const pct = (cents: number) => (leader > 0 ? Math.min(100, (cents / leader) * 100) : 0);
+  return (
+    <div className="relative mt-0.5">
+      <div
+        className="relative h-1.5 rounded-sm overflow-hidden outline outline-1 outline-[var(--bar-edge)]"
+        style={{ background: 'var(--well)' }}
+      >
+        <span
+          data-testid="progress-fill"
+          data-shuffle-bar
+          className="absolute inset-y-0 left-0 transition-all duration-700 ease-out"
+          style={{
+            background: 'var(--grad)',
+            boxShadow: 'inset -1px 0 var(--bar-edge)',
+            width: `${pct(votes)}%`,
+          }}
+        />
+        {!!pick && (
+          // Never too thin to see: a small vote on a big poll still shows.
+          <span
+            data-testid="progress-preview"
+            data-shuffle-bar
+            className="absolute inset-y-0 min-w-[3px] transition-all duration-700 ease-out animate-preview-pulse-strong"
+            style={{
+              background: 'var(--accent)',
+              left: `min(${pct(votes)}%, 100% - 3px)`,
+              width: `${Math.min(pct(pick), 100 - pct(votes))}%`,
+            }}
+          />
+        )}
+      </div>
+      {gain && <BarGain gain={gain} pct={pct(votes)} />}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import ProgressBar from '../ProgressBar';
-import ShareLinkButton from '../ShareLinkButton';
+import InfoTip from '../InfoTip';
 import StagedTotal from './StagedTotal';
 import AmountInput from './AmountInput';
 import IncentiveDialog, { UnavailableChip } from './IncentiveDialog';
@@ -35,15 +35,11 @@ export default function PollDialog({
   /**
    * Donation-impact preview (#52, #507): each option's votes plus the amount
    * this donor entered (automatic top-ups show at review). Every bar scales to
-   * the projected leader, so a vote that overtakes it becomes the new 100%. An
-   * auto-approved write-in goes live with the donation, so it can lead too.
+   * the projected leader, so a vote that overtakes it becomes the new 100%. The
+   * donor's own option can lead too, also when a moderator still has to approve it.
    */
   const projected = poll.options.map((o) => o.votes_cents + (voteOf(o.id)?.amount_cents ?? 0));
-  const leader = Math.max(
-    0,
-    poll.auto_approve === false ? 0 : (writeIn?.amount_cents ?? 0),
-    ...projected,
-  );
+  const leader = Math.max(0, writeIn?.amount_cents ?? 0, ...projected);
 
   const removeVotes = () => {
     let removed = true;
@@ -53,22 +49,19 @@ export default function PollDialog({
   };
 
   return (
-    <IncentiveDialog category="poll" title={poll.title} onClose={onClose}>
+    <IncentiveDialog
+      category="poll"
+      title={poll.title}
+      share={{ path: `/donate/${eventSlug}?poll=${poll.id}`, label: 'Copy a link to this poll' }}
+      onClose={onClose}
+    >
       {poll.description && (
         <p className="font-body text-sm text-off-white/70 mb-1 whitespace-pre-line">
           {poll.description}
         </p>
       )}
       {!open && <UnavailableChip />}
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <ShareLinkButton
-          path={`/donate/${eventSlug}?poll=${poll.id}`}
-          label="Copy a link to this poll"
-          text
-        />
-        <span className="font-data text-sm text-off-white/70">$1 = 1 vote</span>
-      </div>
-      <ul className="space-y-4">
+      <ul className="space-y-4 mt-3">
         {poll.options.map((opt, index) => {
           const vote = voteOf(opt.id);
           const total = projected[index]!;
@@ -124,9 +117,8 @@ export default function PollDialog({
         })}
       </ul>
       {poll.allow_custom_entries && open && <OwnOption key={resets} poll={poll} saved={writeIn} />}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 mt-5 min-h-6 font-data text-sm">
+      <div className="mt-5 min-h-6 font-data text-sm">
         {picks.length > 0 && <ClearControl onClick={removeVotes}>Remove my votes</ClearControl>}
-        {open && <span className="ml-auto text-off-white/70">Amounts save as you type.</span>}
       </div>
     </IncentiveDialog>
   );
@@ -172,9 +164,20 @@ function OwnOption({ poll, saved }: { poll: Poll; saved?: DraftSelection }) {
   return (
     <div className="mt-5 pt-3 border-t" style={{ borderColor: 'var(--border-strong)' }}>
       <div className="flex justify-between items-baseline font-data text-sm mb-1">
-        <label htmlFor="own-option" className="font-bold">
-          Your own option
-        </label>
+        <span className="flex items-center gap-1.5">
+          <label htmlFor="own-option" className="font-bold">
+            Your own option
+          </label>
+          <InfoTip
+            // Above it are the other options; with fewer than two, the dialog cuts it.
+            below={poll.options.length < 2}
+            text={
+              poll.auto_approve === false
+                ? 'A moderator reviews new options before they go live. If yours is rejected, the amount becomes credit for other polls.'
+                : 'It goes live as soon as your donation completes. A moderator may review it afterward.'
+            }
+          />
+        </span>
         <span className="tabular-nums text-off-white/70 pr-[100px]">
           {label.length}/{max}
         </span>
@@ -209,11 +212,6 @@ function OwnOption({ poll, saved }: { poll: Poll; saved?: DraftSelection }) {
           {missing}
         </p>
       )}
-      <p className="font-body text-sm text-off-white/70 mt-2">
-        {poll.auto_approve === false
-          ? 'A moderator reviews new options before they go live. If yours is rejected, the amount becomes credit for other polls.'
-          : 'It goes live as soon as your donation completes. A moderator may review it afterward.'}
-      </p>
     </div>
   );
 }

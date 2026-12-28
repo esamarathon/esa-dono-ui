@@ -101,6 +101,19 @@ describe('ProgressBar', () => {
     expect(track.style.boxShadow).toBe('');
   });
 
+  it('outlines the bar and the end of its fill, but not in a status colour or an empty glow', () => {
+    const { rerender } = render(<ProgressBar value={50} max={100} />);
+    expect(screen.getByTestId('progress-track')).toHaveClass('outline-[var(--bar-edge)]');
+    expect(screen.getByTestId('progress-fill').style.boxShadow).toBe(
+      'inset -1px 0 var(--bar-edge)',
+    );
+    rerender(<ProgressBar value={50} max={100} fillColor="var(--danger-text)" />);
+    expect(screen.getByTestId('progress-track')).not.toHaveClass('outline-[var(--bar-edge)]');
+    expect(screen.getByTestId('progress-fill').style.boxShadow).toBe('');
+    rerender(<ProgressBar value={0} max={100} emptyGlow />);
+    expect(screen.getByTestId('progress-track')).not.toHaveClass('outline-[var(--bar-edge)]');
+  });
+
   it('draws a shadowed trough when shadowedTrack is set (#507)', () => {
     const { container } = render(<ProgressBar value={0} max={0} shadowedTrack />);
     const track = container.querySelector('[data-testid="progress-track"]') as HTMLElement;

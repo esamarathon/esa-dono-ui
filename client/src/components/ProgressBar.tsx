@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { BarGain, useBarGain } from './BarGain';
 
 export interface ProgressBarProps {
   value: number;
@@ -60,31 +61,7 @@ export default function ProgressBar({
     previewPct !== undefined ? Math.min(100, Math.max(0, previewPct)) : undefined;
   const showPreview = clampedPreviewPct !== undefined && clampedPreviewPct > pct;
 
-  const [animating, setAnimating] = useState(false);
-  const [gainText, setGainText] = useState<string | null>(null);
-  const prevValueRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (prevValueRef.current === null) {
-      prevValueRef.current = value;
-      return;
-    }
-
-    if (animateOnChange && value > prevValueRef.current) {
-      const diff = value - prevValueRef.current;
-      setGainText(`+$${(diff / 100).toFixed(0)}`);
-      setAnimating(true);
-
-      const timer = setTimeout(() => {
-        setAnimating(false);
-      }, 1200);
-
-      prevValueRef.current = value;
-      return () => clearTimeout(timer);
-    }
-
-    prevValueRef.current = value;
-  }, [value, animateOnChange]);
+  const gain = useBarGain(value, animateOnChange);
 
   return (
     <div className={`relative${className ? ` ${className}` : ''}`}>
@@ -94,7 +71,10 @@ export default function ProgressBar({
 
       {/* Progress Track */}
       <div
-        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible`}
+        className={`relative ${slim ? 'h-2.5' : 'h-4'} rounded-sm overflow-visible ${
+          // A status colour and the empty glow stand out by themselves.
+          fillColor || emptyGlow ? '' : 'outline outline-1 outline-[var(--bar-edge)]'
+        }`}
         style={
           shadowedTrack
             ? { background: 'var(--trough-bg)', boxShadow: 'var(--trough-shadow)' }
@@ -145,35 +125,17 @@ export default function ProgressBar({
           style={{
             width: `${pct}%`,
             background: fillColor ?? 'var(--grad)',
-            boxShadow: animating ? '0 0 12px rgb(var(--accent-rgb) / 0.6)' : undefined,
+            boxShadow: gain
+              ? '0 0 12px rgb(var(--accent-rgb) / 0.6)'
+              : fillColor
+                ? undefined
+                : 'inset -1px 0 var(--bar-edge)',
           }}
           data-testid="progress-fill"
         />
 
         {/* Coin & Plus Animation popup on fill head */}
-        {animating && (
-          <div
-            className="absolute top-0 flex items-center gap-1 pointer-events-none z-10"
-            style={{
-              left: `${Math.max(2, Math.min(96, pct))}%`,
-              transform: 'translateX(-50%)',
-            }}
-            data-testid="progress-animation"
-          >
-            {/* Spinning Coin */}
-            <span
-              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-yellow text-dark-gray font-mono font-bold text-sm shadow-md animate-coin-bounce select-none border border-d-yellow"
-              title="Coin"
-            >
-              🪙
-            </span>
-
-            {/* Plus Gain Label */}
-            <span className="font-data font-bold text-sm text-yellow text-shadow animate-plus-float select-none whitespace-nowrap">
-              {gainText || '+'}
-            </span>
-          </div>
-        )}
+        {gain && <BarGain gain={gain} pct={pct} />}
       </div>
     </div>
   );

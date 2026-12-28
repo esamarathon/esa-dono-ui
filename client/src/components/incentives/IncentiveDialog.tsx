@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { PoolCategory } from '@dono/shared';
 import ProgressBar from '../ProgressBar';
+import ShareLinkButton from '../ShareLinkButton';
 import { useCategoryUsage } from './CategorySwitcher';
 import { CATEGORY_DISPLAY } from '../../lib/categoryWords';
 import { fmt } from '../../utils/money';
@@ -16,11 +17,14 @@ const FOCUSABLE =
 export default function IncentiveDialog({
   category,
   title,
+  share,
   onClose,
   children,
 }: {
   category: PoolCategory;
   title: string;
+  /** The incentive's own link, copied by the icon beside the title. */
+  share?: { path: string; label: string };
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -76,10 +80,17 @@ export default function IncentiveDialog({
         className="flex flex-col w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[560px] sm:rounded-md sm:border outline-none overflow-hidden"
         style={{ background: 'var(--surface-raised)', borderColor: 'var(--border-strong)' }}
       >
-        <div className="flex items-start justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-5">
-          <h2 id={titleId} className="min-w-0 break-words font-display text-3xl leading-tight">
-            {title}
-          </h2>
+        <div className="flex items-start justify-between gap-1 px-4 pt-4 sm:px-6 sm:pt-5">
+          <div className="flex min-w-0 items-start">
+            <h2 id={titleId} className="min-w-0 break-words font-display text-3xl leading-tight">
+              {title}
+            </h2>
+            {share && (
+              <div className="-mt-1 shrink-0">
+                <ShareLinkButton {...share} beside />
+              </div>
+            )}
+          </div>
           <button
             type="button"
             aria-label="Close"

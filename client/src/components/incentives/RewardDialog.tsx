@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import InfoTip from '../InfoTip';
 import { InfoIcon } from '../icons';
-import ShareLinkButton from '../ShareLinkButton';
 import IncentiveDialog, { UnavailableChip } from './IncentiveDialog';
 import QuantityStepper from './QuantityStepper';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
@@ -90,7 +89,17 @@ export default function RewardDialog({
   };
 
   return (
-    <IncentiveDialog category="reward" title={r.title} onClose={onClose}>
+    <IncentiveDialog
+      category="reward"
+      title={r.title}
+      share={{
+        path: `/donate/${eventSlug}?reward=${r.id}${
+          variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
+        }`,
+        label: 'Copy a link that starts a donation with this reward selected',
+      }}
+      onClose={onClose}
+    >
       <div className="flex max-sm:flex-col gap-4 sm:gap-6">
         {r.image_url && (
           <img
@@ -106,17 +115,10 @@ export default function RewardDialog({
               {r.description}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3 my-3 font-data text-sm">
+          <div className="flex flex-wrap items-center gap-3 mt-3 font-data text-sm">
             <TypeChip type={r.type} definition={definition} />
             {left !== Infinity && <span>{left} left</span>}
           </div>
-          <ShareLinkButton
-            path={`/donate/${eventSlug}?reward=${r.id}${
-              variant ? `&variant=${encodeURIComponent(variant.options_key)}` : ''
-            }`}
-            label="Copy a link that starts a donation with this reward selected"
-            text
-          />
         </div>
       </div>
       {unavailable && (

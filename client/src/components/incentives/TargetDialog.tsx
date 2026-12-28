@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import ProgressBar from '../ProgressBar';
-import ShareLinkButton from '../ShareLinkButton';
 import StagedTotal from './StagedTotal';
 import AmountInput from './AmountInput';
 import IncentiveDialog, { UnavailableChip } from './IncentiveDialog';
@@ -42,20 +41,25 @@ export default function TargetDialog({
   };
 
   return (
-    <IncentiveDialog category="target" title={g.title} onClose={onClose}>
+    <IncentiveDialog
+      category="target"
+      title={g.title}
+      share={
+        closed || g.is_complete
+          ? undefined
+          : {
+              path: `/donate/${eventSlug}?target=${g.id}`,
+              label: 'Copy a link that starts a donation with this target selected',
+            }
+      }
+      onClose={onClose}
+    >
       {g.description && (
         <p className="font-body text-sm text-off-white/70 mb-1 whitespace-pre-line">
           {g.description}
         </p>
       )}
       {closed && <UnavailableChip />}
-      {!closed && !g.is_complete && (
-        <ShareLinkButton
-          path={`/donate/${eventSlug}?target=${g.id}`}
-          label="Copy a link that starts a donation with this target selected"
-          text
-        />
-      )}
       <ProgressBar
         className="mt-3"
         slim

@@ -29,10 +29,32 @@ breaking changes.
   answer asks for it there instead of adding it. This replaces the folding cards of #576 and the
   per-poll confirm of #76.
 
-- **A closed poll row shows its three options with the most votes** beside its title, as a
-  stack of bars relative to the leader. The donor's picks always show, with a gold edge and their
-  amount, and count in the bars, also when they are not among the three or are their own option. Under the title: how many more options there are, and
-  "add your own" when the poll allows it.
+- **A closed poll row shows its three options with the most votes** beside its title: each name
+  above a bar relative to the leader. The donor's picks always show in gold, with their amount, and
+  count in the bars, also when they are not among the three or are their own option. Under the
+  bars: how many more options there are, and "add your own" when the poll allows it.
+
+- **Fix: the donor's own poll option can take the lead.** The other options' bars now shrink to
+  match, in the row and the dialog, also when a moderator still has to approve the option.
+
+- **Poll rows move again:** the bars slide to new votes and show the coin with the gain, and the
+  options glide to their new places when the order changes.
+
+- **The note about moderator review of an own poll option is a tooltip** beside "Your own option"
+  in the poll dialog.
+
+- **The poll dialog no longer shows "$1 = 1 vote" and "Amounts save as you type."**
+
+- **A share icon beside the title replaces "Copy link"** in the poll, target and reward dialogs.
+
+- **"Choose a stream" stands without the sentence under it** ("Pick a stream to see its polls,
+  targets and rewards.").
+
+- **Fix: the tooltips of the category headings are no longer cut off on phones.**
+
+- **Progress bars have a solid outline and a line where the fill ends**, in every theme. In light
+  winter, the gradient ended almost white on an almost white card; in dark winter and dark summer,
+  the empty part had the colour of the card.
 
 - **On desktop a line and more space separate the donation header from the incentives.**
 
