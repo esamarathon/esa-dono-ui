@@ -420,7 +420,7 @@ export default function AdminAuctions() {
               type="file"
               accept="image/*"
               onChange={handleImageChange}
-              className="text-sm text-off-white/70"
+              className="max-w-full text-sm text-off-white/70"
             />
             {uploading && <p className="font-data text-xs text-off-white/55 mt-1">uploading…</p>}
             {uploadError && (

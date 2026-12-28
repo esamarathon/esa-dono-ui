@@ -315,6 +315,7 @@ export default function ChannelsManager({ client }: { client: AxiosInstance }) {
                 })}
               </ol>
               <select
+                className="max-w-full"
                 aria-label="Add target"
                 value=""
                 onChange={(e) => {

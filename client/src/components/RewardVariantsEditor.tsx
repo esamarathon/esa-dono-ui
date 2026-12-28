@@ -49,7 +49,7 @@ export default function RewardVariantsEditor({
       {optionSets.map((set, index) => (
         <div key={index} className="flex gap-2 mb-2">
           <input
-            className="w-1/3 px-3 py-2 text-sm"
+            className="w-1/3 min-w-0 px-3 py-2 text-sm"
             placeholder="name (e.g. size)"
             value={set.name}
             onChange={(e) =>
@@ -59,7 +59,7 @@ export default function RewardVariantsEditor({
             }
           />
           <input
-            className="w-2/3 px-3 py-2 text-sm"
+            className="w-2/3 min-w-0 px-3 py-2 text-sm"
             placeholder="values, comma separated (e.g. Small, Medium, Large)"
             value={set.values}
             onChange={(e) =>
@@ -78,7 +78,7 @@ export default function RewardVariantsEditor({
           </button>
         </div>
       ))}
-      <div className="flex gap-4 mb-3">
+      <div className="flex max-sm:flex-wrap gap-4 max-sm:gap-y-1 mb-3">
         <button
           onClick={() => setOptionSets([...optionSets, { name: '', values: '' }])}
           className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"
@@ -100,7 +100,7 @@ export default function RewardVariantsEditor({
               {['variant', 'stock (blank=shared)', 'active', ''].map((h) => (
                 <th
                   key={h}
-                  className="text-left px-2 py-1 font-mono text-sm tracking-wider uppercase text-off-white/55"
+                  className="text-left px-2 max-sm:px-1 py-1 font-mono max-sm:font-data text-sm tracking-wider max-sm:tracking-normal uppercase text-off-white/55"
                 >
                   {h}
                 </th>
@@ -113,11 +113,13 @@ export default function RewardVariantsEditor({
                 key={row.id ?? optionsKey(row.options)}
                 style={{ borderTop: '1px solid var(--border)' }}
               >
-                <td className="px-2 py-1 font-data text-off-white">{optionsText(row.options)}</td>
-                <td className="px-2 py-1">
+                <td className="px-2 max-sm:px-1 py-1 font-data text-off-white">
+                  {optionsText(row.options)}
+                </td>
+                <td className="px-2 max-sm:px-1 py-1">
                   <input
                     type="number"
-                    className="w-24 px-2 py-1 text-sm"
+                    className="w-24 max-sm:w-16 px-2 py-1 text-sm"
                     value={row.quantity_total ?? ''}
                     onChange={(e) =>
                       setRows(
@@ -128,7 +130,7 @@ export default function RewardVariantsEditor({
                     }
                   />
                 </td>
-                <td className="px-2 py-1">
+                <td className="px-2 max-sm:px-1 py-1">
                   <input
                     type="checkbox"
                     checked={row.is_active}
@@ -141,7 +143,7 @@ export default function RewardVariantsEditor({
                     }
                   />
                 </td>
-                <td className="px-2 py-1">
+                <td className="px-2 max-sm:px-1 py-1">
                   <button
                     onClick={() => setRows(rows.filter((_, i) => i !== index))}
                     className="font-mono text-sm tracking-wider uppercase"

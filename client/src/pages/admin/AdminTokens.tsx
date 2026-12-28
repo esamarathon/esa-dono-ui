@@ -264,7 +264,7 @@ export default function AdminTokens() {
                 <p className="font-mono text-sm tracking-wider uppercase text-off-white/55 mb-1">
                   {prefix}
                 </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid sm:grid-cols-2 gap-2">
                   {scopes.map((scope) => (
                     <label
                       key={scope}

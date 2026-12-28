@@ -599,8 +599,9 @@ export default function AdminDonors() {
         <Modal title="new token generated" onClose={() => setModal(null)}>
           <div className="space-y-3 text-sm">
             <p className="font-body text-off-white/70">
-              New magic token for <span className="text-off-white font-bold">{modal.email}</span>.
-              This is shown only once — copy it now.
+              New magic token for{' '}
+              <span className="break-words text-off-white font-bold">{modal.email}</span>. This is
+              shown only once — copy it now.
             </p>
             <input
               readOnly
@@ -705,7 +706,7 @@ export default function AdminDonors() {
               </div>
             ) : null}
 
-            <div className="flex gap-2 justify-end">
+            <div className="flex max-sm:flex-wrap gap-2 justify-end">
               <button onClick={() => setModal(null)} className="btrl-button btrl-button-outline">
                 close
               </button>
