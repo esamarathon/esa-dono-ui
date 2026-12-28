@@ -150,7 +150,8 @@ export default function SidebarLayout({
               on the right, always visible above the scrolling content. The
               account menu lives in the top nav bar (#467), not here. */}
           <div
-            className="flex h-10 shrink-0 items-center justify-between px-6"
+            // Grows below 1024px, where the controls need lines of their own.
+            className="flex h-10 max-lg:h-auto max-lg:min-h-10 max-lg:flex-wrap max-lg:py-1 shrink-0 items-center justify-between gap-x-3 px-6"
             style={{
               background: 'var(--bg)',
               borderBottom: '1px solid var(--border)',
@@ -159,7 +160,9 @@ export default function SidebarLayout({
             <span className="font-mono text-xs uppercase tracking-widest text-off-white/50">
               {activeItem?.label}
             </span>
-            {header && <div className="flex items-center gap-3">{header}</div>}
+            {header && (
+              <div className="flex min-w-0 max-sm:w-full items-center gap-3">{header}</div>
+            )}
           </div>
           <main className="flex-1 overflow-y-auto p-8">
             <Outlet />

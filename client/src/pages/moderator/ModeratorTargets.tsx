@@ -109,7 +109,7 @@ export default function ModeratorTargets() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 mb-6">
         <h1 className="font-display text-4xl uppercase">targets</h1>
         <button onClick={openCreate} className="btrl-button">
           + new target
@@ -120,9 +120,9 @@ export default function ModeratorTargets() {
       <div className="space-y-4">
         {filteredTargets.map((g) => (
           <Card key={g.id}>
-            <div className="flex justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
+            <div className="flex max-md:flex-col justify-between gap-y-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex max-md:flex-wrap items-center gap-2 max-md:gap-y-1">
                   <h2 className="font-data font-bold text-lg text-off-white">{g.title}</h2>
                   <ChannelPill label={ownerLabel(g, channels, events)} />
                 </div>
@@ -137,7 +137,7 @@ export default function ModeratorTargets() {
                 <AllocationSources row={g} />
                 <ProgressBar value={g.current_cents} max={g.target_cents} animateOnChange={false} />
               </div>
-              <div className="flex gap-2 ml-4">
+              <div className="flex gap-2 max-md:gap-x-4 md:ml-4">
                 <button
                   onClick={() => openEdit(g)}
                   className="font-mono text-sm tracking-wider uppercase text-d-yellow hover:text-off-white"

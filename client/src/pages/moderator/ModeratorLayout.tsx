@@ -98,14 +98,17 @@ function ChannelFilterBar() {
     ? channels.filter((c) => c.event_id === selectedEventId)
     : channels;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div className="flex items-center gap-2">
-        <label htmlFor="moderator-event-filter" className="font-data text-sm text-off-white/55">
+    <div className="flex min-w-0 max-sm:w-full flex-wrap items-center gap-3 max-sm:gap-y-1">
+      <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
+        <label
+          htmlFor="moderator-event-filter"
+          className="shrink-0 font-data text-sm text-off-white/55"
+        >
           event filter
         </label>
         <select
           id="moderator-event-filter"
-          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          className="min-w-0 px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
           value={selectedEventId ?? ''}
           onChange={(e) => setSelectedEventId(e.target.value || null)}
         >
@@ -118,13 +121,16 @@ function ChannelFilterBar() {
           ))}
         </select>
       </div>
-      <div className="flex items-center gap-2">
-        <label htmlFor="moderator-channel-filter" className="font-data text-sm text-off-white/55">
+      <div className="flex min-w-0 items-center gap-2 max-sm:w-full max-sm:justify-between">
+        <label
+          htmlFor="moderator-channel-filter"
+          className="shrink-0 font-data text-sm text-off-white/55"
+        >
           channel filter
         </label>
         <select
           id="moderator-channel-filter"
-          className="px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
+          className="min-w-0 px-3 py-1.5 text-sm bg-transparent border border-off-white/20 rounded-sm"
           value={selectedChannelId ?? ''}
           onChange={(e) => setSelectedChannelId(e.target.value || null)}
         >
