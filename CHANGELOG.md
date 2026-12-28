@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.32.0] — 2026-12-28
+
 ### Changed
 
 - **On a phone the navbar's total row shrinks once the page is scrolled.** While the row is
