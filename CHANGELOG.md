@@ -10,8 +10,8 @@ breaking changes.
 ### Changed
 
 - **Every incentive is one closed row on the donate page; pressing it opens a dialog.** The rows
-  are for scanning: a reward shows its picture and price, a poll its number of options and the
-  leader, a target its progress, and a picked one a gold edge and "✓ You: $10.00". Add on a
+  are for scanning: a reward shows its picture and price, a poll its top options, a
+  target its progress, and a picked one a gold edge and "✓ You: $10.00". Add on a
   reward puts in one, then becomes a stepper; Add on a target puts in all that is left of the
   donation for targets, or what the target still needs. The dialog (a full-screen sheet on
   phones) holds the rest — description, share link, options, questions, custom amounts and the
@@ -21,6 +21,9 @@ breaking changes.
   link opens the dialog of its incentive. A share link to a reward that needs an option or an
   answer asks for it there instead of adding it. This replaces the folding cards of #576 and the
   per-poll confirm of #76.
+
+- **A closed poll row shows its three options with the most votes**, each with its amount and a
+  bar relative to the leader. The donor's own votes do not change the order.
 
 - **On desktop a line and more space separate the donation header from the incentives.**
 

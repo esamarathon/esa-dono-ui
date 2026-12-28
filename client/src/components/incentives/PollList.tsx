@@ -1,10 +1,14 @@
 import LoadingSpinner from '../LoadingSpinner';
+import ProgressBar from '../ProgressBar';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
 import { CategoryHeading } from './CategorySwitcher';
 import IncentiveRow, { YouLine } from './IncentiveRow';
 import { fmt } from '../../utils/money';
 import { isPollOpen } from '@dono/shared';
 import type { DraftSelection, Poll } from '../../types';
+
+/** How many options a closed row shows. */
+const TOP_OPTIONS = 3;
 
 export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   const { polls, loading, selections } = useDraftPledge();
@@ -22,7 +26,7 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
               (i) => i.poll_id === poll.id && (i.kind === 'POLL_VOTE' || i.kind === 'POLL_CUSTOM'),
             );
             const open = isPollOpen({ is_active: poll.is_active !== false, ends_at: poll.ends_at });
-            const count = poll.options.filter((o) => o.status !== 'REJECTED').length;
+            const options = poll.options.filter((o) => o.status !== 'REJECTED');
             return (
               <IncentiveRow
                 key={poll.id}
@@ -30,6 +34,7 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
                 title={poll.title}
                 picked={picks.length > 0}
                 muted={!open}
+                chevron="top"
                 onOpen={() => onOpen(poll.id)}
               >
                 <div className="flex items-center gap-2.5 mt-1.5 min-w-0">
@@ -37,16 +42,19 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
                     className="shrink-0 px-2.5 rounded-sm font-data text-sm"
                     style={{ background: 'var(--info-tint-strong)' }}
                   >
-                    {count} {count === 1 ? 'option' : 'options'}
+                    {options.length} {options.length === 1 ? 'option' : 'options'}
                   </span>
                   {picks.length > 0 ? (
                     <PollPick picks={picks} />
                   ) : (
                     <span className="truncate font-data text-sm text-off-white/70">
-                      {open ? pollSummary(poll) : 'No longer available'}
+                      {!open
+                        ? 'No longer available'
+                        : poll.allow_custom_entries && 'or add your own'}
                     </span>
                   )}
                 </div>
+                <TopOptions options={options} />
               </IncentiveRow>
             );
           })}
@@ -59,17 +67,23 @@ export default function PollList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-/** "BIRD leading · or add your own". */
-function pollSummary(poll: Poll) {
-  const leader = poll.options
-    .filter((o) => o.status !== 'REJECTED')
-    .reduce<Poll['options'][number] | null>(
-      (best, o) => (o.votes_cents > (best?.votes_cents ?? 0) ? o : best),
-      null,
-    );
-  return [leader && `${leader.label} leading`, poll.allow_custom_entries && 'or add your own']
-    .filter(Boolean)
-    .join(' · ');
+/** The options with the most votes, each bar relative to the leader. The donor's
+ *  own votes are not in it, so the order holds while they pick. */
+function TopOptions({ options }: { options: Poll['options'] }) {
+  const top = [...options].sort((a, b) => b.votes_cents - a.votes_cents).slice(0, TOP_OPTIONS);
+  return (
+    <ul className="grid gap-1.5 mt-2">
+      {top.map((o) => (
+        <li key={o.id}>
+          <div className="flex justify-between gap-2 font-data text-sm">
+            <span className="truncate">{o.label}</span>
+            <span className="shrink-0 tabular-nums text-off-white/70">{fmt(o.votes_cents)}</span>
+          </div>
+          <ProgressBar slim shadowedTrack value={o.votes_cents} max={top[0]!.votes_cents} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The donor's own votes in one poll: the option, their own option, or how many. */
