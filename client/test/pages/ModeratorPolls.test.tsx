@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 const moderatorClient = vi.hoisted(() => ({
@@ -9,7 +9,11 @@ const moderatorClient = vi.hoisted(() => ({
   delete: vi.fn(),
 }));
 
-vi.mock('../../src/api/moderator', () => ({ default: moderatorClient }));
+const uploadImage = vi.hoisted(() => vi.fn());
+
+vi.mock('../../src/api/moderator', () => ({ default: moderatorClient, uploadImage }));
+
+import { confirmCrop, stubCanvas } from '../helpers/crop';
 
 import { ModeratorChannelFilterProvider } from '../../src/context/ModeratorChannelFilterContext';
 import ModeratorPolls from '../../src/pages/moderator/ModeratorPolls';
@@ -30,6 +34,10 @@ describe('ModeratorPolls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('lists polls with their options', async () => {
@@ -67,6 +75,7 @@ describe('ModeratorPolls', () => {
     await waitFor(() =>
       expect(moderatorClient.post).toHaveBeenCalledWith('/polls/p1/options', {
         label: 'Runner B',
+        image_url: null,
       }),
     );
   });
@@ -92,7 +101,10 @@ describe('ModeratorPolls', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'add' })[1]!);
 
     await waitFor(() =>
-      expect(moderatorClient.post).toHaveBeenCalledWith('/polls/p2/options', { label: 'Any%' }),
+      expect(moderatorClient.post).toHaveBeenCalledWith('/polls/p2/options', {
+        label: 'Any%',
+        image_url: null,
+      }),
     );
     await waitFor(() => expect(second).toHaveValue(''));
     expect(first).toHaveValue('Runner B');
@@ -249,6 +261,96 @@ describe('ModeratorPolls', () => {
 
     await waitFor(() =>
       expect(moderatorClient.patch).toHaveBeenCalledWith('/polls/options/o1', expect.any(Object)),
+    );
+  });
+
+  it('creates an option with a cropped image in one request (#622)', async () => {
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
+    );
+    moderatorClient.post.mockResolvedValue({ data: { id: 'o2' } });
+    uploadImage.mockResolvedValue('/api/uploads/new.webp');
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorPolls />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    fireEvent.change(await screen.findByLabelText('New option image for Best runner'), {
+      target: { files: [new File(['x'], 'runner.png', { type: 'image/png' })] },
+    });
+    stubCanvas();
+    await confirmCrop();
+    expect(await screen.findByAltText('New option preview')).toHaveAttribute(
+      'src',
+      '/api/uploads/new.webp',
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('New option...'), {
+      target: { value: 'Runner B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    await waitFor(() =>
+      expect(moderatorClient.post).toHaveBeenCalledWith('/polls/p1/options', {
+        label: 'Runner B',
+        image_url: '/api/uploads/new.webp',
+      }),
+    );
+    // The staged image is cleared with the text, so the next option starts empty.
+    expect(screen.queryByAltText('New option preview')).toBeNull();
+  });
+
+  it('shows, sets, and clears an option image (#622)', async () => {
+    const imaged = {
+      ...poll,
+      options: [
+        { id: 'o1', label: 'Runner A', votes_cents: 0, image_url: '/api/uploads/old.webp' },
+      ],
+    };
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [imaged] : [] }),
+    );
+    moderatorClient.patch.mockResolvedValue({ data: {} });
+    uploadImage.mockResolvedValue('/api/uploads/new.webp');
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorPolls />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    // The picture shows in the polls page list, beside the option.
+    expect(await screen.findByAltText('Runner A')).toHaveAttribute('src', '/api/uploads/old.webp');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'edit' })[1]!);
+    fireEvent.change(screen.getByLabelText('Option image'), {
+      target: { files: [new File(['x'], 'runner.png', { type: 'image/png' })] },
+    });
+    stubCanvas();
+    await confirmCrop();
+    expect(await screen.findByAltText('Option preview')).toHaveAttribute(
+      'src',
+      '/api/uploads/new.webp',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(moderatorClient.patch).toHaveBeenCalledWith('/polls/options/o1', {
+        label: 'Runner A',
+        image_url: '/api/uploads/new.webp',
+      }),
+    );
+
+    // Clearing sends null, which deletes the replaced upload on the server.
+    moderatorClient.patch.mockClear();
+    fireEvent.click(screen.getAllByRole('button', { name: 'edit' })[1]!);
+    fireEvent.click(screen.getByRole('button', { name: 'remove image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(moderatorClient.patch).toHaveBeenCalledWith('/polls/options/o1', {
+        label: 'Runner A',
+        image_url: null,
+      }),
     );
   });
 

@@ -47,7 +47,7 @@ import {
   resolvePaymentRefundItem,
   resolvePaymentRefundShipping,
 } from '../services/paymentRefund.js';
-import { updatePollOption, reverseAndDeactivate } from '../services/incentiveLifecycle.js';
+import { reverseAndDeactivate } from '../services/incentiveLifecycle.js';
 import { setDonationStatusTx, previewDonationReversalTx } from '../services/reversal.js';
 import {
   acknowledgeChargebackClaimTx,
@@ -726,18 +726,6 @@ router.get('/polls', requireScope('admin:polls'), async (req, res) => {
       ),
     ),
   );
-});
-
-router.patch('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
-  const { label, image_url } = req.body;
-  // `image_url` present sets/clears the option image (replace or remove deletes
-  // the previous upload); omitting it keeps the current image.
-  const option = await updatePollOption(
-    req.params.id,
-    label,
-    'image_url' in req.body ? image_url || null : undefined,
-  );
-  res.json(option);
 });
 
 router.delete('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
