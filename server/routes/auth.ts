@@ -189,9 +189,10 @@ router.get('/:provider', (req: Request, res: Response) => {
 /**
  * GET /api/auth/:provider/callback
  * OAuth redirect target. Verifies `state` against the cookie, exchanges the
- * authorization code for a verified email, upserts the donor (creating an
- * empty one on first sign-in), issues a fresh magic token, and redirects the
- * browser to the wallet with that token.
+ * authorization code for the account's email and upserts the donor (creating an
+ * empty one on first sign-in). A provider-verified email gets a session cookie.
+ * An unverified one proves nothing about who owns the inbox, so it gets a
+ * sign-in link by email instead of a session.
  */
 router.get('/:provider/callback', async (req: Request, res: Response) => {
   const provider = req.params.provider;
@@ -219,6 +220,15 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
       return redirectToWallet(res, 'Sign-in provider did not return a valid email address.');
     }
 
+    if (!user.emailVerified) {
+      await prisma.donor.upsert({ where: { email }, update: {}, create: { email } });
+      await requestTokenByEmail(email);
+      return redirectToWallet(
+        res,
+        'Check your email. To finish signing in, open the sign-in link we sent you.',
+      );
+    }
+
     const token = generateToken();
     const expiresAt = tokenExpiryDate();
 
@@ -227,16 +237,13 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
       update: {
         magic_token: token,
         token_expires_at: expiresAt,
-        // Only a verified provider (Google/Discord) may flip this on. Twitch
-        // has no verification flag, so use undefined to leave any prior
-        // verified status untouched rather than downgrade it.
-        email_verified: user.emailVerified ? true : undefined,
+        email_verified: true,
       },
       create: {
         email,
         magic_token: token,
         token_expires_at: expiresAt,
-        email_verified: user.emailVerified,
+        email_verified: true,
       },
     });
 
