@@ -38,6 +38,18 @@ describe('sendMagicLink', () => {
     );
   });
 
+  it('uses the given subject for a requested sign-in', async () => {
+    const { sendMagicLink } = await import('../../services/email.js');
+    await sendMagicLink('donor@example.com', 'abc123', null, 'Your sign-in link');
+
+    expect(mockSendMail).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        subject: 'Your sign-in link',
+        html: expect.stringContaining('<title>Your sign-in link</title>'),
+      }),
+    );
+  });
+
   it('names the Event in the body where its donation was recorded', async () => {
     const { sendMagicLink } = await import('../../services/email.js');
     await sendMagicLink('donor@example.com', 'abc123', 'ESA Summer 2025');

@@ -23,7 +23,7 @@
 
 4. **Checkout sessions**: Set `STRIPE_SECRET_KEY` so `POST /api/pledge` can create hosted Checkout sessions for pledges; leave it unset to fall back to a no-hosted-checkout mode (`donate_url: null`).
 
-During local development you can leave `STRIPE_WEBHOOK_SECRET` unset to skip HMAC signature verification.
+During local development you can leave `STRIPE_WEBHOOK_SECRET` unset to skip HMAC signature verification. With `NODE_ENV=production` unverified webhooks are rejected.
 
 ## Metrics (Prometheus)
 

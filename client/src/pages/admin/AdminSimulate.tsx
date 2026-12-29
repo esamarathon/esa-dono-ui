@@ -213,7 +213,8 @@ export default function AdminSimulate() {
       <Card className="mt-4">
         <h3 className="font-data font-bold text-sm mb-2 text-off-white">curl alternative</h3>
         <p className="font-body text-sm text-off-white/55 mb-2">
-          When STRIPE_WEBHOOK_SECRET is unset, you can POST directly to the webhook:
+          On a local non-production backend with STRIPE_WEBHOOK_SECRET unset, you can POST directly
+          to the webhook:
         </p>
         <pre
           className="p-3 rounded-sm text-xs overflow-x-auto"

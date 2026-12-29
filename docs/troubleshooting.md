@@ -11,7 +11,7 @@
 ## HMAC signature verification failure (HTTP 401 on webhook)
 
 - If the signature doesn't match, the webhook returns 401. Check that `STRIPE_WEBHOOK_SECRET` matches the signing secret in the Stripe Dashboard.
-- During local development, you can leave `STRIPE_WEBHOOK_SECRET` unset to skip verification.
+- During local development, you can leave `STRIPE_WEBHOOK_SECRET` unset to skip verification. With `NODE_ENV=production` every webhook is rejected until both `STRIPE_WEBHOOK_SECRET` and `STRIPE_SECRET_KEY` are set.
 - The webhook route must be mounted **before** `express.json()` — this is handled correctly in `server/index.ts` but note it if modifying middleware order.
 
 ## Magic link token expired / login fails

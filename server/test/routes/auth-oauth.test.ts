@@ -8,7 +8,13 @@ vi.mock('../../services/oauth.js', async (importOriginal) => {
   return { ...actual, exchangeCodeForUser: vi.fn() };
 });
 
+vi.mock('../../services/email.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/email.js')>();
+  return { ...actual, sendMagicLink: vi.fn().mockResolvedValue(undefined) };
+});
+
 import authRouter from '../../routes/auth.js';
+import { sendMagicLink } from '../../services/email.js';
 import { exchangeCodeForUser } from '../../services/oauth.js';
 
 const prisma = createDatabaseClient();
@@ -115,9 +121,40 @@ describe('OAuth auth routes', () => {
       await prisma.donor.delete({ where: { id: donor!.id } });
     });
 
-    it('marks a Twitch sign-in unverified', async () => {
-      process.env.TWITCH_CLIENT_ID = 'tid';
-      process.env.TWITCH_CLIENT_SECRET = 'tsecret';
+    it.each(['twitch', 'discord'])(
+      'emails a sign-in link instead of a session for an unverified %s email on an existing donor',
+      async (provider) => {
+        const email = `victim-${Date.now()}-${Math.random()}@example.com`;
+        const donor = await prisma.donor.create({
+          data: { email, role: 'ADMIN', email_verified: true },
+        });
+        vi.mocked(exchangeCodeForUser).mockResolvedValue({ email, emailVerified: false });
+
+        const res = await request(createApp())
+          .get(`/api/auth/${provider}/callback`)
+          .query({ code: 'code-u', state: 'st-u' })
+          .set('Cookie', 'oauth_state=st-u');
+
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch(new RegExp(`/wallet\\?link_sent=${provider}$`));
+        const setCookie = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
+        expect(setCookie.some((c) => c.startsWith('dono_session='))).toBe(false);
+
+        // The credential goes only to the inbox, never into the response.
+        const after = await prisma.donor.findUnique({ where: { email } });
+        expect(sendMagicLink).toHaveBeenCalledWith(
+          email,
+          after!.magic_token,
+          null,
+          'Your sign-in link',
+        );
+        expect(JSON.stringify(res.headers)).not.toContain(after!.magic_token);
+
+        await prisma.donor.delete({ where: { id: donor.id } });
+      },
+    );
+
+    it('creates an unverified donor on a first Twitch sign-in and emails the link', async () => {
       const email = `twitch-${Date.now()}-${Math.random()}@example.com`;
       vi.mocked(exchangeCodeForUser).mockResolvedValue({ email, emailVerified: false });
 
@@ -127,8 +164,16 @@ describe('OAuth auth routes', () => {
         .set('Cookie', 'oauth_state=st-2');
 
       expect(res.status).toBe(302);
+      const setCookie = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
+      expect(setCookie.some((c) => c.startsWith('dono_session='))).toBe(false);
       const donor = await prisma.donor.findUnique({ where: { email } });
       expect(donor!.email_verified).toBe(false);
+      expect(sendMagicLink).toHaveBeenCalledWith(
+        email,
+        donor!.magic_token,
+        null,
+        'Your sign-in link',
+      );
 
       await prisma.donor.delete({ where: { id: donor!.id } });
     });

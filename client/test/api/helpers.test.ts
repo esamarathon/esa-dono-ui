@@ -18,7 +18,14 @@ import { getDonor, getSession, requestToken } from '../../src/api/donor';
 import { getTargets } from '../../src/api/targets';
 import { getPolls } from '../../src/api/polls';
 import { getRewards } from '../../src/api/rewards';
-import { createPledge, getPledge } from '../../src/api/pledge';
+import {
+  cancelPledge,
+  continuePledge,
+  createPledge,
+  getDefaultTargetPreview,
+  getPledge,
+  reconcilePledge,
+} from '../../src/api/pledge';
 import { getAuctions, getAuction, placeBid } from '../../src/api/auctions';
 
 describe('public API helpers', () => {
@@ -70,6 +77,24 @@ describe('public API helpers', () => {
       channels: [],
     });
     expect(mocks.get).toHaveBeenCalledWith('/events/marathon');
+  });
+
+  it('keeps a crafted pledge token inside its own path segment', async () => {
+    mocks.get.mockResolvedValue({ data: {} });
+    mocks.post.mockResolvedValue({ data: {} });
+    const crafted = '../admin/targets/t1/refund?';
+    const encoded = '..%2Fadmin%2Ftargets%2Ft1%2Frefund%3F';
+
+    await getPledge(crafted);
+    expect(mocks.get).toHaveBeenLastCalledWith(`/pledge/${encoded}`);
+    await getDefaultTargetPreview(crafted);
+    expect(mocks.get).toHaveBeenLastCalledWith(`/pledge/default-target/${encoded}`);
+    await reconcilePledge(crafted);
+    expect(mocks.post).toHaveBeenLastCalledWith(`/pledge/${encoded}/reconcile`);
+    await cancelPledge(crafted);
+    expect(mocks.post).toHaveBeenLastCalledWith(`/pledge/${encoded}/cancel`);
+    await continuePledge(crafted);
+    expect(mocks.post).toHaveBeenLastCalledWith(`/pledge/${encoded}/continue`);
   });
 
   it('getDonor returns the wallet payload', async () => {

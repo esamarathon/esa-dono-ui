@@ -9,7 +9,7 @@ Visit `/admin/simulate` (nav label "add donation"), fill in donor email + amount
 ## Option B — curl (direct webhook POST)
 
 On a disposable local backend only, when `STRIPE_WEBHOOK_SECRET` is unset, HMAC
-verification is skipped. A completed notification still needs `status: complete` and
+verification is skipped (never with `NODE_ENV=production`, so not in the Compose stack). A completed notification still needs `status: complete` and
 `payment_status: paid`; the message type alone is not proof of payment:
 
 ```bash

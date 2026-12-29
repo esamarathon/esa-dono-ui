@@ -7,6 +7,21 @@ breaking changes.
 
 ## [Unreleased]
 
+### Security
+
+- **Sign-in with a provider needs a verified email for a direct session.** When the provider
+  does not confirm the address (always for Twitch), the donor gets a sign-in link by email
+  and finishes there; the wallet page says why. Twitch sign-in therefore needs SMTP.
+
+- **A requested sign-in email has the subject "Your sign-in link".** Donation emails keep
+  "Your Donation Wallet Link".
+
+- **Production rejects Stripe webhooks it cannot verify.** Set both `STRIPE_SECRET_KEY` and
+  `STRIPE_WEBHOOK_SECRET` before you deploy; without them webhooks get a 400 and payments are
+  not recorded from them.
+
+- **Pledge links are encoded before they go into an API path.**
+
 ## [0.32.0] — 2026-12-28
 
 ### Changed

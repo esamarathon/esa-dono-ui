@@ -22,7 +22,7 @@ info:
     | Admin key | `Authorization: Bearer key_admin_<ADMIN_API_KEY>` | Admin routes; also a fallback for moderator routes |
     | Moderator key | `Authorization: Bearer key_mod_<MODERATOR_API_KEY>` | Fallback access to moderator routes, independent of donor roles |
     | Moderator/Admin role | Donor session/token + `role: MODERATOR`/`ADMIN` on donor record | Moderator routes (ADMIN implies MODERATOR access) |
-    | Stripe webhook | HMAC signature via `stripe-signature` header | Stripe webhook (skipped when `STRIPE_WEBHOOK_SECRET` unset) |
+    | Stripe webhook | HMAC signature via `stripe-signature` header | Stripe webhook (skipped only outside production, when `STRIPE_WEBHOOK_SECRET` is unset) |
 
     A donor logs in by opening a magic link (`GET /api/auth/magic?token=…`, which
     sets the cookie and redirects) or via OAuth; the token never appears in the
@@ -657,12 +657,14 @@ paths:
       tags: [Auth]
       summary: OAuth sign-in callback
       description: |
-        Verifies state, exchanges the authorization code for a verified email,
-        upserts the donor (creating an empty one on first sign-in), sets the
-        `dono_session` httpOnly cookie and redirects to the wallet. The
+        Verifies state, exchanges the authorization code for the account's email
+        and upserts the donor (creating an empty one on first sign-in). A
+        provider-verified email sets the `dono_session` httpOnly cookie; an
+        unverified one (always for Twitch) gets a sign-in link by email and no
+        session. Both redirect to the wallet. The
         redirect carries no token (unlike /auth/magic, the credential is only
         in the cookie). On failure redirects to the wallet with an `error`
-        query param.
+        query param; after an emailed link, with `link_sent=<provider>`.
       parameters:
         - name: provider
           in: path
@@ -678,7 +680,7 @@ paths:
           schema: { type: string }
       responses:
         '302':
-          description: Redirect to the wallet (with an `error` query param on failure; never a token)
+          description: Redirect to the wallet (with an `error` query param on failure or `link_sent` after an emailed link; never a token)
         '404':
           description: Unknown provider
 
