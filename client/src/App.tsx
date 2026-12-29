@@ -47,6 +47,9 @@ import ModeratorClaims from './pages/moderator/ModeratorClaims';
 import ModeratorUnusedPoolMoney from './pages/moderator/ModeratorUnusedPoolMoney';
 import ModeratorDonations from './pages/moderator/ModeratorDonations';
 import ModeratorAuctions from './pages/moderator/ModeratorAuctions';
+// Throwaway prototype route: what the staff poll-option picture step could look like.
+// Never shipped — the route only exists in a dev build (see `prototype/poll-images`).
+import PollImagesPrototype from './prototype/poll-images';
 /** Fires a `page_view` span on every client-side route change. */
 function PageViewTracker() {
   const location = useLocation();
@@ -100,6 +103,9 @@ export default function App() {
               <Route path="auctions" element={<ModeratorAuctions />} />
               <Route path="help" element={<ModeratorHelp />} />
             </Route>
+            {import.meta.env.DEV && (
+              <Route path="/prototype/poll-images" element={<PollImagesPrototype />} />
+            )}
             <Route
               path="*"
               element={

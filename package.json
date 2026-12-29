@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "prototype:poll-images": "npm run dev --workspace=client -- --open /prototype/poll-images --port 5199",
     "build": "npm run build --workspace=client",
     "test": "npm run test --workspaces",
     "test:ci": "npm run test:ci --workspaces",
