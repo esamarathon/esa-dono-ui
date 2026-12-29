@@ -36,6 +36,8 @@ export async function requestTokenByEmail(rawEmail: string): Promise<string | nu
     data: { magic_token: token, token_expires_at: expiresAt },
   });
 
-  sendMagicLink(email, token).catch((err) => console.error('Email error:', err));
+  sendMagicLink(email, token, null, 'Your sign-in link').catch((err) =>
+    console.error('Email error:', err),
+  );
   return email;
 }

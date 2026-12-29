@@ -142,7 +142,12 @@ describe('OAuth auth routes', () => {
 
         // The credential goes only to the inbox, never into the response.
         const after = await prisma.donor.findUnique({ where: { email } });
-        expect(sendMagicLink).toHaveBeenCalledWith(email, after!.magic_token);
+        expect(sendMagicLink).toHaveBeenCalledWith(
+          email,
+          after!.magic_token,
+          null,
+          'Your sign-in link',
+        );
         expect(JSON.stringify(res.headers)).not.toContain(after!.magic_token);
 
         await prisma.donor.delete({ where: { id: donor.id } });
@@ -163,7 +168,12 @@ describe('OAuth auth routes', () => {
       expect(setCookie.some((c) => c.startsWith('dono_session='))).toBe(false);
       const donor = await prisma.donor.findUnique({ where: { email } });
       expect(donor!.email_verified).toBe(false);
-      expect(sendMagicLink).toHaveBeenCalledWith(email, donor!.magic_token);
+      expect(sendMagicLink).toHaveBeenCalledWith(
+        email,
+        donor!.magic_token,
+        null,
+        'Your sign-in link',
+      );
 
       await prisma.donor.delete({ where: { id: donor!.id } });
     });
