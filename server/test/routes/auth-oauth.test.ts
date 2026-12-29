@@ -136,6 +136,7 @@ describe('OAuth auth routes', () => {
           .set('Cookie', 'oauth_state=st-u');
 
         expect(res.status).toBe(302);
+        expect(res.headers.location).toMatch(new RegExp(`/wallet\\?link_sent=${provider}$`));
         const setCookie = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
         expect(setCookie.some((c) => c.startsWith('dono_session='))).toBe(false);
 

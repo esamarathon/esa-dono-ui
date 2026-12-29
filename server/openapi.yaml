@@ -664,7 +664,7 @@ paths:
         session. Both redirect to the wallet. The
         redirect carries no token (unlike /auth/magic, the credential is only
         in the cookie). On failure redirects to the wallet with an `error`
-        query param, which also carries the "check your email" message.
+        query param; after an emailed link, with `link_sent=<provider>`.
       parameters:
         - name: provider
           in: path
@@ -680,7 +680,7 @@ paths:
           schema: { type: string }
       responses:
         '302':
-          description: Redirect to the wallet (with an `error` query param on failure; never a token)
+          description: Redirect to the wallet (with an `error` query param on failure or `link_sent` after an emailed link; never a token)
         '404':
           description: Unknown provider
 

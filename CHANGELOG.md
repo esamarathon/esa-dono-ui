@@ -11,7 +11,7 @@ breaking changes.
 
 - **Sign-in with a provider needs a verified email for a direct session.** When the provider
   does not confirm the address (always for Twitch), the donor gets a sign-in link by email
-  and finishes there. Twitch sign-in therefore needs SMTP.
+  and finishes there; the wallet page says why. Twitch sign-in therefore needs SMTP.
 
 - **Production rejects Stripe webhooks it cannot verify.** Set both `STRIPE_SECRET_KEY` and
   `STRIPE_WEBHOOK_SECRET` before you deploy; without them webhooks get a 400 and payments are

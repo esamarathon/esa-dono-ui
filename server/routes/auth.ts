@@ -223,10 +223,8 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
     if (!user.emailVerified) {
       await prisma.donor.upsert({ where: { email }, update: {}, create: { email } });
       await requestTokenByEmail(email);
-      return redirectToWallet(
-        res,
-        'Check your email. To finish signing in, open the sign-in link we sent you.',
-      );
+      // A code, not text: the wallet page owns the wording.
+      return res.redirect(`${appBaseUrl()}/wallet?link_sent=${provider}`);
     }
 
     const token = generateToken();
