@@ -3450,6 +3450,12 @@ paths:
               required: [label]
               properties:
                 label: { type: string }
+                image_url:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Optional image URL from POST /moderator/uploads. Sending it
+                    here creates the option with its image in one request.
       responses:
         '200':
           description: Option created
@@ -5190,6 +5196,12 @@ paths:
               required: [label]
               properties:
                 label: { type: string }
+                image_url:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Optional image URL from POST /moderator/uploads. Sending it
+                    here creates the option with its image in one request.
       responses:
         '200':
           description: Option created
@@ -5199,7 +5211,7 @@ paths:
   /moderator/polls/options/{id}:
     patch:
       tags: [Moderator]
-      summary: Edit a poll option label
+      summary: Edit a poll option label or image
       security: [{ DonorSession: [] }, { DonorBearer: [] }, { ModeratorKey: [] }, { AdminKey: [] }]
       parameters:
         - name: id
@@ -5215,6 +5227,13 @@ paths:
               required: [label]
               properties:
                 label: { type: string }
+                image_url:
+                  type: string
+                  nullable: true
+                  description: >-
+                    Option image URL from POST /moderator/uploads. Setting or
+                    clearing (null) it deletes the previous upload. Omit the
+                    field to keep the current image.
       responses:
         '200':
           description: Option updated

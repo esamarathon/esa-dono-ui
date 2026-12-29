@@ -530,6 +530,24 @@ describe('Admin CRUD routes', () => {
       expect(delRes.status).toBe(200);
     });
 
+    it('creates a poll option with its image in one request', async () => {
+      const poll = await prisma.poll.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Create Image Poll' },
+      });
+      pollIds.push(poll.id);
+
+      const res = await request(createApp())
+        .post(`/api/admin/polls/${poll.id}/options`)
+        .send({ label: 'Pictured', image_url: '/api/uploads/new.webp' })
+        .set(AUTH);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        label: 'Pictured',
+        image_url: '/api/uploads/new.webp',
+      });
+    });
+
     it('sets, replaces, and clears a poll option image, deleting replaced uploads', async () => {
       await ensureUploadsDir();
       const names = [0, 1].map(() => `${crypto.randomUUID()}.webp`);

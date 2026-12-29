@@ -64,6 +64,9 @@ export default function AdminPolls() {
   const [optionImage, setOptionImage] = useState<string | null>(null);
   const [optionPending, setOptionPending] = useState<File | null>(null);
   const [optionUploading, setOptionUploading] = useState(false);
+  // A new option can carry its image in the create request (#622).
+  const [newOptionImages, setNewOptionImages] = useState<Record<string, string | null>>({});
+  const [newOptionCrop, setNewOptionCrop] = useState<{ pollId: string; file: File } | null>(null);
   const [error, setError] = useState('');
 
   const reload = () => adminClient.get('/polls').then((r) => setPolls(r.data));
@@ -121,9 +124,38 @@ export default function AdminPolls() {
   const addOption = async (pollId: string) => {
     const label = newOptions[pollId]?.trim();
     if (!label) return;
-    await adminClient.post(`/polls/${pollId}/options`, { label });
+    await adminClient.post(`/polls/${pollId}/options`, {
+      label,
+      image_url: newOptionImages[pollId] ?? null,
+    });
     setNewOptions((prev) => ({ ...prev, [pollId]: '' }));
+    setNewOptionImages((prev) => ({ ...prev, [pollId]: null }));
     await reload();
+  };
+
+  const pickNewOptionImage = (pollId: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset now, so choosing the same file again reopens the crop after a cancel.
+    e.target.value = '';
+    if (!file) return;
+    const problem = imageFileError(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setNewOptionCrop({ pollId, file });
+  };
+
+  const uploadNewOptionCrop = async (cropped: File) => {
+    const pollId = newOptionCrop!.pollId;
+    setNewOptionCrop(null);
+    setError('');
+    try {
+      const url = await uploadRewardImage(cropped);
+      setNewOptionImages((prev) => ({ ...prev, [pollId]: url }));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Image upload failed'));
+    }
   };
 
   const deleteOption = async (id: string, label: string, allocatedCents: number) => {
@@ -352,7 +384,7 @@ export default function AdminPolls() {
                   )}
                 </div>
               ))}
-              <div className="flex gap-2 mt-2">
+              <div className="flex max-md:flex-wrap items-center gap-2 mt-2">
                 <input
                   className="flex-1 min-w-0 px-2 py-1 text-sm"
                   placeholder="New option..."
@@ -362,6 +394,35 @@ export default function AdminPolls() {
                   }
                   onKeyDown={(e) => e.key === 'Enter' && addOption(poll.id)}
                 />
+                {newOptionImages[poll.id] && (
+                  <span className="flex items-center gap-1">
+                    <img
+                      src={newOptionImages[poll.id]!}
+                      alt="New option preview"
+                      className="h-8 w-8 shrink-0 object-cover rounded-sm"
+                    />
+                    <button
+                      onClick={() => setNewOptionImages((prev) => ({ ...prev, [poll.id]: null }))}
+                      className="font-mono text-xs hover:underline"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      clear image
+                    </button>
+                  </span>
+                )}
+                <label
+                  className="font-mono text-sm tracking-wider uppercase cursor-pointer text-d-yellow hover:text-off-white"
+                  title="Add an image to the new option"
+                >
+                  image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label={`New option image for ${poll.title}`}
+                    className="sr-only"
+                    onChange={(e) => pickNewOptionImage(poll.id, e)}
+                  />
+                </label>
                 <button
                   onClick={() => addOption(poll.id)}
                   className="btrl-button btrl-button-ghost text-sm"
@@ -379,6 +440,13 @@ export default function AdminPolls() {
           file={optionPending}
           onCancel={() => setOptionPending(null)}
           onConfirm={uploadOptionCrop}
+        />
+      )}
+      {newOptionCrop && (
+        <ImageCropDialog
+          file={newOptionCrop.file}
+          onCancel={() => setNewOptionCrop(null)}
+          onConfirm={uploadNewOptionCrop}
         />
       )}
 

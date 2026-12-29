@@ -91,6 +91,37 @@ describe('AdminPolls', () => {
     await waitFor(() =>
       expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p1/options', {
         label: 'Runner B',
+        image_url: null,
+      }),
+    );
+  });
+
+  it('creates an option with a cropped image in one request (#622)', async () => {
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
+    );
+    mocks.adminClient.post.mockResolvedValue({ data: { id: 'o2' } });
+    mocks.uploadRewardImage.mockResolvedValue('/api/uploads/new.webp');
+    render(<AdminPolls />);
+
+    fireEvent.change(await screen.findByLabelText('New option image for Best Runner'), {
+      target: { files: [new File(['x'], 'runner.png', { type: 'image/png' })] },
+    });
+    stubCanvas();
+    await confirmCrop();
+    expect(await screen.findByAltText('New option preview')).toHaveAttribute(
+      'src',
+      '/api/uploads/new.webp',
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('New option...'), {
+      target: { value: 'Runner B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    await waitFor(() =>
+      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p1/options', {
+        label: 'Runner B',
+        image_url: '/api/uploads/new.webp',
       }),
     );
   });
@@ -109,7 +140,10 @@ describe('AdminPolls', () => {
     fireEvent.change(second!, { target: { value: 'Any%' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'add' })[1]!);
     await waitFor(() =>
-      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p2/options', { label: 'Any%' }),
+      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p2/options', {
+        label: 'Any%',
+        image_url: null,
+      }),
     );
     await waitFor(() => expect(second).toHaveValue(''));
     expect(first).toHaveValue('Runner B');

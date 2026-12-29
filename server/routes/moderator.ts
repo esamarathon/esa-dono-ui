@@ -19,7 +19,7 @@ import {
   undoUnusedTx,
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
-import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
+import { removeIncentive } from '../services/incentiveLifecycle.js';
 import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
@@ -211,12 +211,6 @@ router.get('/polls', requireScope('moderator:polls'), async (req, res) => {
       ),
     ),
   );
-});
-
-router.patch('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {
-  const { label } = req.body;
-  const option = await updatePollOption(req.params.id, label);
-  res.json(option);
 });
 
 router.delete('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {

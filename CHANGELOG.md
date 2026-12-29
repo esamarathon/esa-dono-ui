@@ -104,6 +104,17 @@ breaking changes.
   itself, so it works under the production CSP, and the reward dialog shows the chosen
   square at 160 × 160 on phones too instead of cropping it a second time.
 
+- **A moderator can set, replace and clear a poll option's picture, and an option is created
+  with its picture already on it (#622).** The moderator polls page gets the admin page's
+  option editor — choose a file, crop it, see the preview, "remove image" — and shows the
+  picture beside each option in the list. Both staff pages gain an "image" button on the
+  "New option…" row, so an option is created with its picture in one request instead of
+  create-then-edit. The server takes `image_url` on `POST /polls/:id/options` for both roles,
+  and one shared `PATCH /polls/options/:id` now serves both: an included `image_url` sets or
+  clears the picture, an omitted one keeps it, and a replaced or cleared upload is deleted
+  after commit. Both routes are documented in `server/openapi.yaml`. The donor's poll rows
+  keep their names and bars; option pictures stay in the poll dialog.
+
 ## [0.32.0] — 2026-12-28
 
 ### Changed

@@ -330,9 +330,11 @@ export async function updatePoll(id: string, data: Partial<PollData>) {
 }
 
 // Option labels have no incentive message type.
-export async function createPollOption(pollId: string, label: string) {
+export async function createPollOption(pollId: string, label: string, image_url?: string | null) {
   return withWebhooks((tx) =>
-    tx.pollOption.create({ data: { poll_id: pollId, label: text(label, 'label') } }),
+    tx.pollOption.create({
+      data: { poll_id: pollId, label: text(label, 'label'), image_url: image_url ?? null },
+    }),
   );
 }
 
