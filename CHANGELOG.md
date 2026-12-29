@@ -92,6 +92,18 @@ breaking changes.
 
 - **Pledge links are encoded before they go into an API path.**
 
+### Changed
+
+- **Choosing a reward or poll-option picture opens a square crop frame before it uploads
+  (#615).** Staff drag the frame or nudge it with the arrow keys (Shift moves ten times as
+  far) and zoom the picture in, then press "use image": the chosen square is cut from the
+  source at its own resolution, capped at 800 × 800, and that is what uploads. Cancel leaves
+  the picture the form already had, and Escape closes only the crop. A file the server would
+  refuse — not jpeg/png/webp/gif, or over 8 MB — is refused before the frame appears, with
+  the server's own message. The preview is drawn from the file itself, so it works under the
+  production CSP, and the reward dialog shows the chosen square at 160 × 160 on phones too
+  instead of cropping it a second time.
+
 ## [0.32.0] — 2026-12-28
 
 ### Changed

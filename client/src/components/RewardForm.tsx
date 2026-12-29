@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import ImageCropDialog from './ImageCropDialog';
+import { imageFileError } from '../lib/imageUpload';
 import { IncentiveOwnerSelect } from './IncentiveOwnerSelect';
 import RewardVariantsEditor from './RewardVariantsEditor';
 import { apiErrorMessage, type Channel, type Event, type Reward } from '../types';
@@ -128,21 +130,35 @@ export default function RewardForm({
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  /** The file waiting in the crop step (#615); uploaded once the crop is confirmed. */
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset now, so choosing the same file again reopens the crop after a cancel.
+    if (fileRef.current) fileRef.current.value = '';
     if (!file) return;
+    setUploadError('');
+    const problem = imageFileError(file);
+    if (problem) {
+      setUploadError(problem);
+      return;
+    }
+    setPendingImage(file);
+  };
+
+  const uploadCropped = async (cropped: File) => {
+    setPendingImage(null);
     setUploading(true);
     setUploadError('');
     try {
-      const url = await upload(file);
+      const url = await upload(cropped);
       setForm((d) => ({ ...d, image_url: url }));
     } catch (err) {
       setUploadError(apiErrorMessage(err, 'Upload failed'));
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -275,6 +291,7 @@ export default function RewardForm({
         )}
         <input
           ref={fileRef}
+          aria-label="Image file"
           type="file"
           accept="image/*"
           className="w-full text-sm text-off-white/70"
@@ -288,6 +305,13 @@ export default function RewardForm({
           </p>
         )}
       </div>
+      {pendingImage && (
+        <ImageCropDialog
+          file={pendingImage}
+          onCancel={() => setPendingImage(null)}
+          onConfirm={uploadCropped}
+        />
+      )}
       <IncentiveOwnerSelect
         channels={channels}
         events={events}

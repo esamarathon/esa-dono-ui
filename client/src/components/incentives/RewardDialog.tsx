@@ -105,7 +105,7 @@ export default function RewardDialog({
           <img
             src={r.image_url}
             alt={r.title}
-            className="w-full h-40 sm:w-40 shrink-0 object-cover rounded-md"
+            className="h-40 w-40 shrink-0 object-cover rounded-md"
           />
         )}
         <div className="flex-1 min-w-0">

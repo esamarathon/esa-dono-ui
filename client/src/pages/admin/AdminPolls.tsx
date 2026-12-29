@@ -5,6 +5,8 @@ import adminClient, {
   uploadRewardImage,
 } from '../../api/admin';
 import Card from '../../components/Card';
+import ImageCropDialog from '../../components/ImageCropDialog';
+import { imageFileError } from '../../lib/imageUpload';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
@@ -60,6 +62,7 @@ export default function AdminPolls() {
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
   const [optionDraft, setOptionDraft] = useState('');
   const [optionImage, setOptionImage] = useState<string | null>(null);
+  const [optionPending, setOptionPending] = useState<File | null>(null);
   const [optionUploading, setOptionUploading] = useState(false);
   const [error, setError] = useState('');
 
@@ -158,12 +161,24 @@ export default function AdminPolls() {
     setOptionImage(opt.image_url ?? null);
   };
 
-  const handleOptionImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleOptionImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset now, so choosing the same file again reopens the crop after a cancel.
+    e.target.value = '';
     if (!file) return;
+    const problem = imageFileError(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setOptionPending(file);
+  };
+
+  const uploadOptionCrop = async (cropped: File) => {
+    setOptionPending(null);
     setOptionUploading(true);
     try {
-      setOptionImage(await uploadRewardImage(file));
+      setOptionImage(await uploadRewardImage(cropped));
     } catch (err) {
       setError(apiErrorMessage(err, 'Image upload failed'));
     } finally {
@@ -358,6 +373,14 @@ export default function AdminPolls() {
           </Card>
         ))}
       </div>
+
+      {optionPending && (
+        <ImageCropDialog
+          file={optionPending}
+          onCancel={() => setOptionPending(null)}
+          onConfirm={uploadOptionCrop}
+        />
+      )}
 
       {modal && (
         <Modal title={modal === 'create' ? 'new poll' : 'edit poll'} onClose={() => setModal(null)}>
