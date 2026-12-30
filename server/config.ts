@@ -8,6 +8,15 @@
 /** How long a donor's magic link / auth token stays valid before expiring. */
 export const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+/** How long a browser session lasts after sign-in. */
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+/** How long an opened sign-in link waits for the donor's confirmation. */
+export const LINK_CONFIRM_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+/** Shortest time between two sign-in links for one address. */
+export const LINK_COOLDOWN_MS = 60 * 1000; // 1 minute
+
 /**
  * How long a pending pledge (smart donation cart) stays open awaiting a
  * matching donation before it's considered expired. Also used as the

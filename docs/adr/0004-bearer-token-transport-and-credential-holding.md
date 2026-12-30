@@ -20,6 +20,15 @@
 > endpoints). This closes XSS token theft, which the Bearer-only plan below did
 > not.
 
+> **Amendment (2026-12-30).** The cookie no longer holds the magic token. It holds a
+> random session token whose SHA-256 is stored in `DonorSession`, so requesting a new
+> link cannot end a session and logout ends it on the server. `GET /api/auth/magic`
+> no longer signs in: it keeps the link's token in a 10-minute httpOnly `dono_link`
+> cookie, and the wallet names the account and starts the session after a click
+> (login CSRF). SameSite=Lax does not cover sibling subdomains, so
+> `middleware/sameOrigin.ts` also checks `Origin` on cookie-authenticated changes.
+> `Authorization: Bearer <magic token>` is unchanged for non-browser clients.
+
 ## Summary
 
 Stop transmitting the donor magic token in the `?token=` query string and stop

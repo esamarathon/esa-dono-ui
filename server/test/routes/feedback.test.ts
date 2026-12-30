@@ -223,7 +223,7 @@ describe('Feedback route', () => {
 
       const res = await request(createApp())
         .post('/api/feedback')
-        .set('Cookie', 'dono_session=fb-session-token')
+        .set('Authorization', 'Bearer fb-session-token')
         .set('Host', 'localhost:3001')
         .field('text', 'The counter does not move')
         .field('metadata', JSON.stringify({ url: 'http://localhost:3001/donate' }))

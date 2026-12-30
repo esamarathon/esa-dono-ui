@@ -15,9 +15,8 @@ import prisma from '../lib/prisma.js';
 import { sendFeedbackToDiscord } from '../services/feedback.js';
 import { sendFeedbackMail } from '../services/feedbackMailer.js';
 import { saveFeedbackFile } from '../services/feedbackStorage.js';
-import { resolveDonorToken } from '../middleware/donorAuth.js';
+import { authenticateDonor } from '../middleware/donorAuth.js';
 import { requireFeatureFlag } from '../middleware/requireFeatureFlag.js';
-import { resolveEffectiveRole } from '../lib/roles.js';
 import { feedbackLimit } from '../middleware/rateLimit.js';
 
 const router = Router();
@@ -75,13 +74,8 @@ function asOptionalString(value: unknown): string | undefined {
  * effective role rides into the report's diagnostics context only.
  */
 async function resolveOptionalDonor(req: Request) {
-  const token = resolveDonorToken(req);
-  if (!token) return null;
-  const donor = await prisma.donor.findUnique({ where: { magic_token: token } });
-  if (!donor) return null;
-  if (donor.token_expires_at && new Date() > donor.token_expires_at) return null;
-  if (donor.is_frozen) return null;
-  return { ...donor, role: resolveEffectiveRole(donor.email, donor.role, donor.email_verified) };
+  const result = await authenticateDonor(req);
+  return result && 'donor' in result ? result.donor : null;
 }
 
 /**

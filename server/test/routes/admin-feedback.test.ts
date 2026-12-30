@@ -64,7 +64,7 @@ describe('Admin feedback queue routes', () => {
     expect((await request(app).get('/api/admin/feedback')).status).toBe(401);
     const res = await request(app)
       .get('/api/admin/feedback')
-      .set('Cookie', 'dono_session=fb-mod-token');
+      .set('Authorization', 'Bearer fb-mod-token');
     expect(res.status).toBe(403);
   });
 
@@ -177,7 +177,7 @@ describe('Admin feedback queue routes', () => {
       // A donor admin stamping with their session is labelled by email.
       const donorRes = await request(app)
         .patch(`/api/admin/feedback/${report.id}`)
-        .set('Cookie', 'dono_session=fb-admin-token')
+        .set('Authorization', 'Bearer fb-admin-token')
         .send({ status: 'SEEN' });
       expect(donorRes.status).toBe(200);
       const reopened = await prisma.feedback.findUnique({ where: { id: report.id } });
@@ -217,7 +217,7 @@ describe('Admin feedback queue routes', () => {
         (
           await request(app)
             .get(`/api/admin/feedback/${report.id}/snapshot`)
-            .set('Cookie', 'dono_session=fb-mod-token')
+            .set('Authorization', 'Bearer fb-mod-token')
         ).status,
       ).toBe(403);
 

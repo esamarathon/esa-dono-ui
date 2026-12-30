@@ -13,6 +13,18 @@ breaking changes.
   moderator key and the donation draft too. Staff who signed in with a key find Logout in the
   account menu at the top right, and other open staff tabs return to the login screen.
 
+- **A sign-in link asks before it signs in.** It shows the account's email address and signs in
+  after a click, so a link from someone else cannot switch the account unnoticed.
+
+- **Sessions are separate from sign-in links.** Requesting a new link no longer signs anyone
+  out, logout ends the session on the server, and an address gets at most one link a minute.
+  **Everyone is signed out once by this upgrade.**
+
+- **Changes made with the session cookie must come from the donation site.** Set `APP_BASE_URL`
+  to the public address; requests from other sites, other subdomains included, get a 403.
+
+- **The wallet page shows only its own sign-in messages.**
+
 - **A failed logout says so.** The page used to look logged out while the session still worked.
 
 ## [0.32.1] — 2026-12-29

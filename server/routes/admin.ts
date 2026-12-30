@@ -568,7 +568,7 @@ router.patch('/donors/:id/role', requireAdminOperator(), async (req, res) => {
 router.post('/donors/:id/revoke-token', requireScope('admin:donors'), async (req, res) => {
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { magic_token: null, token_expires_at: null },
+    data: { magic_token: null, token_expires_at: null, sessions: { deleteMany: {} } },
   });
   res.json({ success: true, email: donor.email });
 });
@@ -578,7 +578,7 @@ router.post('/donors/:id/regenerate-token', requireAdminOperator(), async (req, 
   const tokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { magic_token: token, token_expires_at: tokenExpiresAt },
+    data: { magic_token: token, token_expires_at: tokenExpiresAt, sessions: { deleteMany: {} } },
   });
   res.json({ success: true, email: donor.email, magic_token: donor.magic_token });
 });
@@ -588,7 +588,8 @@ router.post('/donors/:id/freeze', requireScope('admin:donors'), async (req, res)
   if (typeof frozen !== 'boolean') return res.status(400).json({ error: 'frozen must be boolean' });
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { is_frozen: frozen },
+    // An unfrozen donor signs in again; old sessions do not come back.
+    data: { is_frozen: frozen, ...(frozen ? { sessions: { deleteMany: {} } } : {}) },
   });
   res.json({ success: true, email: donor.email, is_frozen: donor.is_frozen });
 });

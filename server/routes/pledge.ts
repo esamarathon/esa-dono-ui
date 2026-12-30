@@ -7,20 +7,15 @@ import {
 } from '../services/pledge.js';
 import { cancelPledge, getPledge, reconcilePledge } from '../services/checkout.js';
 import { defaultTargetPreview } from '../services/defaultTarget.js';
-import { resolveDonorToken } from '../middleware/donorAuth.js';
+import { authenticateDonor } from '../middleware/donorAuth.js';
 import { httpError } from '../lib/httpError.js';
-import prisma from '../lib/prisma.js';
 import type { PledgePlan } from '@dono/shared';
 
 const router = Router();
 
 async function walletDonor(req: Request): Promise<WalletDonor | null> {
-  const token = resolveDonorToken(req);
-  if (!token) return null;
-  const donor = await prisma.donor.findUnique({ where: { magic_token: token } });
-  return donor && donor.token_expires_at && new Date() <= donor.token_expires_at && !donor.is_frozen
-    ? donor
-    : null;
+  const result = await authenticateDonor(req);
+  return result && 'donor' in result ? result.donor : null;
 }
 
 /** New drafts confirm a live plan; retrying a draft preserves its original funding. */
