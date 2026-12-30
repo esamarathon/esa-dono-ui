@@ -153,6 +153,17 @@ describe('Moderator auction routes', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(resendRes.status).toBe(200);
 
+    // The hosted payment page is prefilled with the bidder's email, so its URL
+    // must not reach a moderator through any of these answers.
+    const listRes = await request(createApp())
+      .get('/api/moderator/auctions')
+      .set('Authorization', `Bearer ${token}`);
+    expect(listRes.body.find((a: { id: string }) => a.id === auction.id).current_offer.id).toBe(
+      offersRes.body[0].id,
+    );
+    for (const res of [closeRes, offersRes, resendRes, listRes])
+      expect(JSON.stringify(res.body)).not.toContain('checkout.stripe.com');
+
     const skipRes = await request(createApp())
       .post(`/api/moderator/auctions/${auction.id}/skip-offer`)
       .set('Authorization', `Bearer ${token}`);

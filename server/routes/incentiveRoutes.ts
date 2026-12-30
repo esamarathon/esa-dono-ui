@@ -1,5 +1,5 @@
 import type { Router } from 'express';
-import type { Prisma } from '@prisma/client';
+import type { AuctionOffer, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { sendError } from '../lib/httpError.js';
 import { deleteUploadByUrl } from '../lib/uploads.js';
@@ -38,6 +38,7 @@ import {
   reopenAuctionTx,
   skipCurrentOfferTx,
   resendCurrentOfferTx,
+  withoutCheckoutUrl,
 } from '../services/auction.js';
 
 // PATCH bodies (#549): only the fields in the body change, unlike the PUT bodies'
@@ -338,11 +339,15 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
 
   // Auctions
   router.get('/auctions', requireScope(`${role}:auctions`), async (_req, res) => {
+    const auctions = await prisma.auction.findMany({
+      orderBy: { created_at: 'desc' },
+      include: { current_offer: true },
+    });
     res.json(
-      await prisma.auction.findMany({
-        orderBy: { created_at: 'desc' },
-        include: { current_offer: true },
-      }),
+      auctions.map((auction) => ({
+        ...auction,
+        current_offer: auction.current_offer && withoutCheckoutUrl(auction.current_offer),
+      })),
     );
   });
 
@@ -431,7 +436,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
 
   const auctionActions: Record<
     string,
-    (tx: Prisma.TransactionClient, id: string) => Promise<object>
+    (tx: Prisma.TransactionClient, id: string) => Promise<{ status?: string; offer?: AuctionOffer }>
   > = {
     reopen: reopenAuctionTx,
     close: closeAuctionTx,
@@ -443,7 +448,11 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
     router.post(`/auctions/:id/${action}`, requireScope(`${role}:auctions`), async (req, res) => {
       try {
         const result = await prisma.$transaction((tx) => run(tx, req.params.id));
-        res.json({ success: true, ...result });
+        res.json({
+          success: true,
+          ...result,
+          ...(result.offer ? { offer: withoutCheckoutUrl(result.offer) } : {}),
+        });
       } catch (err) {
         const status = (err as { status?: number }).status || 500;
         res.status(status).json({ error: (err as Error).message });

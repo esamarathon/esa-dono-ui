@@ -1744,6 +1744,7 @@ paths:
                   description: Required. The channel this donation is routed to.
                 items:
                   type: array
+                  maxItems: 100
                   minItems: 0
                   items:
                     type: object
@@ -5759,7 +5760,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: Offers ordered by rank ascending (never includes donor email)
+          description: Offers ordered by rank ascending (never includes donor email or checkout_url)
 
   /moderator/auctions/{id}/bids:
     get:

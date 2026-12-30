@@ -104,6 +104,38 @@ describe('AdminFeedback', () => {
     expect(screen.getByLabelText('PR link')).toBeInTheDocument();
   });
 
+  it('opens a DOM snapshot inside a sandboxed frame', async () => {
+    const stubOpen = vi.fn();
+    vi.stubGlobal('open', stubOpen);
+    mockQueue([{ ...item, has_snapshot: true }]);
+    const html = '<form action="/api/x"><p>&amp; "quoted"</p></form>';
+    mocks.getFeedbackSnapshot.mockResolvedValue(html);
+    let parts: BlobPart[] = [];
+    const RealBlob = Blob;
+    vi.stubGlobal(
+      'Blob',
+      class extends RealBlob {
+        constructor(p: BlobPart[], options?: BlobPropertyBag) {
+          super(p, options);
+          parts = p;
+        }
+      },
+    );
+
+    render(<AdminFeedback />);
+    fireEvent.click(await screen.findByRole('button', { name: 'open', expanded: false }));
+    fireEvent.click(await screen.findByRole('button', { name: 'DOM snapshot' }));
+    await waitFor(() => expect(stubOpen).toHaveBeenCalled());
+    vi.unstubAllGlobals();
+
+    const page = new DOMParser().parseFromString(parts.join(''), 'text/html');
+    const frame = page.querySelector('iframe')!;
+    expect(frame.getAttribute('sandbox')).toBe('');
+    expect(frame.getAttribute('srcdoc')).toBe(html);
+    // Nothing from the report sits outside the frame.
+    expect(page.querySelector('form')).toBeNull();
+  });
+
   it('saves the answer through the shared update path', async () => {
     mocks.updateFeedback.mockResolvedValue({ success: true, status: 'DONE' });
     render(<AdminFeedback />);
