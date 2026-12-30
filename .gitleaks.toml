@@ -2,10 +2,28 @@
 [extend]
 useDefault = true
 
+[[rules]]
+id = "dono-service-token"
+description = "Service token (ADR-0016)"
+regex = '''svc_[0-9a-f-]{36}_[0-9a-f]{64}'''
+keywords = ["svc_"]
+
+[[rules]]
+id = "dono-sign-in-link"
+description = "Donor sign-in link"
+regex = '''[?&]token=[0-9a-f]{64}'''
+keywords = ["token="]
+
+[[rules]]
+id = "stripe-webhook-secret"
+description = "Stripe webhook signing secret"
+regex = '''whsec_[A-Za-z0-9+/=]{24,}'''
+keywords = ["whsec_"]
+
 [allowlist]
-description = "Allowlist for known false positives"
-paths = [
-  # Example secrets in documentation and test fixtures
-  '''(?i)README\.md$''',
-  '''(?i)CLAUDE\.md$''',
+description = "Known false positives"
+regexTarget = "match"
+regexes = [
+  # Old commits of server/test/routes/webhook.test.ts
+  '''sk_test_placeholder''',
 ]

@@ -31,6 +31,16 @@ npm run test --workspace @dono/shared  # pure pledge planner worked examples
 npm run test:ci             # CI mode (junit reporter)
 ```
 
+## Secret scan
+
+Never commit a secret. `npm install` sets up hooks that run `scripts/secret-scan.sh` on every
+commit and push; the first run downloads a pinned gitleaks. If the scan finds something or
+cannot run, the commit or push stops. Do not skip it with `--no-verify`: CI scans the whole
+history, and GitHub push protection rejects known key formats.
+
+If a secret did get into a commit, rotate it first, then remove it from the history.
+A false positive gets a narrow entry in `.gitleaks.toml`.
+
 ## Dev Seed
 
 `cd server && npx prisma db seed` runs `server/prisma/seed.ts`. It creates:
