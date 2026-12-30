@@ -9,6 +9,22 @@ breaking changes.
 
 ### Security
 
+- **A donation no longer revives an expired or revoked sign-in link.** The donor gets a new
+  link by email; a link that still works stays the same.
+
+- **Feedback DOM snapshots open in a sandboxed frame.** They cannot run scripts, send forms or
+  act as the admin page.
+
+- **Unknown URLs share one `unmatched` label in the HTTP metrics.**
+
+- **A pledge can carry at most 100 incentives.**
+
+- **Moderators no longer receive the payment link of an auction offer.** The auction list and
+  the offer actions leave it out for admins too.
+
+- **`.env.example` has no default admin key.** Set `ADMIN_API_KEY` yourself; Compose does not
+  start without it.
+
 - **Sign-in with a provider needs a verified email for a direct session.** When the provider
   does not confirm the address (always for Twitch), the donor gets a sign-in link by email
   and finishes there; the wallet page says why. Twitch sign-in therefore needs SMTP.

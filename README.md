@@ -34,7 +34,7 @@ npm install
 
 # Set up environment
 cp .env.example .env
-# Edit .env with your Stripe credentials and other values
+# Edit .env: set ADMIN_API_KEY (local scripts default to change-me), then Stripe and other values as needed
 
 # Initialize the database
 npm run db:generate --workspace server

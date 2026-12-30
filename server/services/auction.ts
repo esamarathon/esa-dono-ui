@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { AuctionOffer, Prisma } from '@prisma/client';
 import { MIN_SPEND_CENTS, minNextBidCents } from '@dono/shared';
 import { AUCTION_OFFER_TTL_MS } from '../config.js';
 import { countedDonation } from '../lib/donationTotals.js';
@@ -164,6 +164,15 @@ async function sendOfferTx(tx: Tx, auctionId: string, bidId: string, rank: numbe
   }
 
   return offer;
+}
+
+/**
+ * An offer for staff to read. The hosted payment page behind `checkout_url` is
+ * prefilled with the bidder's email, and only the bidder needs the link.
+ */
+export function withoutCheckoutUrl(offer: AuctionOffer): Omit<AuctionOffer, 'checkout_url'> {
+  const { checkout_url: _checkoutUrl, ...rest } = offer;
+  return rest;
 }
 
 /**

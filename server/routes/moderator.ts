@@ -23,6 +23,7 @@ import { updatePollOption, removeIncentive } from '../services/incentiveLifecycl
 import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
+import { withoutCheckoutUrl } from '../services/auction.js';
 import { mountIncentiveRoutes } from './incentiveRoutes.js';
 import { moderatorAuth } from '../middleware/moderatorAuth.js';
 import { requireScope } from '../middleware/requireScope.js';
@@ -480,13 +481,14 @@ router.delete('/targets/:id', requireScope('moderator:targets'), async (req, res
 
 // Auction offer/bid views (the rest is shared): never expose
 // donor.email (see file-level invariant above); donor_id is fine since it's
-// an opaque identifier, not personal data.
+// an opaque identifier, not personal data. The Checkout URL is left out: the
+// hosted payment page is prefilled with the donor's email.
 router.get('/auctions/:id/offers', requireScope('moderator:auctions'), async (req, res) => {
   const offers = await prisma.auctionOffer.findMany({
     where: { auction_id: req.params.id },
     orderBy: { rank: 'asc' },
   });
-  res.json(offers);
+  res.json(offers.map(withoutCheckoutUrl));
 });
 
 // All bids for an auction, newest first. Exposes only the opaque donor_id

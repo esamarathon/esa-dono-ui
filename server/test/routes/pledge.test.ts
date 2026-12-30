@@ -317,6 +317,19 @@ describe('pledge HTTP contract on SQLite', () => {
     expect((await request(app()).get('/api/pledge/missing')).status).toBe(404);
   });
 
+  it('rejects more than 100 items before it opens the pledge transaction', async () => {
+    const res = await request(app())
+      .post('/api/pledge')
+      .send({
+        draft_id: crypto.randomUUID(),
+        pledge_amount_cents: 1000,
+        channel_id: 'any',
+        items: Array.from({ length: 101 }, () => ({ kind: 'TARGET', target_id: 'x' })),
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Select at most 100 incentives');
+  });
+
   it('refuses a new pledge against a non-active Event with 409 (#396)', async () => {
     const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 8);
     const event = await prisma.event.create({

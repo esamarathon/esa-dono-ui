@@ -279,6 +279,9 @@ async function pendingUnits(
   return sum._sum.quantity ?? 0;
 }
 
+/** Most incentive rows one pledge can carry; Pool credit has the same limit. */
+const MAX_PLEDGE_ITEMS = 100;
+
 /**
  * Validate live review inputs and atomically store the immutable plan + initial
  * Wallet hold. Existing drafts resolve first: their own held funding is never
@@ -296,6 +299,9 @@ export async function createPledge(input: CreatePledgeInput) {
     ) {
       throw httpError(400, 'draft_id is required (maximum 128 characters)');
     }
+    // Checked before the transaction: each item costs queries under the global lock.
+    if (Array.isArray(input.items) && input.items.length > MAX_PLEDGE_ITEMS)
+      throw httpError(400, `Select at most ${MAX_PLEDGE_ITEMS} incentives`);
     const pledge = await prisma.$transaction(async (tx) => {
       const existing = await tx.pendingPledge.findFirst({
         where: {
