@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.32.1] — 2026-12-29
+
 ### Security
 
 - **A donation no longer revives an expired or revoked sign-in link.** The donor gets a new
