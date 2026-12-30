@@ -354,8 +354,9 @@ export async function createAuctionCheckoutSession({
 
 /**
  * Verify an inbound Stripe webhook signature. Returns the parsed event.
- * When STRIPE_WEBHOOK_SECRET is unset, verification is skipped and the raw body
- * is parsed directly (local/test escape hatch).
+ * Outside production, when Stripe is not fully configured, verification is skipped
+ * and the raw body is parsed directly (local/test escape hatch). In production an
+ * event that cannot be verified is rejected: the route is public.
  */
 export async function verifyWebhook(
   rawBody: Buffer,
@@ -368,6 +369,11 @@ export async function verifyWebhook(
       rawBody,
       typeof signature === 'string' ? signature : '',
       secret,
+    );
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'Stripe webhook verification is not configured: set STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET',
     );
   }
   return JSON.parse(rawBody.toString()) as Stripe.Event;

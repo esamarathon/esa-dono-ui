@@ -274,6 +274,23 @@ describe('stripe service', () => {
     expect(evt.type).toBe('checkout.session.completed');
   });
 
+  it.each([
+    ['both unset', '', ''],
+    ['the webhook secret unset', 'sk_test', ''],
+    ['the API key unset', '', 'whsec_test'],
+  ])('verifyWebhook rejects unsigned events in production with %s', async (_case, key, secret) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('STRIPE_SECRET_KEY', key);
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', secret);
+    try {
+      await expect(
+        verifyWebhook(Buffer.from('{"type":"checkout.session.completed"}'), undefined),
+      ).rejects.toThrow('Stripe webhook verification is not configured');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('verifyWebhook delegates to constructEvent when a secret is set', async () => {
     process.env.STRIPE_SECRET_KEY = 'sk_test';
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';

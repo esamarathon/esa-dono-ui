@@ -1422,12 +1422,12 @@ describe('Donation intake on SQLite', () => {
         target_contributions: [{ target_id: target.id, amount: { value: '2.00' } }],
       });
 
-      // A repeat payment keeps identity and token, extends TTL, and cannot
-      // fulfill the already fulfilled pledge a second time.
-      const expiredAt = new Date('2020-01-01T00:00:00Z');
+      // A repeat payment keeps identity and a live token, extends TTL, and
+      // cannot fulfill the already fulfilled pledge a second time.
+      const nearExpiry = new Date(Date.now() + 60_000);
       await prisma.donor.update({
         where: { id: result.donor.id },
-        data: { token_expires_at: expiredAt },
+        data: { token_expires_at: nearExpiry },
       });
       const repeatFacts = {
         externalId: crypto.randomUUID(),
@@ -1451,11 +1451,36 @@ describe('Donation intake on SQLite', () => {
         role: 'USER',
         token_expires_at: expect.any(Date),
       });
-      expect(repeat.donor.token_expires_at!.getTime()).toBeGreaterThan(Date.now());
+      expect(repeat.donor.token_expires_at!.getTime()).toBeGreaterThan(nearExpiry.getTime());
       expect(sendMagicLink).toHaveBeenNthCalledWith(1, email, result.token, 'Default Event');
       expect(sendMagicLink).toHaveBeenNthCalledWith(2, email, result.token, 'Default Event');
     },
   );
+
+  it.each([
+    ['expired', 'old-token', new Date('2020-01-01T00:00:00Z')],
+    ['revoked', null, null],
+  ])('replaces an %s token instead of reviving it', async (_case, oldToken, expiresAt) => {
+    const email = `${crypto.randomUUID()}@example.com`;
+    emails.push(email);
+    const magic_token = oldToken && `${oldToken}-${crypto.randomUUID()}`;
+    await prisma.donor.create({ data: { email, magic_token, token_expires_at: expiresAt } });
+
+    const result = await intakeDonation({
+      source: 'stripe',
+      externalId: crypto.randomUUID(),
+      email,
+      donorName: 'Someone',
+      amountCents: 500,
+    });
+
+    if ('duplicate' in result) throw new Error('Unexpected duplicate');
+    const donor = await prisma.donor.findUniqueOrThrow({ where: { email } });
+    expect(donor.magic_token).toMatch(/^[0-9a-f]{64}$/);
+    expect(donor.token_expires_at!.getTime()).toBeGreaterThan(Date.now());
+    if (magic_token) expect(await prisma.donor.findUnique({ where: { magic_token } })).toBeNull();
+    expect(vi.mocked(sendMagicLink).mock.lastCall?.[1]).toBe(donor.magic_token);
+  });
 
   it.each(['stripe', 'admin', 'wallet'] as const)(
     '$source sends mail only after its donation, claims and deliveries commit',

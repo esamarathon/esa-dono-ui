@@ -26,17 +26,19 @@ export interface CreatePledgeInput {
     >
   >;
 }
+// Path values are encoded: the pledge token can come from the page URL, and a raw
+// `../` in it would send the request to another API route.
 export const createPledge = (data: CreatePledgeInput): Promise<PledgeResult> =>
   client.post('/pledge', data).then((r) => r.data);
 export const getPledge = (token: string): Promise<Pledge> =>
-  client.get(`/pledge/${token}`).then((r) => r.data);
+  client.get(`/pledge/${encodeURIComponent(token)}`).then((r) => r.data);
 /** Reconciliation never establishes authentication. */
 export const reconcilePledge = (token: string): Promise<Pledge> =>
-  client.post(`/pledge/${token}/reconcile`).then((r) => r.data);
+  client.post(`/pledge/${encodeURIComponent(token)}/reconcile`).then((r) => r.data);
 export const cancelPledge = (token: string): Promise<Pledge> =>
-  client.post(`/pledge/${token}/cancel`).then((r) => r.data);
+  client.post(`/pledge/${encodeURIComponent(token)}/cancel`).then((r) => r.data);
 export const continuePledge = (token: string): Promise<Pledge> =>
-  client.post(`/pledge/${token}/continue`).then((r) => r.data);
+  client.post(`/pledge/${encodeURIComponent(token)}/continue`).then((r) => r.data);
 export interface DefaultTargetPreview {
   target: { id: string; title: string } | null;
   /** The next targets that would take target-Pool money, in order (#201 preview). */
@@ -44,4 +46,4 @@ export interface DefaultTargetPreview {
 }
 /** Read-only live default-target chain. Rechecked at fulfillment, not a reservation. */
 export const getDefaultTargetPreview = (channelId: string): Promise<DefaultTargetPreview> =>
-  client.get(`/pledge/default-target/${channelId}`).then((r) => r.data);
+  client.get(`/pledge/default-target/${encodeURIComponent(channelId)}`).then((r) => r.data);

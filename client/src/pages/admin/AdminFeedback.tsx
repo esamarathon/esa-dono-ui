@@ -112,7 +112,16 @@ function FeedbackCard({ item, onChanged }: { item: FeedbackQueueItem; onChanged:
   const openSnapshot = async () => {
     try {
       const html = await getFeedbackSnapshot(item.id);
-      const blob = new Blob([html], { type: 'text/html' });
+      // The report is untrusted HTML and a blob: page has this app's origin, so it
+      // renders in a sandboxed frame: no scripts, no forms, an opaque origin.
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', '');
+      frame.setAttribute('srcdoc', html);
+      frame.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;border:0');
+      const blob = new Blob(
+        [`<!doctype html><meta charset="utf-8"><title>DOM snapshot</title>${frame.outerHTML}`],
+        { type: 'text/html' },
+      );
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');
       setTimeout(() => URL.revokeObjectURL(url), 60_000);

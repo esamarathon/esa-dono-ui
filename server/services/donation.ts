@@ -170,8 +170,18 @@ async function intakeDonationInner(input: DonationIntake) {
       }
       const creditOnly = paymentReview || legacyLate;
       const credit = pooled ? 0 : amountCents;
-      // Keep stable identity/token and role. A self-supplied payment email cannot
+      // Keep stable identity, role and live token. An expired or revoked token is
+      // replaced, never revived: anyone can donate to an address, so only its
+      // inbox may get a working link. A self-supplied payment email cannot
       // replace the donor who supplied the pledge's held Wallet funding.
+      const existing = bound ?? (await tx.donor.findUnique({ where: { email } }));
+      const tokenIsLive =
+        !!existing?.magic_token &&
+        (!existing.token_expires_at || existing.token_expires_at > new Date());
+      const tokenUpdate = {
+        token_expires_at: new Date(Date.now() + TOKEN_TTL_MS),
+        ...(tokenIsLive ? {} : { magic_token: crypto.randomBytes(32).toString('hex') }),
+      };
       const donor = wallet
         ? await tx.donor.findUniqueOrThrow({ where: { id: input.donor.id } })
         : bound
@@ -180,7 +190,7 @@ async function intakeDonationInner(input: DonationIntake) {
               data: {
                 total_donated: { increment: amountCents },
                 balance_remaining: { increment: credit },
-                token_expires_at: new Date(Date.now() + TOKEN_TTL_MS),
+                ...tokenUpdate,
               },
             })
           : await tx.donor.upsert({
@@ -188,14 +198,13 @@ async function intakeDonationInner(input: DonationIntake) {
               update: {
                 total_donated: { increment: amountCents },
                 balance_remaining: { increment: credit },
-                token_expires_at: new Date(Date.now() + TOKEN_TTL_MS),
+                ...tokenUpdate,
               },
               create: {
                 email,
                 total_donated: amountCents,
                 balance_remaining: credit,
-                magic_token: crypto.randomBytes(32).toString('hex'),
-                token_expires_at: new Date(Date.now() + TOKEN_TTL_MS),
+                ...tokenUpdate,
               },
             });
       const route = await resolveDonationRoute(tx, {

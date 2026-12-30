@@ -20,6 +20,8 @@ export async function sendMagicLink(
   token: string,
   /** Event the donation was recorded for; the body names it (#401). */
   eventName?: string | null,
+  /** Fixed copy only: it goes into the HTML title unescaped. */
+  subject = 'Your Donation Wallet Link',
 ): Promise<void> {
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
   // Magic links land on the server, which sets an httpOnly session cookie and
@@ -45,7 +47,7 @@ export async function sendMagicLink(
   await transporter.sendMail({
     from: process.env.EMAIL_FROM || 'ESA Donations <no-reply@example.com>',
     to: email,
-    subject: 'Your Donation Wallet Link',
+    subject,
     text: `Thank you for your support!
 
 ${eventName ? `You are donating to ${eventName}.\n\n` : ''}View your donations, manage your incentive selections, and use available Wallet credit.
@@ -61,7 +63,7 @@ This link signs you in. Keep it private and do not forward this email.`,
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <meta name="color-scheme" content="dark">
-        <title>Your Donation Wallet Link</title>
+        <title>${subject}</title>
       </head>
       <body style="margin:0;padding:0;background-color:#191919;color:#efeeec;font-family:Arial,Helvetica,sans-serif">
         <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Thank you for your support! Open your ESA donation wallet.</div>

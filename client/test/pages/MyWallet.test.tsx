@@ -338,6 +338,36 @@ describe('MyWallet', () => {
     expect(text.indexOf('Invalid or expired link.')).toBeLessThan(text.indexOf('Enter your email'));
   });
 
+  it.each([
+    ['discord', /Your Discord email isn't verified, so we emailed you a sign-in link\./],
+    ['google', /Your Google email isn't verified, so we emailed you a sign-in link\./],
+    ['twitch', /Twitch doesn't confirm email addresses, so we emailed you a sign-in link\./],
+  ])('explains an emailed link after a %s sign-in, not as an error', async (provider, text) => {
+    render(
+      <MemoryRouter initialEntries={[`/wallet?link_sent=${provider}`]}>
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findByText(text)).style.color).toBe('var(--ok-text)');
+  });
+
+  it.each(['nope', 'constructor'])('ignores the unknown link_sent code "%s"', async (code) => {
+    mocks.getSession.mockResolvedValue({ authenticated: false });
+    render(
+      <MemoryRouter initialEntries={[`/wallet?link_sent=${code}`]}>
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Access your wallet');
+    expect(screen.queryByText(/we emailed you a sign-in link/)).toBeNull();
+  });
+
   it('logs out and clears the donor', async () => {
     mocks.getDonor.mockResolvedValue(wallet);
     mocks.endSession.mockResolvedValue(undefined);

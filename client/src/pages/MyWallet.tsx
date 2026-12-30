@@ -23,11 +23,29 @@ function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
+/** Why an SSO sign-in ended in an emailed link, by the callback's `link_sent` code. */
+const LINK_SENT_NOTICES = new Map([
+  [
+    'discord',
+    "Your Discord email isn't verified, so we emailed you a sign-in link. Open it to finish signing in. To skip this step next time, verify your email in Discord.",
+  ],
+  [
+    'google',
+    "Your Google email isn't verified, so we emailed you a sign-in link. Open it to finish signing in. To skip this step next time, verify your email in Google.",
+  ],
+  [
+    'twitch',
+    "Twitch doesn't confirm email addresses, so we emailed you a sign-in link. Open it to finish signing in.",
+  ],
+]);
+
 function WalletLogin({
   message,
+  notice,
   onLogin,
 }: {
   message: string | null;
+  notice: string | null;
   onLogin: (token: string) => void;
 }) {
   const [input, setInput] = useState('');
@@ -86,6 +104,11 @@ function WalletLogin({
         {message && (
           <p className="text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
             {message}
+          </p>
+        )}
+        {notice && (
+          <p className="text-sm mb-4" style={{ color: 'var(--ok-text)' }}>
+            {notice}
           </p>
         )}
         <p className="font-body text-sm text-off-white/55 mb-3">
@@ -159,6 +182,7 @@ export default function MyWallet() {
   const navigate = useNavigate();
   const [donor, setDonor] = useState<DonorWallet | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   // Fail-safe (#93): counts as disabled while flags load or after a fetch
   // error, so auction details never flash on before their real value is known.
@@ -198,6 +222,7 @@ export default function MyWallet() {
   useEffect(() => {
     const token = searchParams.get('token');
     const urlError = searchParams.get('error');
+    const linkSentNotice = LINK_SENT_NOTICES.get(searchParams.get('link_sent') ?? '');
 
     if (token) {
       // Fallback path (e.g. a pasted ?token= link): exchange it for the
@@ -219,11 +244,19 @@ export default function MyWallet() {
       return;
     }
 
+    if (linkSentNotice) {
+      setNotice(linkSentNotice);
+      setLoading(false);
+      window.history.replaceState(null, '', window.location.pathname);
+      return;
+    }
+
     loadDonor();
   }, []);
 
   const handleLogin = async (token: string) => {
     setLoading(true);
+    setNotice(null);
     try {
       await startSession(token);
     } catch {
@@ -242,7 +275,7 @@ export default function MyWallet() {
   };
 
   if (loading) return <LoadingSpinner />;
-  if (!donor) return <WalletLogin message={error} onLogin={handleLogin} />;
+  if (!donor) return <WalletLogin message={error} notice={notice} onLogin={handleLogin} />;
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-8">

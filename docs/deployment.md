@@ -146,7 +146,7 @@ At minimum set:
 ADMIN_API_KEY=…                  # required — compose uses ${ADMIN_API_KEY:?...}
 APP_BASE_URL=https://donations.example.com
 STRIPE_SECRET_KEY=sk_live_…      # optional — omitted → checkout degrades gracefully
-STRIPE_WEBHOOK_SECRET=whsec_…    # optional — omitted → webhook sig check skipped
+STRIPE_WEBHOOK_SECRET=whsec_…    # required with Stripe — omitted → webhooks are rejected
 SMTP_HOST=…                      # optional — omitted → magic links logged to stdout
 TRUST_PROXY=2                    # REQUIRED behind an external proxy (TLS terminator, load
                                  # balancer); 1 (default) only when browsers reach the
@@ -360,7 +360,7 @@ The mechanics are owned by `docs/agents/release.md`; for the planned steps above
 | `ADMIN_EMAILS`                      | no             | —                                                          | comma-separated emails granted ADMIN role at request time          |
 | `MODERATOR_EMAILS`                  | no             | —                                                          | comma-separated emails granted MODERATOR role at request time      |
 | `STRIPE_SECRET_KEY`                 | no             | —                                                          | enable Stripe Checkout (absent → degrade gracefully)               |
-| `STRIPE_WEBHOOK_SECRET`             | no             | —                                                          | verify webhook signatures (absent → skip)                          |
+| `STRIPE_WEBHOOK_SECRET`             | no             | —                                                          | verify webhook signatures (absent → webhooks rejected)             |
 | `STRIPE_CURRENCY`                   | no             | `usd`                                                      | checkout currency                                                  |
 | `STRIPE_SHIPPING_RATE_ID`           | no             | —                                                          | ShippingRate for PHYSICAL rewards                                  |
 | `STRIPE_SHIPPING_ALLOWED_COUNTRIES` | no             | `US`                                                       | countries for shipping collection                                  |
