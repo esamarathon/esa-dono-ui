@@ -107,7 +107,9 @@ breaking changes.
 - **A moderator can set, replace and clear a poll option's picture, and an option is created
   with its picture already on it (#622).** The moderator polls page gets the admin page's
   option editor — choose a file, crop it, see the preview, "remove image" — and shows the
-  picture beside each option in the list. Both staff pages gain an "image" button on the
+  picture beside each option in the list. The crop dialog shows the pictures already on the
+  other options of that poll under its zoom slider, so the new square is judged beside them.
+  Both staff pages gain an "image" button on the
   "New option…" row, so an option is created with its picture in one request instead of
   create-then-edit. The server takes `image_url` on `POST /polls/:id/options` for both roles,
   and one shared `PATCH /polls/options/:id` now serves both: an included `image_url` sets or
