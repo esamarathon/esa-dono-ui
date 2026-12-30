@@ -16,7 +16,10 @@ vi.mock('../../src/api/pledge', () => ({
   reconcilePledge: mocks.reconcilePledge,
   cancelPledge: mocks.cancelPledge,
 }));
-vi.mock('../../src/utils/authToken', () => ({ isSessionActive: mocks.isSessionActive }));
+vi.mock('../../src/utils/authToken', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/utils/authToken')>()),
+  isSessionActive: mocks.isSessionActive,
+}));
 vi.mock('../../src/lib/tracing', () => ({ track: mocks.track }));
 
 import PledgeReturn from '../../src/pages/PledgeReturn';

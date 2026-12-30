@@ -77,8 +77,8 @@ export default function StaffHelp({ role }: { role: Role }) {
             <ul className="list-disc pl-5 space-y-1">
               <li>
                 <Term>Admin API key</Term> — enter the raw value of <Code>ADMIN_API_KEY</Code> at
-                the login gate. The key is stored in <Code>localStorage</Code> for the session; use{' '}
-                <Term>logout</Term> in the sidebar footer to clear it.
+                the login gate. The key stays in <Code>localStorage</Code> until you use{' '}
+                <Term>Logout</Term> in the account menu at the top right.
               </li>
               <li>
                 <Term>Donor SSO session with ADMIN role</Term> — sign in via{' '}
@@ -100,8 +100,8 @@ export default function StaffHelp({ role }: { role: Role }) {
               </li>
               <li>
                 <Term>Moderator key</Term> — enter the raw value of <Code>MODERATOR_API_KEY</Code>.
-                Stored in <Code>localStorage</Code>; use the <Term>logout</Term> button in the
-                sidebar footer to clear it.
+                It stays in <Code>localStorage</Code> until you use <Term>Logout</Term> in the
+                account menu at the top right.
               </li>
               <li>
                 <Term>Donor SSO session with MODERATOR role</Term> — sign in via{' '}

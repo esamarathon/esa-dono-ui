@@ -20,8 +20,8 @@ vi.mock('../../src/lib/tracing', () => ({
   trackAsync: vi.fn((_n: string, fn: () => unknown) => fn()),
   identifyDonor: vi.fn(),
 }));
-vi.mock('../../src/utils/authToken', () => ({
-  isSessionActive: () => localStorage.getItem('donor_session_active') === '1',
+vi.mock('../../src/utils/authToken', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/utils/authToken')>()),
   endSession: vi.fn().mockResolvedValue(undefined),
 }));
 

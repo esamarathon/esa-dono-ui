@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Security
+
+- **Logout clears everything this browser stored for you.** It now removes a stored admin or
+  moderator key and the donation draft too. Staff who signed in with a key find Logout in the
+  account menu at the top right, and other open staff tabs return to the login screen.
+
+- **A failed logout says so.** The page used to look logged out while the session still worked.
+
 ## [0.32.1] — 2026-12-29
 
 ### Security
