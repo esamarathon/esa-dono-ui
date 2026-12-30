@@ -4,7 +4,7 @@ import ImageCropDialog from '../../src/components/ImageCropDialog';
 import { imageFileError } from '../../src/lib/imageUpload';
 import { confirmCrop, drawnRect, loadCropPicture, stubCanvas } from '../helpers/crop';
 
-function renderCrop(name = 'photo.png') {
+function renderCrop(name = 'photo.png', thumbnails?: { src: string; alt: string }[]) {
   const onCancel = vi.fn();
   const onConfirm = vi.fn();
   const view = render(
@@ -12,6 +12,7 @@ function renderCrop(name = 'photo.png') {
       file={new File(['x'], name, { type: 'image/png' })}
       onCancel={onCancel}
       onConfirm={onConfirm}
+      thumbnails={thumbnails}
     />,
   );
   return { onCancel, onConfirm, unmount: view.unmount };
@@ -91,13 +92,13 @@ describe('ImageCropDialog', () => {
     expect(drawnRect(drawImage)).toEqual([400, 200, 400, 400, 0, 0, 400, 400]);
   });
 
-  it('moves the frame with a drag and with the arrow keys (#615)', async () => {
+  it('moves the picture with a drag and with the arrow keys (#615)', async () => {
     renderCrop();
     await loadCropPicture(1200, 800);
-    // Centred: the picture is 384 px wide inside the 256 px frame.
-    expect(picture()).toHaveStyle({ left: '-64px' });
+    // Centred: the picture is 480 px wide inside the 320 px frame.
+    expect(picture()).toHaveStyle({ left: '-80px' });
 
-    // Drag right 40 px: the frame moves right, so the picture moves left.
+    // Drag right 40 px: the picture follows the pointer under the frame.
     fireEvent.pointerDown(screen.getByRole('group', { name: /square crop frame/i }), {
       pointerId: 1,
       clientX: 100,
@@ -111,16 +112,27 @@ describe('ImageCropDialog', () => {
     fireEvent.pointerUp(screen.getByRole('group', { name: /square crop frame/i }), {
       pointerId: 1,
     });
-    expect(picture()).toHaveStyle({ left: '-104px' });
+    expect(picture()).toHaveStyle({ left: '-40px' });
 
     const frame = screen.getByRole('group', { name: /square crop frame/i });
     fireEvent.keyDown(frame, { key: 'ArrowRight' });
-    expect(picture()).toHaveStyle({ left: '-105px' });
+    expect(picture()).toHaveStyle({ left: '-39px' });
     fireEvent.keyDown(frame, { key: 'ArrowRight', shiftKey: true });
-    expect(picture()).toHaveStyle({ left: '-115px' });
+    expect(picture()).toHaveStyle({ left: '-29px' });
     // The picture cannot slide past the frame's edges.
     fireEvent.keyDown(frame, { key: 'ArrowLeft', shiftKey: true });
-    expect(picture()).toHaveStyle({ left: '-105px' });
+    expect(picture()).toHaveStyle({ left: '-39px' });
+  });
+
+  it('shows the pictures already on the other options (#615)', async () => {
+    stubCanvas();
+    renderCrop('photo.png', [
+      { src: '/api/uploads/a.webp', alt: 'Runner A' },
+      { src: '/api/uploads/c.webp', alt: 'Runner C' },
+    ]);
+    await loadCropPicture();
+    expect(screen.getByAltText('Runner A')).toHaveAttribute('src', '/api/uploads/a.webp');
+    expect(screen.getByAltText('Runner C')).toHaveAttribute('src', '/api/uploads/c.webp');
   });
 
   it('cancels without cropping, from the button or Escape (#615)', async () => {
