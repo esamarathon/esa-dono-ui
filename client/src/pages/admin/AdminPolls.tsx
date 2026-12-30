@@ -187,6 +187,16 @@ export default function AdminPolls() {
     }
   };
 
+  /** The pictures already on the other options of this poll, shown beside the crop (#615). */
+  const thumbnailsFor = (pollId: string, excludeId?: string | null) =>
+    polls
+      .find((p) => p.id === pollId)
+      ?.options.filter((o) => o.image_url && o.id !== excludeId)
+      .map((o) => ({ src: o.image_url!, alt: o.label })) ?? [];
+
+  /** Which poll the option being edited belongs to. */
+  const editingPollId = polls.find((p) => p.options.some((o) => o.id === editingOptionId))?.id;
+
   const startEditOption = (opt: { id: string; label: string; image_url?: string | null }) => {
     setEditingOptionId(opt.id);
     setOptionDraft(opt.label);
@@ -440,6 +450,7 @@ export default function AdminPolls() {
           file={optionPending}
           onCancel={() => setOptionPending(null)}
           onConfirm={uploadOptionCrop}
+          thumbnails={editingPollId ? thumbnailsFor(editingPollId, editingOptionId) : []}
         />
       )}
       {newOptionCrop && (
@@ -447,6 +458,7 @@ export default function AdminPolls() {
           file={newOptionCrop.file}
           onCancel={() => setNewOptionCrop(null)}
           onConfirm={uploadNewOptionCrop}
+          thumbnails={thumbnailsFor(newOptionCrop.pollId)}
         />
       )}
 

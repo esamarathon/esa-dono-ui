@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 const moderatorClient = vi.hoisted(() => ({
   get: vi.fn(),
@@ -13,7 +13,7 @@ const uploadImage = vi.hoisted(() => vi.fn());
 
 vi.mock('../../src/api/moderator', () => ({ default: moderatorClient, uploadImage }));
 
-import { confirmCrop, stubCanvas } from '../helpers/crop';
+import { confirmCrop, loadCropPicture, stubCanvas } from '../helpers/crop';
 
 import { ModeratorChannelFilterProvider } from '../../src/context/ModeratorChannelFilterContext';
 import ModeratorPolls from '../../src/pages/moderator/ModeratorPolls';
@@ -351,6 +351,41 @@ describe('ModeratorPolls', () => {
         label: 'Runner A',
         image_url: null,
       }),
+    );
+  });
+
+  it('shows the pictures of the other options beside the crop (#615)', async () => {
+    const imaged = {
+      ...poll,
+      options: [
+        { id: 'o1', label: 'Runner A', votes_cents: 0, image_url: '/api/uploads/a.webp' },
+        { id: 'o2', label: 'Runner B', votes_cents: 0, image_url: null },
+      ],
+    };
+    moderatorClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [imaged] : [] }),
+    );
+
+    render(
+      <ModeratorChannelFilterProvider>
+        <ModeratorPolls />
+      </ModeratorChannelFilterProvider>,
+    );
+
+    // Edit Runner B and open its crop: Runner A's picture is in the dialog strip.
+    const editBtns = await screen.findAllByRole('button', { name: 'edit' });
+    fireEvent.click(editBtns[2]!);
+    fireEvent.change(screen.getByLabelText('Option image'), {
+      target: { files: [new File(['x'], 'runner.png', { type: 'image/png' })] },
+    });
+    stubCanvas();
+    await loadCropPicture();
+    const crop = screen
+      .getByRole('group', { name: /square crop frame/i })
+      .closest('[data-feedback-overlay]')!;
+    expect(within(crop as HTMLElement).getByAltText('Runner A')).toHaveAttribute(
+      'src',
+      '/api/uploads/a.webp',
     );
   });
 
