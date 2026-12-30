@@ -1,0 +1,1 @@
+scripts/secret-scan.sh push "$1"
