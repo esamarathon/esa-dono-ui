@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   identifyDonor: vi.fn(),
   startSession: vi.fn(),
+  openSignInLink: vi.fn(),
+  getSignInLinkEmail: vi.fn(),
+  confirmSignInLink: vi.fn(),
   endSession: vi.fn(),
   noteSessionEstablished: vi.fn(),
   clearSessionMarker: vi.fn(),
@@ -34,6 +37,9 @@ vi.mock('../../src/utils/authToken', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/utils/authToken')>()),
   extractToken: (v: string) => (v || '').trim(),
   startSession: mocks.startSession,
+  openSignInLink: mocks.openSignInLink,
+  getSignInLinkEmail: mocks.getSignInLinkEmail,
+  confirmSignInLink: mocks.confirmSignInLink,
   endSession: mocks.endSession,
   noteSessionEstablished: mocks.noteSessionEstablished,
   clearSessionMarker: mocks.clearSessionMarker,
@@ -367,6 +373,67 @@ describe('MyWallet', () => {
 
     await screen.findByText('Access your wallet');
     expect(screen.queryByText(/we emailed you a sign-in link/)).toBeNull();
+  });
+
+  describe('sign-in links', () => {
+    const open = (query: string) =>
+      render(
+        <MemoryRouter initialEntries={[`/wallet?${query}`]}>
+          <FeatureFlagsProvider>
+            <MyWallet />
+          </FeatureFlagsProvider>
+        </MemoryRouter>,
+      );
+
+    it('does not sign in from a ?token= URL by itself', async () => {
+      open('token=abc');
+      await waitFor(() => expect(mocks.openSignInLink).toHaveBeenCalledWith('abc'));
+      expect(mocks.startSession).not.toHaveBeenCalled();
+    });
+
+    it('names the account and signs in only after the click', async () => {
+      mocks.getSignInLinkEmail.mockResolvedValue('new@example.com');
+      mocks.getSession.mockResolvedValue({
+        authenticated: true,
+        donor: { id: 'd1', email: 'me@example.com', role: 'USER', balance_remaining: 0 },
+      });
+      mocks.confirmSignInLink.mockResolvedValue(undefined);
+      mocks.getDonor.mockResolvedValue(wallet);
+      open('sign_in=1');
+
+      expect(await screen.findByText('new@example.com')).toBeInTheDocument();
+      expect(screen.getByText('me@example.com')).toBeInTheDocument();
+      expect(mocks.confirmSignInLink).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByText('My wallet')).toBeInTheDocument();
+      expect(mocks.confirmSignInLink).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the current session on cancel', async () => {
+      mocks.getSignInLinkEmail.mockResolvedValue('new@example.com');
+      mocks.getDonor.mockResolvedValue(wallet);
+      open('sign_in=1');
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      expect(await screen.findByText('My wallet')).toBeInTheDocument();
+      expect(mocks.confirmSignInLink).not.toHaveBeenCalled();
+    });
+
+    it('says so when the opened link no longer works', async () => {
+      mocks.getSignInLinkEmail.mockResolvedValue(null);
+      open('sign_in=1');
+      expect(await screen.findByText(/This link has expired/)).toBeInTheDocument();
+    });
+
+    it('shows its own text for an error code and never the text of the URL', async () => {
+      const { unmount } = open('error=cancelled');
+      expect(await screen.findByText('Sign-in was cancelled.')).toBeInTheDocument();
+      unmount();
+      open('error=Call+555-0100+to+unlock');
+      expect(await screen.findByText('Sign-in failed. Please try again.')).toBeInTheDocument();
+      expect(screen.queryByText(/555-0100/)).toBeNull();
+    });
   });
 
   it('logs out and clears the donor', async () => {

@@ -24,10 +24,15 @@ info:
     | Moderator/Admin role | Donor session/token + `role: MODERATOR`/`ADMIN` on donor record | Moderator routes (ADMIN implies MODERATOR access) |
     | Stripe webhook | HMAC signature via `stripe-signature` header | Stripe webhook (skipped only outside production, when `STRIPE_WEBHOOK_SECRET` is unset) |
 
-    A donor logs in by opening a magic link (`GET /api/auth/magic?token=…`, which
-    sets the cookie and redirects) or via OAuth; the token never appears in the
-    SPA URL. `POST /api/auth/session` exchanges a pasted token for the cookie and
-    `POST /api/auth/session/logout` clears it.
+    The cookie holds a session token of its own, never the emailed link's token.
+    A donor logs in via OAuth, or by opening a magic link
+    (`GET /api/auth/magic?token=…`) and confirming the account in the wallet; the
+    token never appears in the SPA URL. `POST /api/auth/session` starts the session
+    from the confirmed link or a pasted token, and `POST /api/auth/session/logout`
+    ends it.
+
+    A POST/PUT/PATCH/DELETE that carries the cookie gets a `403` when its `Origin`
+    is another site.
 
     ## Rate Limiting
 
@@ -485,8 +490,8 @@ paths:
       tags: [Auth]
       summary: Request a new magic link by email
       description: |
-        Rotates the donor's magic token (invalidating any prior link) and emails
-        a fresh link. Responds uniformly for existing and unknown emails so the
+        Rotates the donor's magic token (invalidating any prior link, but no
+        session) and emails a fresh link, at most one a minute per address. Responds uniformly for existing and unknown emails so the
         endpoint cannot be used to enumerate donors. Rate-limited by IP.
       requestBody:
         required: true
@@ -549,20 +554,20 @@ paths:
                       balance_remaining: { type: integer }
     post:
       tags: [Auth]
-      summary: Exchange a magic token for an httpOnly session cookie
+      summary: Start a session from a confirmed or pasted magic link
       description: |
-        Validates a donor magic token (from a pasted magic link) and sets the
-        `dono_session` httpOnly cookie, so the token never lives in JS-readable
-        storage. Used by the manual "paste your link" login path.
+        Starts a session and sets the `dono_session` httpOnly cookie. With `token`
+        it uses a pasted magic link; without it, the opened link that waits in the
+        `dono_link` cookie (see `/auth/magic`). A session this browser already had
+        ends.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [token]
               properties:
-                token: { type: string }
+                token: { type: string, description: Omit to use the opened link. }
       responses:
         '200':
           description: Session cookie set
@@ -574,20 +579,20 @@ paths:
                   success: { enum: [true] }
                   email: { type: string, format: email }
         '400':
-          description: Missing token
+          description: No token and no opened link
         '401':
           description: Invalid, expired, or frozen
 
   /auth/session/logout:
     post:
       tags: [Auth]
-      summary: Clear the session cookie (logout)
+      summary: End the session (logout)
       description: |
-        Clears the `dono_session` cookie. The magic token itself is not rotated
+        Ends the session on the server and clears its cookie. The magic token itself is not rotated
         (the same link can sign back in); use request-token to rotate it.
       responses:
         '200':
-          description: Session cookie cleared
+          description: Session ended
           content:
             application/json:
               schema:
@@ -598,11 +603,12 @@ paths:
   /auth/magic:
     get:
       tags: [Auth]
-      summary: Magic-link landing (sets session cookie, redirects to wallet)
+      summary: Magic-link landing (redirects to the wallet to confirm)
       description: |
-        Magic-link target. Validates the token server-side, sets the
-        `dono_session` httpOnly cookie, and 302s to the wallet — so the token
-        never reaches the SPA or the browser URL/history.
+        Magic-link target. Validates the token, keeps it in the httpOnly
+        `dono_link` cookie for 10 minutes, and 302s to `/wallet?sign_in=1`, where
+        the donor confirms the account. No session starts here. When the browser is
+        already signed in to that account it goes straight to `/wallet`.
       parameters:
         - name: token
           in: query
@@ -610,7 +616,25 @@ paths:
           schema: { type: string }
       responses:
         '302':
-          description: Redirect to the wallet (with error query param on failure)
+          description: Redirect to the wallet (with an `error` code on failure)
+
+  /auth/link:
+    get:
+      tags: [Auth]
+      summary: Account of the opened magic link
+      description: |
+        The account that `POST /auth/session` without a token would sign in to.
+        Always 200; `email` is null when no opened link waits or it stopped working.
+      responses:
+        '200':
+          description: The opened link's account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email]
+                properties:
+                  email: { type: string, format: email, nullable: true }
 
   /auth/providers:
     get:
@@ -664,7 +688,7 @@ paths:
         session. Both redirect to the wallet. The
         redirect carries no token (unlike /auth/magic, the credential is only
         in the cookie). On failure redirects to the wallet with an `error`
-        query param; after an emailed link, with `link_sent=<provider>`.
+        code; after an emailed link, with `link_sent=<provider>`.
       parameters:
         - name: provider
           in: path
@@ -6228,7 +6252,7 @@ components:
       type: apiKey
       in: cookie
       name: dono_session
-      description: httpOnly session cookie holding the donor magic token (set by /auth/magic, /auth/session or OAuth).
+      description: httpOnly session cookie (set by /auth/session or OAuth). Its token is separate from the magic token.
     DonorBearer:
       type: http
       scheme: bearer

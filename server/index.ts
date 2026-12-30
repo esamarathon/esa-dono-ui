@@ -29,6 +29,7 @@ import { startWebhookDispatcher } from './services/webhooks/dispatcher.js';
 import prisma from './lib/prisma.js';
 import { httpMetrics } from './middleware/httpMetrics.js';
 import { apiLimit } from './middleware/rateLimit.js';
+import { sameOrigin } from './middleware/sameOrigin.js';
 import { trustProxySetting } from './lib/trustProxy.js';
 import { startMetricsRefresh } from './services/metrics.js';
 import { startAuctionScheduler } from './services/auctionScheduler.js';
@@ -90,6 +91,9 @@ app.use('/api/metrics', metricsRouter);
 // Global per-IP limit for everything below (#140). The Stripe webhook, uploads,
 // health and metrics are mounted above and are not counted.
 app.use('/api', apiLimit);
+
+// Cookie-authenticated changes only from this site (ADR 0004).
+app.use('/api', sameOrigin);
 
 // Deprecated #510 aliases (pre-rename goal paths), before the routers.
 app.use(legacyPathRewrite);

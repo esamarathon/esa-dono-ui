@@ -62,6 +62,26 @@ export async function startSession(token: string): Promise<void> {
 }
 
 /**
+ * Open an emailed link's token on the server, which keeps it out of the page and
+ * returns to the wallet to confirm the account (`confirmSignInLink`).
+ */
+export function openSignInLink(token: string): void {
+  window.location.replace(`/api/auth/magic?token=${encodeURIComponent(token)}`);
+}
+
+/** Email of the opened link that waits for confirmation; null when there is none. */
+export async function getSignInLinkEmail(): Promise<string | null> {
+  const { data } = await client.get<{ email: string | null }>('/auth/link');
+  return data.email;
+}
+
+/** Sign in with the opened link, after the donor confirmed its account. */
+export async function confirmSignInLink(): Promise<void> {
+  await client.post('/auth/session', {});
+  markSessionActive();
+}
+
+/**
  * The one logout: staff keys, session cookie, local marker and donation draft.
  * The draft goes here because its provider is not mounted on staff pages.
  *

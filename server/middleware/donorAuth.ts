@@ -1,14 +1,15 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { Donor } from '@prisma/client';
 import prisma from '../lib/prisma.js';
+import { findSession } from '../services/auth.js';
 import { resolveEffectiveRole } from '../lib/roles.js';
 import { bearerDonorToken } from '../lib/authHeader.js';
 import { readSessionCookie } from '../lib/session.js';
 import { setDonorOnActiveSpan } from '../lib/tracing.js';
 
 /**
- * Resolve the donor magic token from the browser session cookie (primary) or,
- * for non-browser/API clients, an `Authorization: Bearer <token>` header.
+ * The raw donor credential: the browser session cookie (primary) or, for
+ * non-browser/API clients, the magic token in `Authorization: Bearer <token>`.
  * The legacy `?token=` query param is no longer accepted (ADR 0004).
  */
 export function resolveDonorToken(req: Request): string | undefined {
@@ -20,7 +21,7 @@ export type AuthenticatedDonor = Donor & {
 };
 
 /**
- * The one donor lookup behind `donorAuth`. `null` means no credential was
+ * The one donor lookup for every donor-aware route. `null` means no credential was
  * presented; a `status`/`error` pair is the exact response `donorAuth` would
  * send (401 invalid/expired token, 403 frozen account). Public read endpoints
  * that personalize on a donor identity must reuse this table instead of
@@ -31,11 +32,15 @@ export async function authenticateDonor(
 ): Promise<{ donor: AuthenticatedDonor } | { status: 401 | 403; error: string } | null> {
   const token = resolveDonorToken(req);
   if (!token) return null;
-  const donor = await prisma.donor.findUnique({
-    where: { magic_token: token },
-  });
+  // A cookie is only ever a session token and a Bearer value only ever a magic
+  // token, so an emailed link does not work as a cookie.
+  const session = readSessionCookie(req) ? await findSession(token) : null;
+  const donor = readSessionCookie(req)
+    ? session?.donor
+    : await prisma.donor.findUnique({ where: { magic_token: token } });
   if (!donor) return { status: 401, error: 'Invalid token' };
-  if (donor.token_expires_at && new Date() > donor.token_expires_at) {
+  const expiresAt = session ? session.expires_at : donor.token_expires_at;
+  if (expiresAt && new Date() > expiresAt) {
     return { status: 401, error: 'Token expired' };
   }
   if (donor.is_frozen) {
