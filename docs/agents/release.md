@@ -76,14 +76,15 @@ bullets to `## [Unreleased]` again and the gate fails until they are moved.
 - Targets `dev` (`baseBranches`), weekly Monday run, `minimumReleaseAge: 3 days`
   so no version younger than three days is proposed.
 - Patch/digest/pin updates are grouped into one PR and automerge
-  (`platformAutomerge`); `lockFileMaintenance` is enabled and automerges too.
+  (`platformAutomerge`); `lockFileMaintenance` is enabled but needs a manual
+  merge: npm picks those versions, so `minimumReleaseAge` may not cover them.
   Minor/major updates stay individual, manual PRs.
 - `rebaseWhen: behind-base-branch` keeps stale grouped PRs from rotting.
 - Security updates come from OSV lookups (`osvVulnerabilityAlerts`) instead of
   repo Dependabot alerts (`vulnerabilityAlerts.enabled = false`). Renovate runs
-  on the workflow's `GITHUB_TOKEN` (there is no `RENOVATE_TOKEN` secret), and
-  that token cannot read the Dependabot-alerts API — there is no matching
-  Actions `permissions:` key — so OSV is the only source of alert coverage.
+  on the `RENOVATE_TOKEN` secret, or on the workflow's `GITHUB_TOKEN` when that
+  secret is missing. `GITHUB_TOKEN` cannot read the Dependabot-alerts API — there
+  is no matching Actions `permissions:` key — so OSV works with either token.
 
 Repo settings this depends on: **Allow auto-merge** must be enabled on the
 repository. Branch protection on `main` with required checks is recommended so

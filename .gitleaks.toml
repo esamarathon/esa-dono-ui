@@ -1,3 +1,7 @@
+# Without this, a custom config replaces the built-in rules and detects nothing.
+[extend]
+useDefault = true
+
 [allowlist]
 description = "Allowlist for known false positives"
 paths = [
