@@ -11,6 +11,7 @@ import {
   endSession,
   noteSessionEstablished,
   clearSessionMarker,
+  LOGOUT_FAILED,
 } from '../utils/authToken';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Card from '../components/Card';
@@ -183,6 +184,7 @@ export default function MyWallet() {
   const [donor, setDonor] = useState<DonorWallet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState(false);
   const [loading, setLoading] = useState(true);
   // Fail-safe (#93): counts as disabled while flags load or after a fetch
   // error, so auction details never flash on before their real value is known.
@@ -269,7 +271,13 @@ export default function MyWallet() {
   };
 
   const handleLogout = async () => {
-    await endSession();
+    setLogoutError(false);
+    try {
+      await endSession();
+    } catch {
+      setLogoutError(true);
+      return;
+    }
     setDonor(null);
     navigate('/');
   };
@@ -288,6 +296,11 @@ export default function MyWallet() {
           Logout
         </button>
       </div>
+      {logoutError && (
+        <p role="alert" className="text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
+          {LOGOUT_FAILED}
+        </p>
+      )}
       <Card className="mb-6">
         <div className="flex justify-between gap-4">
           <div>

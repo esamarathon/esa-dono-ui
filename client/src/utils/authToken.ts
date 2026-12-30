@@ -10,6 +10,16 @@ import client from '../api/client';
 
 const SESSION_FLAG = 'donor_session_active';
 
+/** localStorage slots of the operational keys (hooks/useKeyGate.ts). */
+export const ADMIN_KEY_SLOT = 'admin_key';
+export const MODERATOR_KEY_SLOT = 'moderator_key';
+
+/** localStorage slot of the browser's donation draft (DraftPledgeContext). */
+export const DRAFT_SLOT = 'donation_draft_v1';
+
+/** Shown when `endSession` rejects. */
+export const LOGOUT_FAILED = 'Could not log out. You are still logged in. Try again.';
+
 /** Extract a magic token from a pasted full magic link or a bare token value. */
 export function extractToken(input: string | null | undefined): string {
   const value = (input || '').trim();
@@ -25,6 +35,11 @@ export function extractToken(input: string | null | undefined): string {
 
 export function isSessionActive(): boolean {
   return localStorage.getItem(SESSION_FLAG) === '1';
+}
+
+/** True when an operational key is stored, with or without a donor session. */
+export function hasStaffKey(): boolean {
+  return [ADMIN_KEY_SLOT, MODERATOR_KEY_SLOT].some((slot) => localStorage.getItem(slot));
 }
 
 function markSessionActive(): void {
@@ -46,13 +61,23 @@ export async function startSession(token: string): Promise<void> {
   markSessionActive();
 }
 
-/** Log out: clear the server session cookie and the local marker. */
+/**
+ * The one logout: staff keys, session cookie, local marker and donation draft.
+ * The draft goes here because its provider is not mounted on staff pages.
+ *
+ * Rejects when a session was active and the server did not end it. The cookie
+ * may still work then, so the marker stays and the caller must say so.
+ */
 export async function endSession(): Promise<void> {
+  localStorage.removeItem(ADMIN_KEY_SLOT);
+  localStorage.removeItem(MODERATOR_KEY_SLOT);
   try {
     await client.post('/auth/session/logout');
-  } finally {
-    markSessionInactive();
+  } catch (err) {
+    if (isSessionActive()) throw err;
   }
+  localStorage.removeItem(DRAFT_SLOT);
+  markSessionInactive();
 }
 
 /** Flip the local marker on when a session was established server-side (OAuth/magic-link redirect). */

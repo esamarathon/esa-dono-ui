@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { ChevronDownIcon, UsersIcon } from './icons';
 import ThemeSelect from './ThemeSelect';
 import ThemeVariantSelect from './ThemeVariantSelect';
+import { LOGOUT_FAILED } from '../utils/authToken';
 import { hasAdminAccess, hasModeratorAccess, type SessionDonor } from '../types';
 
 function fmt(cents: number) {
@@ -21,17 +22,22 @@ const menuLinkClass =
  *
  * The caller passes the donor probe result explicitly (null when signed out)
  * together with a working `onLogout`, so a donor menu can never get a dead
- * Logout and a signed-out menu always offers `login`.
+ * Logout and a signed-out menu always offers `login`. A browser that stores a
+ * staff key gets Logout too, with or without a donor session.
  */
 export type ProfileMenuProps = {
   // Only the identity fields rendered here (email, balance, role) — Navbar
   // fills them from the session probe, not the full wallet (issue #135).
   donor: SessionDonor | null | undefined;
-  onLogout: () => void;
+  /** An operational key is stored in this browser. */
+  staffKey?: boolean;
+  /** Rejects when the server did not end the session. */
+  onLogout: () => void | Promise<void>;
 };
 
-export default function ProfileMenu({ donor, onLogout }: ProfileMenuProps) {
+export default function ProfileMenu({ donor, staffKey, onLogout }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,6 +55,16 @@ export default function ProfileMenu({ donor, onLogout }: ProfileMenuProps) {
       window.removeEventListener('keydown', handleEscape);
     };
   }, [open]);
+
+  const logout = async () => {
+    setLogoutError(false);
+    try {
+      await onLogout();
+      setOpen(false);
+    } catch {
+      setLogoutError(true);
+    }
+  };
 
   return (
     <div className="relative" ref={containerRef}>
@@ -101,20 +117,21 @@ export default function ProfileMenu({ donor, onLogout }: ProfileMenuProps) {
                   Admin
                 </NavLink>
               )}
-              <button
-                onClick={() => {
-                  onLogout();
-                  setOpen(false);
-                }}
-                className={`${menuLinkClass} w-full text-left`}
-              >
-                Logout
-              </button>
             </>
           ) : (
             <NavLink to="/wallet" onClick={() => setOpen(false)} className={menuLinkClass}>
               login
             </NavLink>
+          )}
+          {(donor || staffKey) && (
+            <button onClick={logout} className={`${menuLinkClass} w-full text-left`}>
+              Logout
+            </button>
+          )}
+          {logoutError && (
+            <p role="alert" className="px-3 py-2 text-sm" style={{ color: 'var(--danger-text)' }}>
+              {LOGOUT_FAILED}
+            </p>
           )}
         </div>
       )}

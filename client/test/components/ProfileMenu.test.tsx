@@ -86,6 +86,27 @@ describe('ProfileMenu', () => {
     expect(onLogout).toHaveBeenCalled();
   });
 
+  it('offers logout next to login when only a staff key is stored', () => {
+    const onLogout = vi.fn();
+    renderMenu({ donor: null, staffKey: true, onLogout });
+
+    fireEvent.click(trigger());
+    expect(screen.getByRole('link', { name: 'login' })).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Logout'));
+
+    expect(onLogout).toHaveBeenCalled();
+  });
+
+  it('stays open and says so when the logout fails', async () => {
+    renderMenu({ donor, onLogout: vi.fn().mockRejectedValue(new Error('offline')) });
+
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByText('Logout'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/still logged in/i);
+    expect(screen.getByText('Logout')).toBeInTheDocument();
+  });
+
   it('shows the moderate link for a moderator', () => {
     renderMenu({ donor: { ...donor, role: 'MODERATOR' }, onLogout: vi.fn() });
 

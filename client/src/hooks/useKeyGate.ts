@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getDonor } from '../api/donor';
 import { validateAdminKey, validateModeratorKey, type KeyValidation } from '../api/staffKeys';
 import { hasAdminAccess, hasModeratorAccess, type Role } from '../types';
-import { isSessionActive } from '../utils/authToken';
+import { ADMIN_KEY_SLOT, isSessionActive, MODERATOR_KEY_SLOT } from '../utils/authToken';
 
 export type AccessState = 'checking' | 'granted' | 'denied';
 
@@ -31,7 +31,6 @@ export interface KeyGate {
   /** The validated key in use; '' when access is granted by donor session. */
   key: string;
   login: () => void;
-  logout: () => void;
 }
 
 /**
@@ -43,6 +42,8 @@ export interface KeyGate {
  * is never persisted. A stored key is revalidated on load: one the server
  * rejects is cleared and ignored, so a stale key can no longer render a broken
  * dashboard shell.
+ *
+ * Logging out is `endSession` (utils/authToken.ts), from the account menu.
  *
  * Callers must pass stable function identities (module-level functions), as the
  * role-specific wrappers below do.
@@ -108,7 +109,13 @@ export function useKeyGate(options: KeyGateOptions): KeyGate {
 
   useEffect(() => {
     void checkAccess();
-  }, [checkAccess]);
+    // A logout in another tab removes the key; this tab must not stay open.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === storageKey && !event.newValue) void checkAccess();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [checkAccess, storageKey]);
 
   const login = useCallback(() => {
     const candidate = input.trim();
@@ -137,19 +144,12 @@ export function useKeyGate(options: KeyGateOptions): KeyGate {
     })();
   }, [input, pending, storageKey, validateKey, enterKeyError, invalidKeyError, unavailableError]);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(storageKey);
-    setKey('');
-    setError('');
-    void checkAccess();
-  }, [storageKey, checkAccess]);
-
-  return { access, error, input, setInput, pending, key, login, logout };
+  return { access, error, input, setInput, pending, key, login };
 }
 
 export function useAdminKeyGate(): KeyGate {
   return useKeyGate({
-    storageKey: 'admin_key',
+    storageKey: ADMIN_KEY_SLOT,
     validateKey: validateAdminKey,
     hasRoleAccess: hasAdminAccess,
     enterKeyError: 'Enter API key',
@@ -160,7 +160,7 @@ export function useAdminKeyGate(): KeyGate {
 
 export function useModeratorKeyGate(): KeyGate {
   return useKeyGate({
-    storageKey: 'moderator_key',
+    storageKey: MODERATOR_KEY_SLOT,
     validateKey: validateModeratorKey,
     hasRoleAccess: hasModeratorAccess,
     enterKeyError: 'Enter moderator key',

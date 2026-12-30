@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const getDonor = vi.hoisted(() => vi.fn());
@@ -8,6 +8,7 @@ const getSession = vi.hoisted(() => vi.fn());
 vi.mock('../../src/api/donor', () => ({ getDonor, getSession }));
 vi.mock('../../src/api/staffKeys');
 
+import client from '../../src/api/client';
 import { validateAdminKey } from '../../src/api/staffKeys';
 import AdminLayout from '../../src/pages/admin/AdminLayout';
 
@@ -111,6 +112,41 @@ describe('AdminLayout', () => {
     expect(await screen.findByText('Could not verify the key. Try again.')).toBeInTheDocument();
     expect(localStorage.getItem('admin_key')).toBeNull();
     expect(screen.queryByText('dashboard')).toBeNull();
+  });
+
+  it('logs out from the account menu and forgets both staff keys', async () => {
+    localStorage.setItem('admin_key', 'secret');
+    localStorage.setItem('moderator_key', 'secret');
+    const post = vi.spyOn(client, 'post').mockResolvedValue({});
+
+    render(
+      <MemoryRouter>
+        <AdminLayout />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'account menu' }));
+    fireEvent.click(screen.getByText('Logout'));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/auth/session/logout'));
+    await waitFor(() => expect(localStorage.getItem('admin_key')).toBeNull());
+    expect(localStorage.getItem('moderator_key')).toBeNull();
+  });
+
+  it('returns to the login gate when another tab logs out', async () => {
+    localStorage.setItem('admin_key', 'secret');
+
+    render(
+      <MemoryRouter>
+        <AdminLayout />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('button', { name: 'account menu' });
+    localStorage.removeItem('admin_key');
+    fireEvent(window, new StorageEvent('storage', { key: 'admin_key', newValue: null }));
+
+    expect(await screen.findByText('admin login')).toBeInTheDocument();
   });
 
   it('renders no home or logout buttons in the sidebar', async () => {

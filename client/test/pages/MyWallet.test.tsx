@@ -30,7 +30,8 @@ vi.mock('../../src/lib/tracing', () => ({
   track: mocks.track,
   identifyDonor: mocks.identifyDonor,
 }));
-vi.mock('../../src/utils/authToken', () => ({
+vi.mock('../../src/utils/authToken', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/utils/authToken')>()),
   extractToken: (v: string) => (v || '').trim(),
   startSession: mocks.startSession,
   endSession: mocks.endSession,
@@ -383,6 +384,24 @@ describe('MyWallet', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Logout' }));
 
     await waitFor(() => expect(mocks.endSession).toHaveBeenCalled());
+  });
+
+  it('keeps the wallet open and says so when the logout fails', async () => {
+    mocks.getDonor.mockResolvedValue(wallet);
+    mocks.endSession.mockRejectedValue(new Error('offline'));
+
+    render(
+      <MemoryRouter>
+        <FeatureFlagsProvider>
+          <MyWallet />
+        </FeatureFlagsProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Logout' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/still logged in/i);
+    expect(screen.getByText('My wallet')).toBeInTheDocument();
   });
 
   it('shows a validation error for an invalid email address, beside its field', async () => {
