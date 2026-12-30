@@ -26,7 +26,8 @@ import tiltifyRouter from './routes/tiltify.js';
 import featureFlagsRouter from './routes/featureFlags.js';
 import bannerRouter from './routes/banner.js';
 import { startWebhookDispatcher } from './services/webhooks/dispatcher.js';
-import prisma from './lib/prisma.js';
+import { databaseIsUp } from './lib/health.js';
+import { assertStaffKeys } from './lib/adminKey.js';
 import { httpMetrics } from './middleware/httpMetrics.js';
 import { apiLimit } from './middleware/rateLimit.js';
 import { sameOrigin } from './middleware/sameOrigin.js';
@@ -38,6 +39,8 @@ import { tracingMiddleware } from './lib/tracing.js';
 import { requestLogger } from './middleware/requestLogging.js';
 import { legacyPathRewrite } from './middleware/legacyPaths.js';
 import { catchAsyncErrors, errorHandler } from './lib/httpError.js';
+
+assertStaffKeys();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -76,12 +79,8 @@ app.use(
 );
 
 app.get('/api/health', async (_req: Request, res: Response) => {
-  try {
-    await prisma.donor.count();
-    res.json({ ok: true, db: true });
-  } catch (err) {
-    res.status(503).json({ ok: false, db: false, error: (err as Error).message });
-  }
+  const up = await databaseIsUp();
+  res.status(up ? 200 : 503).json({ ok: up, db: up });
 });
 
 // Prometheus text format (docs/webhooks-and-metrics.md). Its own router so the

@@ -8,7 +8,7 @@ import {
 import { cancelPledge, getPledge, reconcilePledge } from '../services/checkout.js';
 import { defaultTargetPreview } from '../services/defaultTarget.js';
 import { authenticateDonor } from '../middleware/donorAuth.js';
-import { httpError } from '../lib/httpError.js';
+import { httpError, publicMessage, sendError } from '../lib/httpError.js';
 import type { PledgePlan } from '@dono/shared';
 
 const router = Router();
@@ -57,7 +57,11 @@ router.post('/', async (req: Request, res: Response) => {
       donateUrl = checkout.donate_url;
     } catch (error) {
       // The confirmed immutable pledge/hold survives an uncertain external call.
-      checkoutError = (error as Error).message;
+      checkoutError = publicMessage(
+        error,
+        'Checkout could not start. Please try again.',
+        '[pledge]',
+      );
     }
     res.json({
       ...pledgeResponse(await getPledge(pledge.pledge_token)),
@@ -67,7 +71,7 @@ router.post('/', async (req: Request, res: Response) => {
   } catch (err) {
     const error = err as Error & { status?: number; plan?: PledgePlan; items?: unknown };
     res.status(error.status || 500).json({
-      error: error.message,
+      error: publicMessage(error, 'Internal server error', '[pledge]'),
       ...(error.plan ? { plan: error.plan, items: error.items } : {}),
     });
   }
@@ -114,7 +118,12 @@ async function actionError(req: Request, res: Response, error: unknown) {
   const status = (error as { status?: number }).status || 409;
   // The UI can keep the confirmed review on uncertain payment, without leaking PII.
   const pledge = status === 409 ? pledgeResponse(await getPledge(req.params.token!)) : undefined;
-  res.status(status).json({ error: (error as Error).message, ...(pledge ? { pledge } : {}) });
+  const message = publicMessage(
+    error,
+    'Payment status could not be checked. Please try again.',
+    '[pledge]',
+  );
+  res.status(status).json({ error: message, ...(pledge ? { pledge } : {}) });
 }
 
 /** Live explanatory preview only; never reserves funding or creates a pledge. */
@@ -122,9 +131,7 @@ router.get('/default-target/:channelId', async (req, res) => {
   try {
     res.json(await defaultTargetPreview(req.params.channelId));
   } catch (error) {
-    res
-      .status((error as { status?: number }).status || 500)
-      .json({ error: (error as Error).message });
+    sendError(res, error, '[pledge]');
   }
 });
 
@@ -133,9 +140,7 @@ router.get('/:token', async (req: Request, res: Response) => {
   try {
     res.json(pledgeResponse(await getPledge(req.params.token!)));
   } catch (error) {
-    res
-      .status((error as { status?: number }).status || 500)
-      .json({ error: (error as Error).message });
+    sendError(res, error, '[pledge]');
   }
 });
 

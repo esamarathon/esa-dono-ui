@@ -222,6 +222,9 @@ VictoriaMetrics stack via OTLP HTTP:
   `otelcol` gateway at `http://otelcol:4318/v1/traces`.
 - **Backend** (`server/lib/tracing.ts`) emits OTLP HTTP directly to
   `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- **Redaction:** `redactUrl()` (`packages/shared/src/redactUrl.ts`) masks sign-in and pledge
+  tokens in the request log and in the spans of both sides; `nginx.conf` applies the same rule
+  to its access log. Spans carry the donor id, never the email.
 - W3C `traceparent` propagation links frontend and backend spans into a single
   distributed trace. The browser instruments axios/XHR (auto-injects the header),
   the server middleware (`tracingMiddleware` in `server/lib/tracing.ts`) continues it.

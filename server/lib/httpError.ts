@@ -13,17 +13,23 @@ export function httpError(status: number, message: string): Error & { status: nu
 }
 
 /**
+ * The message a client may read. An error without a `status` comes from a library
+ * (Prisma, Stripe): it is logged, and the client gets `fallback`.
+ */
+export function publicMessage(e: unknown, fallback: string, logPrefix = '[routes]'): string {
+  const status = (e as { status?: number } | null | undefined)?.status;
+  if (status && status !== 500) return (e as Error).message;
+  console.error(`${logPrefix} unexpected error:`, e);
+  return fallback;
+}
+
+/**
  * Send an Error carrying `status` as `{ error }` JSON. A 500 (explicit or
  * unexpected) is always logged server-side and returned with a generic message.
  */
 export function sendError(res: Response, e: unknown, logPrefix = '[routes]'): void {
-  const status = (e as { status?: number } | null | undefined)?.status;
-  if (status && status !== 500) {
-    res.status(status).json({ error: (e as Error).message });
-    return;
-  }
-  console.error(`${logPrefix} unexpected error:`, e);
-  res.status(500).json({ error: 'Internal server error' });
+  const status = (e as { status?: number } | null | undefined)?.status || 500;
+  res.status(status).json({ error: publicMessage(e, 'Internal server error', logPrefix) });
 }
 
 // Express 4's private stack shape, also used by the OpenAPI coverage test.

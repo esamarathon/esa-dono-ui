@@ -7,6 +7,7 @@ import { donorAuthOptional } from '../middleware/donorAuthOptional.js';
 import { spendLimit } from '../middleware/rateLimit.js';
 import { requireFeatureFlag } from '../middleware/requireFeatureFlag.js';
 import { placeBidTx } from '../services/auction.js';
+import { sendError } from '../lib/httpError.js';
 
 const router = Router();
 
@@ -63,8 +64,7 @@ router.post('/:id/bid', spendLimit, donorAuth, async (req: Request, res: Respons
     );
     res.json({ success: true });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[auctions]');
   }
 });
 

@@ -60,7 +60,10 @@ export default function AdminSimulate() {
     }
   };
 
-  const magicLink = result ? `${window.location.origin}/wallet?token=${result.token}` : '';
+  // The server route, as in the email: a token must not reach the page URL (ADR 0004).
+  const magicLink = result
+    ? `${window.location.origin}/api/auth/magic?token=${encodeURIComponent(result.token)}`
+    : '';
 
   return (
     <div className="max-w-2xl mx-auto">

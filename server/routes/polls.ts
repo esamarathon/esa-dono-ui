@@ -4,6 +4,7 @@ import prisma from '../lib/prisma.js';
 import { donorAuth } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
 import { votePollTx, proposeCustomEntryTx } from '../services/spend.js';
+import { sendError } from '../lib/httpError.js';
 
 const router = Router();
 
@@ -35,8 +36,7 @@ router.post('/:id/custom-entry', spendLimit, donorAuth, async (req: Request, res
       pending_approval: result.status === 'PENDING_APPROVAL',
     });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[polls]');
   }
 });
 
@@ -51,8 +51,7 @@ router.post('/:id/vote', spendLimit, donorAuth, async (req: Request, res: Respon
     );
     res.json({ success: true });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[polls]');
   }
 });
 

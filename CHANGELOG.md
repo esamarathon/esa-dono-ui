@@ -25,6 +25,19 @@ breaking changes.
 
 - **The wallet page shows only its own sign-in messages.**
 
+- **Sign-in links, pledge links and donor emails stay out of logs and traces.** The nginx
+  access log no longer has query strings or referers. Without `SMTP_HOST`, production logs
+  sign-in links only with `LOG_MAGIC_LINKS=true`.
+
+- **Email needs an encrypted connection.** A mail relay on port 587 that does not offer STARTTLS
+  is refused. For a local relay, set `SMTP_ALLOW_PLAINTEXT=true`.
+
+- **The server does not start in production with the key `change-me`.** This applies to
+  `ADMIN_API_KEY` and `MODERATOR_API_KEY`.
+
+- **Unexpected errors no longer show internal details.** They go to the server log. The health
+  check reports only up or down.
+
 - **A failed logout says so.** The page used to look logged out while the session still worked.
 
 ## [0.32.1] — 2026-12-29

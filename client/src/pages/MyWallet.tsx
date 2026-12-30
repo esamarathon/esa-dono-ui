@@ -268,7 +268,7 @@ export default function MyWallet() {
       setError(null);
       noteSessionEstablished();
       track('wallet_view', {});
-      identifyDonor(data.id, data.email);
+      identifyDonor(data.id);
     } catch {
       setDonor(null);
       clearSessionMarker();
