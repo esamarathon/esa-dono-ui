@@ -745,8 +745,7 @@ router.delete('/polls/options/:id', requireScope('admin:polls'), async (req, res
     const result = await reverseAndDeactivate('POLL_OPTION', req.params.id, 'admin');
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -757,8 +756,7 @@ router.post('/polls/options/:id/refund', requireScope('admin:polls'), async (req
     );
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -915,8 +913,7 @@ router.delete('/targets/:id', requireScope('admin:targets'), async (req, res) =>
 
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -927,8 +924,7 @@ router.post('/targets/:id/refund', requireScope('admin:targets'), async (req, re
     );
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 

@@ -161,4 +161,19 @@ describe('sendMagicLink', () => {
       'Magic link for donor@example.com: https://donate.example.com/api/auth/magic?token=abc123',
     );
   });
+
+  it('keeps the link out of a production log unless asked', async () => {
+    vi.stubEnv('SMTP_HOST', '');
+    vi.stubEnv('NODE_ENV', 'production');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { sendMagicLink } = await import('../../services/email.js');
+    await sendMagicLink('donor@example.com', 'abc123');
+    expect(log).not.toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/abc123|donor@example/);
+
+    vi.stubEnv('LOG_MAGIC_LINKS', 'true');
+    await sendMagicLink('donor@example.com', 'abc123');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('abc123'));
+  });
 });

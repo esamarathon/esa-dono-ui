@@ -271,7 +271,8 @@ router.post(
       const filename = await processAndStore(req.file.buffer);
       res.json({ url: publicUrlFor(filename) });
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
+      console.error('[uploads] image processing failed:', err);
+      res.status(500).json({ error: 'The image could not be processed' });
     }
   },
 );

@@ -1,11 +1,12 @@
 import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'node:url';
+import { smtpTls } from '../lib/smtp.js';
 
 const transporter = process.env.SMTP_HOST
   ? nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT || '587'),
-      secure: process.env.SMTP_SECURE === 'true',
+      ...smtpTls(process.env.SMTP_SECURE === 'true'),
       auth: process.env.SMTP_USER
         ? {
             user: process.env.SMTP_USER,
@@ -24,12 +25,15 @@ export async function sendMagicLink(
   subject = 'Your Donation Wallet Link',
 ): Promise<void> {
   const baseUrl = process.env.APP_BASE_URL || 'http://localhost:5173';
-  // Magic links land on the server, which sets an httpOnly session cookie and
-  // redirects to the wallet — the token never reaches the SPA URL (ADR 0004).
+  // Magic links land on the server, which redirects to the wallet to confirm the
+  // account — the token never reaches the SPA URL (ADR 0004).
   const url = `${baseUrl}/api/auth/magic?token=${token}`;
 
   if (!transporter) {
-    console.log(`Magic link for ${email}: ${url}`);
+    // The link signs in, so a production log gets it only on request.
+    if (process.env.NODE_ENV !== 'production' || process.env.LOG_MAGIC_LINKS === 'true')
+      console.log(`Magic link for ${email}: ${url}`);
+    else console.warn('[email] SMTP_HOST is not set: sign-in link not sent');
     return;
   }
 

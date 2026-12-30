@@ -147,7 +147,7 @@ ADMIN_API_KEY=…                  # required — compose uses ${ADMIN_API_KEY:?
 APP_BASE_URL=https://donations.example.com
 STRIPE_SECRET_KEY=sk_live_…      # optional — omitted → checkout degrades gracefully
 STRIPE_WEBHOOK_SECRET=whsec_…    # required with Stripe — omitted → webhooks are rejected
-SMTP_HOST=…                      # optional — omitted → magic links logged to stdout
+SMTP_HOST=…                      # optional — omitted → no sign-in emails; LOG_MAGIC_LINKS=true logs the links
 TRUST_PROXY=2                    # REQUIRED behind an external proxy (TLS terminator, load
                                  # balancer); 1 (default) only when browsers reach the
                                  # frontend container directly. See § Client IP.
@@ -353,34 +353,34 @@ The mechanics are owned by `docs/agents/release.md`; for the planned steps above
 
 ## Configuration reference
 
-| Variable                            | Required       | Default                                                    | Purpose                                                            |
-| ----------------------------------- | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| `ADMIN_API_KEY`                     | **yes (prod)** | —                                                          | `Bearer key_admin_<key>` for `/api/admin/*`                        |
-| `MODERATOR_API_KEY`                 | no             | —                                                          | `Bearer key_mod_<key>` operational fallback for `/api/moderator/*` |
-| `ADMIN_EMAILS`                      | no             | —                                                          | comma-separated emails granted ADMIN role at request time          |
-| `MODERATOR_EMAILS`                  | no             | —                                                          | comma-separated emails granted MODERATOR role at request time      |
-| `STRIPE_SECRET_KEY`                 | no             | —                                                          | enable Stripe Checkout (absent → degrade gracefully)               |
-| `STRIPE_WEBHOOK_SECRET`             | no             | —                                                          | verify webhook signatures (absent → webhooks rejected)             |
-| `STRIPE_CURRENCY`                   | no             | `usd`                                                      | checkout currency                                                  |
-| `STRIPE_SHIPPING_RATE_ID`           | no             | —                                                          | ShippingRate for PHYSICAL rewards                                  |
-| `STRIPE_SHIPPING_ALLOWED_COUNTRIES` | no             | `US`                                                       | countries for shipping collection                                  |
-| `GOOGLE_CLIENT_ID/SECRET`           | no             | —                                                          | Google SSO (unset → disabled)                                      |
-| `DISCORD_CLIENT_ID/SECRET`          | no             | —                                                          | Discord SSO (unset → disabled)                                     |
-| `TWITCH_CLIENT_ID/SECRET`           | no             | —                                                          | Twitch SSO (unset → disabled)                                      |
-| `SMTP_HOST/PORT/SECURE/USER/PASS`   | no             | `587`/`false`                                              | magic-link email (unset host → log links to stdout)                |
-| `EMAIL_FROM`                        | no             | `Donation Platform <no-reply@example.com>`                 | sender address                                                     |
-| `METRICS_API_KEY`                   | no             | —                                                          | `Bearer key_metrics_<key>` for `/api/metrics` (unset → 404)        |
-| `METRICS_REFRESH_MS`                | no             | `45000`                                                    | business-metrics cache refresh interval                            |
-| `APP_BASE_URL`                      | no             | dev `http://localhost:5173` / prod `http://localhost:8080` | magic-link + Stripe redirect base                                  |
-| `PORT`                              | no             | `3001`                                                     | server listen port                                                 |
-| `DATABASE_URL`                      | no             | dev `file:./dev.db` / prod `file:/data/dono.db`            | Prisma URL                                                         |
-| `UPLOADS_DIR`                       | no             | prod `/data/uploads` / dev `server/uploads`                | reward image storage                                               |
-| `RATE_LIMIT_SPEND`                  | no             | `20`                                                       | spend endpoints req/min/donor                                      |
-| `RATE_LIMIT_AUTH`                   | no             | `5`                                                        | auth endpoints req/min/IP                                          |
-| `RATE_LIMIT_METRICS`                | no             | `30`                                                       | `/api/metrics` req/min/IP                                          |
-| `RATE_LIMIT_API`                    | no             | `600`                                                      | all of `/api/*` req/min/IP (#140)                                  |
-| `RATE_LIMIT_EXEMPT_IPS`             | no             | —                                                          | IPs/CIDRs that skip `RATE_LIMIT_API` (internal pollers only)       |
-| `TRUST_PROXY`                       | no             | `1`                                                        | proxy hops in front of Express (#140)                              |
+| Variable                            | Required       | Default                                                    | Purpose                                                                         |
+| ----------------------------------- | -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `ADMIN_API_KEY`                     | **yes (prod)** | —                                                          | `Bearer key_admin_<key>` for `/api/admin/*`                                     |
+| `MODERATOR_API_KEY`                 | no             | —                                                          | `Bearer key_mod_<key>` operational fallback for `/api/moderator/*`              |
+| `ADMIN_EMAILS`                      | no             | —                                                          | comma-separated emails granted ADMIN role at request time                       |
+| `MODERATOR_EMAILS`                  | no             | —                                                          | comma-separated emails granted MODERATOR role at request time                   |
+| `STRIPE_SECRET_KEY`                 | no             | —                                                          | enable Stripe Checkout (absent → degrade gracefully)                            |
+| `STRIPE_WEBHOOK_SECRET`             | no             | —                                                          | verify webhook signatures (absent → webhooks rejected)                          |
+| `STRIPE_CURRENCY`                   | no             | `usd`                                                      | checkout currency                                                               |
+| `STRIPE_SHIPPING_RATE_ID`           | no             | —                                                          | ShippingRate for PHYSICAL rewards                                               |
+| `STRIPE_SHIPPING_ALLOWED_COUNTRIES` | no             | `US`                                                       | countries for shipping collection                                               |
+| `GOOGLE_CLIENT_ID/SECRET`           | no             | —                                                          | Google SSO (unset → disabled)                                                   |
+| `DISCORD_CLIENT_ID/SECRET`          | no             | —                                                          | Discord SSO (unset → disabled)                                                  |
+| `TWITCH_CLIENT_ID/SECRET`           | no             | —                                                          | Twitch SSO (unset → disabled)                                                   |
+| `SMTP_HOST/PORT/SECURE/USER/PASS`   | no             | `587`/`false`                                              | magic-link email (unset host → nothing sent; `LOG_MAGIC_LINKS=true` logs links) |
+| `EMAIL_FROM`                        | no             | `Donation Platform <no-reply@example.com>`                 | sender address                                                                  |
+| `METRICS_API_KEY`                   | no             | —                                                          | `Bearer key_metrics_<key>` for `/api/metrics` (unset → 404)                     |
+| `METRICS_REFRESH_MS`                | no             | `45000`                                                    | business-metrics cache refresh interval                                         |
+| `APP_BASE_URL`                      | no             | dev `http://localhost:5173` / prod `http://localhost:8080` | magic-link + Stripe redirect base                                               |
+| `PORT`                              | no             | `3001`                                                     | server listen port                                                              |
+| `DATABASE_URL`                      | no             | dev `file:./dev.db` / prod `file:/data/dono.db`            | Prisma URL                                                                      |
+| `UPLOADS_DIR`                       | no             | prod `/data/uploads` / dev `server/uploads`                | reward image storage                                                            |
+| `RATE_LIMIT_SPEND`                  | no             | `20`                                                       | spend endpoints req/min/donor                                                   |
+| `RATE_LIMIT_AUTH`                   | no             | `5`                                                        | auth endpoints req/min/IP                                                       |
+| `RATE_LIMIT_METRICS`                | no             | `30`                                                       | `/api/metrics` req/min/IP                                                       |
+| `RATE_LIMIT_API`                    | no             | `600`                                                      | all of `/api/*` req/min/IP (#140)                                               |
+| `RATE_LIMIT_EXEMPT_IPS`             | no             | —                                                          | IPs/CIDRs that skip `RATE_LIMIT_API` (internal pollers only)                    |
+| `TRUST_PROXY`                       | no             | `1`                                                        | proxy hops in front of Express (#140)                                           |
 
 OAuth redirect URIs to register with each provider:
 `${APP_BASE_URL}/api/auth/{google,discord,twitch}/callback`.
@@ -867,7 +867,8 @@ curl -s -H "Authorization: Bearer key_metrics_$METRICS_API_KEY" http://localhost
    `express.json()` in `server/index.ts` — it needs the raw body for HMAC
    verification. Do not reorder middleware.
 2. **`ADMIN_API_KEY` is required** in production; `docker-compose.yml` uses
-   `${ADMIN_API_KEY:?...}` so compose refuses to start without it.
+   `${ADMIN_API_KEY:?...}` so compose refuses to start without it. The server refuses to start in
+   production while it is `change-me`.
 3. **SQLite lives on the `/data` volume.** A backend container restarted
    without the volume has an empty DB and all donors vanish. Never remove
    `dono-data` except during a deliberate reset.
@@ -909,7 +910,7 @@ docker build -f Dockerfile.backend --target runtime -t esa-dono-ui/backend:lates
 docker build -f Dockerfile.frontend -t esa-dono-ui/frontend:latest .
 
 # 4. boot + functional smoke test (always tears down)
-ADMIN_API_KEY=change-me FRONTEND_PORT=18080 ./scripts/smoke-test.sh
+ADMIN_API_KEY=smoke-test-key FRONTEND_PORT=18080 ./scripts/smoke-test.sh
 ```
 
 The smoke test asserts: backend health through the nginx proxy, SPA index +

@@ -4,6 +4,7 @@ import prisma from '../lib/prisma.js';
 import { donorAuth } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
 import { contributeTargetTx } from '../services/spend.js';
+import { sendError } from '../lib/httpError.js';
 
 const router = Router();
 
@@ -27,8 +28,7 @@ router.post('/:id/contribute', spendLimit, donorAuth, async (req: Request, res: 
     // #201: `cost` is what the target could take; 0 means it already reached its target.
     res.json({ success: true, cost });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[targets]');
   }
 });
 

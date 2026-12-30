@@ -454,8 +454,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
           ...(result.offer ? { offer: withoutCheckoutUrl(result.offer) } : {}),
         });
       } catch (err) {
-        const status = (err as { status?: number }).status || 500;
-        res.status(status).json({ error: (err as Error).message });
+        sendError(res, err, '[auctions]');
       }
     });
   }
