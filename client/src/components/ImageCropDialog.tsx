@@ -3,18 +3,22 @@ import Modal from './Modal';
 import { MAX_CROP_PX } from '../lib/imageUpload';
 
 /**
- * Square crop step (#615) for the staff image uploads: a fixed square frame over the
- * picture, the frame dragged (pointer or arrow keys) and the picture zoomed. Confirm
- * hands the cropped file to the caller's existing upload call, so the server contract
- * is unchanged — one image in, `{ url }` out.
+ * Square crop step (#615) for the staff image uploads: a fixed square frame with the
+ * picture dragged under it (pointer or arrow keys) and zoomed. Confirm hands the
+ * cropped file to the caller's existing upload call, so the server contract is
+ * unchanged — one image in, `{ url }` out.
+ *
+ * Shape chosen from the three variants on the throwaway prototype branch
+ * `prototype/poll-option-images`: a centred dialog, the picture panned under the
+ * frame.
  *
  * The preview is a data URL, not an object URL: production `img-src` allows
  * `'self' data: https:` and no `blob:` (`security-headers.conf`).
  */
 
 /** Side of the square frame in CSS pixels. The output keeps the frame's aspect. */
-const STAGE = 256;
-const MAX_ZOOM = 4;
+const STAGE = 320;
+const MAX_ZOOM = 3;
 /** Arrow-key nudge in CSS pixels; Shift moves ten times as far. */
 const NUDGE = 1;
 
@@ -81,10 +85,13 @@ export default function ImageCropDialog({
   file,
   onCancel,
   onConfirm,
+  thumbnails,
 }: {
   file: File;
   onCancel: () => void;
   onConfirm: (cropped: File) => void;
+  /** The pictures already on the other options, so the crop can be judged beside them. */
+  thumbnails?: { src: string; alt: string }[];
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [size, setSize] = useState<Size | null>(null);
@@ -123,8 +130,8 @@ export default function ImageCropDialog({
 
   const nudge = (dx: number, dy: number) => {
     if (!size) return;
-    // The frame moves right, so the picture moves left under it.
-    setView((v) => clampView({ ...v, x: v.x - dx, y: v.y - dy }, size));
+    // The picture follows the arrow: pressing right slides it right under the frame.
+    setView((v) => clampView({ ...v, x: v.x + dx, y: v.y + dy }, size));
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -144,8 +151,8 @@ export default function ImageCropDialog({
       clampView(
         {
           ...start.view,
-          x: start.view.x - (e.clientX - start.x),
-          y: start.view.y - (e.clientY - start.y),
+          x: start.view.x + (e.clientX - start.x),
+          y: start.view.y + (e.clientY - start.y),
         },
         size,
       ),
@@ -192,7 +199,7 @@ export default function ImageCropDialog({
       <div className="flex flex-col items-center gap-3">
         <div
           role="group"
-          aria-label="Square crop frame. Drag it, or use the arrow keys, to choose the part of the picture to keep."
+          aria-label="Square crop frame. Drag the picture, or use the arrow keys, to choose the part to keep."
           tabIndex={0}
           className="relative overflow-hidden rounded-sm bg-black"
           style={{ width: STAGE, height: STAGE, touchAction: 'none', cursor: 'grab' }}
@@ -235,25 +242,12 @@ export default function ImageCropDialog({
               }}
             />
           )}
-          {/* Rule-of-thirds hints, so the composition can be judged. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            {[1, 2].map((n) => (
-              <span key={`v${n}`}>
-                <span
-                  className="absolute top-0 bottom-0 w-px bg-off-white/25"
-                  style={{ left: `${(n * STAGE) / 3}px` }}
-                />
-                <span
-                  className="absolute left-0 right-0 h-px bg-off-white/25"
-                  style={{ top: `${(n * STAGE) / 3}px` }}
-                />
-              </span>
-            ))}
-            <span
-              className="absolute inset-0 rounded-sm"
-              style={{ boxShadow: 'inset 0 0 0 2px var(--d-yellow)' }}
-            />
-          </div>
+          {/* The frame itself is the crop window. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-sm"
+            style={{ boxShadow: 'inset 0 0 0 2px var(--d-yellow)' }}
+          />
         </div>
 
         <div className="flex w-full items-center gap-3">
@@ -273,6 +267,20 @@ export default function ImageCropDialog({
             onChange={(e) => size && setView((v) => zoomTo(v, size, Number(e.target.value)))}
           />
         </div>
+
+        {thumbnails && thumbnails.length > 0 && (
+          <div className="flex w-full flex-wrap gap-2">
+            {thumbnails.map((thumb) => (
+              <img
+                key={thumb.alt}
+                src={thumb.src}
+                alt={thumb.alt}
+                title={thumb.alt}
+                className="h-10 w-10 shrink-0 rounded-sm object-cover"
+              />
+            ))}
+          </div>
+        )}
 
         <p className="font-data text-xs text-off-white/55">
           square crop · {out} × {out} px
