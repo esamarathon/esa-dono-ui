@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Prove delivery through real consumers using one synthetic donation."""
+"""Prove delivery through real consumers using one synthetic donation.
+
+The exact-total check races the hourly demo simulator (simulator-run.timer): run
+this while no `sim-` donations are landing, or stop its run first.
+"""
 import json
 import subprocess
 
@@ -41,8 +45,8 @@ async function wait(check, label) {
   const channels = await api('/channels');
   const channel = channels.find(c => c.slug === 'main-marathon' && c.is_active);
   assert.ok(channel, 'Active staging main channel');
-  const campaign = await api('/tiltify/campaigns/' + channel.id);
-  const before = Number(campaign.total_amount_raised.value);
+  const campaign = await api('/campaign?channel=' + channel.slug);
+  const before = campaign.total_raised_cents / 100;
   await wait(async () => Math.abs(await read('donationTotalStream') - before) < 0.001, 'initial overlay stream total matches donation API');
   const login = await fetch(kollekt + '/Authentication/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -69,11 +73,24 @@ async function wait(check, label) {
     const row = await response.json();
     return row.id === id && row.donor === name && row.amount === 25 && row.campaign.id === channel.id;
   }, 'actual Kollekt consumer persists matching donation, name, amount and channel');
-  const destination = (await api('/admin/destinations')).find(d => d.description === 'Staging: Kollekt + overlay (TILTIFY)');
+  const destinations = await api('/admin/destinations');
+  const kollektDestination = destinations.find(d => d.description === 'Staging: Kollekt (dono)');
   await wait(async () => {
-    const data = await api('/admin/destinations/' + destination.id + '/deliveries?limit=100');
+    const data = await api('/admin/destinations/' + kollektDestination.id + '/deliveries?limit=100');
     return data.deliveries.some(d => d.status === 'SUCCESS' && d.routing_key === 'main-marathon.donation' && JSON.parse(d.payload).id === id);
-  }, 'publisher confirms compatible delivery');
+  }, 'publisher confirms dono-shape delivery for Kollekt');
+  const overlayDestination = destinations.find(d => d.description === 'Staging: overlay (NATIVE)');
+  // A NATIVE delivery records no routing key of its own: it is published with the
+  // Destination's `amqp_routing_key` verbatim.
+  assert.equal(overlayDestination.amqp_routing_key, 'esa-layouts');
+  await wait(async () => {
+    const data = await api('/admin/destinations/' + overlayDestination.id + '/deliveries?limit=100');
+    return data.deliveries.some(d => {
+      if (d.status !== 'SUCCESS') return false;
+      const payload = JSON.parse(d.payload);
+      return payload.type === 'donation.created' && payload.data && payload.data.donation_id === id;
+    });
+  }, 'publisher confirms native-envelope delivery for the overlay');
   assert.ok(!JSON.stringify(await read('donationBar')).includes('staging-consumer-smoke@example.test'));
   console.log('PASS: synthetic donor email is absent from public ticker');
   console.log('Synthetic donation ID:', id, '(no payment taken)');

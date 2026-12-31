@@ -18,7 +18,10 @@ services:
     restart: unless-stopped
 
   kollekt-api:
-    image: ghcr.io/esamarathon/kollekt/api@sha256:5da73994c6c2721e209a58f23577ad625514a7a13af88060d2dacef3968d22f1
+    # Built on the host for linux/arm64 from kollekt feature/esa-dono: published
+    # kollekt images are amd64-only (kollekt #50), meant for production deployments.
+    #   docker build -f Dockerfile-api -t esa-kollekt-api:feature-esa-dono .
+    image: esa-kollekt-api:feature-esa-dono
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: '8080'
@@ -29,9 +32,9 @@ services:
       Rabbit__Url: ${AMQP_URL}
       # The pollers-only alias keeps requests on the pinned IP that the donor
       # backend exempts from RATE_LIMIT_API (RATE_LIMIT_EXEMPT_IPS).
+      EsaDono__Url: http://dono-backend-pollers:3001/api/
+      # Optional Tiltify side: Tiltify-source campaigns already in the DB still sync.
       TiltifyBridge__Url: http://dono-backend-pollers:3001/api/tiltify/
-      # Owner lookups file shared incentives under the Event's Campaign (ADR-0012).
-      TiltifyBridge__Source: EsaDono
     depends_on:
       kollekt-db:
         condition: service_healthy
@@ -43,7 +46,9 @@ services:
     restart: unless-stopped
 
   kollekt-web:
-    image: ghcr.io/esamarathon/kollekt/web@sha256:fb2e099f914edd6ce1453bc724b3b144df117eea1054a3f809aea82977e01305
+    # Host-built linux/arm64 image, see kollekt-api above.
+    #   docker build -f Dockerfile-web -t esa-kollekt-web:feature-esa-dono .
+    image: esa-kollekt-web:feature-esa-dono
     environment:
       API__BaseAddress: https://donate.codescales.xyz/kollekt/api/
     depends_on: [kollekt-api]
@@ -51,7 +56,7 @@ services:
     restart: unless-stopped
 
   overlay:
-    image: ghcr.io/esamarathon/esa-layouts-v2@sha256:1e9bb8fadf29ef566e2fb22f15e4efbf66e03da51cbd23d52fdcaef0faa4e919
+    image: ghcr.io/esamarathon/esa-layouts-v2@sha256:949967b7fe7e35958d3ce35aaab9509e3fcb1f9a27449485e12c85ba337a7a92
     environment:
       # Login is off in cfg/nodecg.json; the overlay has no published ports.
       ALLOW_INSECURE_DASHBOARD: "1"

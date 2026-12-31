@@ -87,25 +87,6 @@ def reconcile_destination(destination_data, label):
         print('Reconciled the ' + label + ' destination.')
 
 
-# A separate vhost preserves the existing NATIVE publisher and its tap queue.
-# Kollekt reads the TILTIFY destination.
-reconcile_destination({
-    'description': 'Staging: Kollekt + overlay (TILTIFY)',
-    'destination_type': 'RABBITMQ', 'payload_format': 'TILTIFY',
-    'amqp_url': amqp_url, 'amqp_exchange': 'tiltify', 'is_active': True,
-}, 'staging-consumer TILTIFY')
-# Kept ready for the native source (PR #18); the overlay reads the TILTIFY one above.
-# Paused 2026-12-22: no `dono` exchange exists in the staging vhost, so an active
-# Destination stalls its FIFO queue on 404 NOT-FOUND from every publish. Set it active
-# again only once the exchange exists and something binds `esa-layouts`.
-reconcile_destination({
-    'description': 'Staging: overlay (NATIVE)',
-    'destination_type': 'RABBITMQ', 'payload_format': 'NATIVE',
-    'amqp_url': amqp_url, 'amqp_exchange': 'dono', 'amqp_routing_key': 'esa-layouts',
-    'event_types': ['donation.created', 'donation.updated', 'donation.hidden', 'donation.unhidden'],
-    'is_active': False,
-}, 'staging-overlay NATIVE')
-
 cfg = root / 'cfg'
 cfg.mkdir(mode=0o750, exist_ok=True)
 os.chmod(cfg, 0o750)
@@ -119,12 +100,21 @@ layouts = {
         'username': credentials['rabbit_user'], 'password': credentials['rabbit_password'],
         'event': 'esa-staging', 'queuePrepend': 'esa-staging-nodecg',
     },
-    'fundraising': {'source': 'tiltify'},
+    'fundraising': {'source': 'esa-dono-ui'},
+    # The schema requires the `tiltify` block; the dono source does not read it.
     'tiltify': {
         # Pollers-only alias: requests leave from the pinned, rate-limit-exempt IP.
         'api': {'enabled': True, 'url': 'http://dono-backend-pollers:3001/api/tiltify/'},
         'teamCampaign': {'id': event['id'], 'slug': event['slug']},
         'campaigns': [{'id': main['id'], 'slug': main['slug'], 'thisStream': True}],
+    },
+    # Native dono source (esa-layouts-v2 PR #18): dono's own API and message shapes.
+    'dono': {
+        # Pollers-only alias: requests leave from the pinned, rate-limit-exempt IP.
+        'api': {'url': 'http://dono-backend-pollers:3001/api'},
+        'event': {'slug': event['slug'], 'id': event['id']},
+        'channels': [{'slug': main['slug'], 'id': main['id'], 'thisStream': True}],
+        'messages': {'exchange': 'dono', 'routingKey': 'esa-layouts'},
     },
 }
 save_changed(cfg / 'nodecg.json', nodecg)
@@ -144,4 +134,31 @@ if restart_pending.exists():
         subprocess.run(['python3', str(root / 'deploy.py'), 'restart', 'overlay'], check=True)
         print('Reloaded overlay campaign configuration; data volumes preserved.')
     restart_pending.unlink()
+
+# Destinations last: the overlay above must run with the `dono` configuration before
+# the NATIVE Destination goes active. The publisher asserts an exchange for TILTIFY
+# only (server/services/webhooks/dispatcher.ts), so a NATIVE publish into a missing
+# `dono` exchange stalls the Destination's FIFO queue on 404 NOT-FOUND (2026-12-22).
+# The overlay declares the exchange and its binding on startup.
+#
+# A separate vhost preserves the existing NATIVE publisher and its tap queue.
+# Kollekt reads the dono message on its own exchange: the Tiltify-shape donation
+# body with the dono list extras (poll_votes, target_contributions), delivered as
+# `<channel-slug>.donation` and `<slug>.fact.updated` (its queue binds
+# `*.donation`/`*.fact.updated`).
+reconcile_destination({
+    'description': 'Staging: Kollekt (dono)',
+    'destination_type': 'RABBITMQ', 'payload_format': 'TILTIFY',
+    'amqp_url': amqp_url, 'amqp_exchange': 'esa-dono', 'is_active': True,
+}, 'staging-kollekt dono')
+# The overlay reads the NATIVE envelope. `amqp_exchange`/`amqp_routing_key` must
+# match the `dono.messages` config above, and the four donation statements are the
+# ones its source normalizes (donation.unhidden restores through donation.updated).
+reconcile_destination({
+    'description': 'Staging: overlay (NATIVE)',
+    'destination_type': 'RABBITMQ', 'payload_format': 'NATIVE',
+    'amqp_url': amqp_url, 'amqp_exchange': 'dono', 'amqp_routing_key': 'esa-layouts',
+    'event_types': ['donation.created', 'donation.updated', 'donation.hidden', 'donation.unhidden'],
+    'is_active': True,
+}, 'staging-overlay NATIVE')
 print('PASS: staging destination and overlay channel configuration reconciled; secrets hidden.')
