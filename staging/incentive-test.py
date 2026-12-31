@@ -99,7 +99,7 @@ async function ensureTag(key,tag) {
    return JSON.stringify(row.redeems.map(r=>r.incentiveId).sort())===JSON.stringify(expected);
   },'Kollekt stores all two poll and two target selections');
   await wait(async()=>{
-   const data=await read('tiltifyData');
+   const data=await read('fundraisingData');
    return input.targets.every(target=>data.targets.some(t=>t.id===target.id && Math.abs(t.raised-target.expectedRaised)<0.001));
   },'overlay displays each target contribution, not the full donation total');
   const tag='staging-incentive-list-demo';

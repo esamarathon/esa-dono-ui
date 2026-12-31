@@ -235,8 +235,8 @@ async function targetAndMixedCases() {
 async function observe() {
   // REST progress refresh is throttled and may take a full minute. Await the
   // supported poll projection once, then report missing projections explicitly.
-  await check('Poll progress refresh', 'overlay', async () => { assert.ok(pollsExpected.length, 'No poll fixtures executed'); await until(async () => { const p = await rep<Progress>('tiltifyData'); return pollsExpected.every(e => { const found = p.polls.find(p => p.id === e.poll.id); return found && [...e.amounts].every(([id, cents]) => Math.round((found.options.find(o => o.id === id)?.raised ?? -1) * 100) === cents); }); }, 'Overlay poll results did not refresh within 75s'); });
-  const progress = await rep<Progress>('tiltifyData');
+  await check('Poll progress refresh', 'overlay', async () => { assert.ok(pollsExpected.length, 'No poll fixtures executed'); await until(async () => { const p = await rep<Progress>('fundraisingData'); return pollsExpected.every(e => { const found = p.polls.find(p => p.id === e.poll.id); return found && [...e.amounts].every(([id, cents]) => Math.round((found.options.find(o => o.id === id)?.raised ?? -1) * 100) === cents); }); }, 'Overlay poll results did not refresh within 75s'); });
+  const progress = await rep<Progress>('fundraisingData');
   for (const expected of pollsExpected) {
     await check(expected.label, 'overlay poll results', async () => { const found = progress.polls.find(p => p.id === expected.poll.id); assert.ok(found, 'Poll missing in overlay'); for (const [id, cents] of expected.amounts) assert.equal(Math.round((found.options.find(o => o.id === id)?.raised ?? -1) * 100), cents); });
     await check(expected.label, 'Kollekt poll progress', async () => { await until(async () => { const p = await kget<KPoll>(`/Poll/${expected.poll.id}`); return !!p && [...expected.amounts].every(([id, cents]) => Math.round((p.options.find(o => o.identifier === id)?.value ?? -1) * 100) === cents); }, 'Kollekt poll results missing/stale', 15000); });

@@ -70,7 +70,7 @@ the Destination URL and the overlay config too.
 | Kollekt state            | `docker exec esa-kollekt-db psql -U postgres -d kollekt` (`"Campaigns"`, `"Donations"`, `"Rewards"`, `"Polls"`, `"Targets"`) |
 | Kollekt sync errors      | `docker logs esa-kollekt` (`TiltifySyncJob` lines)                                                                           |
 | Overlay donations/totals | Replicants `donationBar`, `donationTotal`, `donationTotalStream` in `/opt/nodecg/db/nodecg.sqlite3`                          |
-| Overlay polls            | `tiltifyData` is not persisted; `/opt/nodecg/logs/tiltify-api-response-history/*.json` logs every API response it used       |
+| Overlay polls            | `fundraisingData` is not persisted; `/opt/nodecg/logs/tiltify-api-response-history/*.json` logs every API response it used   |
 | Overlay dashboard        | http://127.0.0.1:9090                                                                                                        |
 
 ## Clean up
