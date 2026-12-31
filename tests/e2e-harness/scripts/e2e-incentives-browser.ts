@@ -212,7 +212,7 @@ async function main() {
   const overlayTargets = report.fixtures.targets.map(g => ({ title: g.title, remaining: Math.max(0, Math.ceil((g.targetCents - g.expectedCents) / 100)) }));
   const counts = await graphic.evaluate(async () => {
     const cg = (globalThis as typeof globalThis & { nodecg: { readReplicant(name: string, cb: (data: { polls?: unknown[]; targets?: unknown[] }) => void): void } }).nodecg;
-    return await new Promise<{ polls: number; targets: number }>(resolve => cg.readReplicant('tiltifyData', data => resolve({ polls: data.polls?.length ?? 0, targets: data.targets?.length ?? 0 })));
+    return await new Promise<{ polls: number; targets: number }>(resolve => cg.readReplicant('fundraisingData', data => resolve({ polls: data.polls?.length ?? 0, targets: data.targets?.length ?? 0 })));
   });
   // Existing datasets can contain many prior fixtures. Allow a full carousel,
   // including animation transitions, instead of silently sampling its tail.
