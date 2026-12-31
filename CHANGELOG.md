@@ -7,6 +7,14 @@ breaking changes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Staging consumes dono's own shapes.** The staging consumers (`staging/`) moved off the
+  Tiltify-compatibility path: the overlay (esa-layouts-v2 PR #18) reads the native message
+  envelope from its own `dono` exchange and dono's native REST API, and Kollekt
+  (`feature/esa-dono`) reads the dono message on its `esa-dono` exchange with
+  `EsaDono__Url`. The probes assert both shapes.
+
 ## [0.33.0] — 2026-12-30
 
 ### Security

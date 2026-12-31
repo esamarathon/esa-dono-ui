@@ -112,7 +112,7 @@ it.skipIf(!hasPython)(
     expect(writes).toEqual(['POST /admin/destinations', 'POST /admin/destinations']);
     expect(destinations).toMatchObject([
       { payload_format: 'TILTIFY', is_active: true },
-      { payload_format: 'NATIVE', is_active: false },
+      { payload_format: 'NATIVE', is_active: true },
     ]);
 
     writes = [];
