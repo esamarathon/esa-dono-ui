@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-30
+
 ### Security
 
 - **Logout clears everything this browser stored for you.** It now removes a stored admin or

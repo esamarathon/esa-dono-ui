@@ -81,7 +81,7 @@ info:
     ## Money
 
     All monetary values are **integer cents**. Display values as `$X.XX` by dividing by 100.
-  version: '0.32.1'
+  version: '0.33.0'
 
 servers:
   - url: /api
