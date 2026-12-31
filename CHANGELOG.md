@@ -7,6 +7,16 @@ breaking changes.
 
 ## [Unreleased]
 
+### Added
+
+- **A site-wide switch over write-in auto-approval: `auto-approve-custom-entries`.** The flag
+  row ships enabled, so each poll's **auto-approve write-ins** setting keeps deciding (the
+  behaviour since funded write-ins shipped). Switched off, every funded custom poll option waits
+  for moderator approval whatever its poll says, and a rejected write-in's money becomes credit
+  for other polls; switching it back on restores each poll's own setting. The staff poll forms
+  say when the switch overrides their setting, and the donor's own-option note stops promising
+  an immediate live option while it is off.
+
 ## [0.33.0] — 2026-12-30
 
 ### Security

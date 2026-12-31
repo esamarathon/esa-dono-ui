@@ -63,6 +63,7 @@ describe('AdminAuctions', () => {
     );
     mocks.getFeatureFlags.mockResolvedValue({
       auctions: true,
+      'auto-approve-custom-entries': false,
       feedback: false,
     });
   });
@@ -175,6 +176,7 @@ describe('AdminAuctions', () => {
   it('shows the hidden-from-donors notice with the flag off but keeps management usable', async () => {
     mocks.getFeatureFlags.mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       feedback: false,
     });
     mockGet();

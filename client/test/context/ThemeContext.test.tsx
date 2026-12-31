@@ -129,6 +129,7 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/se
     // run with the switch on and assert the overlay rules on top of it.
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
@@ -222,6 +223,7 @@ describe('ThemeContext Event theme (#402): Event winter/summer/none x default/se
   it('takes no seasonal overlay at all while the seasonal-themes flag is off', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
@@ -243,6 +245,7 @@ describe('ThemeContext pre-paint overlay (#449): the default palette never repla
     sessionStorage.clear();
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,

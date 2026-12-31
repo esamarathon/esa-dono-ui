@@ -226,6 +226,8 @@ describe('AdminPolls', () => {
     expect(
       screen.getByLabelText('auto-approve write-ins (off = review before funds count)'),
     ).toBeInTheDocument();
+    // The site-wide switch (off in tests: no flag provider) overrides this poll's setting.
+    expect(screen.getByText(/Site-wide auto-approval is off/)).toBeInTheDocument();
   });
 
   it('fills all poll modal fields including custom entry options', async () => {

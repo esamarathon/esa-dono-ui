@@ -53,6 +53,11 @@ export const DEFAULT_FEATURE_FLAGS: ReadonlyArray<{
     description:
       'Default target money is assigned even when the donation has a comment. While on, moderators cannot move that automatic money on a commented donation; an admin reversal gives the donor Pool credit, not Unused pool money. Off: a comment leaves the target money Unused pool money for a moderator to assign (the live behaviour change introduced with #585).',
   },
+  {
+    name: 'auto-approve-custom-entries',
+    description:
+      "Automatic approval of funded custom poll options (write-ins) at pledge time, subject to the poll's own \"auto-approve write-ins\" setting. Off sends every write-in to moderator review, whatever the poll setting says; a rejected write-in's money becomes credit for other polls. Turning it back on restores each poll's own setting.",
+  },
 ];
 
 /**

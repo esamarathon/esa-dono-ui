@@ -12,6 +12,7 @@ import { AllocationSources } from '../../components/StaffAmounts';
 import { reversalText } from '../../utils/money';
 import { apiErrorMessage, type Poll, type Channel } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { defaultOwner, ownerLabel, ownerPayload, useStaffEvents } from '../../utils/incentiveOwner';
 import { DEFAULT_MAX_ENTRY_CHARS } from '@dono/shared';
 
@@ -53,6 +54,7 @@ export default function AdminPolls() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<PollModal>(null);
   const [form, setForm] = useState<PollForm>(EMPTY);
+  const { flags } = useFeatureFlags();
   // Keyed by poll id: each poll's 'add option' input keeps its own text (#149).
   const [newOptions, setNewOptions] = useState<Record<string, string>>({});
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
@@ -422,16 +424,24 @@ export default function AdminPolls() {
             </label>
           </div>
           {form.allow_custom_entries && (
-            <div className="mb-3 flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="poll_auto_approve"
-                checked={form.auto_approve ?? true}
-                onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
-              />
-              <label htmlFor="poll_auto_approve" className="font-data text-sm text-off-white">
-                auto-approve write-ins (off = review before funds count)
-              </label>
+            <div className="mb-3">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="poll_auto_approve"
+                  checked={form.auto_approve ?? true}
+                  onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
+                />
+                <label htmlFor="poll_auto_approve" className="font-data text-sm text-off-white">
+                  auto-approve write-ins (off = review before funds count)
+                </label>
+              </div>
+              {!flags['auto-approve-custom-entries'] && (
+                <p className="mt-1 font-data text-xs" style={{ color: 'var(--warn-text)' }}>
+                  Site-wide auto-approval is off (feature flag auto-approve-custom-entries): every
+                  write-in waits for moderator approval, whatever this poll says.
+                </p>
+              )}
             </div>
           )}
           {form.allow_custom_entries && (

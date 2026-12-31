@@ -42,6 +42,11 @@ it('returns only the fixed public shape and never other flag rows', async () => 
     create: { name: 'seasonal-themes', is_enabled: true },
   });
   await prisma.featureFlag.upsert({
+    where: { name: 'auto-approve-custom-entries' },
+    update: { is_enabled: false },
+    create: { name: 'auto-approve-custom-entries', is_enabled: false },
+  });
+  await prisma.featureFlag.upsert({
     where: { name: SECRET },
     update: { is_enabled: true },
     create: { name: SECRET, is_enabled: true },
@@ -52,6 +57,7 @@ it('returns only the fixed public shape and never other flag rows', async () => 
   expect(res.status).toBe(200);
   expect(res.body).toEqual({
     auctions: true,
+    'auto-approve-custom-entries': false,
     'auto-poll-pick': false,
     'auto-poll-pick-with-comment': false,
     'auto-target-pick-with-comment': false,
@@ -68,6 +74,7 @@ it('always answers with every public key as a boolean, false when the rows are m
       name: {
         in: [
           'auctions',
+          'auto-approve-custom-entries',
           'auto-poll-pick',
           'auto-poll-pick-with-comment',
           'auto-target-pick-with-comment',
@@ -83,10 +90,19 @@ it('always answers with every public key as a boolean, false when the rows are m
   expect(res.status).toBe(200);
   expect(res.body).toEqual({
     auctions: false,
+    'auto-approve-custom-entries': false,
     'auto-poll-pick': false,
     'auto-poll-pick-with-comment': false,
     'auto-target-pick-with-comment': false,
     feedback: false,
     'seasonal-themes': false,
+  });
+
+  // Put the row the migration seeds back, enabled: other suites rely on the
+  // default while auto-approving write-ins.
+  await prisma.featureFlag.upsert({
+    where: { name: 'auto-approve-custom-entries' },
+    update: { is_enabled: true },
+    create: { name: 'auto-approve-custom-entries', is_enabled: true },
   });
 });
