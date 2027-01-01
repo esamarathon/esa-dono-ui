@@ -256,6 +256,7 @@ describe('PledgeReview automatic rows (#585)', () => {
   it('with the -with-comment flags on, a commented donation keeps both automatic rows', async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': true,
       'auto-poll-pick-with-comment': true,
       'auto-target-pick-with-comment': true,

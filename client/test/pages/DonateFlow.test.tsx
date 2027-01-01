@@ -535,6 +535,7 @@ describe('amount-first donate through the routed flow', () => {
   it("shows each Event's total on its picker card (#581: always shown)", async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,

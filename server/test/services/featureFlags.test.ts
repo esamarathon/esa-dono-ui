@@ -49,9 +49,10 @@ it('re-seeding preserves an operator toggle and only refreshes the description',
   expect(b.description).toBe('Refreshed description');
 });
 
-it('covers every flag the code checks (feedback, auctions, donation-acknowledgements, auto-target-fallback, auto-poll-pick, auto-poll-pick-with-comment, auto-target-pick-with-comment, seasonal-themes)', () => {
+it('covers every flag the code checks (feedback, auctions, donation-acknowledgements, auto-target-fallback, auto-poll-pick, auto-poll-pick-with-comment, auto-target-pick-with-comment, auto-approve-custom-entries, seasonal-themes)', () => {
   expect(DEFAULT_FEATURE_FLAGS.map((f) => f.name).sort()).toEqual([
     'auctions',
+    'auto-approve-custom-entries',
     'auto-poll-pick',
     'auto-poll-pick-with-comment',
     'auto-target-fallback',

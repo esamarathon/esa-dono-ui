@@ -6,6 +6,7 @@ import AmountInput from './AmountInput';
 import IncentiveDialog, { UnavailableChip } from './IncentiveDialog';
 import { ClearControl } from './CategorySwitcher';
 import { useDraftPledge } from '../../context/DraftPledgeContext';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { MIN_SPEND_DOLLARS } from '../../config';
 import { DEFAULT_MAX_ENTRY_CHARS, isPollOpen } from '@dono/shared';
 import type { DraftSelection, Poll } from '../../types';
@@ -128,6 +129,9 @@ export default function PollDialog({
  *  and an amount, and says which one is missing until then. */
 function OwnOption({ poll, saved }: { poll: Poll; saved?: DraftSelection }) {
   const { addSelection, removeSelection, busy } = useDraftPledge();
+  const { flags } = useFeatureFlags();
+  // The site-wide switch over the poll's own setting decides what the donor reads.
+  const autoApproves = poll.auto_approve !== false && flags['auto-approve-custom-entries'];
   const max = poll.max_entry_chars ?? DEFAULT_MAX_ENTRY_CHARS;
   const [label, setLabel] = useState(
     saved?.label ?? (saved?.data as { label?: string } | undefined)?.label ?? '',
@@ -172,7 +176,7 @@ function OwnOption({ poll, saved }: { poll: Poll; saved?: DraftSelection }) {
             // Above it are the other options; with fewer than two, the dialog cuts it.
             below={poll.options.length < 2}
             text={
-              poll.auto_approve === false
+              !autoApproves
                 ? 'A moderator reviews new options before they go live. If yours is rejected, the amount becomes credit for other polls.'
                 : 'It goes live as soon as your donation completes. A moderator may review it afterward.'
             }

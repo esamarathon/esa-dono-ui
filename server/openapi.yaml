@@ -324,6 +324,7 @@ paths:
                 required:
                   [
                     auctions,
+                    auto-approve-custom-entries,
                     auto-poll-pick,
                     auto-poll-pick-with-comment,
                     auto-target-pick-with-comment,
@@ -334,6 +335,9 @@ paths:
                   auctions:
                     type: boolean
                     description: Donor-facing auction system is enabled
+                  auto-approve-custom-entries:
+                    type: boolean
+                    description: Funded custom poll options are approved at pledge time when the poll allows it; off sends every write-in to moderator review
                   auto-poll-pick:
                     type: boolean
                     description: The automatic poll pick (#585) runs for donations without a comment and without a poll selection

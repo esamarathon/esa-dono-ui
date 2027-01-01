@@ -13,6 +13,7 @@ vi.mock('../../src/api/events', () => ({
 vi.mock('../../src/api/featureFlags', () => ({
   getFeatureFlags: vi.fn().mockResolvedValue({
     auctions: false,
+    'auto-approve-custom-entries': false,
     feedback: false,
     'seasonal-themes': true,
   }),

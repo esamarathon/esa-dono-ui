@@ -24,8 +24,12 @@ import {
   requestedPaymentRefundWhere,
 } from './poolAccounting.js';
 import { textWordTokens } from './blockedWords.js';
+import { isFeatureFlagEnabledTx } from './featureFlags.js';
 
 type Tx = Prisma.TransactionClient;
+
+/** Site-wide kill switch over each poll's own `auto_approve` write-in setting. */
+const AUTO_APPROVE_CUSTOM_ENTRIES = 'auto-approve-custom-entries';
 
 /**
  * A direct Wallet spend by the donor. It targets one active Channel and may fund
@@ -499,7 +503,8 @@ export async function proposeCustomEntryTx(
   const textError = await customEntryTextErrorTx(tx, trimmed, poll.max_entry_chars);
   if (textError) throw httpError(400, textError);
   await fundSpend(tx, donorId, donationId, 'poll', cents, poll, pool);
-  const autoApprove = poll.auto_approve;
+  const autoApprove =
+    poll.auto_approve && (await isFeatureFlagEnabledTx(tx, AUTO_APPROVE_CUSTOM_ENTRIES));
   const optionStatus = autoApprove ? 'ACTIVE' : 'PENDING_APPROVAL';
   const entry = await tx.pollCustomEntry.create({
     data: {

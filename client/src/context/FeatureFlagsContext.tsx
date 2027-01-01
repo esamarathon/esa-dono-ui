@@ -8,6 +8,7 @@ import { getFeatureFlags, type PublicFeatureFlags } from '../api/featureFlags';
  */
 const DEFAULT_FLAGS: PublicFeatureFlags = {
   auctions: false,
+  'auto-approve-custom-entries': false,
   'auto-poll-pick': false,
   'auto-poll-pick-with-comment': false,
   'auto-target-pick-with-comment': false,

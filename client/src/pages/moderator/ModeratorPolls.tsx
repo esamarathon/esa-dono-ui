@@ -7,6 +7,7 @@ import StatusBadge from '../../components/StatusBadge';
 import ChannelPill from '../../components/ChannelPill';
 import { AllocationSources } from '../../components/StaffAmounts';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { apiErrorMessage, type Poll, type CustomEntry } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
 import {
@@ -53,6 +54,7 @@ export default function ModeratorPolls() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<PollModal>(null);
   const [form, setForm] = useState<PollForm>(EMPTY);
+  const { flags } = useFeatureFlags();
   // Keyed by poll id: each poll's 'add option' input keeps its own text (#149).
   const [newOptions, setNewOptions] = useState<Record<string, string>>({});
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
@@ -218,7 +220,7 @@ export default function ModeratorPolls() {
                 <p className="font-data text-xs text-off-white/55">
                   allocated: {fmt(poll.allocated_cents ?? poll.total_votes_cents)}
                   {poll.allow_custom_entries &&
-                    ` · custom entries ${poll.auto_approve === false ? '(needs approval)' : '(auto-approved)'}`}
+                    ` · custom entries ${poll.auto_approve !== false && flags['auto-approve-custom-entries'] ? '(auto-approved)' : '(needs approval)'}`}
                 </p>
                 <AllocationSources row={poll} />
                 <div className="mt-2">
@@ -478,16 +480,24 @@ export default function ModeratorPolls() {
             </label>
           </div>
           {form.allow_custom_entries && (
-            <div className="mb-3 flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="modpoll_auto_approve"
-                checked={form.auto_approve ?? true}
-                onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
-              />
-              <label htmlFor="modpoll_auto_approve" className="font-data text-sm text-off-white">
-                auto-approve write-ins (off = review before funds count)
-              </label>
+            <div className="mb-3">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="modpoll_auto_approve"
+                  checked={form.auto_approve ?? true}
+                  onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
+                />
+                <label htmlFor="modpoll_auto_approve" className="font-data text-sm text-off-white">
+                  auto-approve write-ins (off = review before funds count)
+                </label>
+              </div>
+              {!flags['auto-approve-custom-entries'] && (
+                <p className="mt-1 font-data text-xs" style={{ color: 'var(--warn-text)' }}>
+                  Site-wide auto-approval is off (feature flag auto-approve-custom-entries): every
+                  write-in waits for moderator approval, whatever this poll says.
+                </p>
+              )}
             </div>
           )}
           {form.allow_custom_entries && (
