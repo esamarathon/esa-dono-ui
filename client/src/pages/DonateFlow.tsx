@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Link,
   Navigate,
@@ -44,8 +44,6 @@ const TABS: IncentiveCategory[] = ['rewards', 'polls', 'targets'];
 function categoryOf(kind: string): PoolCategory {
   return kind === 'REWARD' ? 'reward' : kind === 'TARGET' ? 'target' : 'poll';
 }
-/** Tailwind's `lg`: room for the centred Stream picker. */
-const DESKTOP = '(min-width: 1024px)';
 /** Minimal theme display on the Event selection card; applying the theme is #402. */
 const THEME_WORDS: Record<string, string> = { winter: 'Winter', summer: 'Summer' };
 type LegacyTargetKind = 'channel' | 'reward' | 'poll' | 'target';
@@ -283,7 +281,6 @@ export default function DonateFlow() {
   const pickerRef = useRef<HTMLDivElement | null>(null);
   /** The Stream just picked, until the donor's next key or press. */
   const focusPicked = useRef<string | null>(null);
-  const desktop = useDesktop();
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [slugEvent, setSlugEvent] = useState<PublicEvent | null>(null);
@@ -1155,9 +1152,10 @@ export default function DonateFlow() {
     );
   }
 
-  /** The one Stream picker: in the header row, or in the middle of the page on
-   *  desktop while the Event waits for the pick. */
-  const centredPicker = choosingStream && desktop;
+  /** The one Stream picker: in the header row, or — while the Event waits for
+   *  the pick — in the middle of the page, big at every width (#576 decision 14;
+   *  the small header row was easy to miss below 1024px). */
+  const centredPicker = choosingStream;
   const streamPicker = (
     <div
       ref={pickerRef}
@@ -1678,17 +1676,6 @@ function OpenIncentiveDialog({
   const target = category === 'target' && targets.find((g) => g.id === id);
   if (target) return <TargetDialog target={target} {...rest} />;
   return null;
-}
-
-function useDesktop() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia?.(DESKTOP);
-      query?.addEventListener('change', onChange);
-      return () => query?.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia?.(DESKTOP).matches ?? false,
-  );
 }
 
 /** One bottom-bar category summary: the picks and the Pool total (#576 decision 6). */

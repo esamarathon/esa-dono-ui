@@ -6,11 +6,17 @@ on:
   pull_request:
     branches: [main, dev]
 
+# Jobs here only read the code; npm install scripts must not get a write token.
+permissions:
+  contents: read
+
 jobs:
   npm-audit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -23,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: hadolint/hadolint-action@v3.1.0
         with:
           dockerfile: Dockerfile.backend

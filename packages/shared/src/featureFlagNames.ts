@@ -7,6 +7,10 @@
 export const FEATURE_FLAG_VISIBILITY = {
   feedback: 'public',
   auctions: 'public',
+  // The staff poll forms say when the site-wide switch overrides a poll's own
+  // auto-approve setting, and the donor dialog must not promise an immediate
+  // live option while it is off.
+  'auto-approve-custom-entries': 'public',
   'seasonal-themes': 'public',
   'donation-acknowledgements': 'private',
   'auto-target-fallback': 'private',
@@ -29,6 +33,7 @@ export const FEATURE_FLAG_NAMES = Object.keys(FEATURE_FLAG_VISIBILITY) as Featur
 /** Public flags in a stable order (the response key order of `GET /api/feature-flags`). */
 export const PUBLIC_FEATURE_FLAG_NAMES = [
   'auctions',
+  'auto-approve-custom-entries',
   'auto-poll-pick',
   'auto-poll-pick-with-comment',
   'auto-target-pick-with-comment',

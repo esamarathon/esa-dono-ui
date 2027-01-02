@@ -337,6 +337,43 @@ describe('proposeCustomEntryTx', () => {
     await cleanup(donor.id, poll.id);
   }, 10000);
 
+  it('sends a write-in to review when auto-approve-custom-entries is off, whatever the poll says', async () => {
+    await prisma.featureFlag.upsert({
+      where: { name: 'auto-approve-custom-entries' },
+      update: { is_enabled: false },
+      create: { name: 'auto-approve-custom-entries', is_enabled: false },
+    });
+    const donor = await makeDonor(1000);
+    const poll = await prisma.poll.create({
+      data: {
+        event_id: DEFAULT_EVENT_ID,
+        title: 'Site-wide review poll',
+        is_active: true,
+        allow_custom_entries: true,
+        auto_approve: true,
+      },
+    });
+
+    try {
+      const result = await prisma.$transaction((tx) =>
+        proposeCustomEntryTx(tx, donor.id, poll.id, 'My idea', 500, wallet),
+      );
+
+      expect(result.status).toBe('PENDING_APPROVAL');
+      expect(result.entry.status).toBe('PENDING');
+      expect(result.option.votes_cents).toBe(0);
+      const updatedPoll = await prisma.poll.findUnique({ where: { id: poll.id } });
+      expect(updatedPoll!.total_votes_cents).toBe(0);
+    } finally {
+      // The migration seeds the row enabled; other suites rely on the default.
+      await prisma.featureFlag.update({
+        where: { name: 'auto-approve-custom-entries' },
+        data: { is_enabled: true },
+      });
+      await cleanup(donor.id, poll.id);
+    }
+  }, 10000);
+
   it('rejects insufficient balance', async () => {
     const donor = await makeDonor(100);
     const poll = await prisma.poll.create({

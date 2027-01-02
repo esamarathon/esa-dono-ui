@@ -18,6 +18,7 @@ vi.mock('../../src/api/admin', () => ({
 }));
 
 import AdminPolls from '../../src/pages/admin/AdminPolls';
+import { confirmCrop, stubCanvas } from '../helpers/crop';
 
 const poll = {
   id: 'p1',
@@ -38,6 +39,7 @@ describe('AdminPolls', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('lists polls', async () => {
@@ -89,6 +91,37 @@ describe('AdminPolls', () => {
     await waitFor(() =>
       expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p1/options', {
         label: 'Runner B',
+        image_url: null,
+      }),
+    );
+  });
+
+  it('creates an option with a cropped image in one request (#622)', async () => {
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
+    );
+    mocks.adminClient.post.mockResolvedValue({ data: { id: 'o2' } });
+    mocks.uploadRewardImage.mockResolvedValue('/api/uploads/new.webp');
+    render(<AdminPolls />);
+
+    fireEvent.change(await screen.findByLabelText('New option image for Best Runner'), {
+      target: { files: [new File(['x'], 'runner.png', { type: 'image/png' })] },
+    });
+    stubCanvas();
+    await confirmCrop();
+    expect(await screen.findByAltText('New option preview')).toHaveAttribute(
+      'src',
+      '/api/uploads/new.webp',
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('New option...'), {
+      target: { value: 'Runner B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'add' }));
+    await waitFor(() =>
+      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p1/options', {
+        label: 'Runner B',
+        image_url: '/api/uploads/new.webp',
       }),
     );
   });
@@ -107,7 +140,10 @@ describe('AdminPolls', () => {
     fireEvent.change(second!, { target: { value: 'Any%' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'add' })[1]!);
     await waitFor(() =>
-      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p2/options', { label: 'Any%' }),
+      expect(mocks.adminClient.post).toHaveBeenCalledWith('/polls/p2/options', {
+        label: 'Any%',
+        image_url: null,
+      }),
     );
     await waitFor(() => expect(second).toHaveValue(''));
     expect(first).toHaveValue('Runner B');
@@ -129,7 +165,7 @@ describe('AdminPolls', () => {
     );
   });
 
-  it('uploads an option image while editing and saves it (#220)', async () => {
+  it('crops an option image while editing and saves it (#220, #615)', async () => {
     mocks.adminClient.get.mockImplementation((path: string) =>
       Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
     );
@@ -139,8 +175,10 @@ describe('AdminPolls', () => {
     const editBtns = await screen.findAllByRole('button', { name: 'edit' });
     fireEvent.click(editBtns[1]!);
     fireEvent.change(screen.getByLabelText('Option image'), {
-      target: { files: [new File(['x'], 'x.png')] },
+      target: { files: [new File(['x'], 'x.png', { type: 'image/png' })] },
     });
+    stubCanvas();
+    await confirmCrop();
     await waitFor(() => expect(mocks.uploadRewardImage).toHaveBeenCalled());
     expect(await screen.findByAltText('Option preview')).toHaveAttribute(
       'src',
@@ -153,6 +191,23 @@ describe('AdminPolls', () => {
         image_url: '/api/uploads/x.webp',
       }),
     );
+  });
+
+  it('refuses a file the server would refuse before offering the crop (#615)', async () => {
+    mocks.adminClient.get.mockImplementation((path: string) =>
+      Promise.resolve({ data: path === '/polls' ? [poll] : [] }),
+    );
+    render(<AdminPolls />);
+    const editBtns = await screen.findAllByRole('button', { name: 'edit' });
+    fireEvent.click(editBtns[1]!);
+    fireEvent.change(screen.getByLabelText('Option image'), {
+      target: { files: [new File(['x'], 'x.tiff', { type: 'image/tiff' })] },
+    });
+    expect(
+      screen.getByText('Unsupported image type: image/tiff. Allowed: jpeg, png, webp, gif.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /square crop frame/i })).toBeNull();
+    expect(mocks.uploadRewardImage).not.toHaveBeenCalled();
   });
 
   it('clears an option image on save (#220)', async () => {
@@ -226,6 +281,8 @@ describe('AdminPolls', () => {
     expect(
       screen.getByLabelText('auto-approve write-ins (off = review before funds count)'),
     ).toBeInTheDocument();
+    // The site-wide switch (off in tests: no flag provider) overrides this poll's setting.
+    expect(screen.getByText(/Site-wide auto-approval is off/)).toBeInTheDocument();
   });
 
   it('fills all poll modal fields including custom entry options', async () => {

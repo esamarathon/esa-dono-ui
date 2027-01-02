@@ -47,7 +47,7 @@ import {
   resolvePaymentRefundItem,
   resolvePaymentRefundShipping,
 } from '../services/paymentRefund.js';
-import { updatePollOption, reverseAndDeactivate } from '../services/incentiveLifecycle.js';
+import { reverseAndDeactivate } from '../services/incentiveLifecycle.js';
 import { setDonationStatusTx, previewDonationReversalTx } from '../services/reversal.js';
 import {
   acknowledgeChargebackClaimTx,
@@ -568,7 +568,7 @@ router.patch('/donors/:id/role', requireAdminOperator(), async (req, res) => {
 router.post('/donors/:id/revoke-token', requireScope('admin:donors'), async (req, res) => {
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { magic_token: null, token_expires_at: null },
+    data: { magic_token: null, token_expires_at: null, sessions: { deleteMany: {} } },
   });
   res.json({ success: true, email: donor.email });
 });
@@ -578,7 +578,7 @@ router.post('/donors/:id/regenerate-token', requireAdminOperator(), async (req, 
   const tokenExpiresAt = new Date(Date.now() + TOKEN_TTL_MS);
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { magic_token: token, token_expires_at: tokenExpiresAt },
+    data: { magic_token: token, token_expires_at: tokenExpiresAt, sessions: { deleteMany: {} } },
   });
   res.json({ success: true, email: donor.email, magic_token: donor.magic_token });
 });
@@ -588,7 +588,8 @@ router.post('/donors/:id/freeze', requireScope('admin:donors'), async (req, res)
   if (typeof frozen !== 'boolean') return res.status(400).json({ error: 'frozen must be boolean' });
   const donor = await prisma.donor.update({
     where: { id: req.params.id },
-    data: { is_frozen: frozen },
+    // An unfrozen donor signs in again; old sessions do not come back.
+    data: { is_frozen: frozen, ...(frozen ? { sessions: { deleteMany: {} } } : {}) },
   });
   res.json({ success: true, email: donor.email, is_frozen: donor.is_frozen });
 });
@@ -727,25 +728,12 @@ router.get('/polls', requireScope('admin:polls'), async (req, res) => {
   );
 });
 
-router.patch('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
-  const { label, image_url } = req.body;
-  // `image_url` present sets/clears the option image (replace or remove deletes
-  // the previous upload); omitting it keeps the current image.
-  const option = await updatePollOption(
-    req.params.id,
-    label,
-    'image_url' in req.body ? image_url || null : undefined,
-  );
-  res.json(option);
-});
-
 router.delete('/polls/options/:id', requireScope('admin:polls'), async (req, res) => {
   try {
     const result = await reverseAndDeactivate('POLL_OPTION', req.params.id, 'admin');
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -756,8 +744,7 @@ router.post('/polls/options/:id/refund', requireScope('admin:polls'), async (req
     );
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -914,8 +901,7 @@ router.delete('/targets/:id', requireScope('admin:targets'), async (req, res) =>
 
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 
@@ -926,8 +912,7 @@ router.post('/targets/:id/refund', requireScope('admin:targets'), async (req, re
     );
     res.json({ success: true, ...result });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[admin]');
   }
 });
 

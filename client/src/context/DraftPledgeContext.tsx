@@ -42,7 +42,7 @@ import {
   getDefaultTargetPreview,
   type DefaultTargetPreview,
 } from '../api/pledge';
-import { isSessionActive } from '../utils/authToken';
+import { DRAFT_SLOT, isSessionActive } from '../utils/authToken';
 import { useFeatureFlags } from './FeatureFlagsContext';
 import { INCENTIVES_POLL_MS, DEFAULT_VOTE_AMOUNT, DEFAULT_TARGET_AMOUNT } from '../config';
 import {
@@ -101,7 +101,7 @@ export interface DraftPledge {
    */
   autoOptOut: AutoOptOut;
 }
-const STORAGE_KEY = 'donation_draft_v1';
+const STORAGE_KEY = DRAFT_SLOT;
 const TTL = 24 * 60 * 60 * 1000;
 const EMAIL_KEY = 'last_donor_email';
 const NAME_KEY = 'last_donor_display_name';

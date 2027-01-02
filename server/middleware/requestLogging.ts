@@ -1,13 +1,14 @@
 import pino from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { Request, Response, RequestHandler } from 'express';
+import { redactUrl } from '@dono/shared';
 
 /**
  * Structured request logging (#3): one line per inbound request with method,
  * URL, status code and response time. JSON lines in production (log-aggregator
  * friendly), a concise human-readable line in development — switched by
- * `NODE_ENV`. Sensitive query values (`?token=` and friends) are redacted
- * before anything is logged; headers, cookies, bodies and Authorization values
+ * `NODE_ENV`. Sensitive query values (`?token=` and friends) and pledge
+ * tokens are redacted before anything is logged; headers, cookies, bodies and Authorization values
  * are never logged. A request carried by a **Service token** (ADR-0016) logs
  * the token's id and name — never the secret.
  *
@@ -19,32 +20,6 @@ import type { Request, Response, RequestHandler } from 'express';
  * the production image (production deps only, maybe no `NODE_ENV`) cannot crash
  * on a missing dev-only transport.
  */
-
-/** Query-string parameter names whose values are masked in logged URLs. */
-const SENSITIVE_QUERY_PARAMS = ['token', 'api_key', 'key', 'access_token', 'code'];
-
-/** What a redacted query value is replaced with. */
-export const REDACTED = '[REDACTED]';
-
-/**
- * Rewrites a request URL so sensitive query-parameter values become
- * `[REDACTED]`. Everything else (path, other params, order, encoding) is
- * preserved byte-for-byte. Needed because pino's `redact` works on object
- * paths and cannot reach into the query string of `req.url`.
- */
-export function redactUrl(url: string): string {
-  const queryStart = url.indexOf('?');
-  if (queryStart === -1) return url;
-  const params = url
-    .slice(queryStart + 1)
-    .split('&')
-    .map((pair) => {
-      const eq = pair.indexOf('=');
-      const name = eq === -1 ? pair : pair.slice(0, eq);
-      return SENSITIVE_QUERY_PARAMS.includes(name.toLowerCase()) ? `${name}=${REDACTED}` : pair;
-    });
-  return `${url.slice(0, queryStart + 1)}${params.join('&')}`;
-}
 
 /**
  * The development-mode line, e.g. `GET /api/x 200 12ms`. With `color` the

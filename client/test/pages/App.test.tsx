@@ -15,6 +15,7 @@ vi.mock('../../src/api/pledge', () => ({ createPledge: vi.fn(), getPledge: vi.fn
 vi.mock('../../src/api/featureFlags', () => ({
   getFeatureFlags: vi.fn().mockResolvedValue({
     auctions: false,
+    'auto-approve-custom-entries': false,
     feedback: false,
     'seasonal-themes': false,
   }),

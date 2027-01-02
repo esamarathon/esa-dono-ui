@@ -119,6 +119,83 @@ describe('Moderator CRUD routes', () => {
       expect(delRes.status).toBe(200);
     });
 
+    it('creates a poll option with its image in one request', async () => {
+      const { token, donor } = await makeModerator();
+      donorIds.push(donor.id);
+      const poll = await prisma.poll.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Create Image Poll' },
+      });
+      pollIds.push(poll.id);
+
+      const res = await request(createApp())
+        .post(`/api/moderator/polls/${poll.id}/options`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ label: 'Pictured', image_url: '/api/uploads/new.webp' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        label: 'Pictured',
+        image_url: '/api/uploads/new.webp',
+      });
+    });
+
+    it('sets, replaces, and clears a poll option image, deleting replaced uploads', async () => {
+      const { token, donor } = await makeModerator();
+      donorIds.push(donor.id);
+      await ensureUploadsDir();
+      const names = [0, 1].map(() => `${crypto.randomUUID()}.webp`);
+      const paths = names.map((name) => join(UPLOADS_DIR, name));
+      for (const path of paths) {
+        await writeFile(path, 'fake image');
+        imagePaths.push(path);
+      }
+      const poll = await prisma.poll.create({
+        data: { event_id: DEFAULT_EVENT_ID, title: 'Image Poll' },
+      });
+      pollIds.push(poll.id);
+      const auth = { Authorization: `Bearer ${token}` };
+      const addRes = await request(createApp())
+        .post(`/api/moderator/polls/${poll.id}/options`)
+        .set(auth)
+        .send({ label: 'Pictured' });
+      expect(addRes.status).toBe(200);
+      expect(addRes.body.image_url).toBeNull();
+
+      // Set an image.
+      const setRes = await request(createApp())
+        .patch(`/api/moderator/polls/options/${addRes.body.id}`)
+        .set(auth)
+        .send({ label: 'Pictured', image_url: `/api/uploads/${names[0]}` });
+      expect(setRes.status).toBe(200);
+      expect(setRes.body.image_url).toBe(`/api/uploads/${names[0]}`);
+
+      // Replace: the old upload is deleted, the new one kept.
+      const replaceRes = await request(createApp())
+        .patch(`/api/moderator/polls/options/${addRes.body.id}`)
+        .set(auth)
+        .send({ label: 'Pictured', image_url: `/api/uploads/${names[1]}` });
+      expect(replaceRes.body.image_url).toBe(`/api/uploads/${names[1]}`);
+      await expect(access(paths[0]!)).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(access(paths[1]!)).resolves.toBeUndefined();
+
+      // Omitting image_url keeps the current image.
+      const renameRes = await request(createApp())
+        .patch(`/api/moderator/polls/options/${addRes.body.id}`)
+        .set(auth)
+        .send({ label: 'Renamed' });
+      expect(renameRes.body.label).toBe('Renamed');
+      expect(renameRes.body.image_url).toBe(`/api/uploads/${names[1]}`);
+      await expect(access(paths[1]!)).resolves.toBeUndefined();
+
+      // Clear: the upload is deleted too.
+      const clearRes = await request(createApp())
+        .patch(`/api/moderator/polls/options/${addRes.body.id}`)
+        .set(auth)
+        .send({ label: 'Renamed', image_url: null });
+      expect(clearRes.body.image_url).toBeNull();
+      await expect(access(paths[1]!)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+
     it('deletes the option upload when the option is removed', async () => {
       const { token, donor } = await makeModerator();
       donorIds.push(donor.id);

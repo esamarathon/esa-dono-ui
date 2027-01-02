@@ -9,6 +9,7 @@
  */
 
 import nodemailer from 'nodemailer';
+import { smtpTls } from '../lib/smtp.js';
 import { feedbackRef, firstChars } from '@dono/shared';
 
 export interface FeedbackMailConfig {
@@ -109,7 +110,7 @@ export async function sendFeedbackMail(
     nodemailer.createTransport({
       host: config.host,
       port: config.port,
-      secure: config.port === 465,
+      ...smtpTls(config.port === 465),
       auth: { user: config.user, pass: config.pass },
       // A blackholed relay must not hold a request for nodemailer's default.
       connectionTimeout: 10_000,

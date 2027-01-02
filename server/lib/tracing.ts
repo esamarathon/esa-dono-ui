@@ -22,6 +22,7 @@ import {
   TraceIdRatioBasedSampler,
 } from '@opentelemetry/sdk-trace-base';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
+import { redactUrl } from '@dono/shared';
 
 /**
  * OpenTelemetry tracing for the server.
@@ -104,14 +105,15 @@ export const tracingApi = trace;
 export function tracingMiddleware(req: Request, res: Response, next: NextFunction): void {
   if (!provider) return next();
 
+  const path = redactUrl(req.path);
   const activeContext = propagation.extract(context.active(), req.headers);
   const span = getTracer().startSpan(
-    `HTTP ${req.method} ${req.path}`,
+    `HTTP ${req.method} ${path}`,
     {
       kind: SpanKind.SERVER,
       attributes: {
         'http.request.method': req.method,
-        'url.path': req.path,
+        'url.path': path,
         'user_agent.original': req.headers['user-agent'] || '',
       },
     },
@@ -133,15 +135,12 @@ export function tracingMiddleware(req: Request, res: Response, next: NextFunctio
  * Attach the authenticated donor identity to the currently active span.
  * Call from `donorAuth` after the donor is resolved so every backend span of
  * an authenticated request carries `enduser.id` (used to group traces for a
- * single donor across the funnel).
+ * single donor across the funnel). The id only: an email must not leave in a trace.
  */
-export function setDonorOnActiveSpan(donorId: string, donorEmail: string): void {
+export function setDonorOnActiveSpan(donorId: string): void {
   const span = trace.getActiveSpan();
   if (!span) return;
-  span.setAttributes({
-    'enduser.id': donorId,
-    'enduser.email': donorEmail,
-  });
+  span.setAttribute('enduser.id', donorId);
 }
 
 /**

@@ -7,6 +7,58 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-30
+
+### Added
+
+- **A site-wide switch over write-in auto-approval: `auto-approve-custom-entries`.** The flag
+  row ships enabled, so each poll's **auto-approve write-ins** setting keeps deciding (the
+  behaviour since funded write-ins shipped). Switched off, every funded custom poll option waits
+  for moderator approval whatever its poll says, and a rejected write-in's money becomes credit
+  for other polls; switching it back on restores each poll's own setting. The staff poll forms
+  say when the switch overrides their setting, and the donor's own-option note stops promising
+  an immediate live option while it is off.
+
+### Changed
+
+- **The Stream buttons stand out before a pick at every width.** While an Event waits for the
+  Stream choice, "Stream 1"/"Stream 2" are the big buttons under "Choose a stream" on phones and
+  tablets too. Below 1024px they used to stay small in the header row, where they were easy to
+  miss next to the amount buttons.
+
+### Security
+
+- **Logout clears everything this browser stored for you.** It now removes a stored admin or
+  moderator key and the donation draft too. Staff who signed in with a key find Logout in the
+  account menu at the top right, and other open staff tabs return to the login screen.
+
+- **A sign-in link asks before it signs in.** It shows the account's email address and signs in
+  after a click, so a link from someone else cannot switch the account unnoticed.
+
+- **Sessions are separate from sign-in links.** Requesting a new link no longer signs anyone
+  out, logout ends the session on the server, and an address gets at most one link a minute.
+  **Everyone is signed out once by this upgrade.**
+
+- **Changes made with the session cookie must come from the donation site.** Set `APP_BASE_URL`
+  to the public address; requests from other sites, other subdomains included, get a 403.
+
+- **The wallet page shows only its own sign-in messages.**
+
+- **Sign-in links, pledge links and donor emails stay out of logs and traces.** The nginx
+  access log no longer has query strings or referers. Without `SMTP_HOST`, production logs
+  sign-in links only with `LOG_MAGIC_LINKS=true`.
+
+- **Email needs an encrypted connection.** A mail relay on port 587 that does not offer STARTTLS
+  is refused. For a local relay, set `SMTP_ALLOW_PLAINTEXT=true`.
+
+- **The server does not start in production with the key `change-me`.** This applies to
+  `ADMIN_API_KEY` and `MODERATOR_API_KEY`.
+
+- **Unexpected errors no longer show internal details.** They go to the server log. The health
+  check reports only up or down.
+
+- **A failed logout says so.** The page used to look logged out while the session still worked.
+
 ## [0.32.1] — 2026-12-29
 
 ### Security
@@ -39,6 +91,31 @@ breaking changes.
   not recorded from them.
 
 - **Pledge links are encoded before they go into an API path.**
+
+### Changed
+
+- **Choosing a reward or poll-option picture opens a square crop frame before it uploads
+  (#615).** Staff drag the picture under the square frame, or nudge it with the arrow keys
+  (Shift moves ten times as far) and zoom it in, then press "use image": the chosen square
+  is cut from the source at its own resolution, capped at 800 × 800, and that is what
+  uploads. Cancel leaves the picture the form already had, and Escape closes only the crop.
+  A file the server would refuse — not jpeg/png/webp/gif, or over 8 MB — is refused before
+  the frame appears, with the server's own message. The preview is drawn from the file
+  itself, so it works under the production CSP, and the reward dialog shows the chosen
+  square at 160 × 160 on phones too instead of cropping it a second time.
+
+- **A moderator can set, replace and clear a poll option's picture, and an option is created
+  with its picture already on it (#622).** The moderator polls page gets the admin page's
+  option editor — choose a file, crop it, see the preview, "remove image" — and shows the
+  picture beside each option in the list. The crop dialog shows the pictures already on the
+  other options of that poll under its zoom slider, so the new square is judged beside them.
+  Both staff pages gain an "image" button on the
+  "New option…" row, so an option is created with its picture in one request instead of
+  create-then-edit. The server takes `image_url` on `POST /polls/:id/options` for both roles,
+  and one shared `PATCH /polls/options/:id` now serves both: an included `image_url` sets or
+  clears the picture, an omitted one keeps it, and a replaced or cleared upload is deleted
+  after commit. Both routes are documented in `server/openapi.yaml`. The donor's poll rows
+  keep their names and bars; option pictures stay in the poll dialog.
 
 ## [0.32.0] — 2026-12-28
 

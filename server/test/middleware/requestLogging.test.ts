@@ -3,13 +3,8 @@ import express from 'express';
 import request from 'supertest';
 import http from 'http';
 import type { AddressInfo } from 'net';
-import {
-  requestLogger,
-  redactUrl,
-  formatRequestLine,
-  isHealthUrl,
-  REDACTED,
-} from '../../middleware/requestLogging.js';
+import { REDACTED, redactUrl } from '@dono/shared';
+import { requestLogger, formatRequestLine, isHealthUrl } from '../../middleware/requestLogging.js';
 
 /** Tiny polling helper so the abort test does not rely on fixed sleeps. */
 async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void> {

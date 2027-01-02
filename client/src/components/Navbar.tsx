@@ -4,7 +4,7 @@ import { getSession } from '../api/donor';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { useTheme } from '../context/ThemeContext';
 import { navMarkSrcFor } from '../lib/theme';
-import { isSessionActive, endSession } from '../utils/authToken';
+import { isSessionActive, endSession, hasStaffKey } from '../utils/authToken';
 import { useOptionalDraftPledge } from '../context/DraftPledgeContext';
 import { DEFAULT_DONATION_CENTS } from '../config';
 import ProfileMenu from './ProfileMenu';
@@ -16,6 +16,7 @@ function fmt(cents: number) {
 
 export default function Navbar({ total }: { total?: ReactNode }) {
   const [donor, setDonor] = useState<SessionDonor | null>(null);
+  const [staffKey, setStaffKey] = useState(hasStaffKey);
   const { flags } = useFeatureFlags();
   const { resolved, season } = useTheme();
   const location = useLocation();
@@ -45,6 +46,7 @@ export default function Navbar({ total }: { total?: ReactNode }) {
 
   useEffect(() => {
     const refresh = () => {
+      setStaffKey(hasStaffKey());
       if (!isSessionActive()) {
         setDonor(null);
         return;
@@ -127,7 +129,7 @@ export default function Navbar({ total }: { total?: ReactNode }) {
           nav bar without the slot, so no staff page shows a total. */}
       {total}
       <div className="ml-auto flex items-center gap-4">
-        <ProfileMenu donor={donor} onLogout={logout} />
+        <ProfileMenu donor={donor} staffKey={staffKey} onLogout={logout} />
       </div>
     </nav>
   );

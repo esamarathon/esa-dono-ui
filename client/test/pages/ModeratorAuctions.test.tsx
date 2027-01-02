@@ -56,6 +56,7 @@ describe('ModeratorAuctions', () => {
     localStorage.clear();
     getFeatureFlags.mockResolvedValue({
       auctions: true,
+      'auto-approve-custom-entries': false,
       feedback: false,
     });
   });
@@ -196,6 +197,7 @@ describe('ModeratorAuctions', () => {
   it('shows the hidden-from-donors notice with the flag off but keeps management usable', async () => {
     getFeatureFlags.mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       feedback: false,
     });
     mockGet();

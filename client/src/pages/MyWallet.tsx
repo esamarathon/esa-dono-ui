@@ -8,9 +8,13 @@ import { variantOptionsText } from '../lib/rewardVariants';
 import {
   extractToken,
   startSession,
+  openSignInLink,
+  getSignInLinkEmail,
+  confirmSignInLink,
   endSession,
   noteSessionEstablished,
   clearSessionMarker,
+  LOGOUT_FAILED,
 } from '../utils/authToken';
 import LoadingSpinner from '../components/LoadingSpinner';
 import Card from '../components/Card';
@@ -22,6 +26,17 @@ import { hasModeratorAccess } from '../types';
 function fmt(cents: number) {
   return `$${(cents / 100).toFixed(2)}`;
 }
+
+/** Sign-in failures by the server's `error` code (server/routes/auth.ts). */
+const SIGN_IN_ERRORS = new Map([
+  ['link_invalid', 'Invalid or expired link. Use the newest link from your email.'],
+  ['link_expired', 'This link has expired. Request a fresh one.'],
+  ['account_frozen', 'This account is frozen.'],
+  ['attempt_expired', 'Sign-in attempt expired or invalid. Please try again.'],
+  ['cancelled', 'Sign-in was cancelled.'],
+  ['no_email', 'Sign-in provider did not return a valid email address.'],
+]);
+const SIGN_IN_FAILED = 'Sign-in failed. Please try again.';
 
 /** Why an SSO sign-in ended in an emailed link, by the callback's `link_sent` code. */
 const LINK_SENT_NOTICES = new Map([
@@ -38,6 +53,50 @@ const LINK_SENT_NOTICES = new Map([
     "Twitch doesn't confirm email addresses, so we emailed you a sign-in link. Open it to finish signing in.",
   ],
 ]);
+
+/** An opened link signs in only after this click: someone else may have sent it. */
+function ConfirmSignIn({
+  email,
+  currentEmail,
+  onConfirm,
+  onCancel,
+}: {
+  email: string;
+  currentEmail: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="max-w-xl mx-auto p-8">
+      <h1 className="font-display text-4xl uppercase mb-4">Sign in</h1>
+      <Card>
+        <p className="text-sm mb-4">
+          This link signs you in as <strong className="break-all">{email}</strong>.
+        </p>
+        {currentEmail && (
+          <p className="text-sm mb-4">
+            You are signed in as <strong className="break-all">{currentEmail}</strong> now.
+            Continuing switches the account.
+          </p>
+        )}
+        <p className="text-sm mb-4 text-off-white/55">
+          Continue only if this is your email address.
+        </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button onClick={onConfirm} className="btrl-button">
+            Continue
+          </button>
+          <button
+            onClick={onCancel}
+            className="font-data font-bold text-sm tracking-wider uppercase text-off-white/80 hover:text-off-white"
+          >
+            Cancel
+          </button>
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 function WalletLogin({
   message,
@@ -183,6 +242,8 @@ export default function MyWallet() {
   const [donor, setDonor] = useState<DonorWallet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState(false);
+  const [link, setLink] = useState<{ email: string; currentEmail: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   // Fail-safe (#93): counts as disabled while flags load or after a fetch
   // error, so auction details never flash on before their real value is known.
@@ -207,7 +268,7 @@ export default function MyWallet() {
       setError(null);
       noteSessionEstablished();
       track('wallet_view', {});
-      identifyDonor(data.id, data.email);
+      identifyDonor(data.id);
     } catch {
       setDonor(null);
       clearSessionMarker();
@@ -219,26 +280,54 @@ export default function MyWallet() {
     }
   };
 
+  const loadLink = async () => {
+    try {
+      const [email, session] = await Promise.all([getSignInLinkEmail(), getSession()]);
+      const currentEmail = session.authenticated ? session.donor.email : null;
+      if (email) setLink({ email, currentEmail });
+      else setError(SIGN_IN_ERRORS.get('link_expired')!);
+    } catch {
+      setError(SIGN_IN_FAILED);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmLink = async () => {
+    setLink(null);
+    setLoading(true);
+    try {
+      await confirmSignInLink();
+    } catch {
+      setError(SIGN_IN_FAILED);
+      setLoading(false);
+      return;
+    }
+    loadDonor();
+  };
+
   useEffect(() => {
     const token = searchParams.get('token');
     const urlError = searchParams.get('error');
     const linkSentNotice = LINK_SENT_NOTICES.get(searchParams.get('link_sent') ?? '');
 
     if (token) {
-      // Fallback path (e.g. a pasted ?token= link): exchange it for the
-      // httpOnly session cookie, then strip it from the URL.
-      startSession(token)
-        .catch(() => undefined)
-        .finally(() => {
-          window.history.replaceState(null, '', window.location.pathname);
-          loadDonor();
-        });
+      // Fallback path (e.g. a ?token= link): strip it from the URL and history,
+      // then take the same confirmed path as an emailed link.
+      window.history.replaceState(null, '', window.location.pathname);
+      openSignInLink(token);
+      return;
+    }
+
+    if (searchParams.has('sign_in')) {
+      window.history.replaceState(null, '', window.location.pathname);
+      void loadLink();
       return;
     }
 
     if (urlError) {
       setDonor(null);
-      setError(urlError);
+      setError(SIGN_IN_ERRORS.get(urlError) ?? SIGN_IN_FAILED);
       setLoading(false);
       window.history.replaceState(null, '', window.location.pathname);
       return;
@@ -269,12 +358,29 @@ export default function MyWallet() {
   };
 
   const handleLogout = async () => {
-    await endSession();
+    setLogoutError(false);
+    try {
+      await endSession();
+    } catch {
+      setLogoutError(true);
+      return;
+    }
     setDonor(null);
     navigate('/');
   };
 
   if (loading) return <LoadingSpinner />;
+  if (link)
+    return (
+      <ConfirmSignIn
+        {...link}
+        onConfirm={confirmLink}
+        onCancel={() => {
+          setLink(null);
+          loadDonor();
+        }}
+      />
+    );
   if (!donor) return <WalletLogin message={error} notice={notice} onLogin={handleLogin} />;
 
   return (
@@ -288,6 +394,11 @@ export default function MyWallet() {
           Logout
         </button>
       </div>
+      {logoutError && (
+        <p role="alert" className="text-sm mb-4" style={{ color: 'var(--danger-text)' }}>
+          {LOGOUT_FAILED}
+        </p>
+      )}
       <Card className="mb-6">
         <div className="flex justify-between gap-4">
           <div>

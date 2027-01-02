@@ -2,6 +2,8 @@ node_modules
 server/generated/
 server/prisma/postgresql/schema.prisma
 .env
+.env.*
+!.env.example
 docker-compose.override.yml
 client/dist
 server/prisma/dev.db

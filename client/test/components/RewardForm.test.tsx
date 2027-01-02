@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import RewardForm from '../../src/components/RewardForm';
+import Modal from '../../src/components/Modal';
 import type { Reward } from '../../src/types';
+import { confirmCrop, stubCanvas } from '../helpers/crop';
 
 const reward: Reward = {
   id: 'r1',
@@ -31,23 +33,34 @@ const reward: Reward = {
   ],
 };
 
-function renderForm(overrides: { reward?: Reward | null } = {}) {
+function renderForm(
+  overrides: {
+    reward?: Reward | null;
+    upload?: (file: File) => Promise<string>;
+    onCancel?: () => void;
+  } = {},
+) {
   const onSave = vi.fn().mockResolvedValue(undefined);
-  const onCancel = vi.fn();
+  const onCancel = overrides.onCancel ?? vi.fn();
+  const upload = vi.fn(overrides.upload ?? (async () => '/api/uploads/u.webp'));
   render(
     <RewardForm
       reward={overrides.reward ?? null}
       channels={[]}
       events={[]}
-      upload={vi.fn()}
+      upload={upload}
       onSave={onSave}
       onCancel={onCancel}
     />,
   );
-  return { onSave, onCancel };
+  return { onSave, onCancel, upload };
 }
 
 describe('RewardForm', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('maps typed values and generated variant rows to the create payload (S4)', async () => {
     const { onSave } = renderForm();
 
@@ -140,5 +153,60 @@ describe('RewardForm', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
     expect(await screen.findByText('Save failed')).toBeInTheDocument();
+  });
+
+  it('crops a chosen picture before uploading it (#615)', async () => {
+    const { upload } = renderForm();
+    stubCanvas();
+    fireEvent.change(screen.getByLabelText('Image file'), {
+      target: { files: [new File(['x'], 'shirt.png', { type: 'image/png' })] },
+    });
+    await confirmCrop();
+
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    const uploaded = upload.mock.calls[0]![0] as File;
+    expect(uploaded.name).toBe('shirt-cropped.webp');
+    expect(uploaded.type).toBe('image/webp');
+    expect(screen.getByAltText('preview')).toHaveAttribute('src', '/api/uploads/u.webp');
+  });
+
+  it('keeps the picture it already had when the crop is cancelled (#615)', async () => {
+    const { upload } = renderForm({ reward: { ...reward, image_url: '/api/uploads/old.webp' } });
+    stubCanvas();
+    fireEvent.change(screen.getByLabelText('Image file'), {
+      target: { files: [new File(['x'], 'shirt.png', { type: 'image/png' })] },
+    });
+    const crop = (await screen.findByRole('group', { name: /square crop frame/i })).closest(
+      '[data-feedback-overlay]',
+    )!;
+    fireEvent.click(within(crop as HTMLElement).getByRole('button', { name: 'cancel' }));
+
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.getByAltText('preview')).toHaveAttribute('src', '/api/uploads/old.webp');
+  });
+
+  it('closes only the crop on Escape inside the reward modal (#615)', async () => {
+    const closeModal = vi.fn();
+    stubCanvas();
+    render(
+      <Modal title="reward" onClose={closeModal}>
+        <RewardForm
+          reward={null}
+          channels={[]}
+          events={[]}
+          upload={vi.fn()}
+          onSave={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      </Modal>,
+    );
+    fireEvent.change(screen.getByLabelText('Image file'), {
+      target: { files: [new File(['x'], 'shirt.png', { type: 'image/png' })] },
+    });
+    await screen.findByRole('group', { name: /square crop frame/i });
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByRole('group', { name: /square crop frame/i })).toBeNull();
+    expect(closeModal).not.toHaveBeenCalled();
   });
 });

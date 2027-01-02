@@ -10,7 +10,12 @@ import {
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
-import { BatchSpanProcessor, TraceIdRatioBasedSampler } from '@opentelemetry/sdk-trace-base';
+import {
+  BatchSpanProcessor,
+  TraceIdRatioBasedSampler,
+  type SpanProcessor,
+} from '@opentelemetry/sdk-trace-base';
+import { redactUrl } from '@dono/shared';
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { XMLHttpRequestInstrumentation } from '@opentelemetry/instrumentation-xml-http-request';
@@ -64,6 +69,20 @@ function isEnabled(): boolean {
   return Boolean(ENDPOINT);
 }
 
+/**
+ * The auto-instrumentations record the page and request URLs, which can hold a
+ * sign-in or pledge token. Runs before the batch processor, on the same span.
+ */
+export const redactUrls: SpanProcessor = {
+  onStart: () => undefined,
+  onEnd: (span) => {
+    for (const [key, value] of Object.entries(span.attributes))
+      if (typeof value === 'string') span.attributes[key] = redactUrl(value);
+  },
+  forceFlush: () => Promise.resolve(),
+  shutdown: () => Promise.resolve(),
+};
+
 function init(): void {
   if (!isEnabled() || provider) return;
 
@@ -76,7 +95,7 @@ function init(): void {
       [ATTR_SERVICE_NAME]: SERVICE_NAME,
     }),
     sampler: new TraceIdRatioBasedSampler(SAMPLER_ARG),
-    spanProcessors: [new BatchSpanProcessor(exporter)],
+    spanProcessors: [redactUrls, new BatchSpanProcessor(exporter)],
   });
 
   provider.register({
@@ -171,10 +190,10 @@ export async function trackAsync<T>(
 }
 
 /** Set the donor identity on the session root so its traces can be linked to a
- * specific donor after sign-in. */
-export function identifyDonor(donorId: string, donorEmail: string): void {
+ * specific donor after sign-in. The id only: an email must not leave in a trace. */
+export function identifyDonor(donorId: string): void {
   if (!sessionSpan) return;
-  sessionSpan.setAttributes({ 'enduser.id': donorId, 'enduser.email': donorEmail });
+  sessionSpan.setAttribute('enduser.id', donorId);
 }
 
 export { trace, propagation };

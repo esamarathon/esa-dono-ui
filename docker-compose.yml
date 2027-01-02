@@ -61,12 +61,14 @@ services:
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
       - TWITCH_CLIENT_ID=${TWITCH_CLIENT_ID:-}
       - TWITCH_CLIENT_SECRET=${TWITCH_CLIENT_SECRET:-}
-      # Email (magic links). Omit SMTP_HOST to log links to stdout instead.
+      # Email (magic links). Without SMTP_HOST nothing is sent; LOG_MAGIC_LINKS=true logs the links.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_SECURE=${SMTP_SECURE:-false}
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_ALLOW_PLAINTEXT=${SMTP_ALLOW_PLAINTEXT:-false}
+      - LOG_MAGIC_LINKS=${LOG_MAGIC_LINKS:-false}
       - EMAIL_FROM=${EMAIL_FROM:-Donation Platform <no-reply@example.com>}
       - APP_BASE_URL=${APP_BASE_URL:-http://localhost:8080}
       # Feedback queue (server/routes/feedback.ts). Reports persist to the

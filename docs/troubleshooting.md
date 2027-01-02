@@ -2,9 +2,9 @@
 
 ## SMTP not working / magic links not received
 
-- Without `SMTP_HOST` set, magic links are **logged to stdout** instead of emailed. Check server logs.
+- Without `SMTP_HOST` set, magic links are **logged to stdout** instead of emailed in development. In production they are logged only with `LOG_MAGIC_LINKS=true`, because a link signs in.
 - Verify SMTP credentials: `SMTP_USER`, `SMTP_PASS`, `SMTP_PORT`, `SMTP_SECURE`.
-- Common SMTP issues: port 587 requires `SMTP_SECURE=false` (STARTTLS), port 465 requires `SMTP_SECURE=true` (TLS).
+- Common SMTP issues: port 587 requires `SMTP_SECURE=false` (STARTTLS), port 465 requires `SMTP_SECURE=true` (TLS). A relay on 587 that does not offer STARTTLS is refused; for a local relay set `SMTP_ALLOW_PLAINTEXT=true`.
 - Check `EMAIL_FROM` is a valid address for your SMTP provider.
 - Ensure `APP_BASE_URL` is set correctly — it's used to build the magic link URL in emails.
 

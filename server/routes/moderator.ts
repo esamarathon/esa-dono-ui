@@ -19,7 +19,7 @@ import {
   undoUnusedTx,
 } from '../services/unusedPool.js';
 import { moderateCustomEntryTx } from '../services/incentiveReversal.js';
-import { updatePollOption, removeIncentive } from '../services/incentiveLifecycle.js';
+import { removeIncentive } from '../services/incentiveLifecycle.js';
 import { patchMilestone, updateMilestone } from '../services/milestones.js';
 import { withWebhooks } from '../services/webhooks/outbox.js';
 import { mountIdentityRoutes } from './identityRoutes.js';
@@ -213,12 +213,6 @@ router.get('/polls', requireScope('moderator:polls'), async (req, res) => {
   );
 });
 
-router.patch('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {
-  const { label } = req.body;
-  const option = await updatePollOption(req.params.id, label);
-  res.json(option);
-});
-
 router.delete('/polls/options/:id', requireScope('moderator:polls'), async (req, res) => {
   try {
     await removeIncentive('POLL_OPTION', req.params.id);
@@ -271,7 +265,8 @@ router.post(
       const filename = await processAndStore(req.file.buffer);
       res.json({ url: publicUrlFor(filename) });
     } catch (err) {
-      res.status(500).json({ error: (err as Error).message });
+      console.error('[uploads] image processing failed:', err);
+      res.status(500).json({ error: 'The image could not be processed' });
     }
   },
 );

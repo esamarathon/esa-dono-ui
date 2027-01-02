@@ -535,6 +535,7 @@ describe('amount-first donate through the routed flow', () => {
   it("shows each Event's total on its picker card (#581: always shown)", async () => {
     vi.mocked(getFeatureFlags).mockResolvedValue({
       auctions: false,
+      'auto-approve-custom-entries': false,
       'auto-poll-pick': false,
       'auto-poll-pick-with-comment': false,
       'auto-target-pick-with-comment': false,
@@ -3797,14 +3798,24 @@ describe('amount-first donate through the routed flow', () => {
       },
     );
 
-    it('stays in the header below 1024px', async () => {
+    it('sits mid-page below 1024px too, big and unmissable, then in the header', async () => {
       viewport(false);
       renderAt('/donate/marathon');
       await screen.findByRole('heading', { name: 'Choose a stream' });
+      const header = () =>
+        screen.getByRole('group', { name: 'Donation amount' }).closest('header')!;
       const picker = screen.getByRole('group', { name: 'Stream' });
-      expect(picker.closest('header')).not.toBeNull();
+      expect(header()).not.toContainElement(picker);
+      // The big mid-page buttons, not the small header row ones.
+      expect(within(picker).getByRole('button', { name: 'Stream 1' })).toHaveClass('min-h-[64px]');
       fireEvent.click(screen.getByRole('button', { name: 'Choose a stream' }));
       expect(within(picker).getByRole('button', { name: 'Stream 1' })).toHaveFocus();
+
+      fireEvent.click(within(picker).getByRole('button', { name: 'Stream 1' }));
+
+      await waitFor(() =>
+        expect(header()).toContainElement(screen.getByRole('group', { name: 'Stream' })),
+      );
     });
 
     it('stays in the header on a link that names the Stream', async () => {

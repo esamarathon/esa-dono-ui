@@ -22,6 +22,7 @@ import {
   createPoll,
   updatePoll,
   createPollOption,
+  updatePollOption,
   createTarget,
   updateTarget,
   removeIncentive,
@@ -95,10 +96,9 @@ const TARGET_PATCH: Record<string, FieldParser> = {
  *
  * Deliberately NOT here (they differ per role, or return donor email, which
  * only admin.ts may): GET /polls (moderator also includes custom entries),
- * PATCH /polls/options/:id (admin also sets image_url), DELETE
- * /polls/options/:id and DELETE /targets/:id (admin reverses spends, moderator
- * removes), GET /auctions/:id/offers and /bids (admin includes donor email),
- * DELETE /auctions/:id (admin-only), and donations, claims and stats.
+ * DELETE /polls/options/:id and DELETE /targets/:id (admin reverses spends,
+ * moderator removes), GET /auctions/:id/offers and /bids (admin includes donor
+ * email), DELETE /auctions/:id (admin-only), and donations, claims and stats.
  */
 
 export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'): void {
@@ -281,7 +281,24 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
   });
 
   router.post('/polls/:id/options', requireScope(`${role}:polls`), async (req, res) => {
-    const option = await createPollOption(req.params.id, req.body.label);
+    // An option carries its image in the create request: no create-then-edit round trip.
+    const option = await createPollOption(
+      req.params.id,
+      req.body.label,
+      req.body.image_url ?? null,
+    );
+    res.json(option);
+  });
+
+  router.patch('/polls/options/:id', requireScope(`${role}:polls`), async (req, res) => {
+    const { label, image_url } = req.body;
+    // `image_url` present sets/clears the option image (replace or remove deletes
+    // the previous upload); omitting it keeps the current image.
+    const option = await updatePollOption(
+      req.params.id,
+      label,
+      'image_url' in req.body ? image_url || null : undefined,
+    );
     res.json(option);
   });
 
@@ -454,8 +471,7 @@ export function mountIncentiveRoutes(router: Router, role: 'admin' | 'moderator'
           ...(result.offer ? { offer: withoutCheckoutUrl(result.offer) } : {}),
         });
       } catch (err) {
-        const status = (err as { status?: number }).status || 500;
-        res.status(status).json({ error: (err as Error).message });
+        sendError(res, err, '[auctions]');
       }
     });
   }

@@ -241,7 +241,7 @@ describe('Admin donor management', () => {
     expect(res.status).toBe(200);
     expect(prisma.donor.update).toHaveBeenCalledWith({
       where: { id: 'd1' },
-      data: { magic_token: null, token_expires_at: null },
+      data: { magic_token: null, token_expires_at: null, sessions: { deleteMany: {} } },
     });
   });
 

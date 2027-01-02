@@ -72,6 +72,8 @@ services:
       - SMTP_SECURE=${SMTP_SECURE:-false}
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_ALLOW_PLAINTEXT=${SMTP_ALLOW_PLAINTEXT:-false}
+      - LOG_MAGIC_LINKS=${LOG_MAGIC_LINKS:-false}
       - EMAIL_FROM=${EMAIL_FROM:-Donation Platform <no-reply@example.com>}
       - APP_BASE_URL=${APP_BASE_URL:-http://localhost:8080}
 

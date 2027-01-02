@@ -116,7 +116,12 @@ describe('OAuth auth routes', () => {
       const donor = await prisma.donor.findUnique({ where: { email } });
       expect(donor).toBeTruthy();
       expect(donor!.email_verified).toBe(true);
-      expect(donor!.magic_token).toBe(decodeURIComponent(token));
+      // The session is its own secret, not the emailed link's token.
+      expect(donor!.magic_token).toBeNull();
+      const probe = await request(createApp())
+        .get('/api/auth/session')
+        .set('Cookie', `dono_session=${token}`);
+      expect(probe.body.donor.id).toBe(donor!.id);
 
       await prisma.donor.delete({ where: { id: donor!.id } });
     });

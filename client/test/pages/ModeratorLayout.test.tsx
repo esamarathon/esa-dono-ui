@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const getDonor = vi.hoisted(() => vi.fn());
@@ -12,6 +12,7 @@ const moderatorClient = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('../../src/api/moderator', () => ({ default: moderatorClient }));
 vi.mock('../../src/api/staffKeys');
 
+import client from '../../src/api/client';
 import { validateModeratorKey } from '../../src/api/staffKeys';
 import ModeratorLayout from '../../src/pages/moderator/ModeratorLayout';
 
@@ -175,6 +176,41 @@ describe('ModeratorLayout', () => {
     // Event selects: the selection is persisted like the Channel filter.
     fireEvent.change(eventFilter, { target: { value: 'e1' } });
     expect(localStorage.getItem('moderator_event_filter')).toBe('e1');
+  });
+
+  it('logs out from the account menu and forgets both staff keys', async () => {
+    localStorage.setItem('admin_key', 'secret');
+    localStorage.setItem('moderator_key', 'secret');
+    const post = vi.spyOn(client, 'post').mockResolvedValue({});
+
+    render(
+      <MemoryRouter>
+        <ModeratorLayout />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'account menu' }));
+    fireEvent.click(screen.getByText('Logout'));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/auth/session/logout'));
+    await waitFor(() => expect(localStorage.getItem('admin_key')).toBeNull());
+    expect(localStorage.getItem('moderator_key')).toBeNull();
+  });
+
+  it('returns to the login gate when another tab logs out', async () => {
+    localStorage.setItem('moderator_key', 'secret');
+
+    render(
+      <MemoryRouter>
+        <ModeratorLayout />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole('button', { name: 'account menu' });
+    localStorage.removeItem('moderator_key');
+    fireEvent(window, new StorageEvent('storage', { key: 'moderator_key', newValue: null }));
+
+    expect(await screen.findByText('moderator login')).toBeInTheDocument();
   });
 
   it('renders no home or logout buttons in the sidebar', async () => {

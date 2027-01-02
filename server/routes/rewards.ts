@@ -5,6 +5,7 @@ import prisma from '../lib/prisma.js';
 import { authenticateDonor, donorAuth } from '../middleware/donorAuth.js';
 import { spendLimit } from '../middleware/rateLimit.js';
 import { claimedUnitsByDonorTx, claimRewardTx } from '../services/spend.js';
+import { sendError } from '../lib/httpError.js';
 
 const router = Router();
 
@@ -71,8 +72,7 @@ router.post('/:id/claim', spendLimit, donorAuth, async (req: Request, res: Respo
     );
     res.json({ success: true });
   } catch (err) {
-    const status = (err as { status?: number }).status || 500;
-    res.status(status).json({ error: (err as Error).message });
+    sendError(res, err, '[rewards]');
   }
 });
 

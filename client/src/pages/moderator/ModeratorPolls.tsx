@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
-import moderatorClient from '../../api/moderator';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import moderatorClient, { uploadImage } from '../../api/moderator';
 import Card from '../../components/Card';
+import ImageCropDialog from '../../components/ImageCropDialog';
+import { imageFileError } from '../../lib/imageUpload';
 import Modal from '../../components/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import StatusBadge from '../../components/StatusBadge';
 import ChannelPill from '../../components/ChannelPill';
 import { AllocationSources } from '../../components/StaffAmounts';
 import { useModeratorChannelFilter } from '../../context/ModeratorChannelFilterContext';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { apiErrorMessage, type Poll, type CustomEntry } from '../../types';
 import { IncentiveOwnerSelect } from '../../components/IncentiveOwnerSelect';
 import {
@@ -53,10 +56,17 @@ export default function ModeratorPolls() {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState<PollModal>(null);
   const [form, setForm] = useState<PollForm>(EMPTY);
+  const { flags } = useFeatureFlags();
   // Keyed by poll id: each poll's 'add option' input keeps its own text (#149).
   const [newOptions, setNewOptions] = useState<Record<string, string>>({});
   const [editingOptionId, setEditingOptionId] = useState<string | null>(null);
   const [optionDraft, setOptionDraft] = useState('');
+  const [optionImage, setOptionImage] = useState<string | null>(null);
+  const [optionPending, setOptionPending] = useState<File | null>(null);
+  const [optionUploading, setOptionUploading] = useState(false);
+  // A new option can carry its image in the create request (#622).
+  const [newOptionImages, setNewOptionImages] = useState<Record<string, string | null>>({});
+  const [newOptionCrop, setNewOptionCrop] = useState<{ pollId: string; file: File } | null>(null);
   const [error, setError] = useState('');
   const [entriesPanel, setEntriesPanel] = useState<string | null>(null);
   const [entries, setEntries] = useState<CustomEntry[]>([]);
@@ -125,11 +135,40 @@ export default function ModeratorPolls() {
     const label = newOptions[pollId]?.trim();
     if (!label) return;
     try {
-      await moderatorClient.post(`/polls/${pollId}/options`, { label });
+      await moderatorClient.post(`/polls/${pollId}/options`, {
+        label,
+        image_url: newOptionImages[pollId] ?? null,
+      });
       setNewOptions((prev) => ({ ...prev, [pollId]: '' }));
+      setNewOptionImages((prev) => ({ ...prev, [pollId]: null }));
       await reload();
     } catch (e) {
       setError(apiErrorMessage(e, 'Failed to add option'));
+    }
+  };
+
+  const pickNewOptionImage = (pollId: string, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset now, so choosing the same file again reopens the crop after a cancel.
+    e.target.value = '';
+    if (!file) return;
+    const problem = imageFileError(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setNewOptionCrop({ pollId, file });
+  };
+
+  const uploadNewOptionCrop = async (cropped: File) => {
+    const pollId = newOptionCrop!.pollId;
+    setNewOptionCrop(null);
+    setError('');
+    try {
+      const url = await uploadImage(cropped);
+      setNewOptionImages((prev) => ({ ...prev, [pollId]: url }));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Image upload failed'));
     }
   };
 
@@ -142,15 +181,54 @@ export default function ModeratorPolls() {
     }
   };
 
-  const startEditOption = (opt: { id: string; label: string }) => {
+  /** The pictures already on the other options of this poll, shown beside the crop (#615). */
+  const thumbnailsFor = (pollId: string, excludeId?: string | null) =>
+    polls
+      .find((p) => p.id === pollId)
+      ?.options.filter((o) => o.image_url && o.id !== excludeId)
+      .map((o) => ({ src: o.image_url!, alt: o.label })) ?? [];
+
+  /** Which poll the option being edited belongs to. */
+  const editingPollId = polls.find((p) => p.options.some((o) => o.id === editingOptionId))?.id;
+
+  const startEditOption = (opt: { id: string; label: string; image_url?: string | null }) => {
     setEditingOptionId(opt.id);
     setOptionDraft(opt.label);
+    setOptionImage(opt.image_url ?? null);
+  };
+
+  const handleOptionImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset now, so choosing the same file again reopens the crop after a cancel.
+    e.target.value = '';
+    if (!file) return;
+    const problem = imageFileError(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setOptionPending(file);
+  };
+
+  const uploadOptionCrop = async (cropped: File) => {
+    setOptionPending(null);
+    setOptionUploading(true);
+    try {
+      setOptionImage(await uploadImage(cropped));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Image upload failed'));
+    } finally {
+      setOptionUploading(false);
+    }
   };
 
   const saveOption = async (id: string) => {
     if (!optionDraft.trim()) return;
     try {
-      await moderatorClient.patch(`/polls/options/${id}`, { label: optionDraft.trim() });
+      await moderatorClient.patch(`/polls/options/${id}`, {
+        label: optionDraft.trim(),
+        image_url: optionImage,
+      });
       setEditingOptionId(null);
       await reload();
     } catch (e) {
@@ -218,7 +296,7 @@ export default function ModeratorPolls() {
                 <p className="font-data text-xs text-off-white/55">
                   allocated: {fmt(poll.allocated_cents ?? poll.total_votes_cents)}
                   {poll.allow_custom_entries &&
-                    ` · custom entries ${poll.auto_approve === false ? '(needs approval)' : '(auto-approved)'}`}
+                    ` · custom entries ${poll.auto_approve !== false && flags['auto-approve-custom-entries'] ? '(auto-approved)' : '(needs approval)'}`}
                 </p>
                 <AllocationSources row={poll} />
                 <div className="mt-2">
@@ -250,36 +328,80 @@ export default function ModeratorPolls() {
                   style={{ background: 'var(--row-alt)' }}
                 >
                   {editingOptionId === opt.id ? (
-                    <>
-                      <input
-                        autoFocus
-                        className="flex-1 min-w-0 max-md:basis-full px-2 py-1 text-sm"
-                        value={optionDraft}
-                        onChange={(e) => setOptionDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveOption(opt.id);
-                          if (e.key === 'Escape') setEditingOptionId(null);
-                        }}
-                      />
-                      <button
-                        onClick={() => saveOption(opt.id)}
-                        className="ml-2 font-mono text-sm hover:underline"
-                        style={{ color: 'var(--ok-text)' }}
-                      >
-                        save
-                      </button>
-                      <button
-                        onClick={() => setEditingOptionId(null)}
-                        className="ml-2 font-mono text-sm hover:underline text-off-white/55"
-                      >
-                        cancel
-                      </button>
-                    </>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-center">
+                        <input
+                          autoFocus
+                          aria-label="Option label"
+                          className="flex-1 min-w-0 px-2 py-1 text-sm"
+                          value={optionDraft}
+                          onChange={(e) => setOptionDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') saveOption(opt.id);
+                            if (e.key === 'Escape') setEditingOptionId(null);
+                          }}
+                        />
+                        <button
+                          onClick={() => saveOption(opt.id)}
+                          disabled={optionUploading}
+                          className="ml-2 font-mono text-sm hover:underline"
+                          style={{ color: 'var(--ok-text)' }}
+                        >
+                          save
+                        </button>
+                        <button
+                          onClick={() => setEditingOptionId(null)}
+                          className="ml-2 font-mono text-sm hover:underline text-off-white/55"
+                        >
+                          cancel
+                        </button>
+                      </div>
+                      <div className="flex max-md:flex-wrap items-center gap-2">
+                        {optionImage && (
+                          <img
+                            src={optionImage}
+                            alt="Option preview"
+                            className="h-10 w-10 shrink-0 object-cover rounded-sm"
+                          />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label="Option image"
+                          className="min-w-0"
+                          onChange={handleOptionImageUpload}
+                          disabled={optionUploading}
+                        />
+                        {optionImage && (
+                          <button
+                            onClick={() => setOptionImage(null)}
+                            className="font-mono text-sm hover:underline"
+                            style={{ color: 'var(--danger-text)' }}
+                          >
+                            remove image
+                          </button>
+                        )}
+                        {optionUploading && (
+                          <span className="font-data text-xs text-off-white/55">Uploading…</span>
+                        )}
+                      </div>
+                    </div>
                   ) : (
                     <>
-                      <span className="font-data text-off-white">
-                        {opt.label} ({fmt(opt.votes_cents)}){opt.custom_entry_id ? ' · custom' : ''}
-                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        {opt.image_url && (
+                          <img
+                            src={opt.image_url}
+                            alt={opt.label}
+                            loading="lazy"
+                            className="h-8 w-8 shrink-0 object-cover rounded-sm"
+                          />
+                        )}
+                        <span className="font-data text-off-white">
+                          {opt.label} ({fmt(opt.votes_cents)})
+                          {opt.custom_entry_id ? ' · custom' : ''}
+                        </span>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => startEditOption(opt)}
@@ -300,7 +422,7 @@ export default function ModeratorPolls() {
                   )}
                 </div>
               ))}
-              <div className="flex gap-2 mt-2">
+              <div className="flex max-md:flex-wrap items-center gap-2 mt-2">
                 <input
                   className="flex-1 min-w-0 px-2 py-1 text-sm"
                   placeholder="New option..."
@@ -310,6 +432,35 @@ export default function ModeratorPolls() {
                   }
                   onKeyDown={(e) => e.key === 'Enter' && addOption(poll.id)}
                 />
+                {newOptionImages[poll.id] && (
+                  <span className="flex items-center gap-1">
+                    <img
+                      src={newOptionImages[poll.id]!}
+                      alt="New option preview"
+                      className="h-8 w-8 shrink-0 object-cover rounded-sm"
+                    />
+                    <button
+                      onClick={() => setNewOptionImages((prev) => ({ ...prev, [poll.id]: null }))}
+                      className="font-mono text-xs hover:underline"
+                      style={{ color: 'var(--danger-text)' }}
+                    >
+                      clear image
+                    </button>
+                  </span>
+                )}
+                <label
+                  className="font-mono text-sm tracking-wider uppercase cursor-pointer text-d-yellow hover:text-off-white"
+                  title="Add an image to the new option"
+                >
+                  image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label={`New option image for ${poll.title}`}
+                    className="sr-only"
+                    onChange={(e) => pickNewOptionImage(poll.id, e)}
+                  />
+                </label>
                 <button
                   onClick={() => addOption(poll.id)}
                   className="btrl-button btrl-button-ghost text-sm"
@@ -413,6 +564,23 @@ export default function ModeratorPolls() {
         ))}
       </div>
 
+      {optionPending && (
+        <ImageCropDialog
+          file={optionPending}
+          onCancel={() => setOptionPending(null)}
+          onConfirm={uploadOptionCrop}
+          thumbnails={editingPollId ? thumbnailsFor(editingPollId, editingOptionId) : []}
+        />
+      )}
+      {newOptionCrop && (
+        <ImageCropDialog
+          file={newOptionCrop.file}
+          onCancel={() => setNewOptionCrop(null)}
+          onConfirm={uploadNewOptionCrop}
+          thumbnails={thumbnailsFor(newOptionCrop.pollId)}
+        />
+      )}
+
       {modal && (
         <Modal title={modal === 'create' ? 'new poll' : 'edit poll'} onClose={() => setModal(null)}>
           {modal === 'create' && (
@@ -478,16 +646,24 @@ export default function ModeratorPolls() {
             </label>
           </div>
           {form.allow_custom_entries && (
-            <div className="mb-3 flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="modpoll_auto_approve"
-                checked={form.auto_approve ?? true}
-                onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
-              />
-              <label htmlFor="modpoll_auto_approve" className="font-data text-sm text-off-white">
-                auto-approve write-ins (off = review before funds count)
-              </label>
+            <div className="mb-3">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="modpoll_auto_approve"
+                  checked={form.auto_approve ?? true}
+                  onChange={(e) => setForm((d) => ({ ...d, auto_approve: e.target.checked }))}
+                />
+                <label htmlFor="modpoll_auto_approve" className="font-data text-sm text-off-white">
+                  auto-approve write-ins (off = review before funds count)
+                </label>
+              </div>
+              {!flags['auto-approve-custom-entries'] && (
+                <p className="mt-1 font-data text-xs" style={{ color: 'var(--warn-text)' }}>
+                  Site-wide auto-approval is off (feature flag auto-approve-custom-entries): every
+                  write-in waits for moderator approval, whatever this poll says.
+                </p>
+              )}
             </div>
           )}
           {form.allow_custom_entries && (

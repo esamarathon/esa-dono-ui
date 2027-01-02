@@ -2,8 +2,16 @@ import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import { authLimit } from '../middleware/rateLimit.js';
 import prisma from '../lib/prisma.js';
-import { requestTokenByEmail, generateToken, tokenExpiryDate } from '../services/auth.js';
-import { setSessionCookie, clearSessionCookie } from '../lib/session.js';
+import { createSession, endSession, requestTokenByEmail } from '../services/auth.js';
+import {
+  clearLinkCookie,
+  clearSessionCookie,
+  readLinkCookie,
+  readSessionCookie,
+  setLinkCookie,
+  setSessionCookie,
+} from '../lib/session.js';
+import { authenticateDonor } from '../middleware/donorAuth.js';
 import { donorAuthOptional } from '../middleware/donorAuthOptional.js';
 import {
   isOAuthProvider,
@@ -31,33 +39,61 @@ function getCookie(req: Request, name: string): string | undefined {
   return undefined;
 }
 
-function redirectToWallet(res: Response, error?: string): void {
+/**
+ * Why a sign-in failed. The redirect carries the code, never text: the wallet
+ * page owns the wording, so a crafted link cannot put a message on it.
+ */
+type SignInError =
+  | 'link_invalid'
+  | 'link_expired'
+  | 'account_frozen'
+  | 'attempt_expired'
+  | 'cancelled'
+  | 'no_email'
+  | 'failed';
+
+function redirectToWallet(res: Response, error?: SignInError): void {
   const base = `${appBaseUrl()}/wallet`;
-  res.redirect(error ? `${base}?error=${encodeURIComponent(error)}` : base);
+  res.redirect(error ? `${base}?error=${error}` : base);
 }
+
+/** Replace this browser's session, if it has one, with a new one for the donor. */
+async function signIn(req: Request, res: Response, donorId: string): Promise<void> {
+  const previous = readSessionCookie(req);
+  if (previous) await endSession(previous);
+  setSessionCookie(res, await createSession(donorId));
+}
+
+const LINK_ERRORS = {
+  link_invalid: 'Invalid or expired link.',
+  link_expired: 'This link has expired. Request a fresh one.',
+  account_frozen: 'This account is frozen.',
+} as const;
 
 /**
  * Validate a donor magic token for login. Returns the donor when the token is
- * valid, unexpired, and the account is not frozen; otherwise a reason string.
+ * valid, unexpired, and the account is not frozen; otherwise an error code.
  */
 async function resolveLoginToken(
   token: string,
-): Promise<{ ok: true; email: string } | { ok: false; reason: string }> {
+): Promise<
+  { ok: true; id: string; email: string } | { ok: false; code: keyof typeof LINK_ERRORS }
+> {
   const donor = await prisma.donor.findUnique({ where: { magic_token: token } });
-  if (!donor) return { ok: false, reason: 'Invalid or expired link.' };
+  if (!donor) return { ok: false, code: 'link_invalid' };
   if (donor.token_expires_at && new Date() > donor.token_expires_at) {
-    return { ok: false, reason: 'This link has expired. Request a fresh one.' };
+    return { ok: false, code: 'link_expired' };
   }
-  if (donor.is_frozen) return { ok: false, reason: 'This account is frozen.' };
-  return { ok: true, email: donor.email };
+  if (donor.is_frozen) return { ok: false, code: 'account_frozen' };
+  return { ok: true, id: donor.id, email: donor.email };
 }
 
 /**
  * POST /api/auth/request-token
  * Body: { email }
  *
- * Rotates the donor's magic token (invalidating any prior link) and emails a
- * fresh magic link. Responds uniformly for existing and unknown emails so the
+ * Rotates the donor's magic token (invalidating any prior link, but no session)
+ * and emails a fresh magic link, at most one a minute per address. Responds uniformly for existing and unknown emails so the
  * endpoint cannot be used to enumerate donors. Rate-limited by IP.
  */
 router.post('/request-token', authLimit, async (req: Request, res: Response) => {
@@ -78,30 +114,47 @@ router.post('/request-token', authLimit, async (req: Request, res: Response) => 
 
 /**
  * POST /api/auth/session
- * Body: { token }
+ * Body: { token? }
  *
- * Exchanges a donor magic token (from a pasted magic link) for an httpOnly
- * session cookie, so the token never lives in JS-readable storage. Used by the
- * manual "paste your link" login path.
+ * Starts a session from a pasted magic link's token, or without one from the
+ * opened link that waits in the `dono_link` cookie. Both follow a click by the
+ * donor, so no link signs a browser in by itself.
  */
 router.post('/session', async (req: Request, res: Response) => {
-  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const pasted = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const token = pasted || readLinkCookie(req);
   if (!token) return res.status(400).json({ error: 'A token is required' });
 
   const result = await resolveLoginToken(token);
-  if (!result.ok) return res.status(401).json({ error: result.reason });
+  if (!result.ok) return res.status(401).json({ error: LINK_ERRORS[result.code] });
 
-  setSessionCookie(res, token);
+  await signIn(req, res, result.id);
+  clearLinkCookie(res);
   res.json({ success: true, email: result.email });
 });
 
 /**
- * POST /api/auth/session/logout
- * Clears the session cookie. The magic token itself is not rotated (the same
- * link can be used to sign back in); use request-token to rotate it.
+ * GET /api/auth/link
+ * The account of the opened link that waits for confirmation; `email` is null
+ * when there is none or it stopped working. Always 200, like the session probe.
  */
-router.post('/session/logout', (_req: Request, res: Response) => {
+router.get('/link', async (req: Request, res: Response) => {
+  const token = readLinkCookie(req);
+  const result = token ? await resolveLoginToken(token) : null;
+  res.json({ email: result?.ok ? result.email : null });
+});
+
+/**
+ * POST /api/auth/session/logout
+ * Ends the session on the server and clears its cookie. The magic token itself is
+ * not rotated (the same link can be used to sign back in); use request-token to
+ * rotate it.
+ */
+router.post('/session/logout', async (req: Request, res: Response) => {
+  const token = readSessionCookie(req);
+  if (token) await endSession(token);
   clearSessionCookie(res);
+  clearLinkCookie(res);
   res.json({ success: true });
 });
 
@@ -131,19 +184,24 @@ router.get('/session', donorAuthOptional, (req: Request, res: Response) => {
 
 /**
  * GET /api/auth/magic?token=...
- * Magic-link landing target. Validates the token server-side, sets the session
- * cookie, and 302s to the wallet — so the token never reaches the SPA or the
- * browser URL/history.
+ * Magic-link landing target. Validates the token, keeps it in the httpOnly
+ * `dono_link` cookie, and 302s to the wallet, which asks the donor to confirm the
+ * account — so the token never reaches the SPA or the browser URL/history, and a
+ * link someone else sent cannot silently switch the account.
  */
 router.get('/magic', async (req: Request, res: Response) => {
   const token = typeof req.query.token === 'string' ? req.query.token : '';
-  if (!token) return redirectToWallet(res, 'Missing sign-in link.');
+  if (!token) return redirectToWallet(res, 'link_invalid');
 
   const result = await resolveLoginToken(token);
-  if (!result.ok) return redirectToWallet(res, result.reason);
+  if (!result.ok) return redirectToWallet(res, result.code);
 
-  setSessionCookie(res, token);
-  redirectToWallet(res);
+  const current = await authenticateDonor(req);
+  if (current && 'donor' in current && current.donor.id === result.id) {
+    return redirectToWallet(res);
+  }
+  setLinkCookie(res, token);
+  res.redirect(`${appBaseUrl()}/wallet?sign_in=1`);
 });
 
 /**
@@ -207,17 +265,17 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
   const code = typeof req.query.code === 'string' ? req.query.code : '';
 
   if (!state || !cookieState || state !== cookieState) {
-    return redirectToWallet(res, 'Sign-in attempt expired or invalid. Please try again.');
+    return redirectToWallet(res, 'attempt_expired');
   }
   if (!code) {
-    return redirectToWallet(res, 'Sign-in was cancelled.');
+    return redirectToWallet(res, 'cancelled');
   }
 
   try {
     const user = await exchangeCodeForUser(provider, code);
     const email = user.email.trim().toLowerCase();
     if (!EMAIL_RE.test(email)) {
-      return redirectToWallet(res, 'Sign-in provider did not return a valid email address.');
+      return redirectToWallet(res, 'no_email');
     }
 
     if (!user.emailVerified) {
@@ -227,35 +285,23 @@ router.get('/:provider/callback', async (req: Request, res: Response) => {
       return res.redirect(`${appBaseUrl()}/wallet?link_sent=${provider}`);
     }
 
-    const token = generateToken();
-    const expiresAt = tokenExpiryDate();
-
     const donor = await prisma.donor.upsert({
       where: { email },
-      update: {
-        magic_token: token,
-        token_expires_at: expiresAt,
-        email_verified: true,
-      },
-      create: {
-        email,
-        magic_token: token,
-        token_expires_at: expiresAt,
-        email_verified: true,
-      },
+      update: { email_verified: true },
+      create: { email, email_verified: true },
     });
 
     if (donor.is_frozen) {
-      return redirectToWallet(res, 'This account is frozen.');
+      return redirectToWallet(res, 'account_frozen');
     }
 
     // Set the session cookie server-side and redirect without the token in the
     // URL — it never reaches the SPA or browser history (ADR 0004).
-    setSessionCookie(res, token);
+    await signIn(req, res, donor.id);
     redirectToWallet(res);
   } catch (err) {
     console.error('OAuth callback error:', err);
-    redirectToWallet(res, 'Sign-in failed. Please try again.');
+    redirectToWallet(res, 'failed');
   }
 });
 

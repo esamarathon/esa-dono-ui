@@ -64,3 +64,14 @@ it('a fresh migrate leaves no event-total flag row (#581: removed again after it
   expect(row).toBeNull();
   expect(DEFAULT_FEATURE_FLAGS.map((flag) => flag.name)).not.toContain('event-total');
 });
+
+it('a fresh migrate seeds the auto-approve-custom-entries flag row, enabled by default', async () => {
+  // On keeps each poll's own auto-approve write-ins setting; off is a
+  // site-wide kill switch over it. The row must exist after migrate so an
+  // operator can switch it off without creating it by hand.
+  const row = await db.featureFlag.findUnique({ where: { name: 'auto-approve-custom-entries' } });
+  const description = DEFAULT_FEATURE_FLAGS.find(
+    (flag) => flag.name === 'auto-approve-custom-entries',
+  )!.description;
+  expect(row).toMatchObject({ name: 'auto-approve-custom-entries', is_enabled: true, description });
+});

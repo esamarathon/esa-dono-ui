@@ -27,11 +27,25 @@ guess which concept is meant.
 | **Tiltify compatibility** | The **webhook messages** and read API that imitate Tiltify, for a consumer that is not yet on **native**. A consumer uses Tiltify compatibility or native, never both; different consumers may use different ones.                                   | compat mode, emulation, bridge mode                    |
 | **Native**                | Our own **webhook messages** and API, in our own vocabulary. The intended end state for every consumer.                                                                                                                                              | dono mode                                              |
 
+## Staff queues
+
+Staff work is pull-only: a pending action waits on a staff page until a person notices it. A
+**Staff alert** is how staff are told. It is not a **Webhook message** — those go to a
+**Destination**, a machine consumer.
+
+| Term               | Means                                                                                                                                                                                                                                                                                         | Avoid                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **Pending action** | A row on a staff page that waits on one person's decision: a poll write-in awaiting approval, a **Payment refund** needing action or failed, a chargeback-flagged claim needing acknowledgement. A count of things a person may want to do is not a pending action.                           | pending item, task, ticket, queue item |
+| **Staff alert**    | One outbound ping telling staff that a pending action exists. Best effort: it never delays or fails the write that created the row, and the queue page stays the record of what is pending. It never carries a donor's email where a moderator can see it (moderator routes never return it). | notification, webhook message, ping    |
+
+Fulfilling a **Reward claim** is after-the-Event work and raises no **Staff alert**; the
+claim queue is read on its own schedule.
+
 ## Credentials and permissions
 
 | Term                | Means                                                                                                                                                                                                                                                                                                      | Avoid                                                        |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| **Magic token**     | The bearer secret in a donor's emailed sign-in link, exchanged for a session cookie. It identifies one **Donor** and never authenticates a machine.                                                                                                                                                        | login key, session key, donor API key                        |
+| **Magic token**     | The bearer secret in a donor's emailed sign-in link, which starts a session after the donor confirms the account. It identifies one **Donor** and never authenticates a machine.                                                                                                                           | login key, session key, donor API key                        |
 | **Operational key** | A credential set in the server's environment (`ADMIN_API_KEY`, `MODERATOR_API_KEY`, `METRICS_API_KEY`, `FEED_API_KEY`), sent as `key_<class>_<secret>`. It grants its class's full permissions and exists to bootstrap a deployment and to recover one whose tokens are unusable. Not a **Service token**. | env key, master key, root key, admin password                |
 | **Service token**   | A named, revocable credential a machine consumer uses to call this API. It carries a fixed set of **Scopes**, belongs to no **Donor**, is stored hashed, and is disclosed once when created or rotated.                                                                                                    | API key, API token, personal access token, integration token |
 | **Scope**           | One named permission a **Service token** carries, written `<surface>:<resource>` (`admin:donations`, `feed:read`). No wildcard, and a scope of one surface never grants another surface's route.                                                                                                           | permission, privilege, grant, role                           |

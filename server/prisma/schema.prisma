@@ -36,6 +36,20 @@ model Donor {
   held_pledges       PendingPledge[] @relation("PledgeWalletDonor")
   pool_credit_batches PoolCreditBatch[]
   feedback_sent      Feedback[] @relation("FeedbackSender")
+  sessions           DonorSession[]
+}
+
+/// One signed-in browser (ADR 0004). `token_hash` is the SHA-256 hex of the
+/// cookie value; the emailed link (`Donor.magic_token`) only starts a session.
+model DonorSession {
+  id         String   @id @default(uuid())
+  token_hash String   @unique
+  donor_id   String
+  donor      Donor    @relation(fields: [donor_id], references: [id], onDelete: Cascade)
+  created_at DateTime @default(now())
+  expires_at DateTime
+
+  @@index([donor_id])
 }
 
 model Donation {

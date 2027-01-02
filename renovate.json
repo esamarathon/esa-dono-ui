@@ -12,7 +12,7 @@
   "labels": ["dependencies", "no-changelog"],
   "lockFileMaintenance": {
     "enabled": true,
-    "automerge": true
+    "automerge": false
   },
   "packageRules": [
     {
