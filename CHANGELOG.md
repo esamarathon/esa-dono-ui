@@ -7,6 +7,8 @@ breaking changes.
 
 ## [Unreleased]
 
+## [0.33.0] — 2026-12-30
+
 ### Added
 
 - **A site-wide switch over write-in auto-approval: `auto-approve-custom-entries`.** The flag
@@ -23,8 +25,6 @@ breaking changes.
   Stream choice, "Stream 1"/"Stream 2" are the big buttons under "Choose a stream" on phones and
   tablets too. Below 1024px they used to stay small in the header row, where they were easy to
   miss next to the amount buttons.
-
-## [0.33.0] — 2026-12-30
 
 ### Security
 
